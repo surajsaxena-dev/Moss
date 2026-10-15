@@ -1,0 +1,221 @@
+/*
+ * The base of the page of Moss: Tailwind, the names of the Rumi design
+ * variables (from virtual:rumi-design.css), the page, the controls and the
+ * calm states of the window. Most rules come from shell/src/styles.css in Rumi.
+ */
+@import "tailwindcss" source("..");
+
+/* Map Tailwind names to the Rumi design variables. */
+@theme inline {
+  --color-bg: var(--r-bg);
+  --color-elevated: var(--r-bg-elevated);
+  --color-ink: var(--r-ink);
+  --color-ink-muted: var(--r-ink-muted);
+  --color-ink-dim: var(--r-ink-dim);
+  --color-glass: var(--r-glass);
+  --color-glass-strong: var(--r-glass-strong);
+  --color-glass-border: var(--r-glass-border);
+  --color-halo: var(--r-halo);
+  --color-halo-ink: var(--r-halo-ink);
+  --color-ember: var(--r-ember);
+  --color-iris: var(--r-iris);
+  --color-aurora: var(--r-aurora);
+  --color-sky: var(--r-sky);
+  --color-rose: var(--r-rose);
+  --color-sun: var(--r-sun);
+  --font-sans: var(--r-font-ui);
+  --font-mono: var(--r-font-mono);
+  --font-display: var(--r-font-display);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--r-bg);
+  color: var(--r-ink);
+  font-family: var(--r-font-ui);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+:focus-visible {
+  outline: 2px solid var(--r-focus);
+  outline-offset: 2px;
+}
+
+/* A command must show each character as it is. Ligatures would join "--" into a dash. */
+code,
+pre,
+kbd {
+  font-variant-ligatures: none;
+}
+
+/* A note opens with this motion (ui/Toasts.tsx). */
+@keyframes rumi-halo-open {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Increased contrast: stronger edges and full-strength secondary text. */
+@media (prefers-contrast: more) {
+  :root {
+    --r-glass-border: color-mix(in srgb, var(--r-ink) 45%, transparent);
+    --r-ink-muted: var(--r-ink);
+  }
+}
+
+/* ---- Controls ------------------------------------------------------------------ */
+
+.rumi-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--r-iris);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rumi-button:disabled {
+  opacity: 0.45;
+}
+
+.rumi-button-quiet {
+  background: var(--r-glass-strong);
+  color: var(--r-ink);
+  font-weight: 500;
+}
+
+/*
+ * White text on a filled button needs a contrast of at least 4.5:1. The
+ * Midnight accents are light, so their fills are darker.
+ */
+:root[data-theme="midnight"] .rumi-button:not(.rumi-button-quiet, .rumi-button-destructive) {
+  background: color-mix(in srgb, var(--r-iris) 74%, #000000);
+}
+
+.rumi-input {
+  padding: 9px 12px;
+  border: 1px solid var(--r-glass-border);
+  border-radius: 12px;
+  background: var(--r-glass-strong);
+  color: var(--r-ink);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.rumi-input:focus {
+  border-color: var(--r-iris);
+}
+
+/* ---- Moss stopped with an error (ui/Boundary.tsx) ------------------------------ */
+
+.rumi-window-stopped {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  min-height: 240px;
+  padding: 32px 24px;
+  text-align: center;
+}
+
+.rumi-window-stopped-logo {
+  margin-bottom: 4px;
+  opacity: 0.85;
+  filter: saturate(0.4);
+}
+
+.rumi-window-stopped-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--r-ink);
+}
+
+.rumi-window-stopped-text {
+  max-width: 360px;
+  font-size: 13px;
+  color: var(--r-ink-muted);
+}
+
+.rumi-window-stopped-error {
+  max-width: 440px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--r-glass);
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+  color: var(--r-ink-muted);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.rumi-window-stopped-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* ---- The calm state of the window while Moss is not online (App.tsx) ---------- */
+
+.moss-state {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px 24px;
+  background: var(--r-bg);
+  color: var(--r-ink);
+  text-align: center;
+}
+
+/* While the link to Rumi comes back, the IDE stays under a veil. */
+.moss-state.is-over {
+  background: color-mix(in srgb, var(--r-bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.moss-state-title {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.moss-state-text {
+  max-width: 340px;
+  margin: 0;
+  color: var(--r-ink-muted);
+  font-size: 13px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .moss-state.is-over {
+    background: var(--r-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

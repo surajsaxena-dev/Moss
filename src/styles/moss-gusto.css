@@ -1,0 +1,1116 @@
+/*
+ * Moss: the tools of Gusto (and Blueprint and Reach in Soul too): the run
+ * capsule in the top bar, the Blueprint side view, the quick fixes with a
+ * preview, and Search Everywhere. The lens of Reach is in the editor (a
+ * shadow root): its look is in apps/moss/reach.ts.
+ *
+ * The colors come from the --moss-* tokens of the theme. Motion only shows a
+ * change of state (a menu or a card opens). "Reduce motion" turns it off;
+ * "reduce transparency" gives solid colors.
+ */
+
+/* ---- The run capsule ------------------------------------------------------------------ */
+
+/* The room of the capsule in the top bar: the width of all its words (RunCapsule.tsx
+   measures it). A narrow top bar takes room from the capsule first (the path of the file
+   stays): the capsule hides its small words, then it cuts the name. */
+.gusto-capsule-box {
+  display: flex;
+  min-width: 168px;
+  flex: 0 40 auto;
+}
+
+.gusto-capsule {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  height: 34px;
+  flex-shrink: 1;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 3px;
+  border: 1px solid var(--moss-line);
+  border-radius: 17px;
+  background: var(--moss-raised);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 6px 18px -12px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+}
+
+.rumi-moss.is-light .gusto-capsule {
+  border-color: var(--moss-line2);
+}
+
+.gusto-config-box {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.gusto-config {
+  display: inline-flex;
+  min-width: 0;
+  height: 28px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 10px;
+  border-radius: 14px;
+  color: var(--moss-ink);
+  font-size: 12.5px;
+  transition: background 140ms var(--moss-ease);
+}
+
+.gusto-config:hover,
+.gusto-config[aria-expanded="true"] {
+  background: var(--moss-hover);
+}
+
+.gusto-config-name {
+  min-width: 0;
+  max-width: 190px;
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+
+.gusto-config.is-empty .gusto-config-name {
+  color: var(--moss-ink3);
+  font-weight: 500;
+}
+
+/* A small open triangle: the mark of a run configuration. */
+.gusto-config-mark {
+  width: 0;
+  height: 0;
+  flex-shrink: 0;
+  border-top: 4.5px solid transparent;
+  border-bottom: 4.5px solid transparent;
+  border-left: 7px solid var(--moss-ink2);
+}
+
+.gusto-config-build {
+  color: var(--moss-ink3);
+  font-size: 11px;
+}
+
+.gusto-config svg {
+  flex-shrink: 0;
+  color: var(--moss-ink3);
+}
+
+.gusto-run {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  background: var(--moss-ok);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 2px 6px -2px color-mix(in srgb, var(--moss-ok) 80%, transparent);
+  color: #ffffff;
+  transition:
+    filter 140ms var(--moss-ease),
+    opacity 140ms var(--moss-ease);
+}
+
+.rumi-moss.is-dark .gusto-run {
+  color: #0d1a13;
+}
+
+.gusto-run svg {
+  margin-left: 1.5px;
+}
+
+.gusto-run:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.gusto-run:active:not(:disabled) svg {
+  opacity: 0.75;
+}
+
+.gusto-run:disabled,
+.gusto-debug:disabled {
+  opacity: 0.4;
+}
+
+.gusto-debug {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  color: var(--moss-ink2);
+  transition:
+    background 140ms var(--moss-ease),
+    color 140ms var(--moss-ease);
+}
+
+.gusto-debug:hover:not(:disabled) {
+  background: var(--moss-hover);
+  color: var(--moss-ink);
+}
+
+.gusto-capsule-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--moss-line2);
+}
+
+.gusto-state {
+  display: inline-flex;
+  height: 24px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px 0 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--moss-ink) 5%, transparent);
+  color: var(--moss-ink2);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gusto-state > i {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 99px;
+  background: var(--moss-ink4);
+}
+
+.gusto-state.is-ok {
+  background: color-mix(in srgb, var(--moss-ok) 11%, transparent);
+}
+
+.gusto-state.is-ok > i {
+  background: var(--moss-ok);
+}
+
+.gusto-state.is-err {
+  background: color-mix(in srgb, var(--moss-err) 10%, transparent);
+}
+
+.gusto-state.is-err > i {
+  background: var(--moss-err);
+}
+
+.gusto-state.is-busy > i {
+  background: var(--moss-info);
+}
+
+button.gusto-state {
+  transition: background 140ms var(--moss-ease);
+}
+
+button.gusto-state:hover {
+  background: color-mix(in srgb, var(--moss-ink) 9%, transparent);
+}
+
+button.gusto-state.is-ok:hover {
+  background: color-mix(in srgb, var(--moss-ok) 18%, transparent);
+}
+
+button.gusto-state.is-err:hover {
+  background: color-mix(in srgb, var(--moss-err) 16%, transparent);
+}
+
+.gusto-state-fail {
+  color: var(--moss-err);
+  font-weight: 650;
+}
+
+.gusto-state-pass {
+  color: var(--moss-ok);
+  font-weight: 650;
+}
+
+/* A narrow top bar: the small words go first (RunCapsule.tsx sets the classes). */
+.gusto-capsule-box.is-tight .gusto-config-build,
+.gusto-capsule-box.is-tighter .gusto-state-word,
+.gusto-capsule-box.is-tightest .gusto-state.is-build {
+  display: none;
+}
+
+/* The menu of the configurations. */
+.gusto-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  display: flex;
+  width: 330px;
+  max-height: 420px;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--moss-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--moss-menu) 96%, transparent);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.2),
+    0 18px 40px -12px rgba(0, 0, 0, 0.45);
+  color: var(--moss-ink);
+  font-size: 12.5px;
+  outline: none;
+  animation: rumi-moss-pop 180ms var(--moss-ease) both;
+  backdrop-filter: blur(24px) saturate(1.5);
+  transform-origin: 20px 0;
+}
+
+.gusto-menu-head {
+  padding: 5px 10px 3px;
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.gusto-menu-note {
+  padding: 4px 10px 8px;
+  color: var(--moss-ink3);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.gusto-menu-item {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 7px;
+  text-align: left;
+}
+
+.gusto-menu-item:hover,
+.gusto-menu-item:focus-visible {
+  background: var(--moss-select);
+  color: var(--moss-select-ink);
+  outline: none;
+}
+
+.gusto-menu-check {
+  display: inline-flex;
+  width: 16px;
+  flex-shrink: 0;
+  justify-content: center;
+}
+
+.gusto-menu-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gusto-menu-item.is-config .gusto-menu-name {
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+}
+
+.gusto-menu-item.is-task {
+  color: var(--moss-ink2);
+}
+
+.gusto-menu-detail {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-size: 11px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gusto-menu-item .rumi-moss-kbd {
+  margin-left: auto;
+}
+
+.gusto-menu-item:hover .gusto-menu-detail,
+.gusto-menu-item:focus-visible .gusto-menu-detail,
+.gusto-menu-item:hover .rumi-moss-kbd,
+.gusto-menu-item:focus-visible .rumi-moss-kbd {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.gusto-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  border: 0;
+  background: var(--moss-border);
+}
+
+/* ---- Blueprint ------------------------------------------------------------------------ */
+
+.gusto-bp {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 2px 8px 18px;
+}
+
+.gusto-bp-consent {
+  margin: 0 12px;
+}
+
+.gusto-bp-class {
+  padding: 6px 6px 4px;
+}
+
+.gusto-bp-name {
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+  color: var(--moss-ink);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gusto-bp-name:hover {
+  color: var(--moss-accent);
+}
+
+.gusto-bp-kind {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gusto-bp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.gusto-chip {
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--moss-line);
+  border-radius: 8px;
+  background: var(--moss-raised2);
+  color: var(--moss-ink2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background 140ms var(--moss-ease),
+    border-color 140ms var(--moss-ease);
+}
+
+button.gusto-chip:hover {
+  border-color: var(--moss-line2);
+  background: var(--moss-raised3);
+  color: var(--moss-ink);
+}
+
+.gusto-chip.is-ok {
+  color: var(--moss-ok);
+}
+
+.gusto-chip.is-err {
+  color: var(--moss-err);
+}
+
+.gusto-bp-section {
+  margin-top: 14px;
+}
+
+.gusto-bp-head {
+  margin: 0 6px 4px;
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.gusto-bp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.gusto-bp-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 9px;
+  transition:
+    background 140ms var(--moss-ease),
+    box-shadow 160ms var(--moss-ease);
+}
+
+.gusto-bp-row:hover {
+  background: var(--moss-hover);
+}
+
+.gusto-bp-row.is-here {
+  background: var(--moss-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--moss-accent-line);
+}
+
+.gusto-bp-member {
+  display: grid;
+  min-width: 0;
+  min-height: 30px;
+  flex: 1;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 5px;
+  border-radius: 9px;
+  color: var(--moss-ink);
+  text-align: left;
+}
+
+.gusto-kind {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-family: var(--r-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.gusto-kind.is-field,
+.gusto-kind.is-variable {
+  background: color-mix(in srgb, var(--moss-info) 15%, transparent);
+  color: var(--moss-info);
+}
+
+.gusto-kind.is-constructor {
+  background: color-mix(in srgb, var(--moss-accent) 15%, transparent);
+  color: var(--moss-accent);
+}
+
+.gusto-kind.is-method,
+.gusto-kind.is-function {
+  background: color-mix(in srgb, var(--moss-ok) 15%, transparent);
+  color: var(--moss-ok);
+}
+
+.gusto-kind.is-type {
+  background: color-mix(in srgb, var(--moss-warn) 16%, transparent);
+  color: var(--moss-warn);
+}
+
+.gusto-bp-sig {
+  overflow: hidden;
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gusto-bp-type {
+  color: var(--moss-ink3);
+}
+
+.gusto-bp-uses {
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gusto-bp-uses.is-wait {
+  color: var(--moss-ink4);
+}
+
+.gusto-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.gusto-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--moss-ink4);
+}
+
+.gusto-dot.is-passed {
+  background: var(--moss-ok);
+}
+
+.gusto-dot.is-failed {
+  background: var(--moss-err);
+}
+
+.gusto-dot.is-unknown {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--moss-ink4);
+}
+
+.gusto-dots-more {
+  margin-left: 2px;
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+}
+
+.gusto-bp-run {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin-right: 6px;
+  border-radius: 99px;
+  color: var(--moss-ok);
+  transition: background 140ms var(--moss-ease);
+}
+
+.gusto-bp-run:hover {
+  background: color-mix(in srgb, var(--moss-ok) 14%, transparent);
+}
+
+.gusto-bp-empty {
+  margin: 2px 6px;
+  color: var(--moss-ink3);
+  font-size: 12px;
+}
+
+.gusto-bp-files {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--moss-line);
+  border-radius: 11px;
+  background: var(--moss-raised);
+}
+
+.gusto-bp-file {
+  display: flex;
+  width: 100%;
+  min-height: 30px;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  color: var(--moss-ink);
+  text-align: left;
+  transition: background 140ms var(--moss-ease);
+}
+
+.gusto-bp-file:hover {
+  background: var(--moss-hover);
+}
+
+.gusto-bp-file-name {
+  flex-shrink: 0;
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+}
+
+.gusto-bp-file-dir {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--moss-ink4);
+  font-size: 11px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gusto-bp-file svg:last-child {
+  flex-shrink: 0;
+  color: var(--moss-ink3);
+}
+
+/* ---- Quick fixes ---------------------------------------------------------------------- */
+
+.gusto-fix-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+}
+
+.gusto-fix {
+  position: absolute;
+  display: flex;
+  width: 470px;
+  max-width: calc(100% - 16px);
+  max-height: min(520px, calc(100% - 16px));
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--moss-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--moss-menu) 97%, transparent);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.22),
+    0 24px 56px -18px rgba(0, 0, 0, 0.55);
+  color: var(--moss-ink);
+  font-size: 12.5px;
+  outline: none;
+  pointer-events: auto;
+  animation: rumi-moss-pop 180ms var(--moss-ease) both;
+  backdrop-filter: blur(26px) saturate(1.5);
+  transform-origin: 16px 0;
+}
+
+.gusto-fix:focus-visible {
+  outline: none;
+}
+
+.gusto-fix-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px 6px;
+}
+
+.gusto-fix-bulb {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--moss-warn) 16%, transparent);
+  color: var(--moss-warn);
+}
+
+.gusto-fix-title {
+  font-weight: 650;
+}
+
+.gusto-fix-where {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gusto-fix-list {
+  display: flex;
+  max-height: 180px;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 0 5px 5px;
+}
+
+.gusto-fix-item {
+  display: flex;
+  min-height: 29px;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.gusto-fix-item.is-active {
+  background: var(--moss-accent);
+  color: var(--moss-accent-ink);
+}
+
+.gusto-fix-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gusto-fix-item.is-disabled .gusto-fix-label {
+  opacity: 0.55;
+}
+
+.gusto-fix-kind {
+  display: inline-flex;
+  width: 16px;
+  flex-shrink: 0;
+  justify-content: center;
+  color: var(--moss-ink3);
+  font-size: 11px;
+}
+
+.gusto-fix-kind.is-preferred {
+  color: var(--moss-warn);
+}
+
+.gusto-fix-item.is-active .gusto-fix-kind,
+.gusto-fix-item.is-active .rumi-moss-kbd {
+  border-color: currentColor;
+  color: inherit;
+  opacity: 0.85;
+}
+
+.gusto-fix-preview {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 12px 6px;
+  border-top: 1px solid var(--moss-line);
+  background: color-mix(in srgb, var(--moss-surface) 70%, transparent);
+}
+
+.gusto-fix-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--moss-ink2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.gusto-fix-count {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+  font-family: var(--r-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.gusto-fix-count .is-old {
+  color: var(--moss-err);
+}
+
+.gusto-fix-count .is-new {
+  color: var(--moss-ok);
+}
+
+.gusto-fix-diff {
+  overflow: hidden;
+  border: 1px solid var(--moss-line);
+  border-radius: 9px;
+  background: var(--moss-surface);
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.gusto-fix-hunk + .gusto-fix-hunk {
+  border-top: 1px dashed var(--moss-line2);
+}
+
+.gusto-fix-line {
+  display: grid;
+  grid-template-columns: 34px 14px minmax(0, 1fr);
+  align-items: baseline;
+  padding-right: 8px;
+}
+
+.gusto-fix-line code {
+  overflow: hidden;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.gusto-fix-no {
+  padding-right: 6px;
+  color: var(--moss-ink4);
+  font-size: 10.5px;
+  text-align: right;
+}
+
+.gusto-fix-sign {
+  color: var(--moss-ink3);
+  text-align: center;
+}
+
+.gusto-fix-line.is-same {
+  color: var(--moss-ink3);
+}
+
+.gusto-fix-line.is-old {
+  background: color-mix(in srgb, var(--moss-err) 10%, transparent);
+  color: var(--moss-ink2);
+}
+
+.gusto-fix-line.is-old code {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--moss-err) 70%, transparent);
+}
+
+.gusto-fix-line.is-old .gusto-fix-sign {
+  color: var(--moss-err);
+}
+
+.gusto-fix-line.is-new {
+  background: color-mix(in srgb, var(--moss-ok) 13%, transparent);
+  color: var(--moss-ink);
+}
+
+.gusto-fix-line.is-new .gusto-fix-sign {
+  color: var(--moss-ok);
+}
+
+.gusto-fix-more {
+  padding: 3px 10px;
+  color: var(--moss-ink3);
+  font-family: var(--r-font-ui, inherit);
+  font-size: 11px;
+}
+
+.gusto-fix-others {
+  margin-top: 8px;
+}
+
+.gusto-fix-sub {
+  margin-bottom: 4px;
+  color: var(--moss-ink2);
+  font-size: 11.5px;
+}
+
+.gusto-fix-others ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gusto-fix-others li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--moss-ink) 4%, transparent);
+}
+
+.gusto-fix-other-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gusto-fix-other-lines {
+  color: var(--moss-ink3);
+  font-size: 11px;
+}
+
+.gusto-fix-note {
+  padding: 4px 12px 8px;
+  color: var(--moss-ink3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.gusto-fix-preview .gusto-fix-note {
+  padding: 2px 0 4px;
+}
+
+.gusto-fix-note.is-warn {
+  color: var(--moss-warn);
+}
+
+.gusto-fix-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--moss-line);
+}
+
+.gusto-fix-apply {
+  min-height: 26px;
+  padding: 2px 10px;
+}
+
+.gusto-fix-foot .gusto-fix-apply .rumi-moss-kbd {
+  border-color: currentColor;
+  color: inherit;
+  opacity: 0.85;
+}
+
+.gusto-fix-hint {
+  margin-left: auto;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+/* ---- Search Everywhere ---------------------------------------------------------------- */
+
+.rumi-moss .rumi-palette.gusto-ew {
+  width: min(700px, 94%);
+  max-height: 68%;
+  align-self: flex-start;
+}
+
+.rumi-moss .gusto-ew .rumi-palette-input:focus-visible {
+  outline: none;
+}
+
+.gusto-ew-tabs {
+  align-self: flex-start;
+  margin: 2px 6px 2px;
+}
+
+.gusto-ew-tabs > button {
+  height: 25px;
+  gap: 7px;
+  padding: 0 10px;
+}
+
+.gusto-ew-key {
+  color: var(--moss-ink4);
+  font-family: var(--r-font-mono);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.gusto-ew-tabs > button[aria-selected="true"] .gusto-ew-key {
+  color: var(--moss-ink3);
+}
+
+.gusto-ew-asking {
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.gusto-ew-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.gusto-ew-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 8px 3px;
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.gusto-ew-head:first-child {
+  margin-top: 2px;
+}
+
+.gusto-ew-head button {
+  color: var(--moss-accent);
+  font-size: 11px;
+  font-weight: 550;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.gusto-ew-head button:hover {
+  text-decoration: underline;
+}
+
+.gusto-ew-mark {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--moss-ok) 15%, transparent);
+  color: var(--moss-ok);
+  font-family: var(--r-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.gusto-ew-mark.is-k5,
+.gusto-ew-mark.is-k23 {
+  background: color-mix(in srgb, var(--moss-warn) 16%, transparent);
+  color: var(--moss-warn);
+}
+
+.gusto-ew-mark.is-k10,
+.gusto-ew-mark.is-k11 {
+  background: color-mix(in srgb, var(--moss-mod) 16%, transparent);
+  color: var(--moss-mod);
+}
+
+.gusto-ew-mark.is-k7,
+.gusto-ew-mark.is-k8,
+.gusto-ew-mark.is-k13,
+.gusto-ew-mark.is-k14,
+.gusto-ew-mark.is-k22 {
+  background: color-mix(in srgb, var(--moss-info) 15%, transparent);
+  color: var(--moss-info);
+}
+
+.gusto-ew-mark.is-action {
+  background: color-mix(in srgb, var(--moss-ink) 9%, transparent);
+  color: var(--moss-ink2);
+}
+
+.rumi-moss .rumi-palette-item.is-active .gusto-ew-mark {
+  background: rgba(255, 255, 255, 0.22);
+  color: inherit;
+}
+
+.rumi-moss .rumi-palette-item.is-active .rumi-moss-kbd {
+  border-color: currentColor;
+  color: inherit;
+  opacity: 0.8;
+}
+
+.gusto-ew-foot {
+  display: flex;
+  gap: 14px;
+  padding: 6px 10px 2px;
+  border-top: 1px solid var(--moss-border);
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+/* ---- Motion and transparency ---------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .gusto-menu,
+  .gusto-fix {
+    animation: none;
+  }
+
+  .gusto-capsule *,
+  .gusto-bp-row,
+  .gusto-chip {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .gusto-menu,
+  .gusto-fix {
+    background: var(--moss-raised2);
+    backdrop-filter: none;
+  }
+}

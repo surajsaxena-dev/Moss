@@ -1,0 +1,1495 @@
+/*
+ * The parts of the engines of Moss and of its tools: the palette at the
+ * capsule or at the caret, the menus and the run tools of Atman, the
+ * Variable Explorer (a list, cards, a large view), the console (a log or a
+ * stack of runs), the plots, the outline, the history, the dialogs, the
+ * caret tag, the orbit map, the run river, a snapshot of a run and "Made
+ * from".
+ */
+
+/* ---- The palette ----------------------------------------------------------------------- */
+
+.rumi-moss .rumi-palette-back.is-capsule,
+.rumi-moss .rumi-palette-back.is-caret {
+  padding-top: 0;
+  background: transparent;
+  animation: none;
+}
+
+.rumi-moss .rumi-palette.is-capsule,
+.rumi-moss .rumi-palette.is-caret {
+  position: absolute;
+  max-height: 420px;
+}
+
+.rumi-moss .rumi-palette.is-capsule {
+  border-radius: 20px;
+  transform-origin: 50% 0;
+}
+
+.rumi-moss .rumi-palette.is-caret {
+  border-radius: 14px;
+  transform-origin: 0 0;
+}
+
+.rumi-palette-input {
+  min-width: 0;
+  min-height: 36px;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--moss-ink);
+  font-size: 16px;
+  outline: none;
+}
+
+.rumi-palette-input::placeholder {
+  color: var(--moss-ink3);
+}
+
+.rumi-palette-scope {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--moss-accent-soft);
+  color: var(--moss-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rumi-palette-path {
+  min-width: 0;
+  flex: 1;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  text-align: right;
+}
+
+.rumi-moss .rumi-palette-item.is-active .rumi-palette-path {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.rumi-palette-swatch {
+  position: relative;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.35);
+}
+
+.rumi-palette-swatch i {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+}
+
+.rumi-paper-icon {
+  flex-shrink: 0;
+}
+
+/* The links of the tree to the file in front. */
+.rumi-link-mark {
+  margin-left: auto;
+  color: var(--moss-accent);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rumi-link-mark.is-by {
+  color: var(--moss-info);
+}
+
+.rumi-link-mark.is-folder {
+  color: var(--moss-ink3);
+  font-weight: 500;
+}
+
+.rumi-moss .rumi-ftree-row.is-current .rumi-link-mark {
+  color: inherit;
+}
+
+/* ---- The menus of Atman ------------------------------------------------------------------ */
+
+.rumi-menubar {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.rumi-menubar-top {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--moss-ink2);
+  font-size: 13px;
+}
+
+.rumi-menubar-top:hover,
+.rumi-menubar-top.is-open {
+  background: var(--moss-hover);
+  color: var(--moss-ink);
+}
+
+.rumi-menubar-list {
+  position: absolute;
+  z-index: 70;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  min-width: 260px;
+  flex-direction: column;
+  padding: 5px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--moss-raised2) 97%, transparent);
+  box-shadow: var(--moss-shadow);
+  color: var(--moss-ink);
+  font-size: 12.5px;
+  animation: rumi-moss-pop 180ms var(--moss-ease) both;
+  backdrop-filter: blur(24px) saturate(1.5);
+  transform-origin: 0 0;
+}
+
+.rumi-menubar-list > button {
+  display: flex;
+  min-height: 27px;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 10px;
+  border-radius: 7px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.rumi-menubar-list > button:hover:not(:disabled),
+.rumi-menubar-list > button:focus-visible {
+  background: var(--moss-accent-fill);
+  color: var(--moss-accent-fill-ink);
+  outline: none;
+}
+
+.rumi-menubar-list > button:hover:not(:disabled) .rumi-moss-kbd {
+  border-color: rgba(255, 255, 255, 0.4);
+  color: inherit;
+}
+
+.rumi-menubar-list > button:disabled {
+  opacity: 0.45;
+}
+
+.rumi-menubar-check {
+  width: 12px;
+}
+
+/* ---- The run tools and the kernel ------------------------------------------------------- */
+
+.rumi-run-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.rumi-run-tools .rumi-moss-icon {
+  width: 32px;
+  height: 30px;
+  border-radius: 9px;
+}
+
+.rumi-run-tools-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--moss-line2);
+}
+
+.rumi-kernel-chip {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  border-radius: 16px;
+  color: var(--moss-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rumi-top > .rumi-kernel-chip {
+  border: 1px solid var(--moss-line2);
+  background: var(--moss-raised);
+}
+
+.rumi-kernel-chip small {
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  font-weight: 450;
+}
+
+.rumi-kernel-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--moss-ink4);
+}
+
+.rumi-kernel-chip.is-idle .rumi-kernel-dot {
+  background: var(--moss-ok);
+}
+
+.rumi-kernel-chip.is-busy .rumi-kernel-dot {
+  background: var(--moss-warn);
+}
+
+.rumi-kernel-pebble .rumi-kernel-chip {
+  padding: 0 4px 0 0;
+}
+
+/* ---- The Variable Explorer --------------------------------------------------------------- */
+
+.rumi-vars-pane {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+
+.rumi-vars-main {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.rumi-moss .rumi-table th {
+  height: 30px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--moss-line);
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.rumi-moss .rumi-table td {
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--moss-line);
+  font-size: 12.5px;
+}
+
+.rumi-moss .rumi-vars tr:hover td {
+  background: var(--moss-hover);
+}
+
+.rumi-moss .rumi-vars tr.is-selected td {
+  background: var(--moss-accent-soft);
+}
+
+.rumi-var-name {
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-weight: 600;
+}
+
+.rumi-var-value {
+  max-width: 260px;
+  overflow: hidden;
+  color: var(--moss-ink2);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-var-value.is-changed,
+.rumi-var-change {
+  color: var(--moss-accent);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+}
+
+.rumi-var-change.is-same {
+  color: var(--moss-ink4);
+}
+
+.rumi-type-chip {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--moss-raised3);
+  color: var(--moss-ink2);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.rumi-type-chip.is-table {
+  background: color-mix(in srgb, var(--moss-info) 18%, transparent);
+  color: var(--moss-info);
+}
+
+.rumi-type-chip.is-series {
+  background: color-mix(in srgb, var(--moss-ok) 16%, transparent);
+  color: var(--moss-ok);
+}
+
+.rumi-type-chip.is-number {
+  background: color-mix(in srgb, var(--moss-warn) 18%, transparent);
+  color: var(--moss-warn);
+}
+
+.rumi-type-chip.is-text {
+  background: color-mix(in srgb, var(--moss-mod) 18%, transparent);
+  color: var(--moss-mod);
+}
+
+.rumi-type-chip.is-figure {
+  background: color-mix(in srgb, var(--moss-accent) 16%, transparent);
+  color: var(--moss-accent);
+}
+
+/* The cards: each value with a small preview. */
+.rumi-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-content: start;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 10px 12px 14px;
+}
+
+.rumi-card {
+  display: flex;
+  min-height: 102px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--moss-line);
+  border-radius: 14px;
+  background: var(--moss-raised2);
+  cursor: default;
+  transition:
+    border-color 160ms var(--moss-ease),
+    background 160ms var(--moss-ease);
+}
+
+.rumi-card:hover {
+  border-color: var(--moss-line2);
+}
+
+.rumi-card.is-selected {
+  border-color: var(--moss-accent-line);
+  background: color-mix(in srgb, var(--moss-accent) 7%, var(--moss-raised2));
+}
+
+.rumi-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rumi-card-head b {
+  font-family: var(--r-font-mono);
+  font-size: 13px;
+}
+
+.rumi-card-changed {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--moss-accent);
+}
+
+.rumi-card-size {
+  margin-left: auto;
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+}
+
+.rumi-card-body {
+  min-height: 0;
+  flex: 1;
+}
+
+.rumi-card-table {
+  width: 100%;
+  color: var(--moss-ink2);
+  font-family: var(--r-font-mono);
+  font-size: 11px;
+}
+
+.rumi-moss .rumi-card-table th {
+  color: var(--moss-ink3);
+  font-weight: 500;
+  text-align: left;
+}
+
+.rumi-card-text {
+  overflow: hidden;
+  color: var(--moss-ink2);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-card-text.is-big {
+  color: var(--moss-ink);
+  font-family: var(--r-font-ui, inherit);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.rumi-spark-line {
+  fill: none;
+  stroke: var(--moss-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.rumi-spark-area {
+  fill: color-mix(in srgb, var(--moss-accent) 16%, transparent);
+}
+
+.rumi-spark-axis {
+  stroke: var(--moss-line2);
+}
+
+.rumi-spark-up {
+  fill: var(--moss-ok);
+}
+
+.rumi-spark-down {
+  fill: var(--moss-err);
+}
+
+/* A value as a large slab. */
+.rumi-var-large {
+  display: flex;
+  width: min(760px, 92%);
+  max-height: 86%;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--moss-line2);
+  border-radius: 18px;
+  background: var(--moss-raised);
+  box-shadow: var(--moss-shadow);
+  animation: rumi-moss-pop 260ms var(--moss-spring) both;
+}
+
+.rumi-var-large-head {
+  display: flex;
+  height: 50px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--moss-line);
+}
+
+.rumi-var-large-head b {
+  font-family: var(--r-font-mono);
+  font-size: 14px;
+}
+
+.rumi-var-large-head .rumi-moss-note {
+  margin: 0;
+}
+
+.rumi-var-large-chart {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  border-bottom: 1px solid var(--moss-line);
+}
+
+.rumi-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 18px;
+}
+
+.rumi-facts span {
+  display: flex;
+  flex-direction: column;
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rumi-facts small {
+  color: var(--moss-ink3);
+  font-family: var(--r-font-ui, inherit);
+  font-size: 11px;
+  font-weight: 450;
+}
+
+.rumi-grid-no {
+  color: var(--moss-ink3);
+}
+
+.rumi-moss .rumi-grid td.is-number {
+  font-family: var(--r-font-mono);
+  text-align: right;
+}
+
+/* ---- The console -------------------------------------------------------------------------- */
+
+.rumi-console-log {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 14px;
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.rumi-console-banner {
+  color: var(--moss-ink3);
+}
+
+.rumi-console-cell {
+  margin: 4px 0 8px;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid transparent;
+  border-radius: 2px;
+}
+
+.rumi-console-cell.is-marked {
+  border-left-color: var(--moss-accent);
+  background: var(--moss-accent-soft);
+}
+
+.rumi-out-prompt {
+  flex-shrink: 0;
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.rumi-out-prompt.is-in {
+  color: var(--moss-accent);
+}
+
+.rumi-moss .rumi-console-input {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 12px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 12px;
+  background: var(--moss-raised2);
+}
+
+.rumi-moss .rumi-console-input:focus-within {
+  border-color: var(--moss-accent-line);
+}
+
+.rumi-console-start {
+  display: flex;
+  margin: auto;
+  max-width: 420px;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px;
+  text-align: center;
+}
+
+/* The console as a stack of runs: the newest in front. */
+.rumi-stack {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.rumi-stack-earlier {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 14px 8px;
+  color: var(--moss-ink3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.rumi-stack-chip {
+  display: inline-flex;
+  height: 26px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--moss-line);
+  border-radius: 8px;
+  background: var(--moss-raised2);
+  color: var(--moss-ink2);
+  font-size: 12px;
+}
+
+.rumi-stack-chip:hover {
+  border-color: var(--moss-line2);
+  color: var(--moss-ink);
+}
+
+.rumi-stack-cards {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  margin: 10px 14px 0;
+}
+
+.rumi-stack-edge {
+  position: absolute;
+  height: 10px;
+  border: 1px solid var(--moss-line);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--moss-raised2);
+}
+
+.rumi-stack-edge.is-1 {
+  top: -6px;
+  right: 10px;
+  left: 10px;
+  opacity: 0.85;
+}
+
+.rumi-stack-edge.is-2 {
+  top: -11px;
+  right: 20px;
+  left: 20px;
+  opacity: 0.6;
+}
+
+.rumi-stack-front {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  border: 1px solid var(--moss-line2);
+  border-radius: 14px;
+  background: var(--moss-raised2);
+  animation: rumi-card-drop 360ms var(--moss-spring) both;
+}
+
+.rumi-stack-front.is-error {
+  border-color: color-mix(in srgb, var(--moss-err) 50%, transparent);
+}
+
+.rumi-stack-front-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 6px;
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+}
+
+.rumi-stack-time {
+  margin-left: auto;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.rumi-stack-out {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 4px 14px 12px;
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+}
+
+/* ---- Plots, outline, history ------------------------------------------------------------- */
+
+.rumi-moss .rumi-atman-thumbs {
+  border-left-color: var(--moss-line);
+}
+
+.rumi-outline {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.rumi-outline button {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.rumi-outline button:hover {
+  background: var(--moss-hover);
+}
+
+.rumi-outline-kind {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--moss-raised3);
+  color: var(--moss-ink2);
+  font-family: var(--r-font-mono);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.rumi-outline .is-cell .rumi-outline-kind {
+  background: var(--moss-accent-soft);
+  color: var(--moss-accent);
+}
+
+.rumi-outline-line {
+  margin-left: auto;
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 11px;
+}
+
+.rumi-history {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+}
+
+.rumi-history li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--moss-line);
+}
+
+/* ---- Dialogs (Preferences, the keys) ------------------------------------------------------ */
+
+.rumi-dialog-back {
+  position: absolute;
+  z-index: 80;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.32);
+  animation: rumi-moss-fade 160ms var(--moss-ease) both;
+}
+
+.rumi-dialog {
+  display: flex;
+  width: min(680px, 92%);
+  max-height: 86%;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--moss-line2);
+  border-radius: 18px;
+  background: var(--moss-raised);
+  box-shadow: var(--moss-shadow);
+  animation: rumi-moss-pop 240ms var(--moss-ease) both;
+}
+
+.rumi-dialog.is-small {
+  width: min(460px, 92%);
+}
+
+.rumi-dialog-title {
+  padding: 16px 18px 6px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.rumi-dialog-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+
+.rumi-dialog-nav {
+  display: flex;
+  width: 160px;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+}
+
+.rumi-dialog-nav button {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.rumi-dialog-nav button[aria-current="true"],
+.rumi-dialog-nav button[aria-selected="true"] {
+  background: var(--moss-accent-fill);
+  color: var(--moss-accent-fill-ink);
+}
+
+.rumi-dialog-page {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 18px 16px;
+}
+
+.rumi-dialog-legend {
+  margin-bottom: 6px;
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rumi-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--moss-line);
+}
+
+.rumi-theme-row {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+.rumi-theme-row:has(input:checked) {
+  border-color: var(--moss-accent-line);
+  background: var(--moss-accent-soft);
+}
+
+.rumi-theme-kind {
+  display: block;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+.rumi-theme-swatch {
+  width: 34px;
+  height: 22px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.35);
+}
+
+/* ---- The caret tag ------------------------------------------------------------------------ */
+
+.rumi-caret-tag {
+  position: absolute;
+  z-index: 30;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  height: 18px;
+  align-items: center;
+  gap: 1px;
+  padding: 0 6px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 7px;
+  background: var(--moss-raised3);
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms var(--moss-ease);
+}
+
+.rumi-caret-tag.is-shown {
+  opacity: 1;
+  transition-duration: 260ms;
+}
+
+.rumi-caret-tag i {
+  color: var(--moss-ink3);
+  font-style: normal;
+}
+
+.rumi-caret-tag .is-cell {
+  color: var(--moss-accent);
+}
+
+/* ---- The orbit map ------------------------------------------------------------------------- */
+
+.rumi-orbit {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--moss-line2);
+  border-radius: 18px;
+  background: var(--moss-glass-strong);
+  box-shadow: var(--moss-shadow);
+}
+
+.rumi-orbit-head {
+  display: flex;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 14px;
+  color: var(--moss-ink);
+  font-size: 13px;
+}
+
+.rumi-orbit-head small {
+  color: var(--moss-ink3);
+  font-size: 12px;
+}
+
+.rumi-orbit svg {
+  overflow: visible;
+}
+
+.rumi-orbit-ring {
+  fill: none;
+  stroke: var(--moss-line2);
+}
+
+.rumi-orbit-ring.is-outer {
+  stroke-dasharray: 2 5;
+}
+
+.rumi-orbit-link {
+  stroke: color-mix(in srgb, var(--moss-accent) 60%, transparent);
+  stroke-width: 1.4;
+}
+
+.rumi-orbit-link.is-by {
+  stroke: color-mix(in srgb, var(--moss-info) 60%, transparent);
+}
+
+.rumi-orbit-link.is-far {
+  stroke: var(--moss-line2);
+  stroke-dasharray: 3 4;
+}
+
+.rumi-orbit-glow {
+  fill: var(--moss-accent-soft);
+}
+
+.rumi-orbit-center {
+  fill: var(--moss-accent);
+}
+
+.rumi-orbit-node {
+  cursor: pointer;
+  outline: none;
+  transition: transform 300ms var(--moss-spring);
+}
+
+.rumi-orbit-hit {
+  fill: transparent;
+}
+
+.rumi-orbit-dot {
+  fill: var(--moss-surface);
+  stroke: var(--moss-accent);
+  stroke-width: 1.8;
+}
+
+.rumi-orbit-node:focus-visible .rumi-orbit-dot {
+  stroke-width: 3;
+}
+
+.rumi-orbit-node.is-by .rumi-orbit-dot {
+  stroke: var(--moss-info);
+}
+
+.rumi-orbit-node.is-far .rumi-orbit-dot {
+  stroke: var(--moss-ink3);
+}
+
+.rumi-orbit-node.is-open .rumi-orbit-dot {
+  fill: var(--moss-accent);
+}
+
+.rumi-orbit-node.is-by.is-open .rumi-orbit-dot {
+  fill: var(--moss-info);
+}
+
+.rumi-orbit-label {
+  fill: var(--moss-ink2);
+  font-family: var(--r-font-ui, inherit);
+  font-size: 11px;
+}
+
+.rumi-orbit-node:hover .rumi-orbit-label,
+.rumi-orbit-node:focus-visible .rumi-orbit-label {
+  fill: var(--moss-ink);
+}
+
+.rumi-orbit-mod {
+  fill: var(--moss-warn);
+}
+
+.rumi-orbit-label.is-center {
+  fill: var(--moss-ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.rumi-orbit-more {
+  fill: var(--moss-ink3);
+  font-size: 10.5px;
+}
+
+.rumi-orbit-foot {
+  display: flex;
+  gap: 14px;
+  padding: 6px 14px 12px;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+.rumi-orbit-foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rumi-orbit-foot i {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+}
+
+.rumi-orbit-foot .is-uses {
+  background: var(--moss-accent);
+}
+
+.rumi-orbit-foot .is-by {
+  background: var(--moss-info);
+}
+
+.rumi-orbit-foot .is-closed {
+  box-shadow: inset 0 0 0 1.5px var(--moss-ink3);
+}
+
+/* ---- The run river ------------------------------------------------------------------------- */
+
+.rumi-river {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.rumi-river-head {
+  display: flex;
+  height: 38px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  font-size: 12.5px;
+}
+
+.rumi-river-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--moss-ink2);
+  font-size: 12px;
+}
+
+.rumi-river-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+}
+
+.rumi-river-legend i.is-console {
+  box-shadow: inset 0 0 0 1.5px var(--moss-ink3);
+}
+
+.rumi-river-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--moss-ink3);
+  font-size: 12px;
+}
+
+.rumi-river-body {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+  outline: none;
+}
+
+.rumi-river-body:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--moss-accent-line);
+}
+
+.rumi-river-body > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.rumi-river-band {
+  fill: none;
+  stroke: color-mix(in srgb, var(--moss-accent) 10%, transparent);
+  stroke-width: 12;
+}
+
+.rumi-river-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--moss-accent) 55%, transparent);
+  stroke-width: 1.6;
+}
+
+.rumi-river-bracket path {
+  stroke: var(--moss-ink3);
+  stroke-width: 1.2;
+}
+
+.rumi-river-time {
+  fill: var(--moss-ink3);
+  font-size: 10.5px;
+}
+
+.rumi-river-drop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: 0;
+  height: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.rumi-river-drop > i {
+  position: absolute;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  border-radius: 99px;
+  background: var(--drop);
+  box-shadow: 0 0 0 3px var(--moss-surface);
+  transition: box-shadow 160ms var(--moss-ease);
+}
+
+.rumi-river-drop.is-console > i {
+  background: var(--moss-surface);
+  box-shadow:
+    inset 0 0 0 1.6px var(--moss-ink3),
+    0 0 0 3px var(--moss-surface);
+}
+
+.rumi-river-drop.is-on > i {
+  box-shadow:
+    0 0 0 3px var(--moss-surface),
+    0 0 0 5px var(--moss-accent);
+}
+
+.rumi-river-drop.is-fresh > i {
+  animation: rumi-drop-in 520ms var(--moss-spring) both;
+}
+
+.rumi-river-drop > span {
+  position: absolute;
+  top: calc(var(--r) + 6px);
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.rumi-river-drop:focus-visible > i {
+  box-shadow:
+    0 0 0 3px var(--moss-surface),
+    0 0 0 5px var(--moss-accent-line);
+}
+
+.rumi-river-now {
+  position: absolute;
+  top: 8px;
+  bottom: 18px;
+  left: 0;
+  padding-left: 8px;
+  border-left: 1px solid var(--moss-line2);
+  color: var(--moss-ink3);
+  font-size: 11px;
+}
+
+/* A snapshot of a run, and "Made from". */
+.rumi-snap {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: auto;
+}
+
+.rumi-snap-head {
+  display: flex;
+  min-height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 12px 4px;
+  padding: 0 6px 0 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--moss-accent) 10%, var(--moss-raised2));
+  color: var(--moss-ink2);
+  font-size: 12.5px;
+}
+
+.rumi-snap-head b {
+  color: var(--moss-accent);
+}
+
+.rumi-snap-head .rumi-moss-button {
+  margin-left: auto;
+}
+
+.rumi-made {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: auto;
+  border: 1px solid var(--moss-line);
+  border-radius: 14px;
+  background: var(--moss-raised2);
+}
+
+.rumi-vars-pane.has-made .rumi-made {
+  width: 210px;
+  flex-shrink: 0;
+  margin: 8px 8px 8px 0;
+}
+
+.rumi-made-head {
+  padding: 10px 12px 4px;
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rumi-made-link {
+  stroke: var(--moss-line2);
+  stroke-width: 1.4;
+}
+
+.rumi-made-link.is-file {
+  stroke-dasharray: 3 3;
+}
+
+.rumi-made-file {
+  fill: none;
+  stroke: var(--moss-ink2);
+  stroke-width: 1.4;
+}
+
+.rumi-made-node circle {
+  fill: var(--moss-ink3);
+}
+
+.rumi-made-node.is-hot circle {
+  fill: var(--moss-accent);
+}
+
+.rumi-made-glow {
+  fill: var(--moss-accent-soft);
+}
+
+.rumi-made-node.is-hot .rumi-made-glow {
+  fill: var(--moss-accent-soft);
+}
+
+.rumi-made-label {
+  fill: var(--moss-ink2);
+  font-family: var(--r-font-mono);
+  font-size: 11px;
+}
+
+/* ---- The time scrubber ------------------------------------------------------------------- */
+
+.rumi-scrub {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.rumi-scrub-bar {
+  display: flex;
+  height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 12px 0;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 14px;
+  background: var(--moss-glass-strong);
+  box-shadow: var(--moss-shadow);
+  color: var(--moss-ink2);
+  font-size: 12px;
+  pointer-events: auto;
+  backdrop-filter: blur(var(--moss-float-blur)) saturate(1.4);
+  animation: rumi-moss-pop 200ms var(--moss-ease) both;
+}
+
+.rumi-scrub-bar:focus-visible {
+  outline: 2px solid var(--moss-accent-line);
+}
+
+.rumi-scrub-title {
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-scrub-title b {
+  color: var(--moss-ink);
+}
+
+.rumi-scrub-title code {
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 11px;
+}
+
+.rumi-scrub-track {
+  position: relative;
+  min-width: 120px;
+  height: 28px;
+  flex: 1;
+  margin: 0 10px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.rumi-scrub-line {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--moss-line2);
+}
+
+.rumi-scrub-stop {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 99px;
+  background: var(--moss-ink3);
+  box-shadow: 0 0 0 2px var(--moss-raised2);
+  transition: box-shadow 140ms var(--moss-ease);
+}
+
+.rumi-scrub-stop.is-now {
+  background: var(--moss-accent);
+}
+
+.rumi-scrub-stop.is-on {
+  box-shadow:
+    0 0 0 2px var(--moss-raised2),
+    0 0 0 4px var(--moss-accent);
+}
+
+.rumi-scrub-count {
+  color: var(--moss-warn);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rumi-scrub-old {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  margin-top: 8px;
+  border-top: 1px solid var(--moss-line);
+  background: var(--moss-surface);
+  pointer-events: auto;
+}
+
+/* ---- Motion of the parts ---------------------------------------------------------------- */
+
+@keyframes rumi-card-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.98);
+  }
+}
+
+@keyframes rumi-drop-in {
+  from {
+    opacity: 0;
+    transform: translateX(40px) scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rumi-stack-front,
+  .rumi-river-drop.is-fresh > i,
+  .rumi-var-large,
+  .rumi-dialog,
+  .rumi-menubar-list {
+    animation: rumi-moss-fade 140ms linear both;
+  }
+
+  .rumi-orbit-node {
+    transition: none;
+  }
+}

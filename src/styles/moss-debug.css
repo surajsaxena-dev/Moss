@@ -1,0 +1,1760 @@
+/*
+ * Moss: the styles of the debugger (apps/moss/DebugCapsule.tsx, DebugSide.tsx,
+ * DebugPanel.tsx and Flame.tsx). The marks in the editor are an editor theme
+ * in devmarks.ts, because the editor lives in a shadow root.
+ *
+ * The colors are the --moss-* properties of the theme of the IDE. The values
+ * of the program use the syntax colors of the theme (--dbg-*, set by the
+ * side view). Motion only shows a change of state; nothing moves in a loop.
+ */
+
+/* ---- The debug capsule ----------------------------------------------------------------- */
+
+/*
+ * The capsule never gets narrower than its dot and its six controls (236 px);
+ * only the words give way in a full top bar.
+ */
+.rumi-debug-capsule {
+  position: relative;
+  display: flex;
+  min-width: 236px;
+  max-width: 560px;
+  height: 38px;
+  /* It gives way less than the path in the top bar: the words of the run stay readable. */
+  flex: 0 0.25 auto;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border: 1px solid var(--moss-line);
+  border-radius: 19px;
+  background: var(--moss-glass);
+  box-shadow: var(--moss-shadow);
+  color: var(--moss-ink);
+  font-size: 12.5px;
+  backdrop-filter: blur(var(--moss-float-blur)) saturate(1.4);
+  animation: rumi-debug-in 280ms var(--moss-ease) both;
+}
+
+.rumi-moss.is-light .rumi-debug-capsule {
+  border-color: var(--moss-line2);
+}
+
+/* After the end of a run, the capsule stays a moment, then fades away. */
+.rumi-debug-capsule.has-now {
+  min-width: 290px;
+}
+
+.rumi-debug-capsule.is-ending {
+  animation: rumi-debug-linger 4000ms linear both;
+}
+
+.rumi-debug-words {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 330px;
+  height: 30px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 15px;
+  color: var(--moss-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rumi-debug-words:hover {
+  background: var(--moss-hover);
+}
+
+.rumi-debug-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rumi-debug-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 99px;
+  background: var(--moss-ink3);
+}
+
+.rumi-debug-capsule.is-warn .rumi-debug-dot {
+  background: var(--moss-warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--moss-warn) 22%, transparent);
+}
+
+.rumi-debug-capsule.is-ok .rumi-debug-dot {
+  background: var(--moss-ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--moss-ok) 20%, transparent);
+}
+
+.rumi-debug-capsule.is-err .rumi-debug-dot {
+  background: var(--moss-err);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--moss-err) 22%, transparent);
+}
+
+.rumi-debug-capsule.is-info .rumi-debug-dot {
+  background: var(--moss-info);
+}
+
+.rumi-debug-capsule.is-off .rumi-debug-dot {
+  background: var(--moss-ink4);
+}
+
+.rumi-debug-capsule.is-earlier .rumi-debug-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--moss-info);
+}
+
+.rumi-debug-now {
+  height: 22px;
+  flex-shrink: 0;
+  padding: 0 9px;
+  border-radius: 11px;
+  background: var(--moss-accent-soft);
+  color: var(--moss-accent);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.rumi-debug-now:hover {
+  background: color-mix(in srgb, var(--moss-accent) 24%, transparent);
+}
+
+.rumi-debug-sep {
+  width: 1px;
+  height: 18px;
+  flex-shrink: 0;
+  margin: 0 3px;
+  background: var(--moss-line2);
+}
+
+.rumi-debug-controls {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1px;
+}
+
+.rumi-debug-control {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 15px;
+  color: var(--moss-ink2);
+  transition:
+    background 140ms var(--moss-ease),
+    color 140ms var(--moss-ease);
+}
+
+.rumi-debug-control:hover:not(:disabled) {
+  background: var(--moss-accent-soft);
+  color: var(--moss-ink);
+}
+
+.rumi-debug-control:disabled {
+  opacity: 0.34;
+}
+
+.rumi-debug-control.is-go:not(:disabled) {
+  color: var(--moss-accent);
+}
+
+.rumi-debug-control.is-stop:not(:disabled) {
+  color: var(--moss-err);
+}
+
+/* The hint under a control: its name and its key in the IDE. */
+.rumi-debug-hint {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 10px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 9px;
+  background: var(--moss-glass-strong);
+  box-shadow: var(--moss-shadow);
+  color: var(--moss-ink);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: rumi-debug-fade 140ms var(--moss-ease) both;
+}
+
+/* ---- Run and Debug ----------------------------------------------------------------------- */
+
+.rumi-debug-side {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 2px 0 16px;
+  font-size: 12.5px;
+}
+
+.rumi-debug-sec {
+  padding: 4px 0 8px;
+  border-top: 1px solid var(--moss-line);
+}
+
+.rumi-debug-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 8px 2px 8px;
+}
+
+.rumi-debug-sec-title {
+  display: inline-flex;
+  min-width: 0;
+  height: 26px;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.rumi-debug-sec-title:hover {
+  color: var(--moss-ink2);
+}
+
+.rumi-debug-chevron {
+  width: 5px;
+  height: 5px;
+  margin-left: 2px;
+  border-right: 1.4px solid currentColor;
+  border-bottom: 1.4px solid currentColor;
+  opacity: 0;
+  transform: rotate(-45deg);
+  transition:
+    transform 180ms var(--moss-ease),
+    opacity 140ms var(--moss-ease);
+}
+
+.rumi-debug-chevron.is-open {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.rumi-debug-sec-title:hover .rumi-debug-chevron,
+.rumi-debug-sec-title:focus-visible .rumi-debug-chevron,
+.rumi-debug-sec-title[aria-expanded="false"] .rumi-debug-chevron {
+  opacity: 0.8;
+}
+
+.rumi-debug-sec-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.rumi-debug-tool {
+  width: 24px;
+  height: 24px;
+}
+
+.rumi-debug-sec-label {
+  padding: 4px 8px;
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rumi-debug-quiet {
+  margin: 4px 18px;
+  color: var(--moss-ink3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.rumi-debug-quiet.is-row {
+  margin: 0;
+  padding: 4px 10px;
+  list-style: none;
+}
+
+.rumi-debug-quiet.is-river {
+  margin: 6px 14px 14px;
+}
+
+.rumi-debug-quiet-inline {
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.rumi-debug-tag {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--moss-raised3);
+  color: var(--moss-ink2);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.rumi-debug-runhead {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 10px 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--moss-raised2);
+}
+
+.rumi-debug-runhead b {
+  min-width: 0;
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+}
+
+.rumi-debug-runhead-state {
+  min-width: 0;
+  margin-left: auto;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+/* The start area: the program, the mode and Start. */
+.rumi-debug-start {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 10px 12px;
+  padding: 12px;
+  border: 1px solid var(--moss-line);
+  border-radius: 14px;
+  background: var(--moss-raised2);
+}
+
+.rumi-debug-start .rumi-debug-quiet {
+  margin: 0;
+}
+
+.rumi-debug-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rumi-debug-field > span {
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rumi-debug-field select {
+  width: 100%;
+  background: var(--moss-raised);
+}
+
+/* The mode: a segmented control of radio buttons. */
+.rumi-debug-seg {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--moss-line);
+  border-radius: 11px;
+  background: var(--moss-surface);
+}
+
+.rumi-debug-seg > label {
+  display: inline-flex;
+  height: 26px;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--moss-ink2);
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+  transition:
+    background 140ms var(--moss-ease),
+    color 140ms var(--moss-ease);
+}
+
+.rumi-debug-seg > label:hover {
+  color: var(--moss-ink);
+}
+
+.rumi-debug-seg > label:has(input:checked) {
+  background: var(--debug-seg-on, var(--moss-raised3));
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.16),
+    0 0 0 0.5px var(--moss-line2);
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+
+.rumi-moss.is-light .rumi-debug-seg {
+  --debug-seg-on: var(--moss-raised);
+}
+
+.rumi-debug-seg > label:has(input:focus-visible) {
+  outline: 2px solid color-mix(in srgb, var(--moss-accent) 70%, transparent);
+  outline-offset: -2px;
+}
+
+.rumi-debug-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--moss-warn) 10%, transparent);
+  color: var(--moss-ink2);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.rumi-debug-note > svg {
+  margin-top: 2px;
+  color: var(--moss-warn);
+}
+
+.rumi-debug-consent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rumi-debug-consent .rumi-consent-chip {
+  align-self: flex-start;
+}
+
+.rumi-debug-go {
+  justify-content: center;
+}
+
+.rumi-debug-go .rumi-moss-kbd {
+  border-color: color-mix(in srgb, var(--moss-accent-ink) 32%, transparent);
+  color: inherit;
+}
+
+/* The call stack. */
+.rumi-debug-frames {
+  margin: 0 8px;
+  transition: opacity 160ms var(--moss-ease);
+}
+
+.rumi-debug-frame {
+  display: flex;
+  width: 100%;
+  min-height: 30px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.rumi-debug-frame:hover {
+  background: var(--moss-hover);
+}
+
+.rumi-debug-frame.is-on {
+  background: var(--moss-accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--moss-accent) 22%, transparent);
+}
+
+.rumi-debug-frame-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-debug-frame.is-internal .rumi-debug-frame-name {
+  color: var(--moss-ink3);
+}
+
+.rumi-debug-frame-place {
+  flex-shrink: 0;
+  color: var(--moss-ink3);
+  font-size: 11px;
+}
+
+.rumi-debug-fold {
+  display: flex;
+  width: 100%;
+  min-height: 26px;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  text-align: left;
+}
+
+.rumi-debug-fold::before {
+  width: 12px;
+  margin-right: 8px;
+  border-top: 1px dashed var(--moss-line2);
+  content: "";
+}
+
+.rumi-debug-fold:hover {
+  background: var(--moss-hover);
+  color: var(--moss-ink2);
+}
+
+.rumi-debug-frames.is-stale,
+.rumi-debug-vars.is-stale {
+  opacity: 0.5;
+}
+
+/* The values. */
+.rumi-debug-vars {
+  margin: 0 8px;
+  transition: opacity 160ms var(--moss-ease);
+}
+
+.rumi-debug-var {
+  display: flex;
+  width: 100%;
+  min-height: 26px;
+  align-items: center;
+  gap: 6px;
+  padding-right: 8px;
+  border-radius: 7px;
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+  text-align: left;
+}
+
+button.rumi-debug-var:hover {
+  background: var(--moss-hover);
+}
+
+.rumi-debug-twisty-space {
+  width: 10px;
+  flex-shrink: 0;
+}
+
+.rumi-debug-var-name {
+  max-width: 48%;
+  flex-shrink: 0;
+  overflow: hidden;
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-debug-var.is-scope .rumi-debug-var-name {
+  color: var(--moss-ink2);
+  font-family: var(--r-font-ui);
+  font-weight: 600;
+}
+
+.rumi-debug-val {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--moss-ink2);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-debug-val.is-string {
+  color: var(--dbg-str, var(--moss-ink2));
+}
+
+.rumi-debug-val.is-number,
+.rumi-debug-val.is-boolean {
+  color: var(--dbg-num, var(--moss-ink2));
+}
+
+.rumi-debug-val.is-empty {
+  color: var(--dbg-lit, var(--moss-ink3));
+}
+
+.rumi-debug-val.is-function {
+  color: var(--dbg-fn, var(--moss-ink2));
+}
+
+/* A value that changed since the pause before. */
+.rumi-debug-val.is-changed {
+  flex: 0 1 auto;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--moss-warn) 18%, transparent);
+  color: color-mix(in srgb, var(--moss-warn) 86%, var(--moss-ink));
+  line-height: 19px;
+}
+
+/* The watch. */
+.rumi-debug-watch-row {
+  display: flex;
+  min-height: 26px;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px;
+  padding: 0 4px 0 10px;
+  border-radius: 7px;
+}
+
+.rumi-debug-watch-row:hover {
+  background: var(--moss-hover);
+}
+
+.rumi-debug-watch-error {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  font-style: italic;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-debug-watch-row > .rumi-debug-quiet-inline {
+  margin-left: auto;
+}
+
+.rumi-debug-watch-input {
+  width: calc(100% - 20px);
+  margin: 4px 10px 0;
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+}
+
+.rumi-debug-remove {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--moss-ink3);
+  opacity: 0;
+  transition: opacity 120ms var(--moss-ease);
+}
+
+.rumi-debug-remove:hover {
+  background: color-mix(in srgb, var(--moss-ink) 12%, transparent);
+  color: var(--moss-ink);
+}
+
+.rumi-debug-watch-row:hover .rumi-debug-remove,
+.rumi-debug-watch-row:focus-within .rumi-debug-remove,
+.rumi-debug-bprow:hover .rumi-debug-remove,
+.rumi-debug-bprow:focus-within .rumi-debug-remove,
+.rumi-debug-runrow:hover .rumi-debug-remove,
+.rumi-debug-runrow:focus-within .rumi-debug-remove {
+  opacity: 1;
+}
+
+/* The breakpoints. */
+.rumi-debug-bprow {
+  display: flex;
+  align-items: center;
+  margin: 0 8px;
+  padding-right: 4px;
+  border-radius: 7px;
+}
+
+.rumi-debug-bprow:hover {
+  background: var(--moss-hover);
+}
+
+.rumi-debug-bpmain {
+  display: flex;
+  min-width: 0;
+  min-height: 28px;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  padding: 0 6px 0 10px;
+  text-align: left;
+}
+
+.rumi-debug-bp {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 99px;
+  background: var(--moss-err);
+}
+
+.rumi-debug-bp.is-cond {
+  background: var(--moss-warn);
+}
+
+.rumi-debug-bp.is-log {
+  width: 8px;
+  height: 8px;
+  margin: 0 0.5px;
+  border-radius: 2px;
+  background: var(--moss-info);
+  transform: rotate(45deg);
+}
+
+.rumi-debug-bp.is-hollow {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.6px var(--moss-err);
+}
+
+.rumi-debug-bp.is-cond.is-hollow {
+  box-shadow: inset 0 0 0 1.6px var(--moss-warn);
+}
+
+.rumi-debug-bp.is-log.is-hollow {
+  box-shadow: inset 0 0 0 1.6px var(--moss-info);
+}
+
+.rumi-debug-bpplace {
+  flex-shrink: 0;
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+}
+
+.rumi-debug-bptext {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The threads and the states of runs. */
+.rumi-debug-thread {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 9px;
+  margin: 0 8px;
+  padding: 0 10px;
+}
+
+.rumi-debug-state-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 99px;
+  background: var(--moss-ink4);
+}
+
+.rumi-debug-state-dot.is-paused {
+  background: var(--moss-warn);
+}
+
+.rumi-debug-state-dot.is-running {
+  background: var(--moss-ok);
+}
+
+.rumi-debug-state-dot.is-waiting,
+.rumi-debug-state-dot.is-building,
+.rumi-debug-state-dot.is-starting {
+  background: var(--moss-info);
+}
+
+.rumi-debug-state-dot.is-blocked {
+  background: var(--moss-err);
+}
+
+.rumi-debug-thread-name {
+  flex-shrink: 0;
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+}
+
+.rumi-debug-thread-detail {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-debug-pause-link {
+  margin: 4px 18px 0;
+}
+
+/* Pause on errors: pills of radio buttons. */
+.rumi-debug-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 18px 0;
+}
+
+.rumi-debug-pills > label {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 14px;
+  color: var(--moss-ink2);
+  cursor: pointer;
+  font-size: 12.5px;
+  transition:
+    background 140ms var(--moss-ease),
+    border-color 140ms var(--moss-ease);
+}
+
+.rumi-debug-pills > label:hover {
+  background: var(--moss-hover);
+}
+
+.rumi-debug-pills > label:has(input:checked) {
+  border-color: var(--moss-accent-line);
+  background: var(--moss-accent-soft);
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+
+.rumi-debug-pills > label:has(input:focus-visible) {
+  outline: 2px solid color-mix(in srgb, var(--moss-accent) 70%, transparent);
+  outline-offset: 1px;
+}
+
+.rumi-debug-check {
+  display: inline-flex;
+  color: var(--moss-accent);
+}
+
+/* The runs of the repo. */
+.rumi-debug-runrow {
+  display: flex;
+  align-items: center;
+  margin: 0 8px;
+  padding-right: 4px;
+  border-radius: 7px;
+}
+
+.rumi-debug-runrow:hover {
+  background: var(--moss-hover);
+}
+
+.rumi-debug-runrow.is-front {
+  background: var(--moss-accent-soft);
+}
+
+.rumi-debug-runmain {
+  display: flex;
+  min-width: 0;
+  min-height: 28px;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 10px;
+  text-align: left;
+}
+
+.rumi-debug-runname {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-debug-runwhen {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--moss-ink3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* ---- The Debug panel -------------------------------------------------------------------- */
+
+.rumi-debug-panel {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.rumi-debug-panel-head {
+  display: flex;
+  min-height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--moss-line);
+  font-size: 12.5px;
+}
+
+.rumi-debug-panel-head > b {
+  font-family: var(--r-font-mono);
+}
+
+.rumi-debug-panel-grid {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 10px 10px;
+}
+
+.rumi-debug-panel-grid.has-side {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 36%);
+}
+
+.rumi-debug-panel-left {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.rumi-debug-empty {
+  display: flex;
+  max-width: 460px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: auto;
+  padding: 20px;
+  color: var(--moss-ink3);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.rumi-debug-empty > svg {
+  color: var(--moss-ink4);
+}
+
+/* The river of pauses. */
+.rumi-debug-river {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  border: 1px solid var(--moss-line);
+  border-radius: 14px;
+  background: var(--moss-raised2);
+}
+
+.rumi-debug-river-head {
+  display: flex;
+  min-width: 0;
+  height: 30px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+.rumi-debug-river-head > svg {
+  flex-shrink: 0;
+  color: var(--moss-accent);
+}
+
+.rumi-debug-river-head > .rumi-moss-link {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.rumi-debug-river-hint {
+  min-width: 0;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+.rumi-debug-river-body {
+  position: relative;
+  height: 76px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 0 0 14px 14px;
+  outline: none;
+  scrollbar-width: thin;
+}
+
+.rumi-debug-river-body:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--moss-accent-line);
+}
+
+.rumi-debug-river-body > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.rumi-debug-river-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--moss-accent) 55%, transparent);
+  stroke-linecap: round;
+  stroke-width: 1.6;
+}
+
+.rumi-debug-river-tail {
+  fill: none;
+  stroke: var(--moss-line2);
+  stroke-linecap: round;
+  stroke-width: 1.6;
+}
+
+.rumi-debug-river-tail.is-live {
+  stroke: color-mix(in srgb, var(--moss-accent) 40%, transparent);
+  stroke-dasharray: 1.5 5;
+}
+
+.rumi-debug-river-bracket {
+  fill: none;
+  stroke: var(--moss-ink3);
+  stroke-width: 1.2;
+}
+
+/* A point of the river: a target of 28 px around its mark, placed with a transform. */
+.rumi-debug-point,
+.rumi-debug-river-now {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  margin: -14px 0 0 -14px;
+  border-radius: 99px;
+}
+
+.rumi-debug-point-mark {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 99px;
+  background: var(--moss-warn);
+  box-shadow: 0 0 0 3px var(--moss-raised2);
+  transition: box-shadow 160ms var(--moss-ease);
+}
+
+.rumi-debug-point.is-entry .rumi-debug-point-mark,
+.rumi-debug-point.is-pause .rumi-debug-point-mark {
+  background: var(--moss-info);
+}
+
+.rumi-debug-point.is-err .rumi-debug-point-mark {
+  background: var(--moss-err);
+}
+
+.rumi-debug-point:hover .rumi-debug-point-mark {
+  box-shadow:
+    0 0 0 3px var(--moss-raised2),
+    0 0 0 5px var(--moss-line2);
+}
+
+.rumi-debug-point.is-cmp .rumi-debug-point-mark {
+  box-shadow:
+    0 0 0 3px var(--moss-raised2),
+    0 0 0 5px var(--moss-ink3);
+}
+
+.rumi-debug-point.is-on .rumi-debug-point-mark {
+  box-shadow:
+    0 0 0 3px var(--moss-raised2),
+    0 0 0 5px var(--moss-accent);
+}
+
+.rumi-debug-point:focus-visible {
+  outline: none;
+}
+
+.rumi-debug-point:focus-visible .rumi-debug-point-mark {
+  box-shadow:
+    0 0 0 3px var(--moss-raised2),
+    0 0 0 5px var(--moss-accent-line);
+}
+
+.rumi-debug-point.is-fresh .rumi-debug-point-mark {
+  animation: rumi-debug-drop 520ms var(--moss-spring) both;
+}
+
+.rumi-debug-point-label {
+  position: absolute;
+  top: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  white-space: nowrap;
+}
+
+.rumi-debug-point-line {
+  color: var(--moss-ink2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.rumi-debug-point.is-on .rumi-debug-point-line {
+  color: var(--moss-ink);
+}
+
+.rumi-debug-point-name {
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 10.5px;
+}
+
+/* The end of the river: "now" while the run continues. */
+.rumi-debug-end-mark {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--moss-raised2);
+  box-shadow: inset 0 0 0 1.6px var(--moss-ink4);
+}
+
+.rumi-debug-river-now.is-live .rumi-debug-end-mark {
+  box-shadow: inset 0 0 0 1.6px color-mix(in srgb, var(--moss-accent) 60%, transparent);
+}
+
+.rumi-debug-end-line {
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+/* Two pauses side by side, and the notes of the watch. */
+.rumi-debug-compare,
+.rumi-debug-notes {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: auto;
+  border: 1px solid var(--moss-line);
+  border-radius: 14px;
+  background: var(--moss-raised2);
+  animation: rumi-debug-fade 200ms var(--moss-ease) both;
+}
+
+.rumi-debug-compare-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  min-height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  padding: 0 6px 0 12px;
+  background: var(--moss-raised2);
+  font-size: 12.5px;
+}
+
+.rumi-debug-compare-head > b {
+  font-family: var(--r-font-mono);
+}
+
+.rumi-debug-compare-head > svg {
+  flex-shrink: 0;
+  color: var(--moss-ink3);
+}
+
+.rumi-debug-compare-places {
+  margin: 0 12px 6px;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+.rumi-debug-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+}
+
+.rumi-debug-compare-table th {
+  padding: 4px 12px;
+  color: var(--moss-ink3);
+  font-family: var(--r-font-ui);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.rumi-debug-compare-table td {
+  overflow: hidden;
+  padding: 4px 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-debug-before {
+  color: var(--moss-ink3);
+  text-decoration-color: color-mix(in srgb, var(--moss-ink3) 70%, transparent);
+}
+
+.rumi-debug-after {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--moss-warn) 18%, transparent);
+  color: color-mix(in srgb, var(--moss-warn) 86%, var(--moss-ink));
+}
+
+/* The output and the input. */
+.rumi-debug-out {
+  display: flex;
+  min-height: 112px;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--moss-line);
+  border-radius: 12px;
+  background: var(--moss-surface);
+}
+
+.rumi-debug-output {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 8px 12px;
+  scrollbar-width: thin;
+}
+
+.rumi-debug-output pre {
+  margin: 0;
+  color: var(--moss-ink2);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.rumi-debug-output .rumi-debug-quiet {
+  margin: 2px 0;
+}
+
+.rumi-debug-inputline {
+  display: flex;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 12px;
+  border-top: 1px solid var(--moss-line);
+  color: var(--moss-accent);
+  font-family: var(--r-font-mono);
+}
+
+.rumi-debug-inputline.is-off {
+  color: var(--moss-ink4);
+}
+
+.rumi-debug-input {
+  height: 26px;
+  min-width: 0;
+  flex: 1;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+}
+
+.rumi-debug-input::placeholder {
+  color: var(--moss-ink3);
+}
+
+/* The notes of the watch. */
+.rumi-debug-small-button {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.rumi-debug-note-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+
+.rumi-debug-note-card {
+  padding: 9px 11px;
+  border: 1px solid var(--moss-line);
+  border-radius: 11px;
+  background: var(--moss-raised);
+  font-size: 12px;
+  animation: rumi-debug-fade 240ms var(--moss-ease) both;
+}
+
+.rumi-debug-note-card.is-err {
+  border-color: color-mix(in srgb, var(--moss-err) 38%, var(--moss-line));
+}
+
+.rumi-debug-note-card.is-warn {
+  border-color: color-mix(in srgb, var(--moss-warn) 34%, var(--moss-line));
+}
+
+.rumi-debug-note-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+
+.rumi-debug-note-card.is-err .rumi-debug-note-title > svg {
+  color: var(--moss-err);
+}
+
+.rumi-debug-note-card.is-warn .rumi-debug-note-title > svg {
+  color: var(--moss-warn);
+}
+
+.rumi-debug-note-at,
+.rumi-debug-note-time {
+  margin-top: 4px;
+  color: var(--moss-ink3);
+  line-height: 1.45;
+}
+
+.rumi-debug-cycle {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 6px;
+  color: var(--moss-ink2);
+  line-height: 1.45;
+}
+
+.rumi-debug-cycle code {
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+}
+
+.rumi-debug-cycle b {
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-weight: 600;
+}
+
+.rumi-debug-cycle-held {
+  color: var(--moss-ink3);
+}
+
+.rumi-debug-link {
+  color: var(--moss-accent);
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+  text-align: left;
+}
+
+.rumi-debug-link:hover {
+  text-decoration: underline;
+}
+
+/* ---- The flame view ---------------------------------------------------------------------- */
+
+.rumi-flame {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+
+.rumi-flame.is-empty {
+  align-items: center;
+  justify-content: center;
+}
+
+.rumi-flame-runs {
+  display: flex;
+  width: 196px;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding: 8px;
+  border-right: 1px solid var(--moss-line);
+}
+
+.rumi-flame-run {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.rumi-flame-run:hover:not(:disabled) {
+  background: var(--moss-hover);
+}
+
+.rumi-flame-run.is-on {
+  background: var(--moss-accent-soft);
+}
+
+.rumi-flame-run.is-other {
+  box-shadow: inset 0 0 0 1px var(--moss-line2);
+}
+
+.rumi-flame-run:disabled {
+  opacity: 0.6;
+}
+
+.rumi-flame-run-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-flame-run-when {
+  color: var(--moss-ink3);
+  font-size: 11px;
+}
+
+.rumi-flame-stop {
+  margin: 6px 8px 0;
+}
+
+.rumi-flame-main {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.rumi-flame-head {
+  display: flex;
+  min-height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+}
+
+.rumi-flame-trail {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+  overflow: hidden;
+  color: var(--moss-ink3);
+}
+
+.rumi-flame-trail-part {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+}
+
+.rumi-flame-trail button {
+  max-width: 180px;
+  height: 24px;
+  overflow: hidden;
+  padding: 0 7px;
+  border-radius: 6px;
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-flame-trail button:hover {
+  background: var(--moss-hover);
+  color: var(--moss-ink2);
+}
+
+.rumi-flame-trail button.is-on {
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+
+.rumi-flame-against {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+.rumi-flame-against select {
+  max-width: 220px;
+}
+
+.rumi-flame-wrap {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  margin: 0 12px 10px;
+  scrollbar-width: thin;
+}
+
+.rumi-flame-canvas {
+  display: block;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.rumi-flame-canvas:focus-visible {
+  outline-offset: 2px;
+}
+
+.rumi-flame-tip {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  max-width: 300px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 10px;
+  background: var(--moss-glass-strong);
+  box-shadow: var(--moss-shadow);
+  color: var(--moss-ink2);
+  font-size: 11.5px;
+  pointer-events: none;
+  backdrop-filter: blur(12px) saturate(1.3);
+}
+
+.rumi-flame-tip b {
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.rumi-flame-tip-place {
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.rumi-flame-tip-share {
+  color: var(--moss-accent);
+  font-weight: 600;
+}
+
+.rumi-flame-compare {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 0 12px 10px;
+}
+
+.rumi-flame-compare-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 6px;
+  font-size: 12px;
+}
+
+.rumi-flame-compare-head > b {
+  font-family: var(--r-font-mono);
+}
+
+.rumi-flame-changes {
+  display: flex;
+  flex-direction: column;
+}
+
+.rumi-flame-change {
+  display: grid;
+  min-height: 26px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 118px 140px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.rumi-flame-change:hover {
+  background: var(--moss-hover);
+}
+
+.rumi-flame-change-name {
+  overflow: hidden;
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-flame-change-place {
+  max-width: 100%;
+  justify-self: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-flame-change-shares {
+  color: var(--moss-ink2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rumi-flame-change-bar {
+  position: relative;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--moss-raised3);
+}
+
+.rumi-flame-change-bar::before {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 50%;
+  width: 1px;
+  background: var(--moss-line2);
+  content: "";
+}
+
+.rumi-flame-change-bar > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 99px;
+}
+
+.rumi-flame-change-bar.is-faster > i {
+  background: var(--moss-ok);
+}
+
+.rumi-flame-change-bar.is-slower > i {
+  background: var(--moss-err);
+}
+
+/* ---- Motion --------------------------------------------------------------------------------- */
+
+@keyframes rumi-debug-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@keyframes rumi-debug-linger {
+  0%,
+  82% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rumi-debug-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rumi-debug-drop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rumi-debug-capsule,
+  .rumi-debug-point.is-fresh .rumi-debug-point-mark {
+    animation: rumi-debug-fade 160ms linear both;
+  }
+
+  .rumi-debug-capsule.is-ending {
+    animation: rumi-debug-linger 4000ms linear both;
+  }
+
+  .rumi-debug-chevron,
+  .rumi-debug-control,
+  .rumi-debug-frames,
+  .rumi-debug-vars,
+  .rumi-debug-pills > label,
+  .rumi-debug-seg > label,
+  .rumi-debug-remove {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .rumi-debug-capsule,
+  .rumi-debug-hint,
+  .rumi-flame-tip {
+    background: var(--moss-raised2);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .rumi-debug-capsule,
+  .rumi-debug-river,
+  .rumi-debug-out,
+  .rumi-debug-start {
+    border-color: var(--moss-ink3);
+  }
+}

@@ -1,0 +1,871 @@
+/*
+ * Zeal, the notebook IDE of Moss (apps/moss/Zeal.tsx), in its three looks:
+ * Folio (paper and type), Loom (threads of state) and Lens (focus and
+ * context). The colors come from the theme of the IDE, as in all of Moss.
+ *
+ * Motion only on a change of state: an output prints in from the top, the
+ * seal of a run stamps once, the lens grows once. "Reduce motion" gives
+ * plain changes.
+ */
+
+.rumi-zeal {
+  background: var(--moss-bedrock);
+}
+
+.rumi-zeal-top {
+  border-bottom: 1px solid var(--moss-line);
+}
+
+.rumi-zeal-path {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 1px;
+  margin-left: 14px;
+  color: var(--moss-ink3);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.rumi-zeal-path .rumi-jump-part.is-file {
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+
+.rumi-zeal-saved {
+  margin-left: 6px;
+  color: var(--moss-ink3);
+}
+
+.rumi-zeal-add {
+  display: inline-flex;
+  height: 30px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 15px;
+  background: var(--moss-raised);
+  color: var(--moss-ink);
+  font-size: 12.5px;
+}
+
+.rumi-zeal-add:hover {
+  background: var(--moss-raised2);
+}
+
+.rumi-zeal-runall {
+  display: inline-flex;
+  height: 30px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 6px 0 12px;
+  border-radius: 15px;
+  background: var(--moss-accent-fill);
+  color: var(--moss-accent-fill-ink);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.rumi-moss-kbd.is-on-fill {
+  border-color: rgba(255, 255, 255, 0.4);
+  color: inherit;
+}
+
+.rumi-zeal-consent {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 0;
+}
+
+.rumi-zeal-body {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+
+.rumi-zeal-empty {
+  display: flex;
+  max-width: 520px;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+}
+
+.rumi-zeal-files {
+  display: flex;
+  width: 100%;
+  max-height: 280px;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--moss-line);
+  border-radius: 14px;
+  background: var(--moss-raised);
+}
+
+.rumi-zeal-files button {
+  display: flex;
+  width: 100%;
+  min-height: 30px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--moss-ink);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.rumi-zeal-files button:hover {
+  background: var(--moss-hover);
+}
+
+/* ---- A cell in any look ---------------------------------------------------------------- */
+
+.rumi-zc-cell {
+  position: relative;
+  outline: none;
+}
+
+.rumi-zc-editor {
+  min-height: 22px;
+}
+
+.rumi-zc-outputs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 10px 2px 2px;
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+  animation: rumi-zc-print 260ms var(--moss-ease) both;
+  transform-origin: 50% 0;
+}
+
+/* The seal or the number of the cell already tells the run: no "Out[n]" here. */
+.rumi-zc-outputs .rumi-out-prompt.is-out {
+  display: none;
+}
+
+.rumi-zc-outputs .rumi-out-image {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+.rumi-zc-md {
+  min-height: 24px;
+  cursor: text;
+}
+
+.rumi-zc-md-raw {
+  white-space: pre-wrap;
+}
+
+/* ---- Folio: paper and type ------------------------------------------------------------- */
+
+.rumi-folio {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+
+.rumi-folio-margin {
+  display: flex;
+  width: 250px;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  padding: 18px 12px 18px 18px;
+}
+
+.rumi-folio-kicker {
+  margin-bottom: 6px;
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.rumi-folio-contents li button {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--moss-ink2);
+  font-size: 13px;
+  text-align: left;
+}
+
+.rumi-folio-contents li.is-h2 button {
+  padding-left: 22px;
+}
+
+.rumi-folio-contents li.is-h3 button {
+  padding-left: 34px;
+  font-size: 12.5px;
+}
+
+.rumi-folio-contents li button::before {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 2px;
+  background: var(--moss-ink4);
+  content: "";
+}
+
+.rumi-folio-contents li.is-on button {
+  background: var(--moss-raised);
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+
+.rumi-folio-contents li.is-on button::before {
+  background: var(--moss-accent);
+}
+
+.rumi-folio-card {
+  padding: 14px;
+  border: 1px solid var(--moss-line);
+  border-radius: 14px;
+  background: var(--moss-raised);
+}
+
+.rumi-folio-card .rumi-moss-note {
+  margin: 4px 0 10px;
+}
+
+.rumi-folio-vars li {
+  display: flex;
+  min-height: 26px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.rumi-folio-vars b {
+  font-family: var(--r-font-mono);
+  font-weight: 600;
+}
+
+.rumi-folio-vars span {
+  margin-left: auto;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+.rumi-folio-page {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+  padding: 22px 120px 80px 64px;
+}
+
+.rumi-zeal.is-folio .rumi-zc-cell {
+  max-width: 880px;
+}
+
+.rumi-folio-sheet {
+  overflow: hidden;
+  border: 1px solid var(--moss-line);
+  border-radius: 18px;
+  background: var(--moss-surface);
+  box-shadow: 0 14px 36px -26px rgba(0, 0, 0, 0.5);
+  transition:
+    border-color 180ms var(--moss-ease),
+    box-shadow 180ms var(--moss-ease);
+}
+
+/* The foot of a sheet has the tint of its kind, as the papers of the repo view. */
+.rumi-zc-cell.is-code .rumi-folio-sheet {
+  background-image: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--moss-ok) 14%, transparent) 0,
+    transparent 28px
+  );
+}
+
+.rumi-zc-cell.is-markdown .rumi-folio-sheet {
+  background-image: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--moss-accent) 12%, transparent) 0,
+    transparent 28px
+  );
+}
+
+.rumi-zc-cell.is-focused .rumi-folio-sheet {
+  border-color: var(--moss-accent-line);
+  box-shadow:
+    inset 3px 0 0 var(--moss-accent),
+    0 18px 40px -26px rgba(0, 0, 0, 0.55);
+}
+
+.rumi-zc-cell.is-selected .rumi-folio-sheet {
+  border-color: var(--moss-accent-line);
+}
+
+.rumi-folio-well {
+  margin: 20px 24px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--moss-line);
+  border-radius: 12px;
+  background: var(--moss-raised);
+}
+
+.rumi-folio-text {
+  padding: 22px 34px 20px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.rumi-folio-text .rumi-md h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.rumi-folio-fold {
+  display: flex;
+  align-items: center;
+  margin: 14px 0 0;
+  padding: 0 24px;
+  border-top: 1px dashed var(--moss-line2);
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 11px;
+}
+
+.rumi-folio-fold span {
+  margin-left: auto;
+  padding: 2px 0 0 8px;
+  transform: translateY(-9px);
+  background: var(--moss-surface);
+}
+
+.rumi-folio-sheet > .rumi-zc-outputs {
+  padding: 4px 24px 22px;
+}
+
+.rumi-folio-seal {
+  position: absolute;
+  top: 22px;
+  left: -46px;
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed var(--moss-line2);
+  border-radius: 99px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.rumi-folio-seal.is-stamped {
+  border: 0;
+  background: var(--moss-accent-fill);
+  box-shadow: 0 6px 14px -6px var(--moss-accent-fill);
+  animation: rumi-seal-stamp 360ms var(--moss-spring) both;
+}
+
+.rumi-folio-seal.is-error {
+  background: var(--moss-err);
+}
+
+.rumi-folio-seal.is-busy {
+  border: 2px solid var(--moss-accent-line);
+  border-top-color: var(--moss-accent);
+  animation: rumi-seal-turn 900ms linear infinite;
+}
+
+.rumi-folio-tools {
+  position: absolute;
+  top: 10px;
+  right: -52px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 14px;
+  background: var(--moss-raised);
+  box-shadow: var(--moss-shadow);
+  animation: rumi-moss-fade 180ms var(--moss-ease) both;
+}
+
+.rumi-folio-add,
+.rumi-lens-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 880px;
+  color: var(--moss-ink3);
+}
+
+.rumi-zc-add {
+  display: inline-flex;
+  height: 30px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 15px;
+  background: var(--moss-raised);
+  color: var(--moss-ink);
+  font-size: 12.5px;
+}
+
+/* ---- Loom: threads of state ------------------------------------------------------------ */
+
+.rumi-loom {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+
+.rumi-loom-side {
+  width: 200px;
+  flex-shrink: 0;
+  padding: 16px 14px;
+  border-right: 1px solid var(--moss-line);
+}
+
+.rumi-loom-legend li {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+}
+
+.rumi-loom-legend i {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.rumi-loom-page {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 18px 60px 0;
+}
+
+.rumi-loom-lane {
+  flex-shrink: 0;
+}
+
+.rumi-loom-cells {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  padding-left: 8px;
+}
+
+.rumi-loom-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--moss-warn) 45%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--moss-warn) 12%, var(--moss-raised));
+  color: var(--moss-ink);
+  font-size: 13px;
+}
+
+.rumi-loom-note > svg {
+  color: var(--moss-warn);
+}
+
+.rumi-loom-note .rumi-moss-button {
+  margin-left: auto;
+}
+
+.rumi-loom-card {
+  overflow: hidden;
+  border: 1px solid var(--moss-line2);
+  border-radius: 14px;
+  background: var(--moss-surface);
+}
+
+.rumi-zc-cell.is-focused .rumi-loom-card {
+  border-color: var(--moss-accent-line);
+  box-shadow: 0 0 0 1px var(--moss-accent-line);
+}
+
+.rumi-loom-card.is-old {
+  border-color: color-mix(in srgb, var(--moss-warn) 50%, transparent);
+}
+
+.rumi-loom-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--moss-line);
+  background: var(--moss-raised);
+  font-size: 12px;
+}
+
+.rumi-loom-n {
+  margin-right: 6px;
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+}
+
+.rumi-loom-k {
+  color: var(--moss-ink3);
+}
+
+.rumi-loom-chip {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: var(--moss-raised3);
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+}
+
+.rumi-loom-chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+}
+
+.rumi-loom-chip.is-read i {
+  border: 1.6px solid;
+  background: transparent;
+}
+
+.rumi-loom-flag {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
+.rumi-loom-flag.is-edited {
+  background: color-mix(in srgb, var(--moss-ok) 18%, transparent);
+  color: var(--moss-ok);
+}
+
+.rumi-loom-flag.is-old {
+  background: color-mix(in srgb, var(--moss-warn) 18%, transparent);
+  color: var(--moss-warn);
+}
+
+.rumi-loom-time {
+  margin-left: auto;
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 11px;
+}
+
+.rumi-loom-body {
+  padding: 8px 4px;
+}
+
+.rumi-loom-out {
+  padding: 0 16px 12px;
+  border-top: 1px dashed var(--moss-line2);
+}
+
+.rumi-loom-text {
+  padding: 8px 18px;
+  font-size: 15px;
+}
+
+/* ---- Lens: focus and context ----------------------------------------------------------- */
+
+.rumi-lens {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+
+.rumi-lens-page {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 22px 140px 90px;
+}
+
+.rumi-lens-text {
+  padding: 6px 8px;
+  color: var(--moss-ink);
+  font-size: 14px;
+}
+
+.rumi-lens-bead {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border: 1px solid var(--moss-line);
+  border-radius: 14px;
+  background: var(--moss-raised);
+  color: var(--moss-ink2);
+  text-align: left;
+  transition:
+    border-color 160ms var(--moss-ease),
+    background 160ms var(--moss-ease);
+}
+
+.rumi-lens-bead:hover {
+  border-color: var(--moss-line2);
+  background: var(--moss-raised2);
+}
+
+.rumi-lens-n {
+  display: inline-flex;
+  min-width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--moss-accent) 18%, transparent);
+  color: var(--moss-accent);
+  font-size: 11.5px;
+  font-weight: 750;
+}
+
+.rumi-lens-n.is-on {
+  background: var(--moss-accent-fill);
+  color: var(--moss-accent-fill-ink);
+}
+
+.rumi-lens-n.is-error {
+  background: color-mix(in srgb, var(--moss-err) 20%, transparent);
+  color: var(--moss-err);
+}
+
+.rumi-lens-line {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-lens-more {
+  color: var(--moss-ink4);
+}
+
+.rumi-lens-sum {
+  display: inline-flex;
+  height: 26px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--moss-raised3);
+  color: var(--moss-ink2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.rumi-lens-glass {
+  overflow: hidden;
+  border: 1px solid var(--moss-accent-line);
+  border-radius: 18px;
+  background: var(--moss-surface);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--moss-accent) 12%, transparent),
+    0 24px 60px -30px rgba(0, 0, 0, 0.6);
+  animation: rumi-lens-grow 320ms var(--moss-spring) both;
+  transform-origin: 50% 0;
+}
+
+.rumi-lens-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--moss-line);
+  font-size: 13px;
+}
+
+.rumi-lens-head .rumi-moss-note {
+  margin: 0;
+}
+
+.rumi-lens-writes {
+  color: var(--moss-ink3);
+  font-size: 12px;
+}
+
+.rumi-lens-writes b {
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+}
+
+.rumi-lens-body {
+  padding: 10px 8px;
+}
+
+.rumi-lens-out {
+  padding: 0 18px 14px;
+  border-top: 1px dashed var(--moss-line2);
+}
+
+.rumi-lens-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--moss-line);
+  background: var(--moss-raised);
+}
+
+.rumi-lens-add {
+  margin-top: 6px;
+  padding: 16px;
+  border: 1.5px dashed var(--moss-line2);
+  border-radius: 16px;
+}
+
+.rumi-lens-strip {
+  position: absolute;
+  top: 24px;
+  right: 30px;
+  display: flex;
+  width: 26px;
+  max-height: 260px;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rumi-lens-dot {
+  min-height: 6px;
+  border-radius: 5px;
+  background: var(--moss-raised3);
+}
+
+.rumi-lens-dot.markdown {
+  background: color-mix(in srgb, var(--moss-ink) 12%, transparent);
+}
+
+.rumi-lens-dot.is-on {
+  min-height: 26px;
+  background: var(--moss-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--moss-accent) 30%, transparent);
+}
+
+.rumi-lens-dot.is-error {
+  background: var(--moss-err);
+}
+
+/* The keys of Lens: a small floating pill, so the cells under it stay readable. */
+.rumi-lens-keys {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--moss-line);
+  border-radius: 999px;
+  background: var(--moss-glass-strong, var(--moss-raised));
+  box-shadow: 0 6px 18px -8px var(--moss-shadow-color, rgba(0, 0, 0, 0.35));
+  backdrop-filter: blur(14px) saturate(1.3);
+  color: var(--moss-ink3);
+  font-size: 12px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .rumi-lens-keys {
+    background: var(--moss-raised);
+    backdrop-filter: none;
+  }
+}
+
+/* ---- Motion --------------------------------------------------------------------------- */
+
+@keyframes rumi-zc-print {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes rumi-seal-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes rumi-seal-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rumi-lens-grow {
+  from {
+    opacity: 0.4;
+    transform: scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rumi-zc-outputs,
+  .rumi-folio-seal.is-stamped,
+  .rumi-lens-glass,
+  .rumi-folio-tools {
+    animation: none;
+  }
+
+  .rumi-folio-seal.is-busy {
+    animation: none;
+    border-style: dashed;
+  }
+}

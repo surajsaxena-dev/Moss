@@ -1,0 +1,748 @@
+/**
+ * The command palette (Command-Shift-P), Go to File (Command-P), the list
+ * of color themes of Moss, and Search Everywhere of Gusto. A typed ">" in
+ * Go to File changes to the commands, as in VS Code.
+ *
+ * The palette opens in one of three places:
+ * - in the middle of Moss, as Spotlight does;
+ * - from the capsule of Tide: the capsule grows down into the palette;
+ * - at the caret (Strata, or the setting "Palette at the caret"): it opens
+ *   under the line that you work on, with a pointer to the caret.
+ *
+ * A click on a folder in the capsule of Tide searches only in that folder.
+ * Backspace in an empty field searches in the whole repo again.
+ *
+ * Search Everywhere (Shift Shift in Gusto) finds classes, files, symbols and
+ * actions in one field, with a tab for each (Command-O, Shift-Command-O,
+ * Option-Command-O, Shift-Command-A). The classes and the symbols come from
+ * the language server of a file that is open ("workspace/symbol"); an empty
+ * field sends no request. Tab goes to the next tab.
+ */
+import { kernel } from '@rumi/app-sdk';
+import {
+  Fragment,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { create } from 'zustand';
+import { Glyph } from '../ui/icons.tsx';
+import { openFile, viewOf } from './docs.ts';
+import { fuzzyFilter } from './fuzzy.ts';
+import {
+  EVERYWHERE_TABS,
+  type EverywhereItem,
+  type EverywhereTab,
+  everywhereSections,
+  type WorkspaceSymbolItem,
+  workspaceSymbols,
+} from './gustomodel.ts';
+import { isOpenInServer, lspRequest, useLsp } from './lsp.ts';
+import { restoreTheme, setTheme, themeOf } from './moss.ts';
+import { Paper } from './Paper.tsx';
+import { useCode } from './store.ts';
+import { IDE_THEMES, THEME_IDS } from './themes.ts';
+
+export interface Command {
+  id: string;
+  title: string;
+  keys?: string;
+  run(): void;
+}
+
+const files = new Map<string, { at: number; paths: string[] }>();
+
+/** The files of a repo, with a short cache. */
+export async function filesOf(repoId: string): Promise<string[]> {
+  const cached = files.get(repoId);
+  if (cached && Date.now() - cached.at < 30_000) return cached.paths;
+  const r = await kernel.call<{ paths: string[] }>('fs.files', { repoId }, 40_000);
+  files.set(repoId, { at: Date.now(), paths: r.paths });
+  return r.paths;
+}
+
+/** The capsule of Tide: the palette grows out of it. */
+let capsule: HTMLElement | null = null;
+export function setPaletteCapsule(el: HTMLElement | null): void {
+  capsule = el;
+}
+
+type Place =
+  | { kind: 'center' }
+  | { kind: 'capsule'; x: number; y: number; w: number }
+  | { kind: 'caret'; x: number; y: number };
+
+/** Where the palette opens, in the coordinates of the root of Moss. */
+function placeOf(root: HTMLElement | null, atCaret: boolean): Place {
+  const rr = root?.getBoundingClientRect();
+  if (!rr) return { kind: 'center' };
+  const s = useCode.getState();
+  if (s.paletteFromCapsule && capsule?.isConnected) {
+    const c = capsule.getBoundingClientRect();
+    return { kind: 'capsule', x: c.left - rr.left, y: c.top - rr.top, w: c.width };
+  }
+  if (atCaret && s.active) {
+    const v = viewOf(s.active);
+    const head = v?.state.selection.main.head;
+    const at = v && head !== undefined ? v.coordsAtPos(head) : null;
+    if (at && at.bottom > rr.top && at.bottom < rr.bottom - 120) {
+      return {
+        kind: 'caret',
+        x: Math.max(12, Math.min(at.left - rr.left - 28, rr.width - 492)),
+        y: at.bottom - rr.top + 8,
+      };
+    }
+  }
+  return { kind: 'center' };
+}
+
+interface PaletteProps {
+  repoId: string;
+  /** The IDE in front: the theme list changes its theme. */
+  ide: string;
+  commands: Command[];
+  /** Give the focus back to the app, so its keys work again. */
+  onClosed(): void;
+  /** The root of Moss: the palette places itself in it. */
+  root: RefObject<HTMLElement | null>;
+  /** The palette opens at the caret. */
+  atCaret: boolean;
+}
+
+export function Palette(props: PaletteProps) {
+  const mode = useCode((s) => s.palette);
+  return mode === 'everywhere' ? <Everywhere {...props} /> : <ClassicPalette {...props} />;
+}
+
+/** The command palette, Go to File and the color themes. */
+function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: PaletteProps) {
+  const mode = useCode((s) => s.palette);
+  const scope = useCode((s) => s.paletteScope);
+  const [query, setQuery] = useState(mode === 'commands' ? '>' : '');
+  const [paths, setPaths] = useState<string[] | null>(null);
+  const [index, setIndex] = useState(0);
+  const [place, setPlace] = useState<Place>({ kind: 'center' });
+  const input = useRef<HTMLInputElement | null>(null);
+  const waiting = useRef(false);
+  const isThemes = mode === 'themes';
+  const isCommands = !isThemes && query.startsWith('>');
+  const themes = useMemo(() => THEME_IDS.map((id) => IDE_THEMES[id]), []);
+
+  useLayoutEffect(() => {
+    if (mode) setPlace(placeOf(root.current, atCaret));
+  }, [mode, root, atCaret]);
+
+  useEffect(() => {
+    setQuery(mode === 'commands' ? '>' : '');
+    // The list of themes starts at the theme of now, as in VS Code.
+    setIndex(mode === 'themes' ? Math.max(0, THEME_IDS.indexOf(themeOf(ide))) : 0);
+    window.setTimeout(() => input.current?.focus(), 0);
+  }, [mode, ide]);
+
+  useEffect(() => {
+    if (!mode || isThemes || isCommands || paths) return;
+    filesOf(repoId).then(setPaths, () => setPaths([]));
+  }, [mode, isThemes, isCommands, paths, repoId]);
+
+  const items = useMemo(() => {
+    if (isThemes) {
+      return fuzzyFilter(query, themes, (t) => t.label, 40).map((t) => ({
+        key: t.id,
+        command: null as Command | null,
+        path: null as string | null,
+        theme: t.id as string | null,
+        label: `${t.label} · ${t.dark ? 'dark' : 'light'}`,
+        note: t.idea,
+      }));
+    }
+    if (isCommands) {
+      return fuzzyFilter(query.slice(1), commands, (c) => c.title, 40).map((c) => ({
+        key: c.id,
+        command: c,
+        path: null as string | null,
+        theme: null as string | null,
+        label: c.title,
+        note: '',
+      }));
+    }
+    const all = paths ?? [];
+    const inScope = scope ? all.filter((p) => p.startsWith(`${scope}/`)) : all;
+    return fuzzyFilter(query, inScope, (p) => p, 50).map((p) => ({
+      key: p,
+      command: null as Command | null,
+      path: p,
+      theme: null as string | null,
+      label: p,
+      note: '',
+    }));
+  }, [isThemes, themes, isCommands, query, commands, paths, scope]);
+
+  // The theme under the cursor shows at once; Escape takes it back.
+  useEffect(() => {
+    const id = isThemes ? items[index]?.theme : null;
+    if (id) setTheme(ide, id, false);
+  }, [isThemes, items, index, ide]);
+
+  // A list of themes that goes with no choice (for example to the list of
+  // commands, or with a change of the IDE) takes back its preview too.
+  const chose = useRef(false);
+  useEffect(() => {
+    if (!isThemes) return;
+    chose.current = false;
+    return () => {
+      if (!chose.current) restoreTheme(ide);
+    };
+  }, [isThemes, ide]);
+
+  const shut = () =>
+    useCode.setState({ palette: null, paletteScope: null, paletteFromCapsule: false });
+  const close = () => {
+    if (isThemes) restoreTheme(ide);
+    shut();
+    onClosed();
+  };
+  const choose = (i: number) => {
+    const item = items[i];
+    if (!item) return;
+    shut();
+    onClosed();
+    if (item.theme) {
+      chose.current = true;
+      setTheme(ide, item.theme, true);
+    } else if (item.command) item.command.run();
+    else if (item.path) void openFile(repoId, item.path).then(onClosed);
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: choose reads the newest items when the files come
+  useEffect(() => {
+    if (waiting.current && paths !== null) {
+      waiting.current = false;
+      choose(0);
+    }
+  }, [paths]);
+
+  if (!mode) return null;
+
+  const box =
+    place.kind === 'capsule'
+      ? { left: place.x - 6, top: place.y - 4, width: Math.max(460, place.w + 12) }
+      : place.kind === 'caret'
+        ? { left: place.x, top: place.y, width: 480 }
+        : undefined;
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a click outside the palette closes it
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it too
+    <div
+      className={`rumi-palette-back is-${place.kind}`}
+      onClick={close}
+      data-testid="code-palette"
+    >
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the palette keeps its own clicks */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the input has the keys */}
+      <div
+        className={`rumi-palette is-${place.kind}`}
+        style={box}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="rumi-palette-field">
+          <span className="rumi-palette-icon" aria-hidden>
+            <Glyph name={isThemes ? 'sun' : isCommands ? 'command' : 'seek'} size={16} />
+          </span>
+          {scope && !isThemes && !isCommands ? (
+            <span className="rumi-palette-scope" title="Backspace searches the whole repo">
+              <Glyph name="folder" size={12} /> {scope.split('/').pop()}
+            </span>
+          ) : null}
+          <input
+            ref={input}
+            className="rumi-palette-input"
+            value={query}
+            placeholder={
+              isThemes
+                ? 'A theme (Up and Down show it)'
+                : isCommands
+                  ? 'Type a command'
+                  : commands.length > 0
+                    ? 'Type a file name (">" for commands)'
+                    : 'Type a file name'
+            }
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setIndex(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') close();
+              else if (e.key === 'Backspace' && query === '' && scope)
+                useCode.setState({ paletteScope: null });
+              else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setIndex((i) => Math.min(items.length - 1, i + 1));
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setIndex((i) => Math.max(0, i - 1));
+              } else if (e.key === 'Enter') {
+                e.preventDefault();
+                // Enter before the files came: open the best match when they come.
+                if (!isThemes && !isCommands && paths === null) waiting.current = true;
+                else choose(index);
+              }
+            }}
+            aria-label={isThemes ? 'Color theme' : isCommands ? 'Command' : 'Go to file'}
+            data-testid="code-palette-input"
+          />
+          <kbd className="rumi-moss-kbd">esc</kbd>
+        </div>
+        <ul
+          className="rumi-palette-list"
+          aria-label={isThemes ? 'Color themes' : isCommands ? 'Commands' : 'Files'}
+        >
+          {!isThemes && !isCommands && paths === null ? (
+            <li className="rumi-palette-note">Reading the files of the repo…</li>
+          ) : null}
+          {items.length === 0 && (isThemes || isCommands || paths !== null) ? (
+            <li className="rumi-palette-note">No match.</li>
+          ) : null}
+          {items.map((item, i) => (
+            <li key={item.key}>
+              <button
+                type="button"
+                aria-current={i === index ? 'true' : undefined}
+                className={`rumi-palette-item ${i === index ? 'is-active' : ''}`}
+                onMouseEnter={() => setIndex(i)}
+                onClick={() => choose(i)}
+              >
+                {item.theme ? (
+                  <>
+                    <span
+                      className="rumi-palette-swatch"
+                      style={{
+                        background: IDE_THEMES[item.theme as keyof typeof IDE_THEMES]?.editor.bg,
+                      }}
+                      aria-hidden
+                    >
+                      <i
+                        style={{
+                          background:
+                            IDE_THEMES[item.theme as keyof typeof IDE_THEMES]?.chrome.accent,
+                        }}
+                      />
+                    </span>
+                    <span className="truncate" data-testid={`moss-theme-${item.theme}`}>
+                      {item.label}
+                    </span>
+                    <span className="rumi-palette-path truncate">{item.note}</span>
+                  </>
+                ) : item.command ? (
+                  <>
+                    <span className="flex-1 truncate">{item.command.title}</span>
+                    {item.command.keys ? (
+                      <kbd className="rumi-moss-kbd">{item.command.keys}</kbd>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <Paper name={item.path ?? ''} />
+                    <span className="truncate">{item.path?.split('/').pop()}</span>
+                    <span className="rumi-palette-path truncate">{item.path}</span>
+                  </>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Search Everywhere (Gusto)
+
+// Shift, Shift: two Shift keys in 400 ms with no other key between them (a
+// Shift for a capital letter does not count). A listener of the window sees
+// each key first, also the keys that the editor keeps.
+let lastShift = 0;
+let lastOther = 0;
+if (typeof window !== 'undefined')
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Shift') lastOther = Date.now();
+    },
+    true,
+  );
+
+/** True for the second of two Shift keys alone (Search Everywhere of IntelliJ IDEA). */
+export function doubleShift(e: KeyboardEvent): boolean {
+  if (e.key !== 'Shift' || e.repeat || e.metaKey || e.altKey || e.ctrlKey) return false;
+  const now = Date.now();
+  const twice = now - lastShift < 400 && lastOther < lastShift;
+  lastShift = twice ? 0 : now;
+  return twice;
+}
+
+/** The tab of Search Everywhere. */
+const useEverywhere = create<{ tab: EverywhereTab }>(() => ({ tab: 'all' }));
+
+/** Open Search Everywhere on a tab: Shift Shift, Command-O and the other keys of Gusto. */
+export function openEverywhere(tab: EverywhereTab = 'all'): void {
+  useEverywhere.setState({ tab });
+  useCode.setState({ palette: 'everywhere', paletteScope: null, paletteFromCapsule: false });
+}
+
+const PLACEHOLDER: Record<EverywhereTab, string> = {
+  all: 'Search classes, files, symbols and actions',
+  classes: 'A class name (capitals find it too: OS for OrderService)',
+  files: 'A file name (a slash searches the path)',
+  symbols: 'A method, a field or a class',
+  actions: 'An action',
+};
+
+/** The file whose language server answers "workspace/symbol": the file in front, else an open Java file, else any open file. */
+function symbolPath(repoId: string): string | null {
+  const s = useCode.getState();
+  const front = s.tabs.find((t) => t.id === s.active && t.repoId === repoId);
+  if (front && isOpenInServer(repoId, front.path)) return front.path;
+  const open = Object.keys(useLsp.getState().open)
+    .filter((k) => k.startsWith(`${repoId}:`))
+    .map((k) => k.slice(repoId.length + 1));
+  return open.find((p) => p.endsWith('.java')) ?? open[0] ?? null;
+}
+
+const KIND_MARK: Record<number, string> = {
+  5: 'C',
+  10: 'E',
+  11: 'I',
+  23: 'R',
+  6: 'm',
+  9: 'c',
+  12: 'ƒ',
+  8: 'f',
+  7: 'p',
+  13: 'v',
+  14: 'k',
+  22: 'e',
+};
+
+const SECTION_EMPTY: Record<Exclude<EverywhereTab, 'all'>, string> = {
+  classes: 'No class matches.',
+  files: 'No file matches.',
+  symbols: 'No symbol matches.',
+  actions: 'No action matches.',
+};
+
+function Everywhere({ repoId, commands, onClosed }: PaletteProps) {
+  const tab = useEverywhere((s) => s.tab);
+  const recent = useCode((s) => s.recent);
+  const [query, setQuery] = useState('');
+  const [index, setIndex] = useState(0);
+  const [files, setFiles] = useState<string[] | null>(null);
+  const [symbols, setSymbols] = useState<WorkspaceSymbolItem[]>([]);
+  const [symbolNote, setSymbolNote] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const input = useRef<HTMLInputElement | null>(null);
+  const list = useRef<HTMLDivElement | null>(null);
+  const seq = useRef(0);
+
+  useEffect(() => {
+    window.setTimeout(() => input.current?.focus({ preventScroll: true }), 0);
+  }, []);
+
+  useEffect(() => {
+    filesOf(repoId).then(setFiles, () => setFiles([]));
+  }, [repoId]);
+
+  // The classes and the symbols: one request a moment after the last key. An empty field asks nothing.
+  const wantSymbols = tab !== 'files' && tab !== 'actions';
+  useEffect(() => {
+    const q = query.trim();
+    const id = ++seq.current;
+    if (!q || !wantSymbols) {
+      setSymbols([]);
+      setSymbolNote(null);
+      setAsking(false);
+      return;
+    }
+    setAsking(true);
+    const timer = window.setTimeout(async () => {
+      const path = symbolPath(repoId);
+      if (!path) {
+        if (id !== seq.current) return;
+        setSymbols([]);
+        setAsking(false);
+        setSymbolNote(
+          'Open a Java file first: the language server of an open file finds the classes and the symbols.',
+        );
+        return;
+      }
+      try {
+        const r = await lspRequest<unknown>(repoId, path, 'workspace/symbol', {
+          query: q.slice(0, 200),
+        });
+        if (id !== seq.current) return;
+        setSymbols(workspaceSymbols(r));
+        setSymbolNote(null);
+      } catch (e) {
+        if (id !== seq.current) return;
+        setSymbols([]);
+        setSymbolNote(`The language server did not answer: ${(e as Error).message}`);
+      } finally {
+        if (id === seq.current) setAsking(false);
+      }
+    }, 160);
+    return () => window.clearTimeout(timer);
+  }, [query, wantSymbols, repoId]);
+
+  // The open files of the repo come first.
+  const ordered = useMemo(() => {
+    const open = recent
+      .filter((id) => id.startsWith(`${repoId}:`))
+      .map((id) => id.slice(repoId.length + 1));
+    return [...new Set([...open, ...(files ?? [])])];
+  }, [recent, files, repoId]);
+
+  const sections = useMemo(
+    () =>
+      everywhereSections(tab, query, {
+        symbols,
+        files: ordered,
+        actions: commands.map((c) => ({
+          id: c.id,
+          title: c.title,
+          ...(c.keys ? { keys: c.keys } : {}),
+        })),
+      }),
+    [tab, query, symbols, ordered, commands],
+  );
+  const flat = useMemo(() => sections.flatMap((s) => s.items), [sections]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new query or tab starts at the top
+  useEffect(() => setIndex(0), [query, tab]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the active row comes into view when it changes
+  useEffect(() => {
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [index, flat]);
+
+  const shut = () =>
+    useCode.setState({ palette: null, paletteScope: null, paletteFromCapsule: false });
+  const close = () => {
+    shut();
+    onClosed();
+  };
+  const choose = (item: EverywhereItem | undefined) => {
+    if (!item) return;
+    shut();
+    if (item.kind === 'action') {
+      commands.find((c) => c.id === item.id)?.run();
+      // An action can open the palette again (for example the color themes): it keeps the focus.
+      if (!useCode.getState().palette) onClosed();
+      return;
+    }
+    onClosed();
+    if (item.kind === 'file') void openFile(repoId, item.path).then(onClosed);
+    else
+      void openFile(repoId, item.symbol.path, item.symbol.line, item.symbol.column).then(onClosed);
+  };
+  const step = (d: number) => {
+    const at = EVERYWHERE_TABS.findIndex((t) => t.id === tab);
+    const next = EVERYWHERE_TABS[(at + d + EVERYWHERE_TABS.length) % EVERYWHERE_TABS.length];
+    if (next) useEverywhere.setState({ tab: next.id });
+  };
+
+  let n = -1;
+  const hint =
+    !query.trim() && tab === 'all'
+      ? 'Type a name: Gusto finds the classes, the files, the symbols and the actions.'
+      : null;
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a click outside the palette closes it
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it too
+    <div className="rumi-palette-back is-center" onClick={close} data-testid="code-palette">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the palette keeps its own clicks */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the input has the keys */}
+      <div
+        className="rumi-palette is-center gusto-ew"
+        onClick={(e) => e.stopPropagation()}
+        data-testid="everywhere"
+      >
+        <div className="rumi-palette-field">
+          <span className="rumi-palette-icon" aria-hidden>
+            <Glyph name="seek" size={16} />
+          </span>
+          <input
+            ref={input}
+            className="rumi-palette-input"
+            value={query}
+            placeholder={PLACEHOLDER[tab]}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="gusto-ew-list"
+            aria-activedescendant={flat[index] ? `gusto-ew-${index}` : undefined}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') close();
+              else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setIndex((i) => Math.min(flat.length - 1, i + 1));
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setIndex((i) => Math.max(0, i - 1));
+              } else if (e.key === 'Enter') {
+                e.preventDefault();
+                choose(flat[index]);
+              } else if (e.key === 'Tab') {
+                e.preventDefault();
+                step(e.shiftKey ? -1 : 1);
+              }
+            }}
+            aria-label="Search Everywhere"
+            data-testid="code-palette-input"
+          />
+          {asking ? <span className="gusto-ew-asking">Searching…</span> : null}
+          <kbd className="rumi-moss-kbd">esc</kbd>
+        </div>
+        <div className="rumi-seg gusto-ew-tabs" role="tablist" aria-label="Where to search">
+          {EVERYWHERE_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={t.id === tab}
+              tabIndex={-1}
+              onClick={() => {
+                useEverywhere.setState({ tab: t.id });
+                input.current?.focus({ preventScroll: true });
+              }}
+              title={`${t.title} (${t.keys})`}
+              data-testid={`everywhere-tab-${t.id}`}
+            >
+              {t.title}
+              <span className="gusto-ew-key" aria-hidden>
+                {t.keys}
+              </span>
+            </button>
+          ))}
+        </div>
+        <div
+          ref={list}
+          id="gusto-ew-list"
+          className="rumi-palette-list gusto-ew-list"
+          role="listbox"
+          aria-label="Results"
+        >
+          {hint ? <p className="rumi-palette-note">{hint}</p> : null}
+          {sections.map((sec) => (
+            <Fragment key={sec.id}>
+              {tab === 'all' ? (
+                <div className="gusto-ew-head" role="presentation">
+                  <span>{sec.title}</span>
+                  {sec.more ? (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => {
+                        useEverywhere.setState({ tab: sec.id });
+                        input.current?.focus({ preventScroll: true });
+                      }}
+                    >
+                      More {sec.title.toLowerCase()}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              {tab !== 'all' && sec.items.length === 0 ? (
+                <p className="rumi-palette-note">
+                  {(sec.id === 'classes' || sec.id === 'symbols') && symbolNote
+                    ? symbolNote
+                    : (sec.id === 'classes' || sec.id === 'symbols') && !query.trim()
+                      ? 'Type a name: an empty field asks the language server nothing.'
+                      : sec.id === 'files' && files === null
+                        ? 'Reading the files of the repo…'
+                        : asking && sec.id !== 'files' && sec.id !== 'actions'
+                          ? 'Searching…'
+                          : SECTION_EMPTY[sec.id]}
+                </p>
+              ) : null}
+              {sec.items.map((item) => {
+                n++;
+                const i = n;
+                return (
+                  <div key={item.key} role="presentation">
+                    <button
+                      type="button"
+                      id={`gusto-ew-${i}`}
+                      role="option"
+                      tabIndex={-1}
+                      aria-selected={i === index}
+                      className={`rumi-palette-item gusto-ew-item ${i === index ? 'is-active' : ''}`}
+                      onMouseMove={() => i !== index && setIndex(i)}
+                      onClick={() => choose(item)}
+                      data-testid={`everywhere-item-${i}`}
+                    >
+                      <EverywhereRow item={item} />
+                    </button>
+                  </div>
+                );
+              })}
+            </Fragment>
+          ))}
+          {tab === 'all' && query.trim() && flat.length === 0 && !asking ? (
+            <p className="rumi-palette-note">{symbolNote ?? 'No match.'}</p>
+          ) : null}
+        </div>
+        <footer className="gusto-ew-foot">
+          <span>
+            <kbd className="rumi-moss-kbd">↑↓</kbd> choose
+          </span>
+          <span>
+            <kbd className="rumi-moss-kbd">↩</kbd> open
+          </span>
+          <span>
+            <kbd className="rumi-moss-kbd">⇥</kbd> next tab
+          </span>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function EverywhereRow({ item }: { item: EverywhereItem }) {
+  if (item.kind === 'file') {
+    const name = item.path.slice(item.path.lastIndexOf('/') + 1);
+    return (
+      <>
+        <Paper name={name} />
+        <span className="truncate">{name}</span>
+        <span className="rumi-palette-path truncate">{item.path}</span>
+      </>
+    );
+  }
+  if (item.kind === 'action')
+    return (
+      <>
+        <span className="gusto-ew-mark is-action" aria-hidden>
+          <Glyph name="command" size={11} />
+        </span>
+        <span className="flex-1 truncate">{item.title}</span>
+        {item.keys ? <kbd className="rumi-moss-kbd">{item.keys}</kbd> : null}
+      </>
+    );
+  const s = item.symbol;
+  return (
+    <>
+      <span className={`gusto-ew-mark is-k${s.kind}`} aria-hidden>
+        {KIND_MARK[s.kind] ?? '·'}
+      </span>
+      <span className="truncate">{s.name}</span>
+      <span className="rumi-palette-path truncate" title={`${s.path}:${s.line}`}>
+        {s.container ? `${s.container} · ` : ''}
+        {s.path.slice(s.path.lastIndexOf('/') + 1)}:{s.line}
+      </span>
+    </>
+  );
+}

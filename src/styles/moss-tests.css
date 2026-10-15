@@ -1,0 +1,1026 @@
+/*
+ * Moss: the test lanes (apps/moss/TestLanes.tsx), the commit guard
+ * (Guard.tsx), the env doctor (EnvDoctor.tsx) and the crash links of the
+ * outputs (CrashText.tsx).
+ *
+ * The colors come from the tokens of the theme of the IDE (--moss-*). Motion
+ * shows only a change of state: a sheet comes in, a popover opens. Nothing
+ * moves while nothing changes. "Reduce motion" gives fades, and "reduce
+ * transparency" gives solid colors.
+ */
+
+/* ---- The test lanes ------------------------------------------------------------------ */
+
+.rumi-lanes {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  font-size: 12.5px;
+  container: rumi-lanes / inline-size;
+}
+
+/*
+ * The head: one line in a wide panel. In a narrower panel the counts and
+ * the impact go to a second line, under the title and the buttons.
+ */
+.rumi-lanes-head {
+  display: flex;
+  min-height: 44px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 12px 6px 16px;
+  border-bottom: 1px solid var(--moss-line);
+}
+
+.rumi-lanes-break {
+  display: none;
+}
+
+.rumi-lanes-mark {
+  display: inline-flex;
+  color: var(--moss-ink3);
+}
+
+.rumi-lanes-mark.is-passed {
+  color: var(--moss-ok);
+}
+
+.rumi-lanes-mark.is-failed {
+  color: var(--moss-err);
+}
+
+.rumi-lanes-mark.is-running {
+  color: var(--moss-info);
+}
+
+.rumi-lanes-title {
+  color: var(--moss-ink);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.rumi-lanes-runner {
+  max-width: 200px;
+  min-height: 24px;
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--moss-raised2);
+  font-size: 12px;
+}
+
+.rumi-lanes-sum {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-lanes-sum.is-running {
+  color: var(--moss-ink2);
+}
+
+.rumi-lanes-gap {
+  flex: 1;
+}
+
+.rumi-lanes-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The buttons of the head are pills, as in the sketch of the test lanes. */
+.rumi-lanes-actions .rumi-moss-button,
+.rumi-lanes-head > .rumi-moss-button {
+  min-height: 26px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.rumi-lanes-actions .rumi-moss-button.is-primary {
+  background: var(--moss-accent-fill);
+  box-shadow: 0 2px 6px -3px color-mix(in srgb, var(--moss-accent-fill) 80%, transparent);
+  color: var(--moss-accent-fill-ink);
+}
+
+.rumi-lanes-actions .rumi-moss-button.is-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--moss-accent-fill) 88%, #ffffff);
+}
+
+.rumi-moss-button.rumi-lanes-quiet {
+  border-color: transparent;
+  background: var(--moss-raised3);
+  box-shadow: none;
+}
+
+.rumi-moss-button.rumi-lanes-quiet:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--moss-ink) 12%, var(--moss-raised3));
+}
+
+.rumi-moss-kbd.rumi-lanes-key {
+  margin-left: 2px;
+  border-color: color-mix(in srgb, currentColor 45%, transparent);
+  color: inherit;
+}
+
+/* The impact: "Your change reaches 5 tests · Run them". It has the info color: the accent of a theme can be near its red. */
+.rumi-lanes-reach {
+  position: relative;
+  display: inline-flex;
+  height: 24px;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--moss-info) 13%, transparent);
+  color: var(--moss-info);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rumi-lanes-reach.is-none {
+  padding: 0 4px;
+  background: none;
+  color: var(--moss-ink3);
+  font-weight: 500;
+}
+
+.rumi-lanes-reach-why,
+.rumi-lanes-reach-run {
+  display: inline-flex;
+  height: 20px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  border-radius: 5px;
+  color: inherit;
+  transition: background 140ms var(--moss-ease);
+}
+
+.rumi-lanes-reach-why:hover,
+.rumi-lanes-reach-why[aria-expanded="true"],
+.rumi-lanes-reach-run:hover {
+  background: color-mix(in srgb, var(--moss-info) 16%, transparent);
+}
+
+.rumi-lanes-reach-run {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 2px;
+}
+
+.rumi-lanes-reach-dot {
+  opacity: 0.6;
+}
+
+/* "Why these tests?": the path of imports from your change to each test. */
+.rumi-reach-pop {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  display: flex;
+  width: min(440px, 72vw);
+  max-height: 240px;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 12px;
+  background: var(--moss-glass-strong);
+  box-shadow: var(--moss-shadow);
+  color: var(--moss-ink);
+  font-weight: 400;
+  white-space: normal;
+  animation: rumi-moss-pop 180ms var(--moss-ease) both;
+  backdrop-filter: blur(var(--moss-float-blur)) saturate(1.4);
+  transform-origin: 0 0;
+}
+
+.rumi-reach-pop-title {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.rumi-reach-pop-note {
+  margin: 2px 0 8px;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.rumi-reach-paths {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rumi-reach-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 4px;
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+}
+
+.rumi-reach-path > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rumi-reach-path button {
+  display: inline-flex;
+  height: 20px;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--moss-raised3);
+  color: var(--moss-ink2);
+}
+
+.rumi-reach-path button:hover {
+  background: color-mix(in srgb, var(--moss-ink) 12%, var(--moss-raised3));
+  color: var(--moss-ink);
+}
+
+.rumi-reach-path button.is-changed {
+  box-shadow: inset 2px 0 0 var(--moss-mod);
+}
+
+.rumi-reach-path button.is-test {
+  background: color-mix(in srgb, var(--moss-info) 14%, transparent);
+  color: var(--moss-info);
+  font-weight: 600;
+}
+
+.rumi-reach-arrow {
+  color: var(--moss-ink4);
+}
+
+/* Why a run stopped, or that no test ran. */
+.rumi-lanes-note {
+  margin: 8px 12px 0 16px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--moss-raised2);
+  color: var(--moss-ink2);
+  font-size: 12px;
+}
+
+.rumi-lanes-note.is-error {
+  background: color-mix(in srgb, var(--moss-err) 11%, transparent);
+  color: var(--moss-err);
+}
+
+.rumi-lanes-body {
+  display: flex;
+  min-height: 56px;
+  flex: 1 1 0;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.rumi-lanes-empty {
+  display: flex;
+  max-width: 460px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: auto;
+  padding: 18px;
+  color: var(--moss-ink3);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.rumi-lanes-list {
+  padding-bottom: 6px;
+}
+
+.rumi-lanes-more {
+  padding: 8px 16px;
+}
+
+/* One test: the name and the suite, the lane of its last runs, and its time or its failure. */
+.rumi-lane {
+  border-bottom: 1px solid var(--moss-line);
+}
+
+.rumi-lane-row {
+  display: flex;
+  width: 100%;
+  min-height: 30px;
+  align-items: center;
+  gap: 16px;
+  padding: 0 12px 0 16px;
+  font-size: 12px;
+  text-align: left;
+  transition: background 120ms var(--moss-ease);
+}
+
+.rumi-lane-row:hover {
+  background: var(--moss-hover);
+}
+
+.rumi-lane.is-failed .rumi-lane-row {
+  background: color-mix(in srgb, var(--moss-err) 7%, transparent);
+}
+
+.rumi-lane.is-failed .rumi-lane-row:hover {
+  background: color-mix(in srgb, var(--moss-err) 11%, transparent);
+}
+
+.rumi-lane-name {
+  display: flex;
+  min-width: 0;
+  flex: 1.3 1 0;
+  align-items: baseline;
+  gap: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.rumi-lane-test {
+  min-width: 0;
+  flex-shrink: 0;
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.rumi-lane-suite {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+}
+
+.rumi-lane-dots {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.rumi-lane-dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 99px;
+  background: var(--moss-ok);
+  opacity: 0.85;
+}
+
+.rumi-lane-dots i.is-fail {
+  background: var(--moss-err);
+  opacity: 1;
+}
+
+.rumi-lane-dots i.is-skip {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--moss-ink3);
+  opacity: 1;
+}
+
+/* A place of a run that did not happen yet: the lane keeps its length. */
+.rumi-lane-dots i.is-none {
+  background: var(--moss-line2);
+  opacity: 0.7;
+}
+
+/* The newest run has a ring. */
+.rumi-lane-dots i.is-now {
+  opacity: 1;
+  outline: 1.5px solid var(--moss-ink3);
+  outline-offset: 2px;
+}
+
+.rumi-lane-info {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.rumi-lane-time {
+  color: var(--moss-ink3);
+  font-variant-numeric: tabular-nums;
+}
+
+.rumi-lane-flaky {
+  display: inline-flex;
+  height: 19px;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--moss-warn) 18%, transparent);
+  color: var(--moss-warn);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.rumi-lane-why {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--moss-err);
+  text-overflow: ellipsis;
+}
+
+.rumi-lane-at {
+  flex-shrink: 0;
+  margin-left: -4px;
+  color: color-mix(in srgb, var(--moss-err) 75%, var(--moss-ink3));
+}
+
+/* The whole failure, under its row. */
+.rumi-lane-message {
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 16px 10px 28px;
+  border-top: 1px solid color-mix(in srgb, var(--moss-err) 16%, transparent);
+  background: color-mix(in srgb, var(--moss-err) 4%, var(--moss-surface));
+  color: var(--moss-ink2);
+  font-size: 11.5px;
+  animation: rumi-moss-fade 160ms var(--moss-ease) both;
+}
+
+/* The output of the run in front: a drawer at the bottom of the panel. */
+.rumi-lanes-drawer {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  border-top: 1px solid var(--moss-line);
+}
+
+/* An open drawer takes two thirds of the panel: you opened it to read. */
+.rumi-lanes-drawer.is-open {
+  min-height: 90px;
+  flex: 2 1 0;
+}
+
+.rumi-lanes-drawer-head {
+  display: flex;
+  min-height: 30px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  color: var(--moss-ink2);
+  font-size: 12px;
+  text-align: left;
+}
+
+.rumi-lanes-drawer-head:hover {
+  color: var(--moss-ink);
+}
+
+.rumi-lanes-drawer-title {
+  font-weight: 600;
+}
+
+.rumi-lanes-drawer-tail {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-lanes-out {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 2px 16px 10px;
+  color: var(--moss-ink2);
+  font-size: 11.5px;
+}
+
+/* A panel of middle width: the counts and the impact go under the title and the buttons. */
+@container rumi-lanes (max-width: 1000px) {
+  .rumi-lanes-head {
+    flex-wrap: wrap;
+  }
+
+  .rumi-lanes-gap {
+    order: 1;
+  }
+
+  .rumi-lanes-actions {
+    order: 2;
+  }
+
+  .rumi-lanes-break {
+    display: block;
+    height: 0;
+    flex-basis: 100%;
+    order: 3;
+  }
+
+  .rumi-lanes-head:not(:has(.rumi-lanes-sum, .rumi-lanes-reach)) .rumi-lanes-break {
+    display: none;
+  }
+
+  .rumi-lanes-sum {
+    order: 4;
+  }
+
+  .rumi-lanes-reach {
+    order: 5;
+  }
+}
+
+/* A narrow pane (the bottom pane of Atman, a split): the lanes get smaller. */
+@container rumi-lanes (max-width: 640px) {
+  .rumi-lanes-head {
+    padding: 6px 10px 6px 12px;
+  }
+
+  .rumi-lane-row {
+    gap: 10px;
+    padding: 0 10px 0 12px;
+  }
+
+  .rumi-lane-suite {
+    display: none;
+  }
+
+  .rumi-lane-dots {
+    gap: 4px;
+    padding: 0 2px;
+  }
+
+  .rumi-lane-dots i {
+    width: 8px;
+    height: 8px;
+  }
+
+  .rumi-lane-dots i.is-now {
+    outline-offset: 1.5px;
+  }
+
+  .rumi-lane-message {
+    padding-left: 16px;
+  }
+
+  .rumi-lanes-drawer-head,
+  .rumi-lanes-out {
+    padding-left: 12px;
+  }
+}
+
+/* ---- Crash links --------------------------------------------------------------------- */
+
+.rumi-crash-link {
+  border-radius: 3px;
+  color: var(--moss-accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.rumi-crash-link:hover {
+  background: var(--moss-accent-soft);
+  text-decoration-color: currentColor;
+}
+
+.rumi-crash-link [class^="fg-"],
+.rumi-crash-link [class*=" fg-"] {
+  color: inherit;
+}
+
+/* ---- The sheets: the commit guard and the env doctor --------------------------------- */
+
+.rumi-sheet-back {
+  align-items: flex-start;
+  padding: 58px 16px 16px;
+  background: rgba(0, 0, 0, 0.26);
+}
+
+.rumi-sheet {
+  display: flex;
+  width: min(580px, 100%);
+  max-height: calc(100% - 20px);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--moss-line2);
+  border-radius: 18px;
+  background: var(--moss-glass-strong);
+  box-shadow: var(--moss-shadow);
+  color: var(--moss-ink);
+  outline: none;
+  animation: rumi-sheet-in 280ms var(--moss-ease) both;
+  backdrop-filter: blur(var(--moss-float-blur)) saturate(1.4);
+}
+
+.rumi-sheet.rumi-env {
+  width: min(640px, 100%);
+}
+
+.rumi-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px 12px 18px;
+}
+
+.rumi-sheet-mark {
+  display: inline-flex;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--moss-accent-soft);
+  color: var(--moss-accent);
+}
+
+.rumi-guard.is-block .rumi-sheet-mark {
+  background: color-mix(in srgb, var(--moss-err) 14%, transparent);
+  color: var(--moss-err);
+}
+
+.rumi-guard.is-warn .rumi-sheet-mark {
+  background: color-mix(in srgb, var(--moss-warn) 16%, transparent);
+  color: var(--moss-warn);
+}
+
+.rumi-sheet-title {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.rumi-sheet-sub {
+  margin-top: 1px;
+  color: var(--moss-ink3);
+  font-size: 12px;
+}
+
+.rumi-sheet-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 2px 12px 12px;
+  transition: opacity 160ms var(--moss-ease);
+}
+
+.rumi-sheet-body.is-busy {
+  opacity: 0.6;
+}
+
+.rumi-sheet-group {
+  padding: 4px 6px 6px;
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rumi-sheet-empty {
+  padding: 6px 6px 2px;
+  color: var(--moss-ink2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.rumi-sheet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--moss-line);
+}
+
+.rumi-sheet-note {
+  margin-right: auto;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* The findings of the guard. */
+.rumi-guard-list,
+.rumi-env-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rumi-guard-item,
+.rumi-env-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--moss-line);
+  border-radius: 12px;
+  background: var(--moss-raised);
+}
+
+.rumi-guard-icon,
+.rumi-env-icon {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--moss-raised3);
+  color: var(--moss-ink2);
+}
+
+.rumi-guard-item.is-block {
+  border-color: color-mix(in srgb, var(--moss-err) 30%, var(--moss-line));
+}
+
+.rumi-guard-item.is-block .rumi-guard-icon {
+  background: color-mix(in srgb, var(--moss-err) 14%, transparent);
+  color: var(--moss-err);
+}
+
+.rumi-guard-item.is-warn .rumi-guard-icon {
+  background: color-mix(in srgb, var(--moss-warn) 16%, transparent);
+  color: var(--moss-warn);
+}
+
+.rumi-guard-text,
+.rumi-env-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rumi-guard-what,
+.rumi-env-line {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.rumi-guard-kind,
+.rumi-env-name {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.rumi-guard-place,
+.rumi-env-place {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--moss-accent);
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-guard-place:hover,
+.rumi-env-place:hover {
+  text-decoration: underline;
+}
+
+.rumi-guard-detail,
+.rumi-env-detail {
+  color: var(--moss-ink2);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.rumi-guard-places {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 5px;
+}
+
+.rumi-guard-dot {
+  color: var(--moss-ink4);
+}
+
+.rumi-guard-hint {
+  margin-top: 4px;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+.rumi-moss-button.rumi-guard-unstage {
+  flex-shrink: 0;
+  align-self: center;
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* The checks of the env doctor. */
+.rumi-env-item.is-ok .rumi-env-icon {
+  background: color-mix(in srgb, var(--moss-ok) 15%, transparent);
+  color: var(--moss-ok);
+}
+
+.rumi-env-item.is-missing {
+  border-color: color-mix(in srgb, var(--moss-err) 28%, var(--moss-line));
+}
+
+.rumi-env-item.is-missing .rumi-env-icon {
+  background: color-mix(in srgb, var(--moss-err) 14%, transparent);
+  color: var(--moss-err);
+}
+
+.rumi-env-item.is-wrong-version .rumi-env-icon,
+.rumi-env-item.is-note .rumi-env-icon {
+  background: color-mix(in srgb, var(--moss-warn) 16%, transparent);
+  color: var(--moss-warn);
+}
+
+.rumi-env-asks {
+  color: var(--moss-ink2);
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+}
+
+.rumi-env-state {
+  display: inline-flex;
+  height: 18px;
+  align-items: center;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--moss-raised3);
+  color: var(--moss-ink2);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.rumi-env-item.is-ok .rumi-env-state {
+  background: color-mix(in srgb, var(--moss-ok) 15%, transparent);
+  color: var(--moss-ok);
+}
+
+.rumi-env-item.is-missing .rumi-env-state {
+  background: color-mix(in srgb, var(--moss-err) 14%, transparent);
+  color: var(--moss-err);
+}
+
+.rumi-env-item.is-wrong-version .rumi-env-state,
+.rumi-env-item.is-note .rumi-env-state {
+  background: color-mix(in srgb, var(--moss-warn) 16%, transparent);
+  color: var(--moss-warn);
+}
+
+.rumi-env-found {
+  margin-left: auto;
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.rumi-env-why {
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+/* A command for you to run, with a Copy button (the env doctor, a secret file of the guard). */
+.rumi-command {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.rumi-command-text {
+  min-width: 0;
+  flex: 1;
+  overflow-x: auto;
+  padding: 5px 9px;
+  border: 1px solid var(--moss-line);
+  border-radius: 8px;
+  background: var(--moss-surface);
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+  white-space: pre;
+}
+
+.rumi-moss-button.rumi-command-copy {
+  min-height: 26px;
+  flex-shrink: 0;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* "Rumi never runs a fix": one quiet line over the checks. */
+.rumi-env-never {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 2px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--moss-ink) 5%, transparent);
+  color: var(--moss-ink2);
+  font-size: 12px;
+}
+
+.rumi-sheet-foot.is-note .rumi-sheet-note {
+  max-width: 420px;
+}
+
+/* The entry of the env doctor on Moss Home. */
+.rumi-env-home-mark {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: var(--moss-accent-soft);
+  color: var(--moss-accent);
+}
+
+/* ---- Motion -------------------------------------------------------------------------- */
+
+/* A sheet comes down from the top bar, one time. */
+@keyframes rumi-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rumi-sheet,
+  .rumi-reach-pop,
+  .rumi-lane-message {
+    animation: rumi-moss-fade 140ms linear both;
+  }
+
+  .rumi-lane-row,
+  .rumi-lanes-reach-why,
+  .rumi-lanes-reach-run,
+  .rumi-sheet-body {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .rumi-sheet,
+  .rumi-reach-pop {
+    background: var(--moss-raised2);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .rumi-lane-dots i.is-none {
+    background: var(--moss-ink4);
+  }
+
+  .rumi-crash-link {
+    text-decoration-color: currentColor;
+  }
+}

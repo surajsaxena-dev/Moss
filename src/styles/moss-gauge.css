@@ -1,0 +1,1110 @@
+/*
+ * Moss: Gauge, over the IDE in front. Calm cards on the bedrock of the theme;
+ * the large numbers carry the page. Each number says where it comes from.
+ * Motion: Gauge comes in with a short fade (opacity only), once, when it
+ * opens. Nothing moves while you read.
+ */
+
+.rumi-gauge {
+  position: absolute;
+  z-index: 40;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  inset: 0;
+  background: var(--moss-bedrock);
+  outline: none;
+  animation: rumi-gauge-in 200ms var(--moss-ease) both;
+}
+
+@keyframes rumi-gauge-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.rumi-gauge-top {
+  border-bottom: 1px solid var(--moss-line);
+}
+
+.rumi-gauge-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--moss-ink);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.rumi-gauge-title strong {
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.rumi-gauge-repo {
+  color: var(--moss-ink3);
+  font-weight: 450;
+}
+
+.rumi-gauge-tabs {
+  margin-left: 10px;
+}
+
+.rumi-gauge-tabs > button {
+  gap: 6px;
+}
+
+.rumi-gauge-note {
+  color: var(--moss-ink3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.rumi-gauge-body {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 16px 20px 24px;
+  scrollbar-width: thin;
+}
+
+/* ---- Shared parts ------------------------------------------------------------------- */
+
+.rumi-gauge-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--moss-line);
+  border-radius: 18px;
+  background: var(--moss-raised);
+}
+
+.rumi-gauge-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--moss-ink3);
+}
+
+.rumi-gauge-card-head h3 {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rumi-gauge-card-right {
+  display: inline-flex;
+  margin-left: auto;
+  align-items: center;
+  gap: 8px;
+  text-transform: none;
+}
+
+.rumi-gauge-heads {
+  display: inline-flex;
+  gap: 22px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rumi-gauge-quiet {
+  color: var(--moss-ink3);
+}
+
+.rumi-gauge-name {
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+
+.rumi-gauge-foot {
+  margin: 0;
+  color: var(--moss-ink3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.rumi-gauge-foot.is-wide {
+  grid-column: 1 / -1;
+}
+
+.rumi-gauge-foot .rumi-moss-link {
+  margin-left: 8px;
+}
+
+.rumi-gauge-sub {
+  margin: 6px 0 0;
+  color: var(--moss-ink3);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rumi-gauge-split {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+
+.rumi-gauge-waiting,
+.rumi-gauge-empty {
+  display: flex;
+  min-height: 220px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--moss-ink2);
+}
+
+/* A ring that turns while Gauge works. It stops when the answer comes: the element goes away. */
+.rumi-gauge-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--moss-line2);
+  border-top-color: var(--moss-accent);
+  border-radius: 999px;
+  animation: rumi-gauge-turn 900ms linear infinite;
+}
+
+@keyframes rumi-gauge-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.rumi-gauge-source {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 17px;
+}
+
+.rumi-gauge-source.is-measured {
+  background: color-mix(in srgb, var(--moss-ok) 18%, transparent);
+  color: var(--moss-ok);
+}
+
+.rumi-gauge-source.is-code,
+.rumi-gauge-source.is-input {
+  background: var(--moss-accent-soft);
+  color: var(--moss-accent);
+}
+
+.rumi-gauge-source.is-assumed {
+  background: color-mix(in srgb, var(--moss-ink3) 16%, transparent);
+  color: var(--moss-ink2);
+}
+
+.rumi-gauge-goto {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--moss-err);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rumi-gauge-goto:hover {
+  text-decoration: underline;
+}
+
+.rumi-gauge-goto.is-plain {
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-weight: 450;
+}
+
+/* ---- Totals --------------------------------------------------------------------------- */
+
+.rumi-gauge-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rumi-gauge-total {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--moss-line);
+  border-radius: 16px;
+  background: var(--moss-raised);
+}
+
+.rumi-gauge-total-title {
+  margin: 0;
+  color: var(--moss-ink2);
+  font-size: 12px;
+}
+
+.rumi-gauge-total-value {
+  margin: 4px 0 2px;
+  overflow: hidden;
+  color: var(--moss-ink);
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-gauge-total-unit {
+  color: var(--moss-ink2);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.rumi-gauge-total-sub {
+  margin: 0;
+  color: var(--moss-ink3);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* ---- Tables ----------------------------------------------------------------------------- */
+
+.rumi-gauge-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rumi-gauge-table th {
+  padding: 0 8px 8px 0;
+  color: var(--moss-ink3);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.rumi-gauge-table td {
+  padding: 9px 8px 9px 0;
+  border-top: 1px solid var(--moss-line);
+  vertical-align: middle;
+}
+
+.rumi-gauge-table .is-num {
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.rumi-gauge-table .is-right {
+  text-align: right;
+}
+
+.rumi-gauge-part {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  line-height: 1.3;
+}
+
+.rumi-gauge-part .rumi-gauge-quiet {
+  font-size: 11.5px;
+}
+
+.rumi-gauge-part-icon {
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  margin-right: 10px;
+  border-radius: 8px;
+  background: var(--moss-accent-soft);
+  color: var(--moss-accent);
+  place-items: center;
+  vertical-align: middle;
+}
+
+.rumi-gauge-part-icon.is-worker {
+  background: color-mix(in srgb, var(--moss-warn) 18%, transparent);
+  color: var(--moss-warn);
+}
+
+.rumi-gauge-part-icon.is-web {
+  background: color-mix(in srgb, var(--moss-info) 18%, transparent);
+  color: var(--moss-info);
+}
+
+.rumi-gauge-part-icon.is-data {
+  background: color-mix(in srgb, var(--moss-err) 16%, transparent);
+  color: var(--moss-err);
+}
+
+.rumi-gauge-bar {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  min-width: 70px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--moss-line);
+}
+
+.rumi-gauge-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--moss-ok);
+  transition: width 260ms var(--moss-ease);
+}
+
+.rumi-gauge-bar.is-warn .rumi-gauge-fill {
+  background: var(--moss-warn);
+}
+
+.rumi-gauge-bar.is-err .rumi-gauge-fill {
+  background: var(--moss-err);
+}
+
+.rumi-gauge-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--moss-warn) 35%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--moss-warn) 10%, var(--moss-raised));
+  color: var(--moss-ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.rumi-gauge-warning > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--moss-warn);
+}
+
+/* ---- Now ----------------------------------------------------------------------------- */
+
+.rumi-gauge-now {
+  display: flex;
+  max-width: 1280px;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rumi-gauge-now-low {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.rumi-gauge-dl.is-mini {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--moss-raised2);
+}
+
+.rumi-gauge-table.is-mini td {
+  padding: 6px 6px 6px 0;
+  font-size: 12.5px;
+}
+
+.rumi-gauge-low + .rumi-gauge-low {
+  padding-top: 10px;
+  border-top: 1px solid var(--moss-line);
+}
+
+.rumi-gauge-low > p {
+  margin: 0 0 6px;
+}
+
+.rumi-gauge-low dl,
+.rumi-gauge-dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+
+.rumi-gauge-lowcell dt {
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+.rumi-gauge-lowcell dd {
+  margin: 2px 0 0;
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 13px;
+}
+
+/* ---- Load ---------------------------------------------------------------------------- */
+
+.rumi-gauge-load {
+  display: grid;
+  grid-template-columns: minmax(270px, 0.85fr) minmax(440px, 1.6fr) minmax(290px, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.rumi-gauge-col {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rumi-gauge-users {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.rumi-gauge-users-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--moss-ink);
+  font-size: 46px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.rumi-gauge-users-input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--moss-accent) 60%, transparent);
+  outline-offset: 2px;
+}
+
+.rumi-gauge-users-unit {
+  color: var(--moss-ink2);
+  font-size: 15px;
+}
+
+.rumi-gauge-slider {
+  width: 100%;
+  margin: 4px 0 0;
+  accent-color: var(--moss-accent);
+}
+
+.rumi-gauge-ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -4px;
+  color: var(--moss-ink3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rumi-gauge-inputs {
+  display: flex;
+  flex-direction: column;
+}
+
+.rumi-gauge-input {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--moss-line);
+  color: var(--moss-ink2);
+}
+
+.rumi-gauge-input-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 8px;
+  border-radius: 7px;
+  background: var(--moss-raised2);
+  color: var(--moss-ink2);
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+}
+
+.rumi-gauge-input-box > input {
+  width: 64px;
+  border: 0;
+  background: transparent;
+  color: var(--moss-ink);
+  font: inherit;
+  text-align: right;
+}
+
+.rumi-gauge-input-box > input:focus-visible {
+  outline: none;
+}
+
+.rumi-gauge-input-box:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--moss-accent) 45%, transparent);
+}
+
+.rumi-gauge-measured {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--moss-line);
+  border-radius: 16px;
+  background: var(--moss-raised);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.rumi-gauge-measured.is-on {
+  border-color: color-mix(in srgb, var(--moss-ok) 35%, transparent);
+  background: color-mix(in srgb, var(--moss-ok) 10%, var(--moss-raised));
+}
+
+.rumi-gauge-measured p {
+  margin: 0;
+}
+
+.rumi-gauge-growth {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.rumi-gauge-axis {
+  stroke: var(--moss-line2);
+  stroke-width: 1;
+}
+
+.rumi-gauge-line {
+  fill: none;
+  stroke: var(--moss-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+}
+
+.rumi-gauge-pt {
+  fill: var(--moss-bedrock);
+  stroke: var(--moss-accent);
+  stroke-width: 1.6;
+}
+
+.rumi-gauge-here {
+  fill: var(--moss-accent);
+  stroke: var(--moss-raised);
+  stroke-width: 3;
+}
+
+.rumi-gauge-here-label {
+  fill: var(--moss-ink);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.rumi-gauge-tick {
+  fill: var(--moss-ink3);
+  font-size: 11px;
+}
+
+.rumi-gauge-clouds {
+  align-self: flex-start;
+}
+
+.rumi-gauge-lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.rumi-gauge-cloudline {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--moss-line);
+}
+
+.rumi-gauge-cloudline p {
+  margin: 0;
+}
+
+.rumi-gauge-cloudline .rumi-gauge-split {
+  margin-top: 2px;
+  color: var(--moss-ink2);
+}
+
+.rumi-gauge-cloudline code {
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.rumi-gauge-local {
+  margin: 0;
+  color: var(--moss-ink2);
+  line-height: 1.5;
+}
+
+.rumi-gauge-side {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.rumi-gauge-side > div {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--moss-line);
+  font-size: 12.5px;
+}
+
+.rumi-gauge-side dt {
+  color: var(--moss-ink);
+  font-weight: 650;
+}
+
+.rumi-gauge-side dd {
+  margin: 0;
+  color: var(--moss-ink2);
+  line-height: 1.4;
+}
+
+.rumi-gauge-prices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rumi-gauge-price {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--moss-raised2);
+}
+
+.rumi-gauge-price-name {
+  color: var(--moss-ink3);
+  font-size: 11px;
+}
+
+.rumi-gauge-price-value {
+  overflow: hidden;
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-gauge-apps {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--moss-raised2);
+  color: var(--moss-ink2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.rumi-gauge-apps strong {
+  color: var(--moss-ink);
+}
+
+/* ---- Code ---------------------------------------------------------------------------- */
+
+.rumi-gauge-code,
+.rumi-gauge-data {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.rumi-gauge-estimates,
+.rumi-gauge-risks,
+.rumi-gauge-ships,
+.rumi-gauge-checks {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rumi-gauge-estimates > li {
+  padding: 10px 0;
+  border-top: 1px solid var(--moss-line);
+}
+
+.rumi-gauge-estimates > li:first-child {
+  border-top: 0;
+}
+
+.rumi-gauge-code-name {
+  font-family: var(--r-font-mono);
+  font-weight: 650;
+}
+
+.rumi-gauge-kind {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--moss-raised2);
+  color: var(--moss-ink2);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.rumi-gauge-chips {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.rumi-gauge-o {
+  min-width: 52px;
+  padding: 1px 7px;
+  border-radius: 7px;
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.rumi-gauge-o.is-ok {
+  background: color-mix(in srgb, var(--moss-ok) 16%, transparent);
+  color: var(--moss-ok);
+}
+
+.rumi-gauge-o.is-grows {
+  background: color-mix(in srgb, var(--moss-warn) 18%, transparent);
+  color: var(--moss-warn);
+}
+
+.rumi-gauge-o.is-heavy {
+  background: color-mix(in srgb, var(--moss-err) 16%, transparent);
+  color: var(--moss-err);
+}
+
+.rumi-gauge-why {
+  margin: 4px 0 0;
+  color: var(--moss-ink2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.rumi-gauge-risks > li,
+.rumi-gauge-checks > li,
+.rumi-gauge-ships > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--moss-line);
+}
+
+.rumi-gauge-risks > li:first-child,
+.rumi-gauge-checks > li:first-child,
+.rumi-gauge-ships > li:first-child {
+  border-top: 0;
+}
+
+.rumi-gauge-risks p,
+.rumi-gauge-checks p,
+.rumi-gauge-ships p {
+  margin: 0;
+  color: var(--moss-ink2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.rumi-gauge-risks strong,
+.rumi-gauge-checks strong,
+.rumi-gauge-ships strong {
+  color: var(--moss-ink);
+}
+
+.rumi-gauge-risk-icon,
+.rumi-gauge-check-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: var(--moss-raised2);
+  color: var(--moss-ink2);
+  place-items: center;
+}
+
+.rumi-gauge-risk-icon.is-high {
+  background: color-mix(in srgb, var(--moss-err) 16%, transparent);
+  color: var(--moss-err);
+}
+
+.rumi-gauge-risk-icon.is-medium {
+  background: color-mix(in srgb, var(--moss-warn) 18%, transparent);
+  color: var(--moss-warn);
+}
+
+.rumi-gauge-risk-icon.is-low {
+  background: color-mix(in srgb, var(--moss-info) 18%, transparent);
+  color: var(--moss-info);
+}
+
+.rumi-gauge-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-family: var(--r-font-mono);
+}
+
+.rumi-gauge-risks .rumi-gauge-places {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.rumi-gauge-table.is-pools td,
+.rumi-gauge-table.is-tables td {
+  padding: 7px 8px 7px 0;
+  font-size: 12.5px;
+}
+
+.rumi-gauge-table.is-pools td:first-child,
+.rumi-gauge-table.is-tables td:first-child {
+  font-family: var(--r-font-mono);
+}
+
+.rumi-gauge-store + .rumi-gauge-store {
+  padding-top: 10px;
+  border-top: 1px solid var(--moss-line);
+}
+
+.rumi-gauge-store > p {
+  margin-bottom: 4px;
+}
+
+/* ---- Deploy --------------------------------------------------------------------------- */
+
+.rumi-gauge-deploy {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.rumi-gauge-deploy-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rumi-gauge-files {
+  display: grid;
+  min-height: 320px;
+  grid-template-columns: minmax(170px, 0.42fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.rumi-gauge-tree {
+  display: flex;
+  max-height: 520px;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  overflow: auto;
+  padding: 0;
+  list-style: none;
+}
+
+.rumi-gauge-dir {
+  padding: 4px 8px;
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 12px;
+}
+
+.rumi-gauge-file {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--moss-ink2);
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.rumi-gauge-file:hover {
+  background: var(--moss-hover);
+}
+
+.rumi-gauge-file.is-on {
+  background: var(--moss-accent-soft);
+  color: var(--moss-ink);
+}
+
+.rumi-gauge-filestate {
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-family: var(--r-font-ui, inherit);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.rumi-gauge-filestate.is-new {
+  background: color-mix(in srgb, var(--moss-ok) 16%, transparent);
+  color: var(--moss-ok);
+}
+
+.rumi-gauge-filestate.is-changed {
+  background: color-mix(in srgb, var(--moss-warn) 18%, transparent);
+  color: var(--moss-warn);
+}
+
+.rumi-gauge-preview {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rumi-gauge-preview-path {
+  margin: 0;
+  color: var(--moss-ink3);
+  font-family: var(--r-font-mono);
+  font-size: 11.5px;
+}
+
+.rumi-gauge-pre {
+  max-height: 520px;
+  margin: 0;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--moss-line);
+  border-radius: 12px;
+  background: var(--moss-surface);
+  color: var(--moss-ink);
+  font-family: var(--r-font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  tab-size: 2;
+  white-space: pre;
+}
+
+.rumi-gauge-hl-comment {
+  color: var(--moss-ink3);
+  font-style: italic;
+}
+
+.rumi-gauge-hl-key {
+  color: var(--moss-err);
+}
+
+.rumi-gauge-hl-string {
+  color: var(--moss-ok);
+}
+
+.rumi-gauge-hl-number,
+.rumi-gauge-hl-literal {
+  color: var(--moss-warn);
+}
+
+.rumi-gauge-diff {
+  display: block;
+}
+
+.rumi-gauge-diff.is-add {
+  background: color-mix(in srgb, var(--moss-ok) 14%, transparent);
+}
+
+.rumi-gauge-diff.is-del {
+  background: color-mix(in srgb, var(--moss-err) 12%, transparent);
+  color: var(--moss-ink2);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--moss-err) 60%, transparent);
+}
+
+.rumi-gauge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rumi-gauge-checks > li.is-high .rumi-gauge-check-icon {
+  color: var(--moss-err);
+}
+
+.rumi-gauge-checks > li.is-medium .rumi-gauge-check-icon {
+  color: var(--moss-warn);
+}
+
+/* ---- Narrow windows and the settings of the system ------------------------------------------ */
+
+@media (max-width: 1180px) {
+  .rumi-gauge-load {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+
+  .rumi-gauge-load > .rumi-gauge-col:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .rumi-gauge-code,
+  .rumi-gauge-data,
+  .rumi-gauge-deploy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .rumi-gauge-load {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rumi-gauge-totals,
+  .rumi-gauge-prices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rumi-gauge-note {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rumi-gauge,
+  .rumi-gauge-spinner {
+    animation: none;
+  }
+
+  .rumi-gauge-fill {
+    transition: none;
+  }
+}
