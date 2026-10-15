@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { thirdPartyNotices } from './vite/notices.ts';
 import { plainEntities } from './vite/plain-entities.ts';
 import { rumiDesign } from './vite/rumi-design.ts';
 
@@ -14,7 +15,7 @@ const { version } = JSON.parse(
 export default defineConfig({
   // Rumi serves the app at the root of its own origin: http://moss.localhost:<port>/.
   base: '/',
-  plugins: [rumiDesign(), plainEntities(), react(), tailwindcss()],
+  plugins: [rumiDesign(), plainEntities(), react(), tailwindcss(), thirdPartyNotices()],
   define: {
     // The version of Moss for the hello to the kernel (main.tsx).
     'import.meta.env.MOSS_VERSION': JSON.stringify(version),

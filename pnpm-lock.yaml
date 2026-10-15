@@ -78,8 +78,8 @@ importers:
         specifier: 1.2.5
         version: 1.2.5
       '@rumi/app-sdk':
-        specifier: file:vendor/rumi-app-sdk-0.1.0.tgz
-        version: file:vendor/rumi-app-sdk-0.1.0.tgz
+        specifier: file:vendor/rumi-app-sdk-0.2.0.tgz
+        version: file:vendor/rumi-app-sdk-0.2.0.tgz
       '@rumi/design':
         specifier: file:vendor/rumi-design-0.1.0.tgz
         version: file:vendor/rumi-design-0.1.0.tgz
@@ -463,9 +463,9 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@rumi/app-sdk@file:vendor/rumi-app-sdk-0.1.0.tgz':
-    resolution: {integrity: sha512-Z0wPM5PZj7K+0YuBPFjTy7YUsX44yRleB1f/ywLw8y5xA9F/NYf8AaAfOT2z2KP1cr+mA47MaQlnikD9yHti6A==, tarball: file:vendor/rumi-app-sdk-0.1.0.tgz}
-    version: 0.1.0
+  '@rumi/app-sdk@file:vendor/rumi-app-sdk-0.2.0.tgz':
+    resolution: {integrity: sha512-guRGyz/qkDACFy10GAZb9lR96s5V0rBs7fIhVjcbC4TrTID2XBljeda5dFMn2uuCn/VHjjUW6co2WGIigvhgmw==, tarball: file:vendor/rumi-app-sdk-0.2.0.tgz}
+    version: 0.2.0
     hasBin: true
 
   '@rumi/design@file:vendor/rumi-design-0.1.0.tgz':
@@ -1818,7 +1818,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@rumi/app-sdk@file:vendor/rumi-app-sdk-0.1.0.tgz': {}
+  '@rumi/app-sdk@file:vendor/rumi-app-sdk-0.2.0.tgz': {}
 
   '@rumi/design@file:vendor/rumi-design-0.1.0.tgz': {}
 

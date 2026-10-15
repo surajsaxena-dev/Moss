@@ -29,7 +29,7 @@ beforeAll(async () => {
   const repo = join(rumi.base, 'tools');
   mkdirSync(repo, { recursive: true });
   writeFileSync(join(repo, 'README.md'), '# Tools\n');
-  copyFileSync(inject('mossPackage'), join(repo, 'Moss-0.1.1.rumiapp'));
+  copyFileSync(inject('mossPackage'), join(repo, 'Moss-0.1.2.rumiapp'));
   await rumi.cli.call('repo.mount', { path: repo });
 });
 
@@ -51,7 +51,7 @@ describe('the install of Moss', () => {
     await page.getByTestId('repo-view').waitFor();
     await page
       .getByTestId('repo-view')
-      .getByRole('button', { name: 'File Moss-0.1.1.rumiapp', exact: true })
+      .getByRole('button', { name: 'File Moss-0.1.2.rumiapp', exact: true })
       .press('Enter');
     const view = page.getByTestId('install-view');
     await view.getByText('Signed').waitFor();
@@ -78,7 +78,7 @@ describe('the install of Moss', () => {
     // The Halo: the page of the window in front is the page of Moss.
     await page.getByTestId('halo-state').hover();
     const halo = page.getByTestId('halo-activity');
-    await halo.getByText('Moss 0.1.1').waitFor();
+    await halo.getByText('Moss 0.1.2').waitFor();
     await halo.getByText('Run code').waitFor();
     await shot(page, 'install-halo');
     // The panel of the Halo closes when the pointer goes from it into Moss. (Moss tells the

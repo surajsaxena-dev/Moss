@@ -26,8 +26,10 @@ Moss can also open the VS Code that you installed, in a frame.
    pnpm key
    ```
 
-   The key goes to `~/.config/moss/publisher.key`, outside the project.
-   Keep this file safe. An update of Moss must have the same key.
+   The keys go to `~/.config/moss/publisher.key`, outside the project: an
+   ed25519 key and an ML-DSA-65 key, which is quantum-safe. Keep this file
+   safe. An update of Moss must have the same keys. A key file of an older
+   SDK gets its ML-DSA key with `pnpm key:quantum`.
 
 3. Make the installer:
 
@@ -35,12 +37,12 @@ Moss can also open the VS Code that you installed, in a frame.
    pnpm pack:app
    ```
 
-   The installer is `release/Moss-0.1.1.rumiapp`.
+   The installer is `release/Moss-0.1.2.rumiapp`.
 
 4. Install it in Rumi. Use one of these two ways:
 
-   - Open `release/Moss-0.1.1.rumiapp` in the Files app of Rumi.
-   - Run `rumi app install release/Moss-0.1.1.rumiapp`.
+   - Open `release/Moss-0.1.2.rumiapp` in the Files app of Rumi.
+   - Run `rumi app install release/Moss-0.1.2.rumiapp`.
 
 Rumi shows the publisher, the fingerprint of the key and the capabilities.
 You approve the install. Then Moss opens from the Dock of Rumi.
@@ -115,8 +117,8 @@ The tests use the mock driver of Rumi, not your Claude account.
 - **Drafts.** Moss keeps each unsaved change in the kernel of Rumi, encrypted, 2 seconds after the last key. After the unlock, Moss opens the files again with their changes. A save removes the draft.
 - **Messages.** Moss sends its messages only to the origin of the desktop. The desktop names Moss on its notes and tasks.
 - **Files.** Moss reads files only through the kernel. It has no `/files` address of the desktop.
-- **Signature.** The publisher key signs the manifest. The manifest holds the SHA-256 of each file.
+- **Signatures.** Two publisher keys sign the manifest: ed25519, and ML-DSA-65, which is quantum-safe. Rumi installs Moss only with both. The manifest holds the SHA-256 of each file.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Proprietary. All rights reserved. See [LICENSE](LICENSE). The open-source packages in Moss keep their own licenses: the build lists them in `THIRD-PARTY-NOTICES.txt` in the bundle.

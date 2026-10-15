@@ -1,21 +1,66 @@
-MIT License
+Moss — Proprietary License
 
-Copyright (c) 2026 Suraj Saxena
+Copyright (c) 2026 Suraj Saxena. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Moss, with its code, its files, its design and its documentation (the
+"Software"), belongs to Suraj Saxena (the "Owner"). The Software is
+licensed, not sold.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Permission
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+   The Owner gives you a personal, non-exclusive, non-transferable and
+   revocable permission to install the Software from the Rumi Store, and
+   to use it in Rumi for your own work.
+
+2. Restrictions
+
+   You must not, and you must not let another person:
+
+   a. copy, change, adapt, translate or make other works from the Software,
+      in whole or in part;
+   b. reverse engineer, decompile or disassemble the Software, or try in any
+      other way to get its source code, its structure or its methods, except
+      to the extent that the applicable law permits this and a license
+      cannot take that right away;
+   c. remove or change a notice of ownership, copyright or license in the
+      Software;
+   d. sell, rent, lend, sublicense, publish, share or give the Software to
+      another person, or make it available on a network for another person;
+   e. use the Software to make a product or a service that competes with it;
+   f. get around, disable or change a technical protection of the Software,
+      for example its signatures.
+
+3. Ownership
+
+   The Owner keeps all rights, title and interest in the Software, which
+   includes all intellectual property rights. The Owner keeps each right
+   that this license does not give to you.
+
+4. Open-source parts
+
+   The Software includes open-source packages. Each of them keeps its own
+   license, and this license does not change those licenses. The file
+   THIRD-PARTY-NOTICES.txt in the Software lists them with their licenses.
+
+5. End of this license
+
+   This license ends at once, with no notice, if you break one of its
+   terms. Then you must stop the use of the Software and delete all its
+   copies. Sections 2, 3, 6 and 7 stay in force after the end.
+
+6. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+7. Limitation of liability
+
+   TO THE EXTENT THAT THE APPLICABLE LAW PERMITS, IN NO EVENT SHALL THE
+   OWNER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+   ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+   CONNECTION WITH THE SOFTWARE OR THE USE OF OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+For permission outside this license, contact the Owner:
+https://github.com/surajsaxena123

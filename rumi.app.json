@@ -2,12 +2,12 @@
   "spec": "rumi.app/1",
   "id": "moss",
   "name": "Moss",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Four workspaces in one app. It changes shape to fit your work.",
   "publisher": {
     "name": "Suraj Saxena"
   },
-  "license": "MIT",
+  "license": "LicenseRef-Proprietary",
   "homepage": "https://github.com/surajsaxena123/Moss",
   "source": "https://github.com/surajsaxena123/Moss",
   "kind": "web",
