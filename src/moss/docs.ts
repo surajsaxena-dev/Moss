@@ -14,6 +14,8 @@
  * - The "science" engine (Atman) gives the run keys (cell, selection, file) a handler.
  * - A file is read-only without the consent "write", when it is larger than
  *   8 MB, and while it saves.
+ * - The unsaved edits go to drafts in the kernel (drafts.ts). After a lock,
+ *   restoreDraft opens a file again with its draft.
  */
 import {
   autocompletion,
@@ -65,6 +67,7 @@ import { lspCompletion, lspDefinition, lspFormatEdits, lspHover } from './assist
 import { cellMarks } from './cellMarks.ts';
 import { changesOf, offsetOf, severityOf } from './convert.ts';
 import { devMarks } from './devmarks.ts';
+import { type DraftNow, forgetDraft, markKept, scheduleDraft } from './drafts.ts';
 import { groupsOf } from './ides.ts';
 import { replaceSelectionInput } from './input.ts';
 import { languageOf } from './languages.ts';
@@ -169,11 +172,20 @@ export function flushChange(id: string): void {
   if (tab && s) lspChange(tab.repoId, tab.path, s.doc.toString());
 }
 
+/** What the draft of a file holds now (drafts.ts). */
+function draftNow(id: string): DraftNow | null {
+  const tab = getTab(id);
+  const s = stateOf(id);
+  if (!tab || !s || tab.binary || tab.truncated || tab.loading) return null;
+  return { text: s.doc.toString(), baseSha: tab.isNew ? null : tab.sha, dirty: tab.dirty };
+}
+
 function onChange(id: string, state: EditorState): void {
   const base = saved.get(id);
   const dirty = !base || base.length !== state.doc.length || !base.eq(state.doc);
   const tab = getTab(id);
   if (tab && tab.dirty !== dirty) patchTab(id, { dirty });
+  if (tab && !tab.binary && !tab.truncated) scheduleDraft(tab.repoId, tab.path, () => draftNow(id));
   if (tab && isOpenInServer(tab.repoId, tab.path)) {
     window.clearTimeout(changeTimers.get(id));
     changeTimers.set(
@@ -456,12 +468,11 @@ export async function save(id: string, overwrite = false): Promise<boolean> {
     });
     saved.set(id, s.doc);
     logOutput(`Saved ${tab.path}${tab.isNew ? ' (a new file)' : ''}.`);
-    patchTab(id, {
-      sha: r.sha,
-      isNew: false,
-      dirty: !(stateOf(id)?.doc.eq(s.doc) ?? true),
-      conflict: null,
-    });
+    const dirty = !(stateOf(id)?.doc.eq(s.doc) ?? true);
+    patchTab(id, { sha: r.sha, isNew: false, dirty, conflict: null });
+    // The saved text needs no draft. A change during the save gets a new draft.
+    forgetDraft(tab.repoId, tab.path);
+    if (dirty) scheduleDraft(tab.repoId, tab.path, () => draftNow(id));
     return true;
   } catch (error) {
     const e = error as KernelCallError;
@@ -500,6 +511,7 @@ export async function reload(id: string): Promise<void> {
     const now = stateOf(id);
     if (now) saved.set(id, now.doc);
     patchTab(id, { sha: r.sha, dirty: false, conflict: null, truncated: r.truncated });
+    forgetDraft(tab.repoId, tab.path);
   } catch (error) {
     if ((error as KernelCallError).code === 'E_NOT_FOUND')
       patchTab(id, { conflict: { sha: null, gone: true } });
@@ -528,6 +540,8 @@ export function closeTab(id: string, force = false): void {
     lspClose(tab.repoId, tab.path);
     states.delete(id);
     saved.delete(id);
+    // The changes of the file go away with its last tab.
+    forgetDraft(tab.repoId, tab.path);
   }
   for (const g of groups) {
     if (g.shown !== id) continue;
@@ -570,6 +584,7 @@ export function closeEverywhere(id: string): void {
   lspClose(tab.repoId, tab.path);
   states.delete(id);
   saved.delete(id);
+  forgetDraft(tab.repoId, tab.path);
   for (const g of groups) if (g.shown === id) g.shown = null;
   useCode.setState((s) => {
     const drop = (v: string | null) => (v === id ? null : v);
@@ -782,6 +797,7 @@ async function openNewFile(repoId: string, path: string, content: string): Promi
   saved.set(id, EditorState.create({ doc: '' }).doc);
   useCode.setState((s) => ({ tabs: [...s.tabs, tab] }));
   showTab(id, repoId);
+  scheduleDraft(repoId, path, () => draftNow(id));
   const lang = await languageOf(path);
   if (lang) update(id, { effects: languageC.reconfigure(lang) });
   reattach(id);
@@ -836,7 +852,19 @@ export async function applySuggestion(
     }
   }
   if (after === before) return;
-  // One change from the first to the last different character keeps one undo step.
+  const line = replaceText(id, after, 'input.suggestion');
+  patchTab(id, { jump: { line, column: 1, n: Date.now() } });
+  applyJump(id);
+}
+
+/**
+ * Put a new text into an open file as one change (one undo step), from the
+ * first to the last different character. It returns the line of the first change.
+ */
+function replaceText(id: string, after: string, userEvent: string): number {
+  const s = stateOf(id);
+  if (!s) return 1;
+  const before = s.doc.toString();
   let head = 0;
   while (head < before.length && head < after.length && before[head] === after[head]) head++;
   let tail = 0;
@@ -853,13 +881,56 @@ export async function applySuggestion(
       to: before.length - tail,
       insert: after.slice(head, after.length - tail),
     },
-    userEvent: 'input.suggestion',
+    userEvent,
   });
   // A state with no view has no update listener: mark the change here.
   const now = stateOf(id);
   if (now) onChange(id, now);
-  patchTab(id, { jump: { line, column: 1, n: Date.now() } });
-  applyJump(id);
+  return line;
+}
+
+/**
+ * Open a file again with its draft (restore.ts): the text of the draft is an
+ * unsaved edit. When the file changed on disk after the edit started, or is
+ * gone, the tab shows the conflict, and a save does not write over the disk.
+ * It returns false when the file needs no draft or cannot take it.
+ */
+export async function restoreDraft(
+  repoId: string,
+  path: string,
+  text: string,
+  baseSha: string | null,
+): Promise<boolean> {
+  const id = tabId(repoId, path);
+  if (getTab(id)) return false;
+  let disk: { content: string; sha: string | null; encoding: string; truncated: boolean } | null =
+    null;
+  try {
+    disk = await read(repoId, path);
+  } catch (error) {
+    if ((error as KernelCallError).code !== 'E_NOT_FOUND') throw error;
+  }
+  if (!disk) {
+    // The file is gone, or it was a new file: the tab is a new file with the text.
+    await openNewFile(repoId, path, text);
+    if (baseSha !== null) patchTab(id, { conflict: { sha: null, gone: true } });
+    markKept(repoId, path);
+    return true;
+  }
+  if (disk.encoding === 'base64' || disk.truncated) return false;
+  if (disk.content === text) {
+    forgetDraft(repoId, path);
+    return false;
+  }
+  await openFile(repoId, path);
+  const tab = getTab(id);
+  if (!tab || tab.binary || tab.error || !stateOf(id)) return false;
+  replaceText(id, text, 'input.draft');
+  if (baseSha === null || tab.sha !== baseSha)
+    // A save goes against the version of the edit, so it stops and asks.
+    patchTab(id, { sha: baseSha, conflict: { sha: tab.sha, gone: false } });
+  markKept(repoId, path);
+  return true;
 }
 
 /** When a file changes on disk: reload it, or mark a conflict when the tab has changes. */

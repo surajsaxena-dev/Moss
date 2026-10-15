@@ -10,11 +10,14 @@
  *   never the console of Atman. A kernel needs the consent "shell".
  * - The outputs of a notebook file are untrusted: they show through the
  *   views of the console, which never run a script.
+ * - The unsaved changes of a notebook go to its draft in the kernel
+ *   (../drafts.ts). After a lock, restoreNotebookDraft opens it again.
  */
 import { type KernelCallError, kernel } from '@rumi/app-sdk';
 import { create } from 'zustand';
 import { useAccess } from '../../kernel/access.ts';
 import { toast } from '../../ui/toast.ts';
+import { forgetDraft, markKept, scheduleDraft } from '../drafts.ts';
 import {
   execute,
   interrupt,
@@ -250,6 +253,45 @@ export async function reloadNotebook(key: string): Promise<void> {
     return { docs };
   });
   await openNotebook(d.repoId, d.path);
+}
+
+/**
+ * Open a notebook again with its draft (../restore.ts): the cells of the
+ * draft are unsaved changes. When the file changed on disk after the changes
+ * started, the notebook shows the conflict, and a save does not write over
+ * the disk. It returns false when the notebook needs no draft or cannot take it.
+ */
+export async function restoreNotebookDraft(
+  repoId: string,
+  path: string,
+  text: string,
+  baseSha: string | null,
+): Promise<boolean> {
+  const key = nbKey(repoId, path);
+  if (useNotebooks.getState().docs[key]) return false;
+  let nb: Notebook;
+  try {
+    nb = parseNotebook(text);
+  } catch {
+    forgetDraft(repoId, path);
+    return false;
+  }
+  await openNotebook(repoId, path);
+  const d = docOf(key);
+  if (!d?.nb || d.error) return false;
+  if (serializeNotebook(d.nb) === text) {
+    forgetDraft(repoId, path);
+    return false;
+  }
+  const changed = baseSha !== d.sha;
+  patch(key, () => ({
+    nb,
+    dirty: true,
+    focus: nb.cells[0]?.id ?? null,
+    ...(changed ? { conflict: true, sha: baseSha } : {}),
+  }));
+  markKept(repoId, path);
+  return true;
 }
 
 export function closeNotebook(key: string): void {
@@ -621,4 +663,21 @@ onJupyterOutput((_session, o: Output) => {
     if (o.type === 'clear' && o.wait) clearNext.set(o.msgId, true);
     return { ...nb, cells: nb.cells.map((c) => (c.id === cellId ? r.cell : c)) };
   });
+});
+
+// The unsaved changes of each notebook follow its draft. A notebook that
+// closes, or reloads from disk, drops its changes and its draft.
+useNotebooks.subscribe((s, before) => {
+  for (const [key, d] of Object.entries(s.docs)) {
+    const b = before.docs[key];
+    if (!d.nb || (b && b.nb === d.nb && b.dirty === d.dirty && b.sha === d.sha)) continue;
+    scheduleDraft(d.repoId, d.path, () => {
+      const now = docOf(key);
+      return now?.nb
+        ? { text: serializeNotebook(now.nb), baseSha: now.sha, dirty: now.dirty }
+        : null;
+    });
+  }
+  for (const [key, b] of Object.entries(before.docs))
+    if (!s.docs[key] && b.dirty) forgetDraft(b.repoId, b.path);
 });

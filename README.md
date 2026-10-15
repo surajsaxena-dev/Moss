@@ -111,7 +111,8 @@ The tests use the mock driver of Rumi, not your Claude account.
 - **Capabilities.** Moss asks for the groups `read`, `write`, `run`, `code` and `consent`. It gets nothing more.
 - **Consents.** Each repo still asks you first. "Write" allows changes. "Shell" allows terminals, kernels, debug and test runs.
 - **Dialogs.** Rumi shows its own dialog for each consent. Moss cannot answer the dialog.
-- **Lock.** When Rumi locks, the kernel stops the calls of Moss, and the desktop removes its window. When Moss sees the lock first, it starts its page again. No file text, output or value stays in its memory. A change that you did not save goes away at a lock.
+- **Lock.** When Rumi locks, the kernel stops the calls of Moss, and the desktop removes its window. When Moss sees the lock first, it starts its page again. No file text, output or value stays in its memory.
+- **Drafts.** Moss keeps each unsaved change in the kernel of Rumi, encrypted, 2 seconds after the last key. After the unlock, Moss opens the files again with their changes. A save removes the draft.
 - **Messages.** Moss sends its messages only to the origin of the desktop. The desktop names Moss on its notes and tasks.
 - **Files.** Moss reads files only through the kernel. It has no `/files` address of the desktop.
 - **Signature.** The publisher key signs the manifest. The manifest holds the SHA-256 of each file.

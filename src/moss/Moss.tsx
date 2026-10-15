@@ -55,6 +55,7 @@ import { loadLspStatus } from './lsp.ts';
 import { lookOf, openRoom, prefsOf, setFit, setLook, switchTo, themeOf, useMoss } from './moss.ts';
 import { type Command, doubleShift, filesOf, openEverywhere, Palette } from './Palette.tsx';
 import { openQuickFix, QuickFixLayer } from './quickfix.tsx';
+import { restoreDrafts } from './restore.ts';
 import { toggleScrub } from './Scrubber.tsx';
 import { StrataScience, StrataWorkbench } from './Strata.tsx';
 import { openSwitcher, SwitcherHud, useSwitcherKeys } from './Switcher.tsx';
@@ -499,6 +500,11 @@ export function MossApp({ params }: { params: Record<string, string> }) {
   useFitFiles();
   useFitSuggestions();
   useIdeKeys(root);
+
+  // After a lock, the unsaved changes come back from their drafts.
+  useEffect(() => {
+    void restoreDrafts();
+  }, []);
 
   // At the start, Moss continues the IDE that you used last, or opens the IDE that fits the repo.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only at the start of the app

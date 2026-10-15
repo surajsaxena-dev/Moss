@@ -42,6 +42,7 @@ export interface KernelClient {
 interface RunningKernel {
   socketPath: string;
   stop(reason: string): Promise<void>;
+  api: { store: { listDrafts(appId: string): Array<{ repoId: string; path: string }> } };
 }
 
 /** The mock Claude of Rumi: a test sets its script. */
@@ -63,6 +64,8 @@ export interface Rumi {
   user: string;
   cli: KernelClient;
   browser: Browser;
+  /** The drafts of Moss in the store of the kernel, with no text (the test reads the kernel itself). */
+  drafts(): Array<{ repoId: string; path: string }>;
   /** Stop the browser and the kernel, and remove the temporary files. */
   stop(): Promise<void>;
 }
@@ -130,6 +133,7 @@ export async function startRumi(options: StartOptions): Promise<Rumi> {
     user,
     cli,
     browser,
+    drafts: () => kernel.api.store.listDrafts('moss'),
     async stop() {
       await browser.close();
       cli.close();
