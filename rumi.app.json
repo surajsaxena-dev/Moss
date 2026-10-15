@@ -2,8 +2,8 @@
   "spec": "rumi.app/1",
   "id": "moss",
   "name": "Moss",
-  "version": "0.1.0",
-  "description": "One app with four IDEs: Soul (the VS Code way), Atman (Spyder), Zeal (Jupyter) and Gusto (IntelliJ IDEA). With a debugger, test lanes and Gauge.",
+  "version": "0.1.1",
+  "description": "Four workspaces in one app. It changes shape to fit your work.",
   "publisher": {
     "name": "Suraj Saxena"
   },

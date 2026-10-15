@@ -35,12 +35,12 @@ Moss can also open the VS Code that you installed, in a frame.
    pnpm pack:app
    ```
 
-   The installer is `release/Moss-0.1.0.rumiapp`.
+   The installer is `release/Moss-0.1.1.rumiapp`.
 
 4. Install it in Rumi. Use one of these two ways:
 
-   - Open `release/Moss-0.1.0.rumiapp` in the Files app of Rumi.
-   - Run `rumi app install release/Moss-0.1.0.rumiapp`.
+   - Open `release/Moss-0.1.1.rumiapp` in the Files app of Rumi.
+   - Run `rumi app install release/Moss-0.1.1.rumiapp`.
 
 Rumi shows the publisher, the fingerprint of the key and the capabilities.
 You approve the install. Then Moss opens from the Dock of Rumi.
