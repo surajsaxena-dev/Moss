@@ -1,0 +1,879 @@
+/*
+ * Threadwork for science (Atman, src/moss/thread/Science.tsx): the editor
+ * panel with its tabs, its menus and the run control; the values and the
+ * plots on the right; the console with the dots of the river at the bottom;
+ * the kernel chip (Atman and Zeal). Built on moss-threadwork.css.
+ *
+ * The finish of the editor itself (the squares of the cells in the gutter,
+ * the line over each cell, the line of the caret in the soft hue) lives in
+ * the shadow root of the editor (cellMarks.ts); it reads --tw-cell-line,
+ * --hue and --hue-soft from here.
+ */
+
+/* ---- The frame: a grid of the editor, the right column and the bottom panel ----------------------- */
+
+.tw-body.tw-sci-body {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tw-sci-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 31%, 470px);
+  grid-template-rows: minmax(0, 1fr) clamp(186px, 33%, 250px);
+  grid-template-areas:
+    "code side"
+    "low side";
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tw-sci-code {
+  --i: 0;
+  grid-area: code;
+  /* The menus open over the panels next to it. */
+  overflow: visible;
+}
+
+.tw-sci-side {
+  --i: 1;
+  display: grid;
+  grid-area: side;
+  /* With no plot yet, the pane above takes the room; the plots keep their caption and a line. */
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tw-sci-side.has-plots {
+  grid-template-rows: fit-content(58%) minmax(150px, 1fr);
+}
+
+.tw-sci-low {
+  --i: 2;
+  grid-area: low;
+}
+
+/* The threads and the tag of the caret float over the panels; they never rise with the cascade. */
+.tw-sci-grid.tw-cascade > .tw-threads,
+.tw-sci-grid.tw-cascade > .rumi-caret-tag {
+  animation: none;
+}
+
+/* The focus ring of the controls: the hue. */
+.tw-sci button:focus-visible,
+.tw-sci a:focus-visible,
+.tw-sci [role="option"]:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 1px;
+}
+
+/* An empty pane: one or two calm lines. */
+.tw-sci .tw-empty,
+.tw-nb .tw-empty {
+  margin: 0;
+  padding: 16px 16px 18px;
+  color: var(--tw-ink-3);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.tw-sci .tw-empty.is-block,
+.tw-nb .tw-empty.is-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 520px;
+}
+
+.tw-sci .tw-empty.is-error,
+.tw-nb .tw-empty.is-error {
+  color: var(--tw-bad);
+}
+
+.tw-sci .tw-link,
+.tw-nb .tw-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tw-hue-text);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.tw-sci .tw-link:hover {
+  text-decoration: underline;
+}
+
+/* ---- A segmented control: the run control and the panes of the bottom panel ----------------------- */
+
+.tw-sci .tw-seg {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--tw-line);
+  border-radius: 9px;
+  background: var(--tw-panel-2);
+}
+
+.tw-sci .tw-seg > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tw-ink-3);
+  font: 500 11.5px var(--r-font-ui, inherit);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 200ms var(--tw-curve),
+    background-color 200ms var(--tw-curve);
+}
+
+.tw-sci .tw-seg > button:hover {
+  color: var(--tw-ink);
+}
+
+.tw-sci .tw-seg > button.is-on {
+  background: var(--tw-panel);
+  color: var(--tw-ink);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.18),
+    inset 0 0 0 1px var(--tw-line-2);
+}
+
+.tw-sci .tw-seg-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hue);
+}
+
+/* ---- The editor panel ----------------------------------------------------------------------------------- */
+
+.tw-sci-code-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  min-width: 0;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--tw-line);
+}
+
+.tw-sci-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tw-sci-tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--tw-ink-3);
+}
+
+.tw-sci-tab > button[role="tab"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 12px 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: 12.5px var(--r-font-ui, inherit);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tw-sci-tab:hover {
+  color: var(--tw-ink-2);
+}
+
+.tw-sci-tab.is-on {
+  background: var(--tw-panel-2);
+  color: var(--tw-ink);
+  box-shadow: inset 0 0 0 1px var(--tw-line-2);
+}
+
+.tw-sci-tab-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  transition: opacity 150ms var(--tw-curve);
+}
+
+.tw-sci-tab-dirty {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tw-ink-2);
+}
+
+/* Close: it takes the place of the dot of the tab under the pointer. */
+.tw-sci-tab-close {
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--tw-panel-2);
+  color: var(--tw-ink-2);
+  opacity: 0;
+  transform: translateY(-50%);
+  cursor: pointer;
+  transition: opacity 150ms var(--tw-curve);
+}
+
+.tw-sci-tab:hover .tw-sci-tab-close,
+.tw-sci-tab-close:focus-visible {
+  opacity: 1;
+}
+
+.tw-sci-tab:hover .tw-sci-tab-dot {
+  opacity: 0;
+}
+
+.tw-sci-tab-close:hover {
+  color: var(--tw-ink);
+}
+
+/* The menus of Atman: quiet words before the run control. */
+.tw-sci-menus.rumi-menubar {
+  flex: none;
+  gap: 0;
+}
+
+.tw-sci-menus .rumi-menubar-top {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--tw-ink-3);
+  font-size: 12px;
+}
+
+.tw-sci-menus .rumi-menubar-top:hover,
+.tw-sci-menus .rumi-menubar-top.is-open {
+  background: var(--hue-soft);
+  color: var(--tw-ink);
+}
+
+.tw-sci .rumi-menubar-list {
+  border-color: var(--tw-line-2);
+  background: color-mix(in srgb, var(--tw-panel-2) 97%, transparent);
+}
+
+/* The last menus open to the left, so they stay in the window. */
+.tw-sci-menus > div:nth-last-child(-n + 4) .rumi-menubar-list {
+  right: 0;
+  left: auto;
+  transform-origin: 100% 0;
+}
+
+.tw-sci .rumi-menubar-list > button:hover:not(:disabled),
+.tw-sci .rumi-menubar-list > button:focus-visible {
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+}
+
+.tw-sci .rumi-menubar-list > button:hover:not(:disabled) .rumi-moss-kbd {
+  border-color: color-mix(in srgb, var(--hue-ink) 30%, transparent);
+}
+
+/* The editor, under the head. Its own finish is in its shadow root (cellMarks.ts). */
+.tw-sci-code-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 0 0 12px 12px;
+  background: var(--moss-surface);
+}
+
+[data-tw-cells] {
+  --tw-cell-line: color-mix(in srgb, var(--tw-ink) 12%, var(--moss-surface));
+}
+
+.tw-sci-code-body .rumi-code-group {
+  background: var(--moss-surface);
+}
+
+.tw-sci-code-body .rumi-watermark-mark {
+  border-radius: 12px;
+  background: var(--hue-fill);
+  box-shadow: 0 10px 26px -12px var(--hue);
+}
+
+/* The ends of the threads in the code: placed by Science.tsx over the editor. */
+.tw-sci-anchors {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tw-sci-anchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 2px;
+}
+
+.tw-sci-anchor[hidden] {
+  display: none;
+}
+
+/* ---- The right column: the panes and the plots ------------------------------------------------------- */
+
+.tw-sci-panetabs {
+  display: flex;
+  gap: 1px;
+}
+
+.tw-sci-panetabs .tw-icon-btn {
+  width: 25px;
+  height: 25px;
+  transition:
+    color 200ms var(--tw-curve),
+    background-color 200ms var(--tw-curve);
+}
+
+.tw-sci-panetabs .tw-icon-btn[aria-selected="true"] {
+  background: var(--hue-soft);
+  color: var(--tw-hue-text);
+}
+
+.tw-sci-pane .tw-panel-body,
+.tw-sci-plots .tw-panel-body,
+.tw-sci-low .tw-panel-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.tw-sci-pane .tw-panel-body,
+.tw-sci-low .tw-panel-body {
+  overflow: hidden;
+}
+
+.tw-sci-pane.is-variables .tw-panel-body {
+  overflow: auto;
+}
+
+/* The values: a row for each variable. */
+.tw-vars {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 6px 8px;
+}
+
+.tw-var {
+  display: grid;
+  grid-template-columns: minmax(70px, 27%) 68px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  cursor: default;
+  transition:
+    background-color 300ms var(--tw-curve),
+    color 300ms var(--tw-curve);
+}
+
+/* A dashed line between two plain rows. Each row has the border, so nothing moves when one lights up. */
+.tw-var {
+  border-top: 1px dashed transparent;
+}
+
+.tw-var + .tw-var {
+  border-top-color: var(--tw-line-2);
+}
+
+.tw-var.is-changed,
+.tw-var.is-on,
+.tw-var.is-changed + .tw-var,
+.tw-var.is-on + .tw-var {
+  border-top-color: transparent;
+}
+
+.tw-var.is-changed {
+  background: var(--hue-soft);
+}
+
+.tw-var.is-on {
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+}
+
+.tw-var-name {
+  overflow: hidden;
+  color: var(--tw-ink);
+  font-family: var(--tw-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-var.is-on .tw-var-name {
+  color: var(--hue-ink);
+}
+
+.tw-var-tag {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  max-width: 100%;
+  height: 19px;
+  padding: 0 7px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--hue-soft);
+  color: var(--tw-hue-text);
+  font: 600 10px var(--tw-mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.tw-var.is-on .tw-var-tag {
+  background: color-mix(in srgb, var(--hue-ink) 12%, transparent);
+  color: var(--hue-ink);
+}
+
+.tw-var-pic {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: var(--hue);
+}
+
+.tw-var.is-on .tw-var-pic {
+  color: var(--hue-ink);
+}
+
+.tw-var-size {
+  flex: none;
+  color: var(--tw-ink-3);
+  font: 10.5px var(--tw-mono);
+  white-space: nowrap;
+}
+
+.tw-var.is-on .tw-var-size {
+  color: color-mix(in srgb, var(--hue-ink) 70%, transparent);
+}
+
+.tw-var-text {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tw-ink-2);
+  font: 11px var(--tw-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-var.is-on .tw-var-text {
+  color: var(--hue-ink);
+}
+
+.tw-var .tw-spark polyline {
+  stroke: currentColor;
+}
+
+.tw-var .tw-spark-area {
+  fill: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.tw-strip,
+.tw-signbars,
+.tw-var .tw-spark {
+  flex: none;
+}
+
+.tw-strip rect {
+  fill: currentColor;
+}
+
+.tw-strip rect.is-none {
+  fill: var(--tw-ink-3);
+  opacity: 0.2;
+}
+
+.tw-signbars .is-up {
+  fill: currentColor;
+}
+
+.tw-signbars .is-down {
+  fill: var(--tw-ink-3);
+}
+
+/* A run of the river that you picked: its values. */
+.tw-sci .rumi-snap {
+  padding: 4px 6px;
+}
+
+/* The plots: the plot in front, and a strip of all plots. */
+.tw-plots {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px;
+}
+
+/* The plot in front: as large as the panel lets it be, in the middle, never cut. */
+.tw-plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.tw-plot img {
+  position: absolute;
+  inset: 0;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.tw-plot-strip {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tw-sci .tw-plot-strip > button {
+  flex: none;
+  width: 56px;
+  height: 40px;
+  padding: 2px;
+  border: 1px solid var(--tw-line);
+  border-radius: 8px;
+  background: var(--tw-panel-2);
+  cursor: pointer;
+}
+
+.tw-sci .tw-plot-strip > button.is-on {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px var(--hue);
+}
+
+.tw-plot-strip img {
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  background: #fff;
+  object-fit: contain;
+}
+
+/* ---- The bottom panel: the console, the river ------------------------------------------------------- */
+
+.tw-sci-low .tw-panel-head {
+  gap: 12px;
+  height: 40px;
+}
+
+.tw-sci-lowtabs {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tw-river {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tw-river-dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 17px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tw-river-dot::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--hue);
+  opacity: calc(0.3 + var(--k, 1) * 0.7);
+  transition:
+    box-shadow 200ms var(--tw-curve),
+    opacity 200ms var(--tw-curve);
+}
+
+.tw-river-dot.is-error::before {
+  background: var(--tw-bad);
+  opacity: 1;
+}
+
+.tw-river-dot.is-on::before {
+  opacity: 1;
+  box-shadow:
+    0 0 0 2px var(--tw-panel),
+    0 0 0 3.5px var(--hue);
+}
+
+.tw-river-dot:hover::before {
+  opacity: 1;
+}
+
+.tw-river-text {
+  flex: none;
+  margin: 0 8px 0 6px;
+  color: var(--tw-ink-3);
+  font: 10.5px var(--tw-mono);
+  white-space: nowrap;
+}
+
+/* The console in the panel: prompts in the hue, outputs as a page of mono text. */
+.tw-sci .rumi-console-log {
+  padding: 10px 18px 6px;
+  font: 12.5px / 1.65 var(--tw-mono);
+}
+
+.tw-sci .rumi-console-banner {
+  color: var(--tw-ink-3);
+  font-size: 11.5px;
+}
+
+.tw-sci .rumi-console-cell {
+  margin: 2px 0 8px;
+  padding: 2px 0 2px 0;
+  border-left: 0;
+}
+
+.tw-sci .rumi-console-cell.is-marked {
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  background: var(--hue-soft);
+}
+
+.tw-sci .rumi-out-prompt {
+  font-size: 12.5px;
+}
+
+.tw-sci .rumi-out-prompt.is-in {
+  color: var(--tw-hue-text);
+}
+
+.tw-sci .rumi-out-prompt.is-out {
+  color: var(--tw-ink-3);
+}
+
+.tw-sci .rumi-console-input {
+  min-height: 0;
+  max-height: none;
+  margin: 2px 12px 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--tw-line);
+  border-radius: 10px;
+  /* The surface of the editor: the input box and its editor are one calm well. */
+  background: var(--moss-surface);
+}
+
+.tw-sci .rumi-console-input:focus-within {
+  border-color: color-mix(in srgb, var(--hue) 45%, var(--tw-line));
+}
+
+.tw-sci .rumi-console-start {
+  margin: auto;
+}
+
+.tw-sci .rumi-history,
+.tw-sci .rumi-outline {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The tables of the outputs (pandas): mono numbers, quiet lines, the index in the third ink. */
+.tw-sci .rumi-out-html table,
+.tw-nb .rumi-out-html table {
+  border-collapse: collapse;
+  font: 11.5px / 1.5 var(--tw-mono);
+}
+
+.tw-sci .rumi-out-html th,
+.tw-sci .rumi-out-html td,
+.tw-nb .rumi-out-html th,
+.tw-nb .rumi-out-html td {
+  padding: 3px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--tw-line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tw-sci .rumi-out-html th,
+.tw-nb .rumi-out-html th {
+  color: var(--tw-ink-3);
+  font-weight: 500;
+}
+
+.tw-sci .rumi-out-html tbody th,
+.tw-nb .rumi-out-html tbody th {
+  text-align: left;
+}
+
+.tw-sci .rumi-out-html td,
+.tw-nb .rumi-out-html td {
+  color: var(--tw-ink);
+}
+
+/* ---- The kernel chip (Atman and Zeal) --------------------------------------------------------------- */
+
+.tw .tw-kernel {
+  gap: 4px;
+  padding: 0 3px 0 11px;
+  border-color: transparent;
+  background: var(--hue-soft);
+  color: var(--tw-hue-text);
+}
+
+.tw-kernel-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tw-kernel-dot {
+  width: 7px;
+  height: 7px;
+  margin-right: 2px;
+  border-radius: 50%;
+  background: var(--tw-ink-3);
+  transition: background-color 250ms var(--tw-curve);
+}
+
+.tw-kernel.is-idle .tw-kernel-dot {
+  background: var(--tw-ok);
+}
+
+.tw-kernel.is-busy .tw-kernel-dot {
+  background: var(--tw-warn);
+}
+
+.tw-kernel.is-off .tw-kernel-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+.tw-kernel-tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: 4px;
+  padding-left: 3px;
+  border-left: 1px solid color-mix(in srgb, var(--hue) 28%, transparent);
+}
+
+.tw-kernel-tools .tw-icon-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: inherit;
+}
+
+.tw-kernel-tools .tw-icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--hue) 16%, transparent);
+  color: inherit;
+}
+
+.tw-kernel-tools .tw-icon-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+/* ---- The status line --------------------------------------------------------------------------------------- */
+
+.tw-sci-status,
+.tw-nb-status {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.tw-status-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tw .tw-status .rumi-lsp-chip {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tw-ink-3);
+  font: inherit;
+}
+
+.tw .tw-status .rumi-lsp-chip.is-error {
+  color: var(--tw-bad);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-sci .tw-seg > button,
+  .tw-sci-tab-dot,
+  .tw-sci-tab-close,
+  .tw-var,
+  .tw-river-dot::before,
+  .tw-kernel-dot,
+  .tw-sci-panetabs .tw-icon-btn {
+    transition-duration: 1ms;
+  }
+}
+
+/* "Made from" under the values: the sources of the picked value. */
+.tw-sci-made {
+  margin: 6px 10px 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--tw-line);
+}

@@ -27,7 +27,7 @@ import { FlamePanel } from './Flame.tsx';
 import { useMenuFocus } from './focus.ts';
 import { guardBeforeCommit } from './Guard.tsx';
 import { type IdeDef, type IdeId, ideDef } from './ides.ts';
-import { LOOKS } from './looks.ts';
+import { looksOf } from './looks.ts';
 import { useLsp } from './lsp.ts';
 import { lookOf, setLook, themeOf, togglePref, useMoss, usePrefs } from './moss.ts';
 import { ProblemsPanel, SearchPanel } from './Panels.tsx';
@@ -697,7 +697,7 @@ export function ManageMenu({
           </button>
           <hr className="rumi-moss-menu-sep" />
           <p className="rumi-moss-menu-head">Look</p>
-          {LOOKS.map((l) => (
+          {looksOf('code').map((l) => (
             <button
               key={l.id}
               type="button"
@@ -807,11 +807,14 @@ export function StatusItems({
   tab,
   writable,
   part = 'all',
+  omit = [],
 }: {
   repoId: string;
   tab: CodeTab | null;
   writable: boolean;
   part?: 'all' | 'main' | 'more';
+  /** Items that the look shows in another place: the end of line, the language, the lock. */
+  omit?: ReadonlyArray<'eol' | 'language' | 'lock'>;
 }) {
   const formatOnSave = useCode((s) => s.formatOnSave);
   const blame = useCode((s) => s.blame);
@@ -861,8 +864,10 @@ export function StatusItems({
           </span>
           <span className="rumi-status-item">Spaces 2</span>
           <span className="rumi-status-item">UTF-8</span>
-          <span className="rumi-status-item">LF</span>
-          <span className="rumi-status-item">{languageName(tab.path)}</span>
+          {omit.includes('eol') ? null : <span className="rumi-status-item">LF</span>}
+          {omit.includes('language') ? null : (
+            <span className="rumi-status-item">{languageName(tab.path)}</span>
+          )}
           <button
             type="button"
             className="rumi-status-item"
@@ -912,7 +917,7 @@ export function StatusItems({
           >
             <Glyph name="save" size={12} /> Save
           </button>
-          {writable ? (
+          {writable && !omit.includes('lock') ? (
             <button
               type="button"
               className="rumi-status-item"

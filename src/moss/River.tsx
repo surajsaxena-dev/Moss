@@ -309,7 +309,7 @@ export function VarSnapshot({
       </div>
       {!run.vars ? (
         <p className="rumi-moss-note">
-          This run kept no values: its kernel is not an IPython kernel, or the run stopped early.
+          This run kept no values: its kernel cannot give them, or the run stopped early.
         </p>
       ) : (
         <table className="rumi-table rumi-vars">

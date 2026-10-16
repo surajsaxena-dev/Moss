@@ -5,18 +5,26 @@
  */
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
+import { useThemeStore } from '../theme.ts';
 import { FIRST_IDE, familyOf, type IdeId, ideDef, isIde } from './ides.ts';
 import {
   cleanPrefs,
   isLook,
-  LOOKS,
   type LookId,
   lookDefaults,
+  lookFits,
   type MossPrefs,
   type PrefKey,
 } from './looks.ts';
 import { setIde, showTab, useCode } from './store.ts';
-import { isThemeId, OLD_THEMES, type ThemeId } from './themes.ts';
+import {
+  isThemeId,
+  OLD_THEMES,
+  type ThemeChoice,
+  type ThemeId,
+  type ThreadMode,
+  threadTheme,
+} from './themes.ts';
 
 /** The page of Moss: Moss Home, an IDE (its id), or the VS Code of this computer. */
 export type Room = 'home' | 'vscode' | IdeId;
@@ -52,19 +60,24 @@ function readRoom(): Room {
 }
 
 /**
- * The saved theme of an IDE, or its first theme. A theme id of the time
- * before the themes of Moss changes to the theme that took its place.
+ * The saved theme choice of an IDE, or its first choice ("auto"). A theme id
+ * of the time before the themes of Moss changes to the theme that took its place.
  */
-export function savedTheme(ide: IdeId): ThemeId {
+export function savedTheme(ide: IdeId): ThemeChoice {
   const v = read(themeKey(ide));
-  if (v !== null && isThemeId(v)) return v;
+  if (v === 'auto' || (v !== null && isThemeId(v))) return v;
   if (v !== null && OLD_THEMES[v]) return OLD_THEMES[v] as ThemeId;
   return ideDef(ide).theme;
 }
 
+/** The finish of the desktop: Midnight is Dark, Pastel is Pastel. */
+function desktopMode(): ThreadMode {
+  return useThemeStore.getState().theme === 'pastel' ? 'pastel' : 'dark';
+}
+
 /** True when a look belongs to the family of the engine of an IDE. */
 function fits(ide: IdeId, look: LookId): boolean {
-  return LOOKS.find((l) => l.id === look)?.family === familyOf(ideDef(ide).engine);
+  return lookFits(look, familyOf(ideDef(ide).engine));
 }
 
 /** The saved look of an IDE, or its first look. */
@@ -87,8 +100,10 @@ interface MossStore {
   room: Room;
   /** The IDE that you opened last, or null before you open one. */
   last: IdeId | null;
-  /** The theme of each IDE that has one now (also a theme that the theme list only shows). */
-  themes: Record<IdeId, ThemeId>;
+  /** The theme choice of each IDE that has one now (also a theme that the theme list only shows). */
+  themes: Record<IdeId, ThemeChoice>;
+  /** The finish of the Rumi desktop, for the choice "auto". */
+  desktop: ThreadMode;
   /** The look of each IDE that has one now. */
   looks: Record<IdeId, LookId>;
   /** The changed settings of each look of each IDE, by "ide.look". */
@@ -106,10 +121,16 @@ export const useMoss = create<MossStore>(() => ({
   room: readRoom(),
   last: readLast(),
   themes: {},
+  desktop: desktopMode(),
   looks: {},
   prefs: {},
   fit: read(FIT_KEY) !== 'off',
 }));
+
+// "auto" follows the desktop: a change of the desktop theme changes the finish.
+useThemeStore.subscribe((s, before) => {
+  if (s.theme !== before.theme) useMoss.setState({ desktop: desktopMode() });
+});
 
 // The open files follow the IDE that Moss shows first.
 const first = useMoss.getState().room;
@@ -125,17 +146,23 @@ export function openRoom(room: Room): void {
   } else useMoss.setState({ room });
 }
 
-/** The theme of an IDE now. */
-export function themeOf(ide: IdeId, s: MossStore = useMoss.getState()): ThemeId {
+/** The theme choice of an IDE now: a theme, or "auto". */
+export function themeChoiceOf(ide: IdeId, s: MossStore = useMoss.getState()): ThemeChoice {
   return s.themes[ide] ?? savedTheme(ide);
 }
 
+/** The theme of an IDE now. "auto" gives its Dark or its Pastel, as the desktop is. */
+export function themeOf(ide: IdeId, s: MossStore = useMoss.getState()): ThemeId {
+  const choice = themeChoiceOf(ide, s);
+  return choice === 'auto' ? threadTheme(ide, s.desktop) : choice;
+}
+
 /**
- * Set the theme of an IDE. "keep: false" only shows it, as the theme list
- * does while you move in it; "keep: true" saves it.
+ * Set the theme of an IDE: a theme or "auto". "keep: false" only shows it,
+ * as the theme list does while you move in it; "keep: true" saves it.
  */
 export function setTheme(ide: IdeId, id: string, keep = true): void {
-  if (!isThemeId(id)) return;
+  if (id !== 'auto' && !isThemeId(id)) return;
   if (keep) write(themeKey(ide), id);
   useMoss.setState((s) => ({ themes: { ...s.themes, [ide]: id } }));
 }

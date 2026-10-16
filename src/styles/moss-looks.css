@@ -2,7 +2,7 @@
  * The looks of Moss: Tide, Strata and Constellation (apps/moss/Tide.tsx,
  * Strata.tsx, Constellation.tsx), and the parts that they share: the top
  * bar, the floating glass, the views, the tray, the trail, the capsule, the
- * layout controls and the switcher of the IDEs.
+ * layout controls.
  *
  * Motion uses transforms and opacity only. Blur is only on small floating
  * parts, never on the code. "Reduce transparency" gives solid colors, and
@@ -1592,161 +1592,6 @@ button.rumi-status-item[aria-pressed="true"] {
   border-top: 1px solid var(--moss-line);
 }
 
-/* ---- The switcher of the IDEs -------------------------------------------------------- */
-
-.rumi-switcher-back {
-  position: absolute;
-  z-index: 90;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.18);
-  animation: rumi-hud-out 160ms var(--moss-ease) both;
-}
-
-.rumi-switcher-back.is-open {
-  animation: rumi-hud-in 200ms var(--moss-ease) both;
-}
-
-.rumi-switcher {
-  display: flex;
-  max-width: min(980px, 94%);
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  padding: 22px 24px 18px;
-  border: 1px solid var(--moss-line2);
-  border-radius: 26px;
-  background: var(--moss-glass-strong);
-  box-shadow:
-    0 30px 80px -24px rgba(0, 0, 0, 0.6),
-    0 0 0 0.5px rgba(0, 0, 0, 0.25);
-  backdrop-filter: blur(28px) saturate(1.5);
-}
-
-.rumi-switcher-hint {
-  color: var(--moss-ink2);
-  font-size: 13px;
-}
-
-.rumi-switcher-cards {
-  display: flex;
-  gap: 10px;
-}
-
-.rumi-switcher-card {
-  position: relative;
-  display: flex;
-  width: 200px;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 16px;
-  border: 1px solid transparent;
-  border-radius: 18px;
-  text-align: left;
-  transition:
-    background 160ms var(--moss-ease),
-    border-color 160ms var(--moss-ease);
-}
-
-.rumi-switcher-card.is-on {
-  border-color: var(--moss-accent-line);
-  background: var(--moss-raised2);
-}
-
-.rumi-switcher-mark {
-  display: inline-flex;
-  width: 46px;
-  height: 46px;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 6px;
-  border-radius: 13px;
-  color: #ffffff;
-  font-size: 17px;
-  font-weight: 750;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-
-.rumi-switcher-mark[data-ide="soul"],
-.rumi-moss-fit-mark[data-ide="soul"] {
-  background: linear-gradient(160deg, #5edb9c, #1f7a52);
-}
-
-.rumi-switcher-mark[data-ide="atman"],
-.rumi-moss-fit-mark[data-ide="atman"] {
-  background: linear-gradient(160deg, #ff9f88, #b54632);
-}
-
-.rumi-switcher-mark[data-ide="zeal"],
-.rumi-moss-fit-mark[data-ide="zeal"] {
-  background: linear-gradient(160deg, #c9b8ff, #6b40c4);
-}
-
-.rumi-switcher-mark[data-ide="gusto"],
-.rumi-moss-fit-mark[data-ide="gusto"] {
-  background: linear-gradient(160deg, #f2bb7c, #a86118);
-}
-
-.rumi-switcher-name {
-  color: var(--moss-ink);
-  font-size: 15px;
-  font-weight: 650;
-}
-
-.rumi-switcher-idea {
-  color: var(--moss-ink2);
-  font-size: 12.5px;
-  line-height: 1.4;
-}
-
-.rumi-switcher-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--moss-ink2);
-  font-size: 12px;
-}
-
-.rumi-switcher-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 99px;
-  background: var(--moss-ok);
-}
-
-.rumi-switcher-fit {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  padding: 2px 7px;
-  border-radius: 7px;
-  background: var(--moss-accent-soft);
-  color: var(--moss-accent);
-  font-size: 10.5px;
-  font-weight: 650;
-}
-
-.rumi-switcher-notes {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-
-.rumi-switcher-notes li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
-  border: 1px solid var(--moss-line);
-  border-radius: 999px;
-  color: var(--moss-ink2);
-  font-size: 12px;
-}
-
 /* ---- Motion of the looks --------------------------------------------------------------- */
 
 @keyframes rumi-slab-left {
@@ -1800,11 +1645,6 @@ button.rumi-status-item[aria-pressed="true"] {
     transform: none;
   }
 
-  .rumi-switcher-back,
-  .rumi-switcher-back.is-open {
-    animation-duration: 1ms;
-  }
-
   .rumi-tide-menus > .rumi-menubar {
     transform: translate(-50%, 0);
   }
@@ -1813,8 +1653,7 @@ button.rumi-status-item[aria-pressed="true"] {
 @media (prefers-reduced-transparency: reduce) {
   .rumi-float,
   .rumi-tray,
-  .rumi-capsule,
-  .rumi-switcher {
+  .rumi-capsule {
     background: var(--moss-raised2);
     backdrop-filter: none;
   }

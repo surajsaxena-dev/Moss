@@ -22,6 +22,10 @@
  *   same name ("orders.test.ts", "test_orders.py", "orders_test.go"): Rumi
  *   reads their text and finds the names of the tests. Nothing runs.
  * - Reach shows in the workbench IDEs (Soul and Gusto), not in Atman.
+ * - In the look Threadwork, the lens is a pill at the end of the first line
+ *   of its function ("5 places · 2 tests"). A click shows the function in
+ *   the Reach panel of the look (useReachFocus), and the line of the caret
+ *   takes the soft fill of the hue of the IDE.
  */
 import { type Extension, Prec, StateEffect, StateField, type Text } from '@codemirror/state';
 import {
@@ -46,6 +50,7 @@ import {
   isTestFile,
   laneIndex,
   lensLine,
+  lensPillWords,
   lensTargets,
   type Reach,
   reachOf,
@@ -487,8 +492,14 @@ export function workbenchInFront(): boolean {
 // The lens over each function and method
 
 interface LensSpec {
-  /** The start of the line that the lens stands over. */
+  /** The start of the line that the lens stands over, or the end of the line of a pill. */
   pos: number;
+  /** Threadwork: a pill at the end of the first line, not a line over the function. */
+  pill: boolean;
+  /** Threadwork: the Reach panel shows this function; its pill is filled. */
+  on: boolean;
+  /** The words of the pill. */
+  pillText: string;
   key: string;
   /** The type of a method, or null for a function of the module. */
   type: string | null;
@@ -509,6 +520,9 @@ interface LensCtx {
 
 const sameSpec = (a: LensSpec, b: LensSpec) =>
   a.pos === b.pos &&
+  a.pill === b.pill &&
+  a.on === b.on &&
+  a.pillText === b.pillText &&
   a.key === b.key &&
   a.indent === b.indent &&
   a.uses === b.uses &&
@@ -533,6 +547,7 @@ class LensWidget extends WidgetType {
   }
   toDOM(view: EditorView): HTMLElement {
     const s = this.spec;
+    if (s.pill) return this.pillDOM();
     const box = document.createElement('div');
     box.className = 'cm-gusto-reach';
     box.setAttribute('role', 'group');
@@ -565,6 +580,25 @@ class LensWidget extends WidgetType {
     }
     return box;
   }
+  /** The pill of Threadwork: "● 5 places · 2 tests". A click shows the function in the Reach panel. */
+  pillDOM(): HTMLElement {
+    const s = this.spec;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `cm-tw-lens${s.on ? ' is-on' : ''}${s.usesReady ? '' : ' is-wait'}`;
+    b.dataset.twLens = s.key;
+    b.dataset.testid = `reach-pill-${s.name}`;
+    b.title = `Show what a change of ${s.name} reaches, in the Reach panel`;
+    b.setAttribute('aria-label', `Reach of ${s.name}: ${s.pillText}`);
+    b.setAttribute('aria-pressed', s.on ? 'true' : 'false');
+    const dot = document.createElement('i');
+    dot.setAttribute('aria-hidden', 'true');
+    b.append(dot, document.createTextNode(s.pillText));
+    b.addEventListener('click', () =>
+      useReachFocus.setState({ picked: { tabId: this.ctx.tab.id, key: s.key, at: Date.now() } }),
+    );
+    return b;
+  }
   override ignoreEvent(): boolean {
     return true;
   }
@@ -573,10 +607,29 @@ class LensWidget extends WidgetType {
 function lensDeco(specs: readonly LensSpec[], ctx: LensCtx): DecorationSet {
   return Decoration.set(
     specs.map((s) =>
-      Decoration.widget({ widget: new LensWidget(s, ctx), block: true, side: -1 }).range(s.pos),
+      s.pill
+        ? Decoration.widget({ widget: new LensWidget(s, ctx), side: 1 }).range(s.pos)
+        : Decoration.widget({ widget: new LensWidget(s, ctx), block: true, side: -1 }).range(s.pos),
     ),
     true,
   );
+}
+
+/**
+ * The focus of Reach in Threadwork: the function of the lens that you
+ * clicked last, and the function that the Reach panel shows now (its pill
+ * is filled).
+ */
+export const useReachFocus = create<{
+  picked: { tabId: string; key: string; at: number } | null;
+  shown: { tabId: string; key: string } | null;
+}>(() => ({ picked: null, shown: null }));
+
+/** True when the editor shows in the look Threadwork (its host is in a frame of Threadwork). */
+function inThreadwork(view: EditorView): boolean {
+  const root = view.root;
+  const host = root instanceof ShadowRoot ? root.host : view.dom;
+  return host.closest('.tw') !== null;
 }
 
 /** The columns of the indent of a line (a tab is 4 columns). */
@@ -596,7 +649,7 @@ function lensWords(
   type: string | null,
   key: string,
   name: string,
-): Pick<LensSpec, 'uses' | 'usesReady' | 'tests' | 'testsTone' | 'reach'> {
+): Pick<LensSpec, 'uses' | 'usesReady' | 'tests' | 'testsTone' | 'reach' | 'pillText'> {
   const u = senseUses(tab.id, key);
   const r = senseReach(tab.id, key);
   const t = testWords(methodTests(tab, type, name).map((x) => x.mark));
@@ -606,7 +659,14 @@ function lensWords(
     tests: t.text,
     testsTone: t.tone,
     reach: r.reach ? reachWords(r.reach) : null,
+    pillText: lensPillWords(u.refs?.length ?? null, r.reach, familyOf(tab.path) === 'java'),
   };
+}
+
+/** True when the Reach panel of Threadwork shows this function of the tab. */
+function isShown(tab: CodeTab, key: string): boolean {
+  const shown = useReachFocus.getState().shown;
+  return shown !== null && shown.tabId === tab.id && shown.key === key;
 }
 
 // The popover of a lens: the usages, or the reach.
@@ -816,6 +876,9 @@ export function reachLens(tab: CodeTab): Extension[] {
           useLsp.subscribe((s, b) => {
             if (s.open !== b.open) this.soon(60);
           }),
+          useReachFocus.subscribe((s, b) => {
+            if (s.shown !== b.shown) this.soon(0);
+          }),
         ];
         // At once: a state that comes from another IDE drops its lenses before the next frame.
         queueMicrotask(() => this.sync());
@@ -852,10 +915,19 @@ export function reachLens(tab: CodeTab): Extension[] {
           this.put([]);
           return;
         }
+        const pill = inThreadwork(view);
         if (!sense.fresh) {
           // An answer for an older text: keep the places, and give the lenses the newest words.
           const old = view.state.field(field).specs;
-          this.put(old.map((s) => ({ ...s, ...lensWords(tab, s.type, s.key, s.name) })));
+          this.put(
+            old.some((s) => s.pill !== pill)
+              ? []
+              : old.map((s) => ({
+                  ...s,
+                  ...lensWords(tab, s.type, s.key, s.name),
+                  on: pill && isShown(tab, s.key),
+                })),
+          );
           return;
         }
         const doc = view.state.doc;
@@ -870,13 +942,17 @@ export function reachLens(tab: CodeTab): Extension[] {
           );
           const at = start + lensLine(head, 0, member.line - start);
           const line = doc.line(at + 1);
+          // A pill stands at the end of the line with the name of the function.
+          const nameLine = doc.line(member.line + 1);
           const place = { key: member.key, line: member.line, character: member.character };
           if (line.from >= from && line.from <= to) {
             wantUses(tab, place);
             wantReach(tab, place);
           }
           specs.push({
-            pos: line.from,
+            pos: pill ? nameLine.to : line.from,
+            pill,
+            on: pill && isShown(tab, member.key),
             key: member.key,
             type,
             name: member.name,
@@ -904,8 +980,62 @@ export function reachLens(tab: CodeTab): Extension[] {
     ]),
   );
 
-  return [field, tipField, driver, closeKey, lensTheme];
+  return [field, tipField, driver, closeKey, lensTheme, threadFinish];
 }
+
+/**
+ * The finish of the editor in Threadwork: the class "cm-tw" on an editor
+ * whose host is in a frame of Threadwork, the line of the caret in the soft
+ * fill of the hue, and the look of the pills. The colors of the hue (--hue…)
+ * come into the shadow root of the editor from the frame.
+ */
+const threadFinish: Extension = [
+  EditorView.editorAttributes.of((view) => (inThreadwork(view) ? { class: 'cm-tw' } : null)),
+  EditorView.baseTheme({
+    '&.cm-tw .cm-activeLine': {
+      backgroundColor: 'var(--hue-soft)',
+      boxShadow: 'none',
+    },
+    '&.cm-tw .cm-activeLineGutter': {
+      backgroundColor: 'var(--hue-soft)',
+      color: 'var(--hue)',
+    },
+    '.cm-tw-lens': {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '6px',
+      height: '19px',
+      margin: '0 0 0 14px',
+      padding: '0 8px 0 7px',
+      border: 'none',
+      borderRadius: '6px',
+      background: 'color-mix(in srgb, var(--hue) 12%, transparent)',
+      color: 'var(--moss-ink2)',
+      cursor: 'pointer',
+      fontFamily: fonts.mono,
+      fontSize: '10.5px',
+      fontWeight: '600',
+      lineHeight: '19px',
+      verticalAlign: '1px',
+      whiteSpace: 'nowrap',
+      userSelect: 'none',
+      transition: 'background-color 200ms ease, color 200ms ease',
+    },
+    '.cm-tw-lens i': {
+      width: '6px',
+      height: '6px',
+      flexShrink: '0',
+      borderRadius: '99px',
+      background: 'currentColor',
+      opacity: '0.7',
+    },
+    '.cm-tw-lens:hover': { color: 'var(--moss-ink)' },
+    '.cm-tw-lens.is-on': { background: 'var(--hue-fill)', color: 'var(--hue-ink)' },
+    '.cm-tw-lens.is-wait': { color: 'var(--moss-ink3)' },
+    '.cm-tw-lens:focus-visible': { outline: '2px solid var(--hue)', outlineOffset: '1px' },
+    '@media (prefers-reduced-motion: reduce)': { '.cm-tw-lens': { transition: 'none' } },
+  }),
+];
 
 /**
  * The look of the lens and of its popover. The editor is in a shadow root:

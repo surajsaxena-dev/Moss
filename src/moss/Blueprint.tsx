@@ -20,7 +20,7 @@ import { ConsentBar } from '../ui/ConsentBar.tsx';
 import { Glyph } from '../ui/icons.tsx';
 import { useDev } from './devtools.ts';
 import { openFile, stateOf } from './docs.ts';
-import { languageOfPath, useCaret } from './Editor.tsx';
+import { languageOfPath, serverName, useCaret } from './Editor.tsx';
 import {
   familyOf,
   firstType,
@@ -70,7 +70,7 @@ const LANGUAGE_WORDS: Record<string, string> = {
 };
 
 /** The plain note of Blueprint when it has nothing to show, and the consent that it needs. */
-function useNote(
+export function useNote(
   repoId: string,
   tab: CodeTab | null,
 ): { text: string; consent: 'write' | 'shell' | null } | null {
@@ -97,16 +97,18 @@ function useNote(
     return note('Allow changes for this repo. Then the language server reads its files.', 'write');
   if (status?.needs === 'shell')
     return note(
-      `Allow terminals for this repo. ${status.label ?? 'The language server'} can run code of the repo.`,
+      `Allow terminals for this repo. ${serverName(status.label) ?? 'The language server'} can run code of the repo.`,
       'shell',
     );
   if (status?.state === 'failed')
-    return note(`${status.label ?? 'The language server'} stopped. ${status.message ?? ''}`.trim());
+    return note(
+      `${serverName(status.label) ?? 'The language server'} stopped. ${status.message ?? ''}`.trim(),
+    );
   if (why) return note(why);
   return note(
     java
       ? 'The Java language server starts. This can take a minute.'
-      : `${status?.label ?? 'The language server'} starts…`,
+      : `${serverName(status?.label) ?? 'The language server'} starts…`,
   );
 }
 
@@ -138,7 +140,7 @@ const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 const folderOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
 
 /** What Blueprint shows: a type, or the module (the file) when the caret is in no type. */
-interface Shown {
+export interface Shown {
   tab: CodeTab;
   fresh: boolean;
   /** The type, or null for the module. */
@@ -157,7 +159,19 @@ interface Shown {
   tests: Array<{ mark: TestMark }>;
 }
 
-export function Blueprint({ repoId }: { repoId: string }) {
+/**
+ * The model of Blueprint for the file in front: its note when it has
+ * nothing to show, or what it shows (a type, or the module), "wait" while
+ * the symbols load, "failed", or "none" for a file with no class and no
+ * function. It asks for the symbols and the uses that it needs. The look
+ * Threadwork shows the same model in its own panels (thread/Blueprint.tsx).
+ */
+export function useBlueprintModel(repoId: string): {
+  tab: CodeTab | null;
+  gusto: boolean;
+  note: ReturnType<typeof useNote>;
+  shown: Shown | 'none' | 'wait' | 'failed' | null;
+} {
   const tab = useCode(
     (s) => s.tabs.find((t) => t.id === s.groupActive[s.focus] && t.repoId === repoId) ?? null,
   );
@@ -169,7 +183,6 @@ export function Blueprint({ repoId }: { repoId: string }) {
   const lanes = useDev((s) => s.lanes[repoId]);
   const java = useDev((s) => s.java[repoId]);
   const note = useNote(repoId, tab);
-  const usedByRef = useRef<HTMLElement | null>(null);
 
   // Read the symbols again after a change (the request waits until the text stays).
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of the text, of the sense or of the server reads the symbols again
@@ -261,6 +274,13 @@ export function Blueprint({ repoId }: { repoId: string }) {
     if (shown.type && shown.at)
       wantUses(shown.tab, { key: `${shown.type.name}#type`, ...shown.at });
   }, [shown]);
+
+  return { tab, gusto, note, shown };
+}
+
+export function Blueprint({ repoId }: { repoId: string }) {
+  const { gusto, note, shown } = useBlueprintModel(repoId);
+  const usedByRef = useRef<HTMLElement | null>(null);
 
   if (note || !shown || typeof shown === 'string')
     return (

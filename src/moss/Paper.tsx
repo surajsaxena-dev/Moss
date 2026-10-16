@@ -2,7 +2,7 @@
  * The file icon of Moss: a small paper with a tint at its foot, as the
  * papers of the repo view of Rumi. The tint tells the kind of the file.
  */
-import { useId } from 'react';
+import { type CSSProperties, useId } from 'react';
 
 const TINT: Record<string, string> = {
   ts: '#5AA9FF',
@@ -56,7 +56,7 @@ export function tintOf(name: string): string {
   return TINT[ext] ?? '#A7A3B8';
 }
 
-/** A paper icon for a file. */
+/** A paper icon for a file. Its tint is also --paper-tint, so a look can draw it as a dot. */
 export function Paper({ name, size = 14 }: { name: string; size?: number }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const tint = tintOf(name);
@@ -66,6 +66,7 @@ export function Paper({ name, size = 14 }: { name: string; size?: number }) {
       width={size}
       height={Math.round(size * 1.14)}
       viewBox="0 0 14 16"
+      style={{ '--paper-tint': tint } as CSSProperties}
       aria-hidden
     >
       <defs>

@@ -2,7 +2,7 @@
   "spec": "rumi.app/1",
   "id": "moss",
   "name": "Moss",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Four workspaces in one app. It changes shape to fit your work.",
   "publisher": {
     "name": "Suraj Saxena"

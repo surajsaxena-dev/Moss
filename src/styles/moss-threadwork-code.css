@@ -1,0 +1,1575 @@
+/*
+ * Threadwork: the workbench of Soul and Gusto (src/moss/thread/Code.tsx).
+ * Built on moss-threadwork.css: panels with captions of mono capitals and a
+ * key, picks in the pastel fill of the hue, threads between the parts.
+ *
+ * - The body is a grid: the rail of the views, the side view, the editor
+ *   with the panel under it, and the panel of the tools (Reach, Blueprint).
+ * - The parts of the other looks (the tree, the tabs, the test lanes, the
+ *   run capsule…) keep their markup; here they take the finish of
+ *   Threadwork, under .tw-code only.
+ * - The lens of Reach and the line of the caret are in the shadow root of
+ *   the editor: their look is in reach.ts.
+ * - Motion only on a change: the panels come in 40 ms apart, the picks
+ *   70 ms apart. With "reduce motion", a short fade.
+ */
+
+/* ---- The frame -------------------------------------------------------------------------------- */
+
+/*
+ * The path leaves room for the rail of the rooms in the middle of the top
+ * bar. (The percents count the content of the top bar: it has 84 px of
+ * padding on the left, for the dots of the window, and 12 px on the right.)
+ */
+.tw-code .tw-crumb {
+  max-width: min(340px, calc(50% - 284px));
+}
+
+/* In a short room the folders get shorter first: the name of the file stays whole. */
+.tw-code .tw-crumb-path {
+  display: flex;
+  min-width: 0;
+}
+
+.tw-code .tw-crumb-path > span {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.tw-code .tw-crumb-path > b {
+  flex: none;
+}
+
+/* The part next to the file (its folder, or "…") gives way last. */
+.tw-code .tw-crumb-path > span:nth-last-child(2) {
+  flex-shrink: 0;
+}
+
+.tw-code-body {
+  display: flex;
+  padding: 0 10px;
+}
+
+.tw-code-grid {
+  --tw-rail-w: 52px;
+  --tw-side-w: clamp(208px, 19vw, 262px);
+  --tw-tools-w: clamp(264px, 24vw, 330px);
+  --tw-panel-h: clamp(150px, 26vh, 232px);
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: var(--tw-rail-w) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tw-code.is-java .tw-code-grid {
+  --tw-rail-w: 40px;
+  --tw-side-w: clamp(200px, 18vw, 250px);
+  --tw-tools-w: clamp(264px, 23vw, 320px);
+  --tw-panel-h: clamp(150px, 24vh, 210px);
+}
+
+.tw-code-grid.has-side {
+  grid-template-columns: var(--tw-rail-w) var(--tw-side-w) minmax(0, 1fr);
+}
+
+.tw-code-grid.has-tools {
+  grid-template-columns: var(--tw-rail-w) minmax(0, 1fr) var(--tw-tools-w);
+}
+
+.tw-code-grid.has-side.has-tools {
+  grid-template-columns: var(--tw-rail-w) var(--tw-side-w) minmax(0, 1fr) var(--tw-tools-w);
+}
+
+.tw-code-rail,
+.tw-code-side,
+.tw-code-center,
+.tw-code-tools {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.tw-code-side > .tw-panel,
+.tw-code-tools > .tw-panel {
+  flex: 1;
+}
+
+.tw-code-center {
+  gap: 10px;
+}
+
+/* The anchor of the thread from the lens in the code: it takes the place of the lens. */
+.tw-lens-anchor {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* ---- The rail of the views and the tools --------------------------------------------------------- */
+
+/* The rail stands over the panels: its Manage menu opens over the side view. */
+.tw-code-rail {
+  position: relative;
+  z-index: 3;
+  align-items: stretch;
+  border: 1px solid var(--tw-line);
+  border-radius: 13px;
+  background: var(--tw-panel);
+}
+
+.tw-acts {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+}
+
+.tw-act {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tw-ink-3);
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--tw-curve),
+    color 200ms var(--tw-curve);
+}
+
+.tw-act:hover {
+  background: var(--tw-panel-2);
+  color: var(--tw-ink);
+}
+
+.tw-act.is-on {
+  background: var(--hue-soft);
+  color: var(--hue);
+}
+
+/* The view in front: a small bar at the left edge of the rail. */
+.tw-act.is-on::before {
+  position: absolute;
+  top: 9px;
+  left: -9px;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--hue);
+  content: "";
+}
+
+.tw-act:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 1px;
+}
+
+.tw-act-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--tw-hue-text);
+  color: var(--tw-bg);
+  font: 700 9px / 14px var(--tw-mono);
+  text-align: center;
+}
+
+.tw-act-badge.is-warn {
+  background: var(--tw-warn);
+}
+
+.tw-acts-sep {
+  flex: none;
+  width: 18px;
+  height: 1px;
+  margin: 4px 0;
+  background: var(--tw-line);
+}
+
+.tw-acts-gap {
+  flex: 1;
+}
+
+/* The Manage menu of the rail opens to the right, at the foot. */
+.tw-acts .rumi-moss-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--tw-ink-3);
+}
+
+.tw-acts .rumi-moss-icon:hover,
+.tw-acts .rumi-moss-icon[aria-expanded="true"] {
+  background: var(--tw-panel-2);
+  color: var(--tw-ink);
+}
+
+.tw-acts .rumi-moss-menu-list.is-up {
+  left: calc(100% + 12px);
+}
+
+/* Gusto: a narrow rail with the numbers of the tool windows. */
+.tw-acts.is-narrow {
+  gap: 8px;
+}
+
+.tw-acts.is-narrow .tw-act,
+.tw-acts.is-narrow .rumi-moss-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.tw-acts.is-narrow .tw-act.is-on::before {
+  top: 6px;
+  left: -6px;
+}
+
+.tw-act-num {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  color: var(--tw-ink-3);
+  font: 700 8.5px var(--tw-mono);
+}
+
+.tw-act.is-on .tw-act-num {
+  color: var(--tw-hue-text);
+}
+
+.tw-acts.is-narrow .tw-act-badge {
+  top: -3px;
+  right: -3px;
+}
+
+/* ---- The side view: the files, and the orbit map under them -------------------------------------- */
+
+.tw-side .tw-panel-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tw-side-view {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  padding-top: 6px;
+}
+
+.tw-select {
+  max-width: 120px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--tw-line);
+  border-radius: 7px;
+  background: var(--tw-panel-2);
+  color: var(--tw-ink-2);
+  font-size: 11.5px;
+}
+
+/* The tree: rows of 25 px; the file in front in the pastel fill of the hue; a dot for each kind of file. */
+.tw-code .tw-side .rumi-ftree-row {
+  width: calc(100% - 12px);
+  min-height: 25px;
+  margin: 0 6px;
+  gap: 7px;
+  border-radius: 7px;
+  color: var(--tw-ink-2);
+  font-size: 12.5px;
+}
+
+.tw-code .tw-side .rumi-ftree-row:hover {
+  background: var(--tw-panel-2);
+  color: var(--tw-ink);
+}
+
+.tw-code .tw-side .rumi-ftree-row[aria-expanded] {
+  color: var(--tw-ink);
+  font-weight: 550;
+}
+
+.tw-code .tw-side .rumi-ftree-row.is-selected:not(.is-current) {
+  background: var(--tw-panel-2);
+}
+
+.tw-code .tw-side .rumi-ftree-row.is-current {
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+  font-weight: 550;
+}
+
+.tw-code .tw-side .rumi-ftree-folder {
+  display: none;
+}
+
+.tw-code .tw-side .rumi-moss-twisty {
+  width: 5px;
+  height: 5px;
+  margin: 0 4px 0 2px;
+  border-color: var(--tw-ink-3);
+}
+
+/* The paper of a file becomes a dot in the color of its kind (Paper.tsx gives --paper-tint). */
+.tw-code .rumi-ftree-row .rumi-paper-icon,
+.tw-code .rumi-file-tab .rumi-paper-icon {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 3px;
+  background: var(--paper-tint, var(--tw-ink-3));
+}
+
+.tw-code .rumi-file-tab .rumi-paper-icon {
+  width: 8px;
+  height: 8px;
+}
+
+.tw-code .rumi-ftree-row .rumi-paper-icon > *,
+.tw-code .rumi-file-tab .rumi-paper-icon > * {
+  display: none;
+}
+
+/* The tools of the tree (new file, new folder, rename, remove) stand at the end of the caption. */
+.tw-code .tw-side > .tw-panel-body {
+  position: static;
+}
+
+.tw-code .tw-side .rumi-code-tree-tools {
+  position: absolute;
+  top: 5px;
+  right: 8px;
+  gap: 2px;
+  padding: 0;
+}
+
+.tw-code .tw-side .rumi-code-tree-tools .rumi-mini-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--tw-ink-3);
+}
+
+.tw-code .tw-side .rumi-code-tree-tools .rumi-mini-button:hover:not(:disabled) {
+  background: var(--tw-panel-2);
+  color: var(--tw-ink);
+}
+
+/* The orbit map, at the foot of the files. */
+.tw-orbit {
+  flex: none;
+  padding: 10px 4px 6px;
+  border-top: 1px solid var(--tw-line);
+}
+
+.tw-orbit > .tw-cap {
+  margin: 0 8px 2px;
+}
+
+.tw-code .tw-orbit .rumi-orbit {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.tw-code .tw-orbit .rumi-orbit-ring {
+  stroke: var(--tw-line-2);
+  stroke-dasharray: 2 4;
+}
+
+.tw-code .tw-orbit .rumi-orbit-ring.is-outer {
+  opacity: 0.6;
+}
+
+.tw-code .tw-orbit .rumi-orbit-link {
+  stroke: var(--hue);
+  stroke-width: 1.3;
+  opacity: 0.7;
+}
+
+.tw-code .tw-orbit .rumi-orbit-link.is-far {
+  opacity: 0.4;
+}
+
+.tw-code .tw-orbit .rumi-orbit-glow {
+  fill: var(--hue-fill);
+}
+
+.tw-code .tw-orbit .rumi-orbit-center {
+  fill: var(--hue-ink);
+}
+
+.tw-code .tw-orbit .rumi-orbit-dot {
+  fill: var(--tw-panel);
+  stroke: var(--hue);
+  stroke-width: 1.4;
+}
+
+.tw-code .tw-orbit .rumi-orbit-node.is-open .rumi-orbit-dot {
+  fill: var(--hue);
+}
+
+.tw-code .tw-orbit .rumi-orbit-label {
+  fill: var(--tw-ink-2);
+  font: 10px var(--tw-mono);
+}
+
+.tw-code .tw-orbit .rumi-orbit-label.is-center {
+  fill: var(--hue-ink);
+  font-weight: 600;
+}
+
+.tw-code .tw-orbit .rumi-moss-note {
+  margin: 4px 8px;
+  color: var(--tw-ink-3);
+  font-size: 11.5px;
+}
+
+/* With no file, or a file with no links, the note says it: the map stays empty. */
+.tw-code .tw-orbit .rumi-moss-note ~ svg {
+  display: none;
+}
+
+/* ---- The editor ---------------------------------------------------------------------------------- */
+
+.tw-editor {
+  flex: 1;
+}
+
+.tw-code .tw-editor .rumi-groups {
+  background: transparent;
+}
+
+.tw-code .tw-editor .rumi-code-group {
+  background: var(--tw-sunk);
+}
+
+.tw-code .tw-editor .rumi-code-group + .rumi-code-group {
+  border-left: 1px solid var(--tw-line);
+}
+
+/* The tabs: a bar of 40 px, the tab in front raised a little. */
+.tw-code .tw-editor .rumi-code-tabbar {
+  min-height: 40px;
+  border-bottom: 1px solid var(--tw-line);
+  background: var(--tw-panel);
+  box-shadow: none;
+}
+
+/* The group with the focus, in a split: a thin line of the hue under its tabs. */
+.tw-code .tw-editor .rumi-code-group.is-focused .rumi-code-tabbar {
+  box-shadow: inset 0 -1.5px 0 var(--hue);
+}
+
+.tw-code .tw-editor .rumi-groups-row > .rumi-code-group:last-child .rumi-code-tabbar {
+  padding-right: calc(var(--tw-editor-tools-w, 60px) + 8px);
+}
+
+.tw-code .tw-editor .rumi-code-tabbar .rumi-file-tabs {
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+}
+
+.tw-code .tw-editor .rumi-file-tab {
+  min-height: 27px;
+  padding: 0 4px 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--tw-ink-3);
+  font-size: 12.5px;
+  animation: none;
+}
+
+.tw-code .tw-editor .rumi-file-tab:hover {
+  background: var(--tw-panel-2);
+  color: var(--tw-ink-2);
+}
+
+.tw-code .tw-editor .rumi-file-tab.is-active {
+  background: var(--tw-panel-2);
+  box-shadow: inset 0 0 0 1px var(--tw-line-2);
+  color: var(--tw-ink);
+  font-weight: 500;
+}
+
+.tw-code .tw-editor .rumi-file-tab > button:first-child {
+  gap: 7px;
+}
+
+/* The buttons of a tab (move, close) show when the pointer or the focus is on it. */
+.tw-code .tw-editor .rumi-file-tab .rumi-file-tab-close {
+  opacity: 0;
+}
+
+.tw-code .tw-editor .rumi-file-tab:hover .rumi-file-tab-close,
+.tw-code .tw-editor .rumi-file-tab:focus-within .rumi-file-tab-close {
+  opacity: 1;
+}
+
+.tw-editor-tools {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 4;
+  display: flex;
+  height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 4px;
+}
+
+.tw-editor-tools .rumi-jump-symbol-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tw-editor-tools .rumi-jump-symbol-box > .rumi-jump-sep {
+  display: none;
+}
+
+.tw-editor-tools .rumi-jump-part.is-symbol {
+  max-width: 220px;
+  height: 26px;
+  overflow: hidden;
+  padding: 0 9px 0 6px;
+  border-radius: 8px;
+  color: var(--tw-ink-2);
+  font: 500 11.5px var(--tw-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-editor-tools .rumi-jump-part.is-symbol:hover,
+.tw-editor-tools .rumi-jump-part.is-symbol[aria-expanded="true"] {
+  background: var(--tw-panel-2);
+  color: var(--tw-ink);
+}
+
+.tw-editor-tools .rumi-jump-kind {
+  width: 16px;
+  height: 16px;
+  margin-right: 2px;
+  border-radius: 5px;
+  background: var(--hue-soft);
+  color: var(--hue);
+}
+
+.tw-editor-tools .rumi-jump-menu {
+  right: 0;
+}
+
+.tw-code .rumi-group-chip {
+  top: 46px;
+}
+
+/* The empty editor: the mark and the keys of the IDE. */
+.tw-code .rumi-watermark-mark {
+  background: var(--hue-fill);
+  box-shadow: 0 10px 26px -12px var(--hue);
+}
+
+.tw-code .rumi-watermark-name {
+  color: var(--tw-ink);
+}
+
+.tw-code .rumi-watermark .rumi-moss-kbd {
+  border: 1px solid var(--tw-line-2);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--tw-panel-2);
+  color: var(--tw-ink-2);
+  font: 500 10.5px var(--tw-mono);
+}
+
+.tw-code .rumi-code-conflict {
+  margin: 8px 10px 0;
+  border-radius: 10px;
+}
+
+/* ---- The panel of the tools: Reach and Blueprint ------------------------------------------------- */
+
+.tw-code .tw-tools > .tw-panel-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tw-tools-reach {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.tw-tools.is-java .tw-panel-body {
+  overflow: auto;
+}
+
+.tw-tools.is-java .tw-tools-reach {
+  flex: none;
+  overflow: visible;
+  padding: 8px 12px 12px;
+}
+
+/* The head of the function: its mark (an end of the thread), its name, its place. */
+.tw-reach-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px 4px;
+}
+
+.tw-reach-node {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--hue);
+  color: var(--tw-bg);
+  font: 700 13px var(--tw-mono);
+}
+
+.tw-reach-who {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tw-reach-name {
+  overflow: hidden;
+  color: var(--tw-ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-reach-where {
+  overflow: hidden;
+  color: var(--tw-ink-3);
+  font: 10.5px var(--tw-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-reach-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px 2px;
+}
+
+.tw-pill {
+  display: inline-flex;
+  height: 26px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--tw-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tw-ink-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+button.tw-pill {
+  cursor: pointer;
+}
+
+button.tw-pill:hover {
+  border-color: var(--tw-line-2);
+  color: var(--tw-ink);
+}
+
+.tw-pill.is-hue {
+  border-color: transparent;
+  background: var(--hue-soft);
+  color: var(--tw-hue-text);
+}
+
+.tw-pill.is-bad {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--tw-bad) 14%, transparent);
+  color: var(--tw-bad);
+}
+
+.tw-pill:focus-visible,
+.tw-reach-pick:focus-visible,
+.tw-bp-member:focus-visible,
+.tw-bp-row:focus-visible,
+.tw-bp-class:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 2px;
+}
+
+/* The picks: the places that a change reaches, in the pastel fill of the hue, numbered. */
+.tw-reach-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+}
+
+.tw-tools.is-java .tw-reach-picks {
+  padding: 0;
+}
+
+.tw-reach-picks > li {
+  animation: tw-rise 360ms var(--tw-spring) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+.tw-reach-pick {
+  display: grid;
+  width: 100%;
+  min-height: 46px;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px 7px 9px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: filter 160ms var(--tw-curve);
+}
+
+.tw-reach-pick:hover {
+  filter: brightness(1.04) saturate(1.05);
+}
+
+.tw-reach-pick .tw-pick {
+  background: var(--hue-ink);
+  color: var(--hue-fill);
+}
+
+.tw-reach-pick-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tw-reach-pick-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-tools.is-java .tw-reach-pick-label {
+  font: 12px var(--tw-mono);
+}
+
+.tw-reach-pick small {
+  overflow: hidden;
+  color: color-mix(in srgb, var(--hue-ink) 78%, transparent);
+  font: 10.5px var(--tw-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A bar of a share: the calls of a file, the uses of a member. */
+.tw-wbar {
+  display: block;
+  width: 64px;
+  height: 5px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--tw-line);
+}
+
+.tw-wbar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--hue);
+}
+
+.tw-wbar.is-wait {
+  opacity: 0.6;
+}
+
+.tw-bp-row .tw-wbar,
+.tw-bp-member .tw-wbar {
+  width: 100%;
+}
+
+.tw-reach-pick .tw-wbar,
+.tw-bp-member.is-on .tw-wbar,
+.tw-bp-row.is-on .tw-wbar {
+  background: color-mix(in srgb, var(--hue-ink) 15%, transparent);
+}
+
+.tw-reach-pick .tw-wbar-fill,
+.tw-bp-member.is-on .tw-wbar-fill,
+.tw-bp-row.is-on .tw-wbar-fill {
+  background: var(--hue-ink);
+}
+
+.tw-reach-more {
+  margin: 0 12px 10px;
+  color: var(--tw-ink-3);
+  font-size: 11.5px;
+}
+
+/* A calm line: why a panel has nothing to show. */
+.tw-calm,
+.tw-calm-line {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--tw-ink-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.tw-calm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.tw-calm p {
+  margin: 0;
+}
+
+.tw-tools.is-java .tw-tools-reach .tw-calm-line,
+.tw-tools.is-java .tw-tools-reach .tw-calm {
+  padding: 4px 0;
+}
+
+.tw-btn.is-small {
+  height: 26px;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.tw-btn.is-small:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* Blueprint in Soul: a short list of the members under Reach. */
+.tw-bp-list {
+  flex: none;
+  max-height: 40%;
+  overflow: auto;
+  padding: 12px 12px 8px;
+  border-top: 1px solid var(--tw-line);
+}
+
+.tw-bp-list > .tw-cap {
+  display: block;
+  margin: 0 0 8px;
+}
+
+.tw-tools.is-java .tw-tools-reach > .tw-cap {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.tw-bp-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tw-bp-row {
+  display: grid;
+  width: 100%;
+  height: 26px;
+  grid-template-columns: 18px minmax(0, 1fr) 72px 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tw-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tw-bp-row:hover {
+  background: var(--tw-panel-2);
+}
+
+.tw-bp-row.is-on {
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+}
+
+.tw-bp-mark {
+  color: var(--hue);
+  font: 600 11px var(--tw-mono);
+}
+
+.is-on > .tw-bp-mark {
+  color: var(--hue-ink);
+}
+
+.tw-bp-name {
+  overflow: hidden;
+  font: 12px var(--tw-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-bp-uses {
+  color: var(--tw-ink-3);
+  font: 11px var(--tw-mono);
+  text-align: right;
+}
+
+.tw-bp-row.is-on .tw-bp-uses {
+  color: var(--hue-ink);
+}
+
+/* Blueprint in Gusto: a card of the class, outlined in the hue. */
+.tw-bp-card {
+  flex: none;
+  margin: 14px 12px 8px;
+  overflow: hidden;
+  border: 1.5px solid var(--hue);
+  border-radius: 12px;
+}
+
+.tw-bp-class {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 0;
+  background: var(--hue-soft);
+  color: var(--tw-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tw-bp-kind {
+  color: var(--hue);
+  font: 700 11px var(--tw-mono);
+}
+
+.tw-bp-class-name {
+  min-width: 0;
+  overflow: hidden;
+  font: 600 13px var(--tw-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-bp-count {
+  margin-left: auto;
+  color: var(--tw-ink-3);
+  font: 10.5px var(--tw-mono);
+  white-space: nowrap;
+}
+
+.tw-bp-members {
+  margin: 0;
+  padding: 6px 2px;
+  list-style: none;
+}
+
+.tw-bp-member {
+  display: grid;
+  width: 100%;
+  min-height: 30px;
+  grid-template-columns: 18px minmax(0, 1fr) 70px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tw-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tw-bp-member:hover {
+  background: var(--tw-panel-2);
+}
+
+.tw-bp-member.is-on {
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+}
+
+.tw-bp-sig {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tw-bp-line {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.tw-bp-type {
+  overflow: hidden;
+  font: 10.5px var(--tw-mono);
+  opacity: 0.6;
+  text-overflow: ellipsis;
+}
+
+/* The dots of the tests of a method: green passed, red failed, a ring when it did not run. */
+.tw-test-dots {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tw-test-dot {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tw-ok);
+}
+
+.tw-test-dot.is-failed {
+  background: var(--tw-bad);
+}
+
+.tw-test-dot.is-unknown,
+.tw-test-dot.is-skipped {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--tw-line-2);
+}
+
+.tw-test-more {
+  color: var(--tw-ink-3);
+  font: 600 9px var(--tw-mono);
+}
+
+/* ---- The status line and the chips of the top bar ------------------------------------------------ */
+
+.tw-code-status {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.tw-code .tw-status .rumi-status-item,
+.tw-code .tw-status .rumi-lsp-chip {
+  height: 22px;
+  gap: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--tw-ink-3);
+  font: 11px var(--tw-mono);
+  filter: none;
+}
+
+.tw-code .tw-status button.rumi-status-item:hover:not(:disabled) {
+  background: var(--tw-panel);
+  box-shadow: none;
+  color: var(--tw-ink);
+}
+
+.tw-code .tw-status button.rumi-status-item[aria-pressed="true"] {
+  color: var(--tw-hue-text);
+}
+
+.tw-code .tw-status .rumi-status-item.is-err {
+  color: var(--tw-bad);
+}
+
+.tw-code .tw-status .rumi-status-item.is-warn {
+  color: var(--tw-warn);
+}
+
+.tw-code .tw-status-end {
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tw-status-fact {
+  color: var(--tw-ink-3);
+  white-space: nowrap;
+}
+
+/* The chips stay on the right of the rail of the rooms: a capsule gives way first. */
+.tw-code .tw-chips {
+  min-width: 0;
+  max-width: calc(50% - 172px);
+}
+
+.tw-code .tw-chips .tw-chip {
+  flex-shrink: 0;
+}
+
+/*
+ * The debug capsule, while a run is in front: a chip of the top bar. It needs
+ * room, so the rooms of the rail show their marks only (their names stay for
+ * a screen reader), and in Gusto the run capsule gives way first.
+ */
+.tw-code .rumi-debug-capsule {
+  min-width: 0;
+  height: 30px;
+  flex: 0 1 auto;
+  gap: 0;
+  padding: 0 2px;
+  border: 1px solid var(--tw-line);
+  border-radius: 9px;
+  background: var(--tw-panel);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.tw-code .rumi-debug-words {
+  min-width: 0;
+  max-width: none;
+  height: 26px;
+  flex: 0 1 auto;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.tw-code .rumi-debug-control {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+/* The run capsule of Gusto: the configuration in the fill of the hue, Run in it, Debug next to it. */
+/* The capsule gives way first (RunCapsule.tsx): its name gets shorter; Run, the menu and Debug stay. */
+.tw-code .gusto-capsule-box {
+  min-width: 112px;
+}
+
+.tw-code .gusto-capsule {
+  height: 30px;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.tw-code .gusto-config-box {
+  order: 1;
+}
+
+.tw-code .gusto-run {
+  order: 0;
+  width: 30px;
+  height: 30px;
+  margin-right: -10px;
+  border-radius: 9px 0 0 9px;
+  background: var(--hue-fill);
+  box-shadow: none;
+  color: var(--hue-ink);
+}
+
+.tw-code .gusto-config {
+  height: 30px;
+  gap: 7px;
+  padding: 0 11px 0 6px;
+  border-radius: 0 9px 9px 0;
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+  font-size: 12.5px;
+}
+
+.tw-code .gusto-config:hover,
+.tw-code .gusto-config[aria-expanded="true"],
+.tw-code .gusto-run:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--hue-fill) 88%, var(--hue));
+  filter: none;
+}
+
+.tw-code .gusto-config.is-empty .gusto-config-name {
+  color: color-mix(in srgb, var(--hue-ink) 70%, transparent);
+}
+
+.tw-code .gusto-config-mark {
+  display: none;
+}
+
+/* The build tool shows in the status line; the states of the capsule keep their numbers only. */
+.tw-code .gusto-config .gusto-config-build,
+.tw-code .gusto-capsule .gusto-state-word {
+  display: none;
+}
+
+.tw-code .gusto-capsule .gusto-config svg {
+  color: var(--hue-ink);
+}
+
+.tw-code .gusto-run:disabled {
+  opacity: 1;
+}
+
+.tw-code .gusto-run:disabled svg {
+  opacity: 0.45;
+}
+
+.tw-code .gusto-debug {
+  order: 2;
+  width: 34px;
+  height: 30px;
+  border: 1px solid var(--tw-line);
+  border-radius: 9px;
+  background: var(--tw-panel);
+  color: var(--tw-ink-2);
+}
+
+.tw-code .gusto-capsule-sep {
+  order: 3;
+  display: none;
+}
+
+.tw-code .gusto-state {
+  order: 4;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--tw-line);
+  border-radius: 9px;
+  background: var(--tw-panel);
+  font-size: 12px;
+}
+
+.tw-code .gusto-run:focus-visible,
+.tw-code .gusto-config:focus-visible,
+.tw-code .gusto-debug:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 2px;
+}
+
+/* ---- The panel at the foot ----------------------------------------------------------------------- */
+
+.tw-bottom {
+  flex: none;
+  height: var(--tw-panel-h);
+  container: tw-bottom / inline-size;
+}
+
+/* The pauses of a run and its output, or a flame view, need more room than a list. */
+.tw-bottom.is-tall {
+  height: clamp(190px, 34vh, 300px);
+}
+
+.tw-bottom > .tw-panel-head {
+  gap: 10px;
+}
+
+.tw-code .tw-bottom > .tw-panel-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* The views of the panel: a segmented control. */
+.tw-seg {
+  display: flex;
+  min-width: 0;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--tw-line);
+  border-radius: 9px;
+  background: var(--tw-panel-2);
+}
+
+.tw-seg button {
+  display: flex;
+  height: 22px;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tw-ink-3);
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--tw-curve),
+    color 200ms var(--tw-curve);
+}
+
+.tw-seg button:hover {
+  color: var(--tw-ink);
+}
+
+.tw-seg button[aria-selected="true"] {
+  background: var(--tw-panel);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.18),
+    inset 0 0 0 1px var(--tw-line-2);
+  color: var(--tw-ink);
+}
+
+.tw-code .tw-seg button[aria-selected="true"] svg {
+  color: var(--hue);
+}
+
+.tw-seg button:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 1px;
+}
+
+.tw-seg-count {
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tw-warn) 22%, transparent);
+  color: var(--tw-warn);
+  font: 600 9.5px / 15px var(--tw-mono);
+}
+
+/* A narrow panel: the views show their names only when they are in front. Gusto has its caption too. */
+@container tw-bottom (max-width: 600px) {
+  .tw-code .tw-seg button:not([aria-selected="true"]) .tw-seg-label {
+    display: none;
+  }
+
+  .tw-code .tw-seg button:not([aria-selected="true"]) {
+    padding: 0 7px;
+  }
+}
+
+@container tw-bottom (max-width: 860px) {
+  .tw-code.is-java .tw-seg button:not([aria-selected="true"]) .tw-seg-label {
+    display: none;
+  }
+
+  .tw-code.is-java .tw-seg button:not([aria-selected="true"]) {
+    padding: 0 7px;
+  }
+}
+
+@container tw-bottom (max-width: 440px) {
+  .tw-code .tw-bottom .tw-seg button .tw-seg-label {
+    display: none;
+  }
+}
+
+/* Gusto: the views stand at the end of the head, after the caption. */
+.tw-code.is-java .tw-bottom .tw-panel-tools {
+  min-width: 0;
+}
+
+/* The bodies of the views. */
+.tw-code .tw-bottom .rumi-moss-output,
+.tw-code .tw-bottom .rumi-debug-output pre {
+  margin: 0;
+  color: var(--tw-ink-2);
+  font: 12px / 21px var(--tw-mono);
+}
+
+.tw-code .tw-bottom .rumi-moss-output {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 10px 14px;
+  white-space: pre-wrap;
+}
+
+.tw-code .tw-bottom .rumi-moss-term {
+  background: var(--tw-sunk);
+}
+
+/* The test lanes: one row for each test, a dot for each run (green passed, red failed, a ring for none). */
+.tw-code .tw-bottom .rumi-lanes {
+  font-size: 12.5px;
+}
+
+.tw-code .tw-bottom .rumi-lanes-head {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-bottom: 1px dashed var(--tw-line);
+}
+
+/* A head of the lanes with nothing in it (no runner, no run) takes no room. */
+.tw-code
+  .tw-bottom
+  .rumi-lanes-head:not(
+    :has(.rumi-lanes-sum, .rumi-lanes-actions, .rumi-lanes-reach, .rumi-lanes-runner)
+  ) {
+  display: none;
+}
+
+/* The view "Tests" of the panel names the lanes already: the head keeps the counts and the buttons. */
+.tw-code .tw-bottom .rumi-lanes-mark,
+.tw-code .tw-bottom .rumi-lanes-title {
+  display: none;
+}
+
+.tw-code .tw-bottom .rumi-lanes-sum {
+  font: 11px var(--tw-mono);
+}
+
+.tw-code .tw-bottom .rumi-lanes-list {
+  padding: 2px 12px 6px;
+}
+
+.tw-code .tw-bottom .rumi-lane {
+  border-bottom: 1px dashed var(--tw-line);
+}
+
+.tw-code .tw-bottom .rumi-lane:last-child {
+  border-bottom: 0;
+}
+
+.tw-code .tw-bottom .rumi-lane-row {
+  min-height: 30px;
+  gap: 14px;
+  padding: 0 4px;
+  border-radius: 7px;
+  color: var(--tw-ink-2);
+}
+
+.tw-code .tw-bottom .rumi-lane-test {
+  color: var(--tw-ink-2);
+  font: 12.5px var(--r-font-ui, inherit);
+}
+
+.tw-code .tw-bottom .rumi-lane-dots {
+  gap: 5px;
+}
+
+.tw-code .tw-bottom .rumi-lane-dots i {
+  width: 9px;
+  height: 9px;
+  background: var(--tw-ok);
+  opacity: 0.9;
+}
+
+.tw-code .tw-bottom .rumi-lane-dots i.is-fail {
+  background: var(--tw-bad);
+}
+
+.tw-code .tw-bottom .rumi-lane-dots i.is-none,
+.tw-code .tw-bottom .rumi-lane-dots i.is-skip {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--tw-line-2);
+  opacity: 1;
+}
+
+.tw-code .tw-bottom .rumi-lane-dots i.is-now {
+  outline-color: var(--tw-line-2);
+  outline-width: 1px;
+}
+
+.tw-code .tw-bottom .rumi-lane-time {
+  margin-left: auto;
+  color: var(--tw-ink-3);
+  font: 11px var(--tw-mono);
+}
+
+.tw-code .tw-bottom .rumi-lanes-empty {
+  color: var(--tw-ink-3);
+}
+
+/* Gusto: the output of the run, as a console, with the links of the stack traces in the hue. */
+.tw-code .tw-bottom .rumi-debug-panel {
+  min-height: 0;
+  flex: 1;
+}
+
+.tw-code .tw-bottom .rumi-debug-out {
+  min-height: 0;
+  flex: 1;
+}
+
+.tw-code .tw-bottom .rumi-debug-output {
+  padding: 8px 14px;
+}
+
+.tw-code .tw-bottom .rumi-crash-link,
+.tw-code .tw-bottom .rumi-debug-link {
+  color: var(--tw-hue-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tw-run-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+/* While a run is in front (see the debug capsule above). */
+.tw-code:has(.rumi-debug-capsule) .tw-top .tw-chips {
+  max-width: calc(50% - 70px);
+}
+
+.tw-code:has(.rumi-debug-capsule) .tw-rail button {
+  gap: 0;
+  padding: 0 9px;
+  font-size: 0;
+}
+
+/* ---- Motion ---------------------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-reach-picks > li {
+    animation: tw-fade 160ms ease both;
+    animation-delay: 0ms;
+  }
+
+  .tw-act,
+  .tw-seg button,
+  .tw-reach-pick {
+    transition-duration: 1ms;
+  }
+}

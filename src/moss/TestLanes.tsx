@@ -288,7 +288,11 @@ function LaneRow({
           ? 'Skipped'
           : `Passed in ${formatMs(lane.runs.at(-1)?.ms ?? 0)}`;
   return (
-    <li className={`rumi-lane is-${tone}${open ? ' is-open' : ''}`}>
+    <li
+      className={`rumi-lane is-${tone}${open ? ' is-open' : ''}`}
+      // The end of a thread of Threadwork: Reach links a test file to its first lane.
+      data-tw-anchor={lane.file ? `lane:${lane.file}` : undefined}
+    >
       <button
         type="button"
         className="rumi-lane-row"

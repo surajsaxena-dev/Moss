@@ -442,7 +442,8 @@ function Compare({
 // ---------------------------------------------------------------------------
 // The output and the input
 
-function RunOutput({ run, repoId }: { run: DebugInfo; repoId: string }) {
+/** The output of a run, with links to the places in the code, and a line for its standard input. */
+export function RunOutput({ run, repoId }: { run: DebugInfo; repoId: string }) {
   const text = useDebug((s) => s.output[run.id] ?? '');
   const deferred = useDeferredValue(text);
   const box = useRef<HTMLDivElement | null>(null);

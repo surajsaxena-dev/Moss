@@ -70,7 +70,7 @@ import { useCode } from './store.ts';
 import { themeDef } from './themes.ts';
 
 /** The doc of the notebook in front of a repo. */
-function useFrontDoc(repoId: string): NbDoc | null {
+export function useFrontDoc(repoId: string): NbDoc | null {
   const key = useNotebooks((s) => s.active[repoId]);
   return useNotebooks((s) => (key ? (s.docs[key] ?? null) : null));
 }
@@ -194,7 +194,7 @@ function ZealTop({ doc, repoName }: { doc: NbDoc | null; repoName: string }) {
   );
 }
 
-function NoNotebook({ repoId }: { repoId: string }) {
+export function NoNotebook({ repoId }: { repoId: string }) {
   const [paths, setPaths] = useState<string[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -255,7 +255,7 @@ function NoNotebook({ repoId }: { repoId: string }) {
 // ---------------------------------------------------------------------------
 // The keys of command mode.
 
-function useCommandKeys(
+export function useCommandKeys(
   root: React.RefObject<HTMLDivElement | null>,
   doc: NbDoc | null,
   onHelp: () => void,
@@ -402,7 +402,7 @@ function useCommandKeys(
 }
 
 /** The focus of the page follows the cell in front in command mode, so its keys work. */
-function useCellFocus(root: React.RefObject<HTMLDivElement | null>, doc: NbDoc | null) {
+export function useCellFocus(root: React.RefObject<HTMLDivElement | null>, doc: NbDoc | null) {
   useEffect(() => {
     if (!doc?.focus || doc.mode !== 'command') return;
     const el = root.current?.querySelector<HTMLElement>(`[data-cell="${CSS.escape(doc.focus)}"]`);
@@ -413,7 +413,7 @@ function useCellFocus(root: React.RefObject<HTMLDivElement | null>, doc: NbDoc |
   }, [root, doc?.focus, doc?.mode]);
 }
 
-function KeysSheet({ onClose }: { onClose: () => void }) {
+export function KeysSheet({ onClose }: { onClose: () => void }) {
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a click outside the sheet closes it
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it too
@@ -500,7 +500,7 @@ function CellBody({ doc, cell, theme, language, readOnly }: Omit<CellProps, 'fra
   );
 }
 
-function CellShell(props: CellProps) {
+export function CellShell(props: CellProps) {
   const { doc, cell, frame } = props;
   const focused = doc.focus === cell.id;
   const selected = doc.selected.includes(cell.id);
@@ -1202,7 +1202,7 @@ export function ZealLayout({ def, repoId, access, look }: LayoutProps & { look: 
             repoId={repoId}
             scope="shell"
             variant="chip"
-            note="Each notebook runs a Jupyter kernel: your code runs as you, in the folder of the repo."
+            note="Each notebook runs a kernel of this computer: your code runs as you, in the folder of the repo."
           />
         </div>
       ) : null}

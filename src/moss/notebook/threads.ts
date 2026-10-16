@@ -81,8 +81,24 @@ function baseName(code: string, n: SyntaxNode): string | null {
   return node?.name === 'VariableName' ? text(code, node) : null;
 }
 
+/**
+ * The names of the code that Moss read last. A notebook reads all its cells
+ * again at each change, but only the cell that changed has new code.
+ */
+const known = new Map<string, CellIo>();
+
 /** The names that one code cell writes and reads, in the order of the code. */
 export function cellIo(code: string): CellIo {
+  const hit = known.get(code);
+  if (hit) return hit;
+  const io = readCellIo(code);
+  known.set(code, io);
+  // Keep the newest few hundred.
+  if (known.size > 500) known.delete(known.keys().next().value as string);
+  return io;
+}
+
+function readCellIo(code: string): CellIo {
   const writes: string[] = [];
   const reads: string[] = [];
   if (code.length > 200_000) return { writes, reads };

@@ -3,9 +3,10 @@
  *
  * - Moss installs from its installer and opens from the Dock, in a frame on
  *   its own origin.
- * - Moss Home opens Soul (the IDE of VS Code) and Atman (the IDE of Spyder).
- *   Each IDE has its own open files and its own theme, and the theme of the
- *   desktop does not change them. The choices stay after a reload.
+ * - Moss Home opens Soul (code in any language) and Atman (run a line, see
+ *   the result). Each IDE has its own open files and its own hue: its Dark or
+ *   its Pastel, as the desktop is, until you choose a theme for it. The
+ *   choices stay after a reload.
  * - A long cell of Atman shows as a bubble in the Halo of the desktop. Its
  *   Stop in the Halo interrupts the kernel.
  * - No CSP violation and no console error.
@@ -85,10 +86,10 @@ describe('Moss in a window of Rumi', () => {
     await moss.getByTestId('moss-open-vscode').waitFor();
     await shot(page, 'moss-home');
 
-    // Soul: its own dark theme (Grove), while the desktop is light (pastel).
+    // Soul: its own Pastel (paper with a wash of mint), as the desktop is.
     await moss.getByTestId('moss-open-soul').click();
     await moss.getByTestId('moss-soul').waitFor();
-    await expect.poll(() => mossVar(moss, '--moss-bg')).toBe('rgb(15, 19, 18)');
+    await expect.poll(() => mossVar(moss, '--moss-bedrock')).toBe('rgb(238, 246, 242)');
     await moss.getByTestId('code-dir-api').click();
     await moss.getByTestId('code-file-api/orders.ts').click();
     await moss.getByTestId('code-editor').locator('.cm-content').waitFor();
@@ -120,12 +121,12 @@ describe('Moss in a window of Rumi', () => {
     await expect.poll(() => mossVar(moss, '--moss-bg')).toBe('rgb(251, 252, 250)');
     await shot(page, 'moss-soul-light');
 
-    // Atman: its own open files (none yet), its own theme (Basalt).
+    // Atman: its own open files (none yet), its own Pastel (a wash of peach).
     await moss.getByTestId('moss-menu').first().click();
     await moss.getByTestId('moss-menu-atman').click();
     await moss.getByTestId('moss-atman').waitFor();
     expect(await moss.getByTestId('code-tab').count()).toBe(0);
-    await expect.poll(() => mossVar(moss, '--moss-bg')).toBe('rgb(16, 19, 25)');
+    await expect.poll(() => mossVar(moss, '--moss-bedrock')).toBe('rgb(250, 241, 238)');
     await moss.getByTestId('atman-tab-files').click();
     await moss.getByTestId('code-file-analysis.py').click();
     await moss.getByTestId('code-editor').locator('.cm-content').waitFor();

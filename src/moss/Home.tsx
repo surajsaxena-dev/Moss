@@ -1,305 +1,151 @@
 /**
- * Moss Home: the first page of Moss. It shows what the repo is made of and
- * the IDE that fits it best, a card for each IDE (ides.ts), and a row for
- * the VS Code of this computer. A click opens the IDE, with its own open
- * files, its own look and its own theme.
+ * Moss Home: the first page of Moss, in the look Threadwork.
+ *
+ * - The map of the repo: a tile for each top folder, in the hue of the IDE
+ *   that fits it, with its files, its commits of the last weeks and its size.
+ * - A plate for each IDE: the IDE that fits best has the outline of its hue.
+ *   The pointer on a plate lights it and picks its folders on the map; a
+ *   thread ties them to the plate. Open opens the IDE, with its own open
+ *   files, its own look and its own theme.
+ * - The tools of Moss, Your VS Code and the env doctor.
+ * - The status line: the branch, the files, the IDEs, the setting "Open each
+ *   file in the IDE that fits it", and ⌃⌘M (the compass, Switcher.tsx).
  */
-import { AppLogo } from '../ui/AppLogo.tsx';
-import { AppIcon, Glyph } from '../ui/icons.tsx';
+import { kernel } from '@rumi/app-sdk';
+import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { listDir } from '../files/access.ts';
+import { useAccess } from '../kernel/access.ts';
+import { useWorld } from '../kernel/world.ts';
+import { useAtmanUi } from './atman.tsx';
+import { openFile } from './docs.ts';
 import { EnvSheet } from './EnvDoctor.tsx';
-import type { RepoFit } from './fit.ts';
-import { IDES, type IdeDef } from './ides.ts';
-import { lookDef } from './looks.ts';
-import { openRoom, savedLook, savedTheme, setFit, useMoss } from './moss.ts';
+import { type RepoFit, repoFit } from './fit.ts';
+import { IDES, type IdeId } from './ides.ts';
+import { openRoom, useMoss } from './moss.ts';
+import { filesOf } from './Palette.tsx';
+import { openSwitcher } from './Switcher.tsx';
+import { useBranch } from './soul.tsx';
 import { useCode } from './store.ts';
-import { chromeVars, themeDef } from './themes.ts';
-import { useVsCodePrograms } from './VsCode.tsx';
+import { Icon } from './thread/art.tsx';
+import { MapPanel, type MapState } from './thread/HomeMap.tsx';
+import {
+  AlsoTiles,
+  FitSwitch,
+  PickThread,
+  Plates,
+  RepoCrumb,
+  ToolsRow,
+} from './thread/HomeParts.tsx';
+import { type Activity, buildTiles, sizeText, type Tile } from './thread/homeModel.ts';
+import { ConsentSwitch, TwFrame } from './thread/Window.tsx';
 
-type Token = 'kw' | 'fn' | 'str' | 'num' | 'var' | 'com' | 'plain';
-
-/** The lines of code in a preview: the kind and the width (in px) of each word. */
-const LINES: Array<Array<[Token, number]>> = [
-  [
-    ['com', 64],
-    ['com', 30],
-  ],
-  [
-    ['kw', 26],
-    ['var', 30],
-  ],
-  [],
-  [
-    ['kw', 18],
-    ['fn', 38],
-    ['plain', 8],
-    ['var', 22],
-    ['plain', 8],
-  ],
-  [
-    ['plain', 14],
-    ['var', 26],
-    ['plain', 10],
-    ['fn', 30],
-    ['str', 40],
-  ],
-  [
-    ['plain', 14],
-    ['kw', 22],
-    ['var', 20],
-    ['plain', 8],
-    ['num', 14],
-  ],
-  [
-    ['plain', 14],
-    ['kw', 30],
-    ['var', 34],
-  ],
-  [],
-  [
-    ['var', 30],
-    ['plain', 10],
-    ['fn', 26],
-    ['str', 52],
-  ],
-];
-
-function Code() {
-  return (
-    <span className="rumi-pv-code">
-      {LINES.map((line, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the lines of the preview keep their order
-        <span key={i} className="rumi-pv-line">
-          {line.map(([tok, w], j) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the words of a line keep their order
-            <i key={j} className={`is-${tok}`} style={{ width: w }} />
-          ))}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** A small picture of an IDE in its saved theme. It is only a picture. */
-function Preview({ def }: { def: IdeDef }) {
-  const theme = themeDef(savedTheme(def.id));
-  const sx = theme.editor.syntax;
-  const vars = {
-    ...chromeVars(theme.chrome),
-    '--pv-editor': theme.editor.bg,
-    '--pv-kw': sx.keyword,
-    '--pv-fn': sx.definition,
-    '--pv-str': sx.string,
-    '--pv-num': sx.number,
-    '--pv-var': sx.variable,
-    '--pv-com': sx.comment,
-    '--pv-plain': theme.editor.ink,
-  } as React.CSSProperties;
-  if (def.engine === 'notebook') {
-    return (
-      <span className="rumi-pv is-notebook" style={vars} aria-hidden>
-        <span className="rumi-pv-title">
-          <i />
-        </span>
-        <span className="rumi-pv-page">
-          <span className="rumi-pv-text">
-            <i />
-            <i />
-          </span>
-          <span className="rumi-pv-cell">
-            <Code />
-          </span>
-          <span className="rumi-pv-out">
-            <i className="is-plot" />
-          </span>
-          <span className="rumi-pv-text">
-            <i />
-          </span>
-        </span>
-      </span>
+/** The names of the files of the repo (no content), or null while they load. */
+function usePaths(repoId: string): { paths: string[] | null; failed: boolean } {
+  const [state, setState] = useState<{ id: string; paths: string[] | null; failed: boolean }>({
+    id: repoId,
+    paths: null,
+    failed: false,
+  });
+  useEffect(() => {
+    let live = true;
+    filesOf(repoId).then(
+      (paths) => live && setState({ id: repoId, paths, failed: false }),
+      () => live && setState({ id: repoId, paths: null, failed: true }),
     );
-  }
-  if (def.engine === 'science') {
-    return (
-      <span className="rumi-pv is-science" style={vars} aria-hidden>
-        <span className="rumi-pv-menubar">
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="rumi-pv-toolbar">
-          <i className="is-run" />
-          <i className="is-run" />
-          <i className="is-run" />
-          <i className="is-stop" />
-        </span>
-        <span className="rumi-pv-sci">
-          <span className="rumi-pv-editor">
-            <Code />
-          </span>
-          <span className="rumi-pv-panes">
-            <span className="rumi-pv-vars">
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
-            <span className="rumi-pv-console">
-              <i className="is-in" />
-              <i />
-              <i className="is-in" />
-              <i className="is-plot" />
-            </span>
-          </span>
-        </span>
-        <span className="rumi-pv-status" />
-      </span>
+    return () => {
+      live = false;
+    };
+  }, [repoId]);
+  return state.id === repoId ? state : { paths: null, failed: false };
+}
+
+/** The commits of each top folder in the last 12 weeks (git.activity), or null when Moss does not know them. */
+function useActivity(repoId: string): Activity | null {
+  const [state, setState] = useState<{ id: string; activity: Activity | null }>({
+    id: repoId,
+    activity: null,
+  });
+  useEffect(() => {
+    let live = true;
+    let timer = 0;
+    const load = () =>
+      kernel.call<Activity>('git.activity', { repoId }, 30_000).then(
+        (activity) => live && setState({ id: repoId, activity }),
+        () => live && setState({ id: repoId, activity: null }),
+      );
+    void load();
+    // A commit changes the bars: read them again, once for a burst of events.
+    const off = kernel.onEvent((e) => {
+      if (e.event !== 'git.changed' || (e.data as { repoId?: string }).repoId !== repoId) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void load(), 600);
+    });
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+      off();
+    };
+  }, [repoId]);
+  return state.id === repoId ? state.activity : null;
+}
+
+/** The names of the folders at the root of the repo (fs.list), or null while they load. */
+function useRootDirs(repoId: string, scannedAt: string | null): string[] | null {
+  const [state, setState] = useState<{ id: string; dirs: string[] | null }>({
+    id: repoId,
+    dirs: null,
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new scan lists the root again
+  useEffect(() => {
+    let live = true;
+    listDir(repoId, '').then(
+      (l) =>
+        live &&
+        setState({
+          id: repoId,
+          dirs: l.entries.filter((e) => e.type === 'dir').map((e) => e.name),
+        }),
+      () => live && setState({ id: repoId, dirs: [] }),
     );
+    return () => {
+      live = false;
+    };
+  }, [repoId, scannedAt]);
+  return state.id === repoId ? state.dirs : null;
+}
+
+/**
+ * Open a folder of the map in the IDE that fits it, with the folder in
+ * front: open in the files of the workbench or of Atman, or its first
+ * notebook in Zeal (Zeal has no tree of files).
+ */
+function openTile(repoId: string, tile: Tile, paths: readonly string[] | null): void {
+  if (!tile.ide) return;
+  if (tile.ide === 'zeal') {
+    const prefix = tile.folder === '' ? '' : `${tile.folder}/`;
+    const first =
+      paths?.find(
+        (p) =>
+          p.startsWith(prefix) &&
+          p.toLowerCase().endsWith('.ipynb') &&
+          !p.slice(prefix.length).includes('/'),
+      ) ?? paths?.find((p) => p.startsWith(prefix) && p.toLowerCase().endsWith('.ipynb'));
+    openRoom('zeal');
+    if (first) void openFile(repoId, first);
+    return;
   }
-  return (
-    <span className="rumi-pv is-workbench" style={vars} aria-hidden>
-      <span className="rumi-pv-title">
-        <i />
-      </span>
-      <span className="rumi-pv-wb">
-        <span className="rumi-pv-activity">
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="rumi-pv-side">
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="rumi-pv-main">
-          <span className="rumi-pv-tabs">
-            <i />
-            <i />
-          </span>
-          <span className="rumi-pv-editor">
-            <Code />
-          </span>
-          <span className="rumi-pv-panel">
-            <i />
-            <i />
-          </span>
-        </span>
-      </span>
-      <span className="rumi-pv-status" />
-    </span>
-  );
-}
-
-function IdeCard({ def, last, fits }: { def: IdeDef; last: boolean; fits: boolean }) {
-  const look = lookDef(savedLook(def.id));
-  return (
-    <article
-      className={`rumi-moss-card ${fits ? 'is-fit' : ''}`}
-      style={{ ['--card-accent' as string]: def.accent }}
-      aria-label={`${def.name}, the ${def.inspired} way of work`}
-    >
-      <Preview def={def} />
-      <div className="rumi-moss-card-body">
-        <p className="rumi-moss-card-kicker">
-          <span className="rumi-moss-dot" style={{ background: def.accent }} aria-hidden />
-          The {def.inspired} way
-          {fits ? <span className="rumi-moss-card-fit">Fits this repo</span> : null}
-          {last && !fits ? <span className="rumi-moss-card-last">Last used</span> : null}
-        </p>
-        <h2 className="rumi-moss-card-name">{def.name}</h2>
-        <p className="rumi-moss-card-tagline">{def.tagline}</p>
-        <ul className="rumi-moss-card-list">
-          {def.features.slice(0, 4).map((f) => (
-            <li key={f}>
-              <Glyph name="check" size={12} />
-              {f}
-            </li>
-          ))}
-        </ul>
-        <div className="rumi-moss-card-keys">
-          {def.keys.slice(0, 3).map(([keys, what]) => (
-            <span key={keys}>
-              <kbd className="rumi-moss-kbd">{keys}</kbd> {what}
-            </span>
-          ))}
-        </div>
-        <div className="rumi-moss-card-foot">
-          <span className="rumi-moss-card-look">
-            {look.name} · {themeDef(savedTheme(def.id)).label}
-          </span>
-          <button
-            type="button"
-            className="rumi-moss-open"
-            onClick={() => openRoom(def.id)}
-            data-testid={`moss-open-${def.id}`}
-          >
-            Open {def.name}
-            <Glyph name="chevron-right" size={13} />
-          </button>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-/** What the repo is made of, and how well each IDE fits it. */
-function RepoFitCard({ name, fit }: { name: string; fit: RepoFit }) {
-  const auto = useMoss((s) => s.fit);
-  return (
-    <section className="rumi-moss-fit" aria-label={`The repo ${name}`}>
-      <p className="rumi-moss-fit-kicker">The repo</p>
-      <h2 className="rumi-moss-fit-name">{name}</h2>
-      <div className="rumi-moss-fit-bar" aria-hidden>
-        {fit.langs.slice(0, 6).map((l) => (
-          <i key={l.lang} style={{ flexGrow: l.share, background: l.color }} />
-        ))}
-      </div>
-      <ul className="rumi-moss-fit-langs">
-        {fit.langs.slice(0, 5).map((l) => (
-          <li key={l.lang}>
-            <span className="rumi-moss-dot" style={{ background: l.color }} aria-hidden />
-            {l.lang} {Math.round(l.share * 100)}%
-          </li>
-        ))}
-      </ul>
-      <ul className="rumi-moss-fit-ides">
-        {IDES.map((d) => {
-          const f = fit.ides.find((x) => x.id === d.id);
-          return (
-            <li key={d.id} className={fit.best === d.id ? 'is-best' : ''}>
-              <span className="rumi-moss-fit-mark" data-ide={d.id} aria-hidden>
-                {d.mark}
-              </span>
-              <span className="min-w-0 flex-1">
-                <b>{d.name}</b>
-                <small>
-                  {fit.best === d.id ? 'Fits best · ' : ''}
-                  {f?.why}
-                </small>
-              </span>
-              <span
-                className="rumi-moss-fit-meter"
-                title={`Fit: ${Math.round((f?.score ?? 0) * 100)}%`}
-                aria-hidden
-              >
-                <i style={{ width: `${Math.round((f?.score ?? 0) * 100)}%` }} />
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      <label className="rumi-moss-fit-auto">
-        <input type="checkbox" checked={auto} onChange={(e) => setFit(e.target.checked)} />
-        Open each file in the IDE that fits it: a notebook in Zeal, a Java file in Gusto.
-      </label>
-    </section>
-  );
+  if (tile.folder !== '') {
+    const key = `${repoId}:${tile.folder}`;
+    useCode.setState((s) => ({
+      selected: tile.folder,
+      expanded: { ...s.expanded, [key]: true },
+      sidebar: true,
+      side: 'files',
+    }));
+    // Atman shows its files in the right column.
+    if (tile.ide === 'atman') useAtmanUi.setState({ top: 'files' });
+  }
+  openRoom(tile.ide);
 }
 
 export function MossHome({
@@ -311,86 +157,134 @@ export function MossHome({
   islands: Array<{ repoId: string; name: string }>;
   fit: RepoFit | null;
 }) {
-  const programs = useVsCodePrograms();
-  const last = useMoss((s) => s.last);
-  const repoName = islands.find((i) => i.repoId === repoId)?.name ?? 'repo';
-  const found = programs?.map((p) => `${p.label}${p.version ? ` ${p.version}` : ''}`) ?? [];
+  const island = useWorld((s) => s.islands.find((i) => i.repoId === repoId) ?? null);
+  const access = useAccess((s) => s.repos[repoId]);
+  const mode = useMoss((s) => s.desktop);
+  const branch = useBranch(repoId);
+  const { paths, failed } = usePaths(repoId);
+  const activity = useActivity(repoId);
+  const rootDirs = useRootDirs(repoId, island?.scannedAt ?? null);
+  const [hover, setHover] = useState<IdeId | null>(null);
+  const repoName = island?.name ?? islands.find((i) => i.repoId === repoId)?.name ?? 'repo';
+  // The fit of the repo in front, from the same names as the map (the fit of the app can still
+  // be the fit of the repo before, for a moment after a change of the repo).
+  const fitNow = useMemo(
+    () => (paths ? repoFit(paths) : failed ? fit : null),
+    [paths, failed, fit],
+  );
+  const best = fitNow?.best ?? null;
+  // At rest the IDE that fits best is lit; the pointer or the focus on a plate lights another one.
+  const lit = hover ?? best;
+
+  const map = useMemo<MapState>(() => {
+    if (!island) return { kind: 'reading' };
+    if (island.state === 'missing') return { kind: 'missing' };
+    if (island.scannedAt === null || (paths === null && !failed)) return { kind: 'reading' };
+    if (island.districts.length === 0) return { kind: 'empty' };
+    const { groups, skipped } = buildTiles({
+      districts: island.districts,
+      paths,
+      activity,
+      rootDirs,
+    });
+    return { kind: 'ready', groups, skipped };
+  }, [island, paths, failed, activity, rootDirs]);
+
+  const picked =
+    map.kind === 'ready'
+      ? (map.groups.find((g) => g.ide !== null && g.ide === lit)?.tiles ?? [])
+      : [];
+  const layout = `${map.kind}|${lit}|${picked.map((t) => t.folder).join(',')}`;
+  const order = (i: number) => ({ '--i': i }) as CSSProperties;
+
   return (
-    <div className="rumi-moss-home" data-testid="moss-home">
-      <header className="rumi-moss-home-head" data-window-drag>
-        <AppLogo app="moss" size={52} />
-        <div className="min-w-0">
-          <h1 className="rumi-moss-home-title">Moss</h1>
-          <p className="rumi-moss-home-sub">
-            {IDES.length} IDEs in one app. Moss opens the one that fits the repo. Hold{' '}
-            <kbd className="rumi-moss-kbd">⌃⌘</kbd> and press <kbd className="rumi-moss-kbd">M</kbd>{' '}
-            to change: the file in front, the terminals and the kernels come with you.
-          </p>
+    <>
+      <TwFrame
+        room="home"
+        hue="home"
+        crumb={[repoName]}
+        crumbNode={
+          <>
+            <RepoCrumb repoId={repoId} islands={islands} />
+            {/* An empty part of the top bar: it moves the window, as the rest of the bar does. */}
+            <span className="tw-home-grip" aria-hidden />
+          </>
+        }
+        chips={
+          <>
+            {island?.scannedAt ? (
+              <span
+                className="tw-chip tw-home-size"
+                title={`${repoName}: ${sizeText(island.bytes)} in ${island.files.toLocaleString('en-US')} files, from the last scan`}
+              >
+                <Icon name="gauge" size={13} />
+                <span className="tw-mono">{sizeText(island.bytes)}</span>
+              </span>
+            ) : null}
+            <ConsentSwitch repoId={repoId} access={access} scope="write" />
+            <ConsentSwitch repoId={repoId} access={access} scope="shell" />
+          </>
+        }
+        status={
+          <>
+            {branch ? (
+              <span className="tw-home-branch">
+                <Icon name="branch" size={12} />
+                <b>{branch}</b>
+              </span>
+            ) : null}
+            {island?.scannedAt ? <span>{island.files.toLocaleString('en-US')} files</span> : null}
+            <span>{IDES.length} IDEs</span>
+          </>
+        }
+        statusEnd={
+          <>
+            <FitSwitch />
+            <button
+              type="button"
+              className="tw-home-switch"
+              onClick={openSwitcher}
+              aria-label="Change the IDE (Control-Command-M)"
+              data-testid="moss-home-switch"
+            >
+              ⌃⌘M switch
+            </button>
+          </>
+        }
+        testId="moss-home"
+        className="tw-home"
+        bodyClassName="tw-home-body tw-cascade"
+      >
+        <div className="tw-home-mapcell" style={order(0)}>
+          <MapPanel
+            repoName={repoName}
+            state={map}
+            lit={lit}
+            mode={mode}
+            onOpen={(t) => openTile(repoId, t, paths)}
+          />
         </div>
-        <label className="rumi-moss-home-repo">
-          <span>Repo</span>
-          <select
-            className="rumi-moss-select text-[12.5px]"
-            value={repoId}
-            onChange={(e) => useCode.setState({ repoId: e.target.value, selected: null })}
-          >
-            {islands.map((i) => (
-              <option key={i.repoId} value={i.repoId}>
-                {i.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </header>
-      <div className="rumi-moss-home-grid">
-        {fit ? <RepoFitCard name={repoName} fit={fit} /> : null}
-        <div className="rumi-moss-cards">
-          {IDES.map((d) => (
-            <IdeCard key={d.id} def={d} last={d.id === last} fits={fit?.best === d.id} />
-          ))}
+        <div className="tw-home-side" style={order(1)}>
+          <Plates
+            fits={fitNow?.ides ?? null}
+            best={best}
+            lit={lit}
+            mode={mode}
+            onLight={setHover}
+          />
+          <AlsoTiles repoName={repoName} />
         </div>
-      </div>
-      <section className="rumi-moss-also" aria-label="Also on this computer">
-        <p className="rumi-moss-also-title">Also on this computer</p>
-        <button
-          type="button"
-          className="rumi-moss-also-row"
-          onClick={() => openRoom('vscode')}
-          data-testid="moss-open-vscode"
-        >
-          <AppIcon name="vscode" size={34} />
-          <span className="min-w-0 flex-1 text-left">
-            <span className="block text-[13px] font-semibold">Your VS Code</span>
-            <span className="block truncate text-[12px] text-[color:var(--moss-ink-muted)]">
-              {programs === null
-                ? 'Moss looks for a VS Code server on this computer…'
-                : found.length > 0
-                  ? `Found: ${found.join(', ')}. It runs in a frame of its own.`
-                  : 'No VS Code server on this computer. Rumi downloads nothing.'}
-            </span>
-          </span>
-          <Glyph name="chevron-right" size={14} />
-        </button>
-        <button
-          type="button"
-          className="rumi-moss-also-row"
-          onClick={() => useCode.setState({ sheet: 'env' })}
-          data-testid="moss-home-env"
-        >
-          <span className="rumi-env-home-mark" aria-hidden>
-            <Glyph name="pulse" size={18} />
-          </span>
-          <span className="min-w-0 flex-1 text-left">
-            <span className="block text-[13px] font-semibold">Env doctor</span>
-            <span className="block truncate text-[12px] text-[color:var(--moss-ink-muted)]">
-              The tools that {repoName} asks for, and the versions on this computer. Rumi installs
-              nothing.
-            </span>
-          </span>
-          <Glyph name="chevron-right" size={14} />
-        </button>
-      </section>
+        <div className="tw-home-toolcell" style={order(2)}>
+          <ToolsRow mode={mode} />
+        </div>
+        <PickThread
+          lit={picked.length > 0 ? lit : null}
+          count={picked.length}
+          mode={mode}
+          layout={layout}
+        />
+      </TwFrame>
       <EnvSheet repoId={repoId} />
-    </div>
+    </>
   );
 }

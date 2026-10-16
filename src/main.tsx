@@ -22,6 +22,12 @@ import './styles/moss-debug.css';
 import './styles/moss-tests.css';
 import './styles/moss-gusto.css';
 import './styles/moss-gauge.css';
+import './styles/moss-threadwork.css';
+import './styles/moss-threadwork-home.css';
+import './styles/moss-threadwork-code.css';
+import './styles/moss-threadwork-science.css';
+import './styles/moss-threadwork-notebook.css';
+import './styles/moss-threadwork-rooms.css';
 import { App } from './App.tsx';
 // The stores that load when the link goes online. They listen before the start:
 // the IDEs load later (App.tsx), after the first "online".

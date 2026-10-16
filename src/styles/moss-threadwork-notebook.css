@@ -1,0 +1,569 @@
+/*
+ * Threadwork for notebooks (Zeal, src/moss/thread/Notebook.tsx): the
+ * contents on the left, the page of the cells with their run numbers in the
+ * margin and the threads of their values, and the values of the Loom on the
+ * right. Built on moss-threadwork.css; the kernel chip and the tables of the
+ * outputs are in moss-threadwork-science.css.
+ */
+
+.tw-body.tw-nb-body {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tw-nb-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: clamp(186px, 17%, 230px) minmax(0, 1fr) clamp(236px, 22%, 300px);
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The parts come in one after the other; after that they keep no transform (menus stay on top). */
+.tw-nb-grid.tw-cascade > *,
+.tw-sci-grid.tw-cascade > *,
+.tw-vars.tw-cascade > *,
+.tw-nb-vals.tw-cascade > * {
+  animation-fill-mode: backwards;
+}
+
+.tw-nb-contents {
+  --i: 0;
+}
+
+.tw-nb-page {
+  --i: 1;
+}
+
+.tw-nb-loom {
+  --i: 2;
+}
+
+.tw-nb button:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 2px;
+}
+
+/* A cell with the focus shows it on its card (the outline of the hue and its ring). */
+.tw-nb .rumi-zc-cell:focus-visible {
+  outline: none;
+}
+
+/* ---- "O Contents": the headings as dots on a line -------------------------------------------------- */
+
+.tw-nb-toc {
+  position: relative;
+  margin: 0;
+  padding: 12px 10px;
+  list-style: none;
+}
+
+/* The line under the dots. */
+.tw-nb-toc::before {
+  content: "";
+  position: absolute;
+  top: 30px;
+  bottom: 30px;
+  left: 28px;
+  border-left: 1.5px dashed var(--tw-line-2);
+}
+
+.tw-nb-toc button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tw-ink-2);
+  font: 12.5px / 1.35 var(--r-font-ui, inherit);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 200ms var(--tw-curve);
+}
+
+.tw-nb-toc button:hover {
+  background: var(--tw-panel-2);
+}
+
+.tw-nb-toc-dot {
+  z-index: 1;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-left: 6px;
+  border: 1.5px solid var(--hue);
+  border-radius: 50%;
+  background: var(--tw-panel);
+  transition:
+    background-color 250ms var(--tw-curve),
+    border-color 250ms var(--tw-curve);
+}
+
+.tw-nb-toc .is-h1 button {
+  color: var(--tw-ink);
+  font-weight: 600;
+}
+
+.tw-nb-toc .is-h1 .tw-nb-toc-dot {
+  width: 12px;
+  height: 12px;
+  margin-left: 4.5px;
+}
+
+.tw-nb-toc .is-h3 span {
+  padding-left: 10px;
+}
+
+.tw-nb-toc .is-front button {
+  color: var(--tw-ink);
+}
+
+.tw-nb-toc .is-front .tw-nb-toc-dot {
+  background: var(--hue);
+}
+
+.tw-nb-toc .is-old .tw-nb-toc-dot {
+  border-color: var(--tw-warn);
+  background: var(--tw-warn);
+}
+
+/* A notebook that changed on disk. */
+.tw-nb-conflict {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 12px 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--tw-warn) 40%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tw-warn) 12%, var(--tw-panel));
+  font-size: 12px;
+}
+
+.tw-nb-conflict p {
+  flex: 1;
+  margin: 0;
+}
+
+/* ---- The page of the cells -------------------------------------------------------------------------------- */
+
+.tw-nb-page {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.tw-nb-sheet {
+  position: relative;
+  max-width: 1240px;
+  padding: 22px 108px 64px 54px;
+}
+
+.tw-nb-sheet > .rumi-zc-cell + .rumi-zc-cell {
+  margin-top: 12px;
+}
+
+/* Text cells: on the paper, with no card. The first heading is the title of the page. */
+.tw-nb .rumi-zc-cell.is-markdown {
+  padding: 0 2px;
+}
+
+.tw-nb .rumi-zc-md .rumi-md {
+  height: auto;
+  padding: 0;
+  overflow: visible;
+  color: var(--tw-ink-2);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.tw-nb .rumi-zc-md .rumi-md > * {
+  max-width: none;
+  margin-right: 0;
+  margin-left: 0;
+}
+
+.tw-nb .rumi-zc-md .rumi-md p {
+  margin: 0 0 6px;
+}
+
+.tw-nb .rumi-zc-md .rumi-md-h1 {
+  margin: 0 0 6px;
+  color: var(--tw-ink);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.tw-nb .rumi-zc-md .rumi-md-h2 {
+  margin: 10px 0 2px;
+  padding: 0;
+  border: 0;
+  color: var(--tw-ink);
+  font-size: 15px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+.tw-nb .rumi-zc-md .rumi-md-h3 {
+  margin: 8px 0 2px;
+  color: var(--tw-ink);
+  font-size: 13.5px;
+  font-weight: 620;
+}
+
+/* The text cell in front: a short bar of the hue in the margin. */
+.tw-nb .rumi-zc-cell.is-markdown.is-focused::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: -22px;
+  width: 2.5px;
+  border-radius: 2px;
+  background: var(--hue);
+}
+
+/* A text cell in edit mode, or an empty one: a well to write in. */
+.tw-nb .rumi-zc-cell.is-markdown .tw-nb-text:has(.rumi-zc-editor) {
+  padding: 9px 12px;
+  border: 1px solid var(--tw-line);
+  border-radius: 12px;
+  background: var(--tw-panel);
+}
+
+.tw-nb .rumi-zc-cell.is-markdown.is-editing .tw-nb-text {
+  border-color: var(--hue);
+  box-shadow: 0 0 0 3px var(--hue-soft);
+}
+
+/* Code cells: a card, the run number in the margin, the outputs under a dashed line. */
+.tw-nb-card {
+  position: relative;
+  border: 1px solid var(--tw-line);
+  border-radius: 12px;
+  background: var(--tw-panel);
+  transition:
+    border-color 220ms var(--tw-curve),
+    box-shadow 220ms var(--tw-curve);
+}
+
+.rumi-zc-cell.is-selected .tw-nb-card {
+  border-color: color-mix(in srgb, var(--hue) 55%, transparent);
+}
+
+.rumi-zc-cell.is-focused .tw-nb-card {
+  border-color: var(--hue);
+  box-shadow: 0 0 0 3px var(--hue-soft);
+}
+
+.tw-nb-card.is-old {
+  background-image: repeating-linear-gradient(135deg, var(--tw-hatch) 0 6px, transparent 6px 12px);
+}
+
+.tw-nb-in {
+  padding: 10px 14px;
+}
+
+.tw-nb-in .rumi-zc-editor {
+  min-height: 21px;
+}
+
+.tw-nb-out {
+  padding: 10px 14px 12px;
+  border-top: 1px dashed var(--tw-line-2);
+}
+
+.tw-nb-out .rumi-zc-outputs {
+  padding: 0;
+  font: 12px / 1.55 var(--tw-mono);
+}
+
+.tw-nb-card.is-old .tw-nb-out .rumi-zc-outputs {
+  color: var(--tw-ink-3);
+}
+
+.tw-nb-out .rumi-out-image {
+  max-height: 340px;
+  border-radius: 8px;
+}
+
+/* The run number: in the hue; a ring before the first run; the warn ring for old values. */
+.tw-nb-n {
+  position: absolute;
+  top: 9px;
+  left: -33px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--hue-soft);
+  color: var(--tw-hue-text);
+  font: 600 10px var(--tw-mono);
+  transition:
+    background-color 250ms var(--tw-curve),
+    color 250ms var(--tw-curve);
+}
+
+.tw-nb-n.is-none {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--tw-line-2);
+}
+
+.tw-nb-n.is-old {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--tw-warn);
+  color: var(--tw-warn);
+}
+
+.tw-nb-n.is-error {
+  background: color-mix(in srgb, var(--tw-bad) 18%, transparent);
+  color: var(--tw-bad);
+}
+
+/* The tools of the cell in front sit on the top edge of its card: they never cover the code. */
+.tw-nb-tools {
+  position: absolute;
+  z-index: 2;
+  top: -13px;
+  right: 12px;
+  display: flex;
+  gap: 1px;
+  padding: 1px;
+  border: 1px solid color-mix(in srgb, var(--hue) 45%, var(--tw-line));
+  border-radius: 9px;
+  background: var(--tw-panel-2);
+  animation: tw-fade 180ms var(--tw-curve) both;
+}
+
+.tw-nb-tools .tw-icon-btn {
+  width: 24px;
+  height: 22px;
+  border-radius: 7px;
+}
+
+/* The chip of old values, in the corner of the card. */
+.tw-nb-old {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tw-warn) 16%, var(--tw-panel));
+  color: var(--tw-warn);
+  font: 600 10px var(--tw-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.tw-nb-old:hover {
+  background: color-mix(in srgb, var(--tw-warn) 24%, var(--tw-panel));
+}
+
+.rumi-moss.is-light .tw-nb-old,
+.rumi-moss.is-light .tw-nb-n.is-old {
+  color: color-mix(in srgb, var(--tw-warn) 80%, #000);
+}
+
+/* Add a cell at the end of the page. */
+.tw-nb-add {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.tw-nb-add .tw-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-color: var(--tw-line);
+  background: transparent;
+  color: var(--tw-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tw-nb-add .tw-btn:hover {
+  color: var(--tw-ink);
+}
+
+/* The threads of the values, in the right margin of the page. */
+.tw-nb-arcs {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tw-nb-arcs .is-soft .tw-thread-path {
+  stroke-dasharray: 3 4;
+  stroke-dashoffset: 0;
+  opacity: 0.6;
+  animation: tw-fade 300ms var(--tw-curve) both;
+}
+
+.tw-nb-arcs .tw-thread-node {
+  fill: var(--tw-bg);
+}
+
+/* No notebook in front: the notebooks of the repo, or a new one. */
+.tw-nb .rumi-zeal-empty {
+  margin: 48px auto;
+}
+
+/* ---- "L Loom · values" ------------------------------------------------------------------------------------- */
+
+.tw-nb-vals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 12px;
+  list-style: none;
+}
+
+.tw-nb-val {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 10px 7px 9px;
+  border: 1px solid var(--tw-line);
+  border-radius: 10px;
+  background: var(--tw-panel-2);
+  color: var(--tw-ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 250ms var(--tw-curve),
+    border-color 250ms var(--tw-curve),
+    color 250ms var(--tw-curve);
+}
+
+.tw-nb-val:hover {
+  border-color: var(--tw-line-2);
+}
+
+.tw-nb-val-n {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--tw-line-2);
+  border-radius: 50%;
+  color: var(--tw-ink-3);
+  font: 600 10px var(--tw-mono);
+}
+
+.tw-nb-val-name {
+  min-width: 0;
+  overflow: hidden;
+  font: 12.5px var(--tw-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-nb-val-name small {
+  display: block;
+  margin-top: 2px;
+  color: var(--tw-ink-3);
+  font: 10.5px var(--tw-mono);
+}
+
+.tw-nb-val-tags {
+  display: flex;
+  gap: 4px;
+}
+
+.tw-nb-val-tag {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--hue-soft);
+  color: var(--tw-hue-text);
+  font: 600 10px var(--tw-mono);
+  white-space: nowrap;
+}
+
+.tw-nb-val-tag.is-old {
+  background: color-mix(in srgb, var(--tw-warn) 16%, transparent);
+  color: var(--tw-warn);
+}
+
+.rumi-moss.is-light .tw-nb-val-tag.is-old {
+  color: color-mix(in srgb, var(--tw-warn) 80%, #000);
+}
+
+.tw-nb-val.tw-on {
+  border-color: transparent;
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+}
+
+.tw-nb-val.tw-on .tw-nb-val-n {
+  border-color: transparent;
+  background: var(--hue-ink);
+  color: var(--hue-fill);
+}
+
+.tw-nb-val.tw-on small {
+  color: color-mix(in srgb, var(--hue-ink) 65%, transparent);
+}
+
+.tw-nb-val.tw-on .tw-nb-val-tag {
+  background: color-mix(in srgb, var(--hue-ink) 12%, transparent);
+  color: var(--hue-ink);
+}
+
+/* ---- The top bar: Run all in the hue ---------------------------------------------------------------------- */
+
+.tw .tw-runall {
+  gap: 6px;
+  border-color: transparent;
+  background: var(--hue);
+  color: var(--tw-bg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tw .tw-runall:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--hue) 88%, var(--tw-ink));
+  color: var(--tw-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-nb-toc button,
+  .tw-nb-toc-dot,
+  .tw-nb-card,
+  .tw-nb-n,
+  .tw-nb-val {
+    transition-duration: 1ms;
+  }
+}

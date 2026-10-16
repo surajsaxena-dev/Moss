@@ -1,10 +1,16 @@
 /**
  * The color themes of Moss. A theme is data: the colors of the editor
  * (CodeMirror), of the parts of an IDE around it (the chrome), and of its
- * terminals. Both IDEs can use each theme; each IDE keeps its own choice.
+ * terminals. Each IDE keeps its own choice.
  *
- * The themes have the names of places where moss grows. They are Rumi's
- * own colors: no palette of another editor.
+ * Threadwork, the first look, gives each IDE its own hue in two finishes:
+ * Dark (ink) and Pastel (paper with a wash of the hue). Soul is mint, Atman
+ * peach, Zeal lavender and Gusto apricot; Moss Home is periwinkle. The choice
+ * "auto" follows the Rumi desktop: Midnight gives Dark, Pastel gives Pastel.
+ *
+ * The eight named themes stay as extras for every IDE. They have the names
+ * of places where moss grows. All are Rumi's own colors: no palette of
+ * another editor.
  *
  * | Theme  | Light or dark | Its idea |
  * |--------|---------------|----------|
@@ -63,6 +69,12 @@ export interface ChromeColors {
   /** The color of a changed file. */
   mod: string;
   shadow: string;
+  /** Threadwork: a selection or a pick is a pastel fill of the hue with dark ink. */
+  hueFill: string;
+  hueFillInk: string;
+  /** The page behind the window, and the lines of a hatch (stale or skipped). */
+  page: string;
+  hatch: string;
 }
 
 export interface IdeThemeDef {
@@ -78,7 +90,27 @@ export interface IdeThemeDef {
   terminal: ITheme;
 }
 
-export const THEME_IDS = [
+/** The hues of Threadwork: one for each IDE, and one for Moss Home. */
+export const THREAD_HUES = ['soul', 'atman', 'zeal', 'gusto', 'home'] as const;
+export type ThreadHue = (typeof THREAD_HUES)[number];
+export type ThreadMode = 'dark' | 'pastel';
+
+/** The Threadwork themes: each hue in Dark and in Pastel. */
+export const THREAD_THEME_IDS = [
+  'soul-dark',
+  'soul-pastel',
+  'atman-dark',
+  'atman-pastel',
+  'zeal-dark',
+  'zeal-pastel',
+  'gusto-dark',
+  'gusto-pastel',
+  'home-dark',
+  'home-pastel',
+] as const;
+
+/** The eight named themes, the extras of every IDE. */
+export const NAMED_THEME_IDS = [
   'grove',
   'glade',
   'cove',
@@ -88,7 +120,12 @@ export const THEME_IDS = [
   'tarn',
   'lichen',
 ] as const;
+
+export const THEME_IDS = [...THREAD_THEME_IDS, ...NAMED_THEME_IDS] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
+
+/** The theme choice of an IDE: a theme, or "auto" (Dark or Pastel, as the desktop is). */
+export type ThemeChoice = ThemeId | 'auto';
 
 /** The old theme ids of Moss (before its own themes) and the theme that takes their place. */
 export const OLD_THEMES: Readonly<Record<string, ThemeId>> = {
@@ -106,6 +143,11 @@ interface Spec {
   label: string;
   dark: boolean;
   idea: string;
+  /** Threadwork only: the fill and the ink of a pick, the page and the hatch. */
+  hueFill?: string;
+  hueFillInk?: string;
+  accentFillInk?: string;
+  page?: string;
   bedrock: string;
   surface: string;
   raised: string;
@@ -135,7 +177,129 @@ interface Spec {
   builtin: string;
 }
 
+/** The tokens of each hue of Threadwork, in Dark and in Pastel. */
+const HUES: Record<
+  ThreadHue,
+  Record<ThreadMode, { hue: string; fill: string; ink: string; wash: string }> & { name: string }
+> = {
+  soul: {
+    name: 'Soul',
+    dark: { hue: '#52D69C', fill: '#C9F2DE', ink: '#0B3624', wash: '#0C1013' },
+    pastel: { hue: '#178A5C', fill: '#D7F4E6', ink: '#0C3A27', wash: '#EEF6F2' },
+  },
+  atman: {
+    name: 'Atman',
+    dark: { hue: '#FF9579', fill: '#FFD9CD', ink: '#47190D', wash: '#110E10' },
+    pastel: { hue: '#C4532F', fill: '#FFE3DA', ink: '#4D1B0E', wash: '#FAF1EE' },
+  },
+  zeal: {
+    name: 'Zeal',
+    dark: { hue: '#A897FF', fill: '#DED7FF', ink: '#221A58', wash: '#0E0D16' },
+    pastel: { hue: '#6650E2', fill: '#E8E2FF', ink: '#23195F', wash: '#F2EFFC' },
+  },
+  gusto: {
+    name: 'Gusto',
+    dark: { hue: '#F2B066', fill: '#FFE2BB', ink: '#432805', wash: '#110F0C' },
+    pastel: { hue: '#A3610F', fill: '#FDEAD0', ink: '#462805', wash: '#F9F3EA' },
+  },
+  home: {
+    name: 'Moss',
+    dark: { hue: '#9FB4FF', fill: '#DBE3FF', ink: '#18224A', wash: '#0D0F15' },
+    pastel: { hue: '#4F63D8', fill: '#E2E7FF', ink: '#18224A', wash: '#F2F1F9' },
+  },
+};
+
+/** A Threadwork theme: ink or paper, with the hue of its IDE. */
+function threadSpec(hue: ThreadHue, mode: ThreadMode): Spec {
+  const h = HUES[hue][mode];
+  const label = mode === 'dark' ? 'Dark' : 'Pastel';
+  const idea =
+    mode === 'dark'
+      ? `Threadwork ink, with the ${hue === 'home' ? 'periwinkle of Moss' : `hue of ${HUES[hue].name}`}.`
+      : `Threadwork paper, washed with the ${hue === 'home' ? 'periwinkle of Moss' : `hue of ${HUES[hue].name}`}.`;
+  if (mode === 'dark')
+    return {
+      label,
+      dark: true,
+      idea,
+      hueFill: h.fill,
+      hueFillInk: h.ink,
+      accentFillInk: h.ink,
+      page: '#06070B',
+      bedrock: h.wash,
+      surface: '#13161F',
+      raised: '#181C27',
+      raised2: '#1E2230',
+      raised3: '#252A39',
+      ink: '#ECEEF5',
+      ink2: '#A2A7BC',
+      ink3: '#8B90A8',
+      ink4: '#6A6F88',
+      accent: h.hue,
+      accentInk: h.ink,
+      accentFill: h.fill,
+      sel: rgba(h.hue, 0.22),
+      ok: '#5FD39B',
+      warn: '#F5C56B',
+      err: '#FF7B7B',
+      info: '#8FCFFF',
+      mod: '#F5C56B',
+      kw: '#C4B6FF',
+      str: '#9FE0BF',
+      num: '#FFC39F',
+      fn: '#8FCFFF',
+      type: '#F3D38A',
+      prop: '#B9C1FF',
+      com: '#80869F',
+      self: '#C4B6FF',
+      builtin: '#8FCFFF',
+    };
+  return {
+    label,
+    dark: false,
+    idea,
+    hueFill: h.fill,
+    hueFillInk: h.ink,
+    accentFillInk: '#FFFFFF',
+    page: '#E7E3F0',
+    bedrock: h.wash,
+    surface: '#FFFFFF',
+    raised: '#FBFAFF',
+    raised2: '#F4F2F9',
+    raised3: '#EBE7F3',
+    ink: '#1B1928',
+    ink2: '#5D596F',
+    ink3: '#6D6982',
+    ink4: '#8F8AA4',
+    accent: h.hue,
+    accentInk: '#FFFFFF',
+    accentFill: h.hue,
+    sel: rgba(h.hue, 0.16),
+    ok: '#1F9A62',
+    warn: '#A8770C',
+    err: '#C93C3C',
+    info: '#2070B6',
+    mod: '#A8770C',
+    kw: '#6A4FD8',
+    str: '#1A7D51',
+    num: '#B44F1C',
+    fn: '#2070B6',
+    type: '#8A6000',
+    prop: '#4F5FC4',
+    com: '#736E85',
+    self: '#6A4FD8',
+    builtin: '#2070B6',
+  };
+}
+
+const THREAD_SPECS = Object.fromEntries(
+  THREAD_HUES.flatMap((hue) =>
+    (['dark', 'pastel'] as const).map((mode) => [`${hue}-${mode}`, threadSpec(hue, mode)]),
+  ),
+) as Record<(typeof THREAD_THEME_IDS)[number], Spec>;
+
 const SPECS: Record<ThemeId, Spec> = {
+  ...THREAD_SPECS,
   grove: {
     label: 'Grove',
     dark: true,
@@ -421,7 +585,7 @@ function chromeOf(s: Spec): ChromeColors {
     accentSoft: rgba(s.accent, d ? 0.15 : 0.12),
     accentLine: rgba(s.accent, d ? 0.5 : 0.45),
     accentFill: s.accentFill,
-    accentFillInk: '#FFFFFF',
+    accentFillInk: s.accentFillInk ?? '#FFFFFF',
     sel: s.sel,
     ok: s.ok,
     warn: s.warn,
@@ -431,6 +595,10 @@ function chromeOf(s: Spec): ChromeColors {
     shadow: d
       ? '0 18px 40px -12px rgba(0, 0, 0, 0.62), 0 2px 8px rgba(0, 0, 0, 0.3)'
       : `0 18px 40px -14px ${rgba(s.ink, 0.24)}, 0 2px 8px ${rgba(s.ink, 0.08)}`,
+    hueFill: s.hueFill ?? s.accentFill,
+    hueFillInk: s.hueFillInk ?? '#FFFFFF',
+    page: s.page ?? s.bedrock,
+    hatch: d ? 'rgba(255, 255, 255, 0.05)' : rgba(s.ink, 0.06),
   };
 }
 
@@ -542,15 +710,34 @@ export function isThemeId(id: string): id is ThemeId {
   return (THEME_IDS as readonly string[]).includes(id);
 }
 
-/** The theme of an id; an unknown id gives Grove. */
+/** The theme of an id; an unknown id gives the Dark of Moss Home. */
 export function themeDef(id: string): IdeThemeDef {
-  return isThemeId(id) ? IDE_THEMES[id] : IDE_THEMES.grove;
+  return isThemeId(id) ? IDE_THEMES[id] : IDE_THEMES['home-dark'];
 }
 
-export const DEFAULT_THEME = IDE_THEMES.grove;
+export const DEFAULT_THEME = IDE_THEMES['home-dark'];
 
-/** The colors of Moss Home and of the room of your VS Code: the colors of Moss itself (Grove). */
-export const HOME_CHROME: ChromeColors = IDE_THEMES.grove.chrome;
+/** The hue of an IDE in Threadwork. An IDE with no hue of its own takes the hue of Moss Home. */
+export function hueOf(ide: string): ThreadHue {
+  return (THREAD_HUES as readonly string[]).includes(ide) ? (ide as ThreadHue) : 'home';
+}
+
+/** The Threadwork theme of an IDE in a finish. */
+export function threadTheme(ide: string, mode: ThreadMode): ThemeId {
+  return `${hueOf(ide)}-${mode}` as ThemeId;
+}
+
+/** The themes that the theme list of an IDE shows: its Dark and Pastel, then the named themes. */
+export function themesFor(ide: string): ThemeId[] {
+  return [threadTheme(ide, 'dark'), threadTheme(ide, 'pastel'), ...NAMED_THEME_IDS];
+}
+
+/** The colors of Moss Home and of the room of your VS Code: the periwinkle of Moss, as the desktop is. */
+export function homeChrome(mode: ThreadMode): ChromeColors {
+  return IDE_THEMES[threadTheme('home', mode)].chrome;
+}
+
+export const HOME_CHROME: ChromeColors = IDE_THEMES['home-dark'].chrome;
 
 /** The CSS custom properties of chrome colors, for the root of Moss (CSSOM, which the CSP allows). */
 export function chromeVars(c: ChromeColors): Record<string, string> {

@@ -39,7 +39,7 @@ import {
 } from './docs.ts';
 import { LspChip, useCaret } from './Editor.tsx';
 import { useDialogFocus } from './focus.ts';
-import { type IdeDef, ideDef } from './ides.ts';
+import { familyOf, type IdeDef, ideDef } from './ides.ts';
 import {
   execute,
   interrupt,
@@ -56,8 +56,8 @@ import {
   watchVariables,
 } from './jupyter.ts';
 import { languageOf } from './languages.ts';
-import { LOOKS } from './looks.ts';
-import { lookOf, savedTheme, setLook, setTheme, themeOf, useMoss } from './moss.ts';
+import { looksOf } from './looks.ts';
+import { lookOf, savedTheme, setLook, setTheme, themeChoiceOf, themeOf, useMoss } from './moss.ts';
 import { OutputView } from './Outputs.tsx';
 import { outlineOf } from './outline.ts';
 import { SearchPanel } from './Panels.tsx';
@@ -66,7 +66,7 @@ import { PanelTerminal, useIdeTerminal } from './soul.tsx';
 import { type CodeTab, ideTabs, useCode } from './store.ts';
 import { TestLanes } from './TestLanes.tsx';
 import { CodeTree } from './Tree.tsx';
-import { IDE_THEMES, THEME_IDS } from './themes.ts';
+import { IDE_THEMES, themesFor, threadTheme } from './themes.ts';
 
 /** The spec to start first: a kernel of the repo in a language of the IDE, then any kernel of those languages, then any kernel. */
 export function preferred(specs: KernelSpec[], languages: readonly string[]): KernelSpec | null {
@@ -111,7 +111,7 @@ async function startOrFind(
   if (!st.specs[repoId]) await loadSpecs(repoId);
   const spec = preferred(useJupyter.getState().specs[repoId] ?? [], languages);
   if (!spec) {
-    toast('This computer has no Jupyter kernel. Install ipykernel for your Python first.', {
+    toast('This computer has no Python kernel. Install ipykernel for your Python first.', {
       tone: 'error',
     });
     return null;
@@ -501,7 +501,7 @@ export function ConsoleStart({
       {session?.message ? <p className="rumi-moss-note is-error">{session.message}</p> : null}
       {specs && specs.length === 0 ? (
         <p className="rumi-moss-note">
-          This computer has no Jupyter kernel. Install ipykernel for your Python (pip install
+          This computer has no Python kernel. Install ipykernel for your Python (pip install
           ipykernel), then look again. Rumi installs nothing itself.
         </p>
       ) : (
@@ -818,7 +818,8 @@ export function Preferences({ def, kernelName }: { def: IdeDef; kernelName: stri
   const [section, setSection] = useState<'appearance' | 'editor' | 'console'>('appearance');
   const box = useRef<HTMLDivElement | null>(null);
   useDialogFocus(box);
-  const now = useMoss((s) => themeOf(def.id, s));
+  const now = useMoss((s) => themeChoiceOf(def.id, s));
+  const desktop = useMoss((s) => s.desktop);
   const look = useMoss((s) => lookOf(def.id, s));
   const [pick, setPick] = useState<string>(now);
   const formatOnSave = useCode((s) => s.formatOnSave);
@@ -871,8 +872,8 @@ export function Preferences({ def, kernelName }: { def: IdeDef; kernelName: stri
               <div className="flex flex-col gap-4">
                 <fieldset className="flex flex-col gap-1.5">
                   <legend className="rumi-dialog-legend">Theme</legend>
-                  {THEME_IDS.map((id) => {
-                    const th = IDE_THEMES[id];
+                  {(['auto', ...themesFor(def.id)] as const).map((id) => {
+                    const th = IDE_THEMES[id === 'auto' ? threadTheme(def.id, desktop) : id];
                     const sx = th.editor.syntax;
                     return (
                       <label key={id} className="rumi-theme-row">
@@ -887,8 +888,10 @@ export function Preferences({ def, kernelName }: { def: IdeDef; kernelName: stri
                           data-testid={`atman-theme-${id}`}
                         />
                         <span className="flex-1">
-                          {th.label}
-                          <span className="rumi-theme-kind">{th.dark ? 'Dark' : 'Light'}</span>
+                          {id === 'auto' ? 'Auto' : th.label}
+                          <span className="rumi-theme-kind">
+                            {id === 'auto' ? 'as the desktop' : th.dark ? 'Dark' : 'Light'}
+                          </span>
                         </span>
                         <span
                           className="rumi-theme-swatch"
@@ -914,7 +917,7 @@ export function Preferences({ def, kernelName }: { def: IdeDef; kernelName: stri
                 </fieldset>
                 <fieldset className="flex flex-col gap-1.5">
                   <legend className="rumi-dialog-legend">Look</legend>
-                  {LOOKS.map((l) => (
+                  {looksOf(familyOf(def.engine)).map((l) => (
                     <label key={l.id} className="rumi-theme-row">
                       <input
                         type="radio"
@@ -1297,7 +1300,7 @@ export function useAtman(def: IdeDef, repoId: string, access: RepoAccess | undef
           checked: bottom === p.id,
         })),
         'sep' as const,
-        ...LOOKS.map((l) => ({
+        ...looksOf(familyOf(def.engine)).map((l) => ({
           label: `Look: ${l.name}`,
           run: () => setLook(def.id, l.id),
           checked: look === l.id,
@@ -1526,7 +1529,7 @@ export function BottomPaneBody({
             repoId={repoId}
             scope="shell"
             variant="chip"
-            note="The console runs a Jupyter kernel: your code runs as you, in the folder of the repo. Allow terminals for this repo to start one."
+            note="The console runs a kernel of this computer: your code runs as you, in the folder of the repo. Allow terminals for this repo to start one."
           />
         ) : !session || session.state === 'dead' ? (
           <ConsoleStart repoId={repoId} session={session} languages={languages} />
@@ -1574,7 +1577,7 @@ export function VariableList({
   if (!session.variables) {
     return (
       <p className="rumi-moss-note">
-        The Variable Explorer needs an IPython kernel (Python with ipykernel).
+        The Variable Explorer needs a Python kernel (Python with ipykernel).
       </p>
     );
   }

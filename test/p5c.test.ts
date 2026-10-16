@@ -12,12 +12,17 @@ import { chromeVars, IDE_THEMES, THEME_IDS, terminalColors } from '../src/moss/t
 describe('the IDEs of Moss', () => {
   it('has a good registry: Soul, Atman, Zeal and Gusto', () => {
     expect(checkIdes(IDES)).toEqual([]);
-    expect(IDES.map((d) => [d.id, d.inspired, d.engine, d.keymap])).toEqual([
-      ['soul', 'VS Code', 'workbench', 'vscode'],
-      ['atman', 'Spyder', 'science', 'spyder'],
-      ['zeal', 'Jupyter', 'notebook', 'jupyter'],
-      ['gusto', 'IntelliJ IDEA', 'workbench', 'intellij'],
+    expect(IDES.map((d) => [d.id, d.way, d.engine, d.keymap])).toEqual([
+      ['soul', 'Code in any language', 'workbench', 'vscode'],
+      ['atman', 'Run a line, see the result', 'science', 'spyder'],
+      ['zeal', 'Code, notes and charts on one page', 'notebook', 'jupyter'],
+      ['gusto', 'The shape of a large codebase', 'workbench', 'intellij'],
     ]);
+    // Moss describes its IDEs by what they do, and names no other product.
+    for (const d of IDES)
+      expect(`${d.way} ${d.tagline} ${d.features.join(' ')}`).not.toMatch(
+        /VS Code|Spyder|Jupyter|IntelliJ/,
+      );
     expect(groupsOf('soul')).toBe(2);
     expect(groupsOf('atman')).toBe(1);
     expect(groupsOf('zeal')).toBe(1);
@@ -53,7 +58,8 @@ describe('the IDEs of Moss', () => {
       expect(Object.keys(vars)).toContain('--moss-raised2');
       expect(terminalColors(id)).toBe(terminalColors(id));
     }
-    for (const d of IDES) expect(THEME_IDS).toContain(d.theme);
+    // Each IDE starts with "auto": its own Dark or Pastel, as the desktop is.
+    for (const d of IDES) expect(d.theme === 'auto' || THEME_IDS.includes(d.theme)).toBe(true);
     expect(IDE_THEMES.grove.chrome.surface).toBe('#0F1312');
     expect(IDE_THEMES.basalt.chrome.accent).toBe('#FF8A70');
   });

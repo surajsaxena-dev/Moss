@@ -1,24 +1,36 @@
 /**
- * The switcher of the IDEs. Hold Control and Command, and press M to move
- * between the IDEs; let go to change to the one in the middle. Control,
- * Command and a number (1 to 4) go to an IDE at once.
+ * The switcher of the IDEs: the compass. Hold Control and Command, and press
+ * M to move the needle to the next IDE (Shift and M go back); let go to
+ * change to the IDE at the needle. Control, Command and a number (1 to 4) go
+ * to an IDE at once. Escape closes the compass.
  *
  * The file in front comes with you. Each IDE keeps its theme and its look;
  * the terminals, the kernels and the consents of the repo stay as they are.
+ * The compass itself is thread/Compass.tsx; it works in every look.
  */
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
-import { Glyph } from '../ui/icons.tsx';
 import { IDES, type IdeId, isIde } from './ides.ts';
 import { switchTo, useMoss } from './moss.ts';
+import { Compass } from './thread/Compass.tsx';
+import { stepIndex } from './thread/compassModel.ts';
 
 interface SwitcherState {
   open: boolean;
-  /** The index of the IDE in the middle. */
+  /** The index of the IDE at the needle. */
   index: number;
+  /** The way of the last move: 1 with M, -1 with Shift and M, 0 with the pointer. */
+  dir: -1 | 0 | 1;
+  /** "keys": the IDE changes when the keys go up; "pointer": a click changes it. */
+  via: 'keys' | 'pointer';
 }
 
-const useSwitcher = create<SwitcherState>(() => ({ open: false, index: 0 }));
+const useSwitcher = create<SwitcherState>(() => ({
+  open: false,
+  index: 0,
+  dir: 0,
+  via: 'keys',
+}));
 
 /**
  * True when Moss has the focus, so its keys belong to it. Moss runs in its
@@ -34,17 +46,14 @@ export function useSwitcherKeys(): void {
     const down = (e: KeyboardEvent) => {
       if (!e.ctrlKey || !e.metaKey || e.altKey || !mossInFront()) return;
       const room = useMoss.getState().room;
-      const at = Math.max(
-        0,
-        IDES.findIndex((d) => d.id === room),
-      );
+      const at = IDES.findIndex((d) => d.id === room);
       if (e.key.toLowerCase() === 'm' || e.code === 'KeyM') {
         e.preventDefault();
         e.stopPropagation();
         const s = useSwitcher.getState();
         const step = e.shiftKey ? -1 : 1;
-        const from = s.open ? s.index : at;
-        useSwitcher.setState({ open: true, index: (from + step + IDES.length) % IDES.length });
+        const index = stepIndex(s.open ? s.index : at, step, IDES.length);
+        useSwitcher.setState({ open: true, index, dir: step, via: 'keys' });
         return;
       }
       const n = Number(e.key);
@@ -57,8 +66,8 @@ export function useSwitcherKeys(): void {
     };
     const up = (e: KeyboardEvent) => {
       const s = useSwitcher.getState();
-      if (!s.open) return;
-      // Let go of Control or Command: change to the IDE in the middle.
+      if (!s.open || s.via !== 'keys') return;
+      // Let go of Control or Command: change to the IDE at the needle.
       if (e.key === 'Control' || e.key === 'Meta' || !(e.ctrlKey && e.metaKey)) {
         useSwitcher.setState({ open: false });
         const target = IDES[s.index]?.id;
@@ -86,100 +95,47 @@ export function useSwitcherKeys(): void {
   }, []);
 }
 
-/** Open the switcher with the mouse (from the Moss menu): a click on an IDE changes to it. */
+/** Open the switcher with the mouse (from the Moss menu or Moss Home): a click on an IDE changes to it. */
 export function openSwitcher(): void {
   const room = useMoss.getState().room;
-  const at = Math.max(
-    0,
-    IDES.findIndex((d) => d.id === room),
-  );
-  useSwitcher.setState({ open: true, index: at });
+  const at = IDES.findIndex((d) => d.id === room);
+  useSwitcher.setState({ open: true, index: Math.max(0, at), dir: 0, via: 'pointer' });
 }
 
-/** The HUD of the switcher: a card for each IDE, the one in the middle marked. */
+/** Change to the IDE number `i`, and close the compass. */
+function pick(i: number): void {
+  useSwitcher.setState({ open: false });
+  const id = IDES[i]?.id;
+  if (id && isIde(id) && id !== useMoss.getState().room) switchTo(id);
+}
+
+/** The compass of the switcher, while it is open and while it fades out. */
 export function SwitcherHud({ fits }: { fits: IdeId | null }) {
   const open = useSwitcher((s) => s.open);
   const index = useSwitcher((s) => s.index);
-  const room = useMoss((s) => s.room);
+  const dir = useSwitcher((s) => s.dir);
+  const via = useSwitcher((s) => s.via);
   const [shown, setShown] = useState(open);
   useEffect(() => {
-    if (open) setShown(true);
+    if (open) {
+      setShown(true);
+      return;
+    }
+    // It fades out, then leaves the page.
+    const t = window.setTimeout(() => setShown(false), 240);
+    return () => window.clearTimeout(t);
   }, [open]);
   if (!open && !shown) return null;
   return (
-    <div
-      className={`rumi-switcher-back ${open ? 'is-open' : ''}`}
-      onAnimationEnd={(e) => {
-        if (!open && e.target === e.currentTarget) setShown(false);
-      }}
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget) useSwitcher.setState({ open: false });
-      }}
-    >
-      <div
-        className="rumi-switcher"
-        role="dialog"
-        aria-label="Change the IDE"
-        data-testid="moss-switcher"
-      >
-        <p className="rumi-switcher-hint">
-          Hold <kbd className="rumi-moss-kbd">⌃⌘</kbd>, press <kbd className="rumi-moss-kbd">M</kbd>{' '}
-          to move between the IDEs
-        </p>
-        <div className="rumi-switcher-cards">
-          {IDES.map((d, i) => (
-            <button
-              key={d.id}
-              type="button"
-              className={`rumi-switcher-card ${i === index ? 'is-on' : ''}`}
-              aria-current={room === d.id ? 'true' : undefined}
-              onClick={() => {
-                useSwitcher.setState({ open: false });
-                if (isIde(d.id) && d.id !== room) switchTo(d.id);
-              }}
-              onPointerEnter={() => useSwitcher.setState({ index: i })}
-              data-testid={`moss-switch-${d.id}`}
-            >
-              <span className="rumi-switcher-mark" data-ide={d.id} aria-hidden>
-                {d.mark}
-              </span>
-              <span className="rumi-switcher-name">{d.name}</span>
-              <span className="rumi-switcher-idea">
-                {d.engine === 'notebook'
-                  ? 'Notebooks'
-                  : d.engine === 'science'
-                    ? 'Data and science'
-                    : d.flavor === 'java'
-                      ? 'Java'
-                      : 'Any language'}{' '}
-                · the {d.inspired} way
-              </span>
-              {room === d.id ? (
-                <span className="rumi-switcher-state">
-                  <span className="rumi-switcher-dot" aria-hidden /> in front
-                </span>
-              ) : (
-                <kbd className="rumi-moss-kbd">⌃⌘{i + 1}</kbd>
-              )}
-              {fits === d.id ? <span className="rumi-switcher-fit">Fits this repo</span> : null}
-            </button>
-          ))}
-        </div>
-        <ul className="rumi-switcher-notes" aria-label="What comes with you">
-          <li>
-            <Glyph name="files" size={13} /> The file in front comes with you
-          </li>
-          <li>
-            <Glyph name="sun" size={13} /> Each IDE keeps its theme and look
-          </li>
-          <li>
-            <Glyph name="terminal" size={13} /> Terminals and kernels stay
-          </li>
-          <li>
-            <Glyph name="lock" size={13} /> One set of consents
-          </li>
-        </ul>
-      </div>
-    </div>
+    <Compass
+      open={open && shown}
+      index={index}
+      dir={dir}
+      pointer={via === 'pointer'}
+      fits={fits}
+      onPoint={(i) => useSwitcher.setState({ index: i, dir: 0 })}
+      onPick={pick}
+      onClose={() => useSwitcher.setState({ open: false })}
+    />
   );
 }

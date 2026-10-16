@@ -954,9 +954,9 @@ export async function checkDisk(repoId: string, paths: string[]): Promise<void> 
   }
 }
 
-// Each IDE has its own theme. The theme of the desktop does not change it.
+// Each IDE has its own theme. Its theme "auto" follows the desktop: Dark or Pastel.
 useMoss.subscribe((s, before) => {
-  if (s.themes !== before.themes) applyTheme();
+  if (s.themes !== before.themes || s.desktop !== before.desktop) applyTheme();
 });
 
 useCode.subscribe((s, before) => {

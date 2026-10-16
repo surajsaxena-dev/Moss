@@ -45,11 +45,49 @@ const LANGS: ReadonlyArray<{ lang: string; color: string; exts: readonly string[
 const EXT_LANG = new Map<string, (typeof LANGS)[number]>();
 for (const l of LANGS) for (const e of l.exts) EXT_LANG.set(e, l);
 
+/**
+ * Text files that are not code, with a color each, for a picture of the
+ * files (the dots of Moss Home). They do not count in the fit of the IDEs.
+ */
+const TEXT_KINDS: ReadonlyArray<{ lang: string; color: string; exts: readonly string[] }> = [
+  { lang: 'Markdown', color: '#C9C9D9', exts: ['md', 'mdx'] },
+  { lang: 'Text', color: '#B4B4C6', exts: ['txt', 'rst'] },
+  { lang: 'YAML', color: '#8FD3C7', exts: ['yml', 'yaml'] },
+  { lang: 'TOML', color: '#9CCBC2', exts: ['toml', 'ini'] },
+  { lang: 'JSON', color: '#E3C586', exts: ['json', 'jsonc'] },
+  { lang: 'Shell', color: '#A6E3A1', exts: ['sh', 'bash', 'zsh', 'fish'] },
+  { lang: 'CSS', color: '#F49AC1', exts: ['css', 'scss', 'less'] },
+  { lang: 'HTML', color: '#FFB38A', exts: ['html', 'htm'] },
+  { lang: 'XML', color: '#E8B9A0', exts: ['xml', 'svg'] },
+  { lang: 'Terraform', color: '#A99CF0', exts: ['tf', 'hcl'] },
+  { lang: 'CSV', color: '#C6D88F', exts: ['csv', 'tsv'] },
+];
+
+const EXT_TEXT = new Map<string, (typeof TEXT_KINDS)[number]>();
+for (const k of TEXT_KINDS) for (const e of k.exts) EXT_TEXT.set(e, k);
+
 const extOf = (p: string) => {
   const name = p.split('/').pop() ?? p;
   const i = name.lastIndexOf('.');
   return i > 0 ? name.slice(i + 1).toLowerCase() : '';
 };
+
+/** The kind of a file, by its name: a language of code or a kind of text, or null when Moss does not know it. */
+export interface FileKind {
+  /** "TypeScript", "Markdown". */
+  lang: string;
+  color: string;
+  /** True for a language of code (it counts in the fit of the IDEs). */
+  code: boolean;
+}
+
+export function kindOf(path: string): FileKind | null {
+  const ext = extOf(path);
+  const l = EXT_LANG.get(ext);
+  if (l) return { lang: l.lang, color: l.color, code: true };
+  const t = EXT_TEXT.get(ext);
+  return t ? { lang: t.lang, color: t.color, code: false } : null;
+}
 
 /** The fit of each IDE for a repo, from the paths of its files. */
 export function repoFit(paths: readonly string[]): RepoFit {

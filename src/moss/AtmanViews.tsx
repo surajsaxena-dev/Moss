@@ -147,7 +147,7 @@ export function VarCards({
   }, [session.id]);
   if (!session.variables) {
     return (
-      <p className="rumi-moss-note">The cards need an IPython kernel (Python with ipykernel).</p>
+      <p className="rumi-moss-note">The cards need a Python kernel (Python with ipykernel).</p>
     );
   }
   if (rows === null || rows === undefined)

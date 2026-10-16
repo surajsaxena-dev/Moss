@@ -3,6 +3,12 @@
  * IDE (ides.ts) gives the parts and their keys. Each IDE remembers its own
  * look, and each look remembers its own settings.
  *
+ * - Threadwork, the first look of every IDE: graphic, with little text.
+ *   Numbered picks and threads (thin connector lines) link the parts that
+ *   belong together: a function and its uses, a cell and its values, a test
+ *   and its runs. Hatches mark what is old or skipped. It works for code and
+ *   for notebooks.
+ *
  * - Tide: content first. The code fills the window, and the controls float
  *   at its edges. While you type, they fade away.
  * - Strata: layers with depth. Tools are slabs that slide in from tabs on the
@@ -23,7 +29,15 @@
  *   get small, and the values that it uses stand next to it.
  */
 
-export const LOOK_IDS = ['tide', 'strata', 'constellation', 'folio', 'loom', 'lens'] as const;
+export const LOOK_IDS = [
+  'threadwork',
+  'tide',
+  'strata',
+  'constellation',
+  'folio',
+  'loom',
+  'lens',
+] as const;
 export type LookId = (typeof LOOK_IDS)[number];
 
 /** The looks of code ("code") and the looks of notebooks ("notebook"). */
@@ -32,12 +46,19 @@ export type LookFamily = 'code' | 'notebook';
 export interface LookDef {
   id: LookId;
   name: string;
-  family: LookFamily;
+  /** "all": the look works for code and for notebooks. */
+  family: LookFamily | 'all';
   /** One line, for the Moss menu and Moss Home. */
   idea: string;
 }
 
 export const LOOKS: readonly LookDef[] = [
+  {
+    id: 'threadwork',
+    name: 'Threadwork',
+    family: 'all',
+    idea: 'Graphic: numbered picks and threads link the parts that belong together.',
+  },
   {
     id: 'tide',
     name: 'Tide',
@@ -76,9 +97,15 @@ export const LOOKS: readonly LookDef[] = [
   },
 ];
 
-/** The looks of a family. */
+/** The looks of a family, Threadwork first. */
 export function looksOf(family: LookFamily): readonly LookDef[] {
-  return LOOKS.filter((l) => l.family === family);
+  return LOOKS.filter((l) => l.family === family || l.family === 'all');
+}
+
+/** True when a look works for a family. */
+export function lookFits(look: LookId, family: LookFamily): boolean {
+  const f = LOOKS.find((l) => l.id === look)?.family;
+  return f === family || f === 'all';
 }
 
 export function isLook(id: string): id is LookId {
@@ -128,6 +155,8 @@ const BASE: MossPrefs = {
 /** The settings of a look at its start. */
 export function lookDefaults(look: LookId): MossPrefs {
   switch (look) {
+    case 'threadwork':
+      return { ...BASE, orbit: true, river: true, pinSide: true };
     case 'tide':
       return { ...BASE, caretTag: true };
     case 'strata':

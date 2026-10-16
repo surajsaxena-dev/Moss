@@ -355,7 +355,7 @@ function NowView({ repoId }: { repoId: string }) {
         {rows.length === 0 ? (
           <p className="rumi-gauge-quiet">
             Moss started no process for this repo now. Run it in a terminal, a task, a debug run or
-            a Jupyter kernel: its numbers show here.
+            a kernel: its numbers show here.
           </p>
         ) : (
           <table className="rumi-gauge-table">

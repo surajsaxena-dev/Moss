@@ -10,9 +10,17 @@ import { describe, expect, it } from 'vitest';
 import { repoFit } from '../src/moss/fit.ts';
 import { familyOf, fitOfPath, fitOfText, IDES } from '../src/moss/ides.ts';
 import { lineDiff } from '../src/moss/linediff.ts';
-import { cleanPrefs, isLook, LOOKS, lookDefaults, looksOf } from '../src/moss/looks.ts';
+import { cleanPrefs, isLook, LOOKS, lookDefaults, lookFits, looksOf } from '../src/moss/looks.ts';
 import { threadsOf } from '../src/moss/notebook/threads.ts';
-import { IDE_THEMES, THEME_IDS } from '../src/moss/themes.ts';
+import {
+  IDE_THEMES,
+  NAMED_THEME_IDS,
+  THEME_IDS,
+  THREAD_HUES,
+  THREAD_THEME_IDS,
+  themesFor,
+  threadTheme,
+} from '../src/moss/themes.ts';
 
 /** The relative luminance of a color "#rrggbb" (WCAG 2). */
 function luminance(hex: string): number {
@@ -33,10 +41,23 @@ function contrast(a: string, b: string): number {
 const isHex = (c: string) => /^#[0-9a-f]{6}$/i.test(c);
 
 describe('the themes of Moss', () => {
-  it('has eight themes, each with its own idea', () => {
-    expect(THEME_IDS).toHaveLength(8);
+  it('has a Dark and a Pastel for each hue of Threadwork, and eight named themes', () => {
+    expect(THREAD_THEME_IDS).toHaveLength(THREAD_HUES.length * 2);
+    expect(NAMED_THEME_IDS).toHaveLength(8);
+    expect(THEME_IDS).toHaveLength(THREAD_THEME_IDS.length + NAMED_THEME_IDS.length);
+    // Each theme has its own idea.
     const ideas = new Set(THEME_IDS.map((id) => IDE_THEMES[id].idea));
-    expect(ideas.size).toBe(8);
+    expect(ideas.size).toBe(THEME_IDS.length);
+    // Dark is dark and Pastel is light, in the hue of its IDE.
+    for (const hue of THREAD_HUES) {
+      expect(IDE_THEMES[threadTheme(hue, 'dark')].dark).toBe(true);
+      expect(IDE_THEMES[threadTheme(hue, 'pastel')].dark).toBe(false);
+    }
+    expect(threadTheme('soul', 'pastel')).toBe('soul-pastel');
+    // An IDE with no hue of its own takes the hue of Moss Home.
+    expect(threadTheme('r-studio', 'dark')).toBe('home-dark');
+    // The theme list of an IDE: its own Dark and Pastel, then the named themes.
+    expect(themesFor('zeal').slice(0, 3)).toEqual(['zeal-dark', 'zeal-pastel', 'grove']);
   });
 
   for (const id of THEME_IDS) {
@@ -72,18 +93,25 @@ describe('the themes of Moss', () => {
 });
 
 describe('the looks of Moss', () => {
-  it('has three looks for code and three for notebooks', () => {
-    expect(looksOf('code').map((l) => l.id)).toEqual(['tide', 'strata', 'constellation']);
-    expect(looksOf('notebook').map((l) => l.id)).toEqual(['folio', 'loom', 'lens']);
+  it('has Threadwork first, then three looks for code and three for notebooks', () => {
+    expect(looksOf('code').map((l) => l.id)).toEqual([
+      'threadwork',
+      'tide',
+      'strata',
+      'constellation',
+    ]);
+    expect(looksOf('notebook').map((l) => l.id)).toEqual(['threadwork', 'folio', 'loom', 'lens']);
     expect(LOOKS.every((l) => isLook(l.id))).toBe(true);
     expect(isLook('aurora')).toBe(false);
   });
 
-  it('starts each IDE with a look of its own family', () => {
+  it('starts each IDE in Threadwork, a look of its own family', () => {
     for (const def of IDES) {
-      const look = LOOKS.find((l) => l.id === def.look);
-      expect(look?.family, def.id).toBe(familyOf(def.engine));
+      expect(def.look, def.id).toBe('threadwork');
+      expect(lookFits(def.look, familyOf(def.engine)), def.id).toBe(true);
     }
+    expect(lookFits('tide', 'notebook')).toBe(false);
+    expect(lookFits('loom', 'code')).toBe(false);
   });
 
   it('keeps only known settings of a look', () => {

@@ -1,0 +1,214 @@
+/*
+ * The parts of Threadwork that belong to all rooms: the sheen of a change of
+ * room, and the room of your VS Code.
+ *
+ * The sheen (thread/Sheen.tsx): when you open an IDE, a band of glass in its
+ * hue sweeps once over the window, in 760 ms. With "reduce motion", the band
+ * does not move: a wash of the hue fades in and out. The colors are the
+ * colors of the room in front (--moss-accent, --moss-hue-fill).
+ */
+
+.tw-sheen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+  /* The life of the sheen: the band ends with it. */
+  animation: tw-sheen-life 760ms linear both;
+}
+
+.tw-sheen i {
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: 0;
+  width: 46%;
+  background: linear-gradient(
+    100deg,
+    transparent 0%,
+    color-mix(in srgb, var(--moss-accent) 10%, transparent) 30%,
+    color-mix(in srgb, var(--moss-hue-fill) 34%, transparent) 78%,
+    color-mix(in srgb, var(--moss-hue-fill) 70%, transparent) 97%,
+    transparent 100%
+  );
+  transform: translateX(-120%) skewX(-12deg);
+  animation: tw-sheen-band 760ms cubic-bezier(0.5, 0.05, 0.3, 1) both;
+}
+
+/* The bright edge of the glass. */
+.tw-sheen i::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 3%;
+  bottom: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--moss-hue-fill) 85%, white);
+  box-shadow: 0 0 18px 4px color-mix(in srgb, var(--moss-accent) 40%, transparent);
+}
+
+@keyframes tw-sheen-band {
+  from {
+    transform: translateX(-120%) skewX(-12deg);
+  }
+  to {
+    transform: translateX(330%) skewX(-12deg);
+  }
+}
+
+@keyframes tw-sheen-life {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tw-sheen-wash {
+  from {
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-sheen {
+    background: color-mix(in srgb, var(--moss-hue-fill) 16%, transparent);
+    animation: tw-sheen-wash 280ms ease both;
+  }
+
+  .tw-sheen i {
+    display: none;
+  }
+}
+
+/* ---- The room of your VS Code (VsCode.tsx) ------------------------------------------------------ */
+
+.tw-vs-crumb {
+  gap: 8px;
+  cursor: default;
+}
+
+.tw-vs-crumb b {
+  color: var(--tw-ink);
+  font-weight: 500;
+}
+
+.tw-vs-repo {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--tw-ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tw-vs-repo:focus-visible,
+.tw-vs-program:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 1px;
+}
+
+.tw-vs-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tw-warn);
+}
+
+.tw-vs-dot.is-on {
+  background: var(--tw-ok);
+}
+
+a.tw-chip {
+  text-decoration: none;
+}
+
+.tw-vs-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tw-vs-panel .tw-panel-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.tw-vs-panel .rumi-vscode-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+}
+
+.tw-vs-consent {
+  padding: 12px 12px 0;
+}
+
+.tw-vs-calm {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px;
+  color: var(--tw-ink-2);
+  font-size: 13px;
+  text-align: center;
+}
+
+.tw-vs-title {
+  color: var(--tw-ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.tw-vs-note {
+  display: grid;
+  gap: 8px;
+  max-width: 480px;
+  line-height: 1.55;
+}
+
+.tw-vs-start {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tw-vs-program {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--tw-line-2);
+  border-radius: 10px;
+  background: var(--tw-panel);
+  color: var(--tw-ink);
+  font: 500 12.5px var(--r-font-ui, inherit);
+}
+
+.tw-vs .tw-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tw-vs-license {
+  display: flex;
+  gap: 8px;
+  max-width: 460px;
+  font-size: 12px;
+  text-align: left;
+}
+
+.tw-vs-error {
+  max-width: 460px;
+  color: var(--tw-bad);
+  font-size: 12px;
+}

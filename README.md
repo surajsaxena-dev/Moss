@@ -2,12 +2,15 @@
 
 Moss is one app with four IDEs. It installs into Rumi as a web app.
 
-- **Soul** works the VS Code way.
-- **Atman** works the Spyder way, for data and science.
-- **Zeal** works the Jupyter way, with notebooks.
-- **Gusto** works the IntelliJ IDEA way, for Java and Kotlin.
+- **Soul**: code in any language. Files, search, changes and a panel are one key away.
+- **Atman**: run a line and see the result. The values, the plots and the help stand next to the code.
+- **Zeal**: code, notes and charts on one page. Each cell keeps its output.
+- **Gusto**: the shape of a large codebase. See what a change reaches and how its tests run.
 
-Each IDE keeps its own open files, its own look and its own color theme.
+Moss Home shows a map of the repo and the IDE that fits it best.
+Each IDE keeps its own open files, its own look and its own hue.
+The first look is Threadwork: numbered picks and thin threads link the parts that belong together.
+Each IDE follows the desktop: Dark or Pastel. You can also choose a theme for each IDE.
 Moss opens a file in the IDE that fits it. A setting turns this off.
 All IDEs share a debugger, test lanes, Gauge and the language servers of your computer.
 Moss can also open the VS Code that you installed, in a frame.
@@ -37,12 +40,12 @@ Moss can also open the VS Code that you installed, in a frame.
    pnpm pack:app
    ```
 
-   The installer is `release/Moss-0.1.2.rumiapp`.
+   The installer is `release/Moss-0.2.0.rumiapp`.
 
 4. Install it in Rumi. Use one of these two ways:
 
-   - Open `release/Moss-0.1.2.rumiapp` in the Files app of Rumi.
-   - Run `rumi app install release/Moss-0.1.2.rumiapp`.
+   - Open `release/Moss-0.2.0.rumiapp` in the Files app of Rumi.
+   - Run `rumi app install release/Moss-0.2.0.rumiapp`.
 
 Rumi shows the publisher, the fingerprint of the key and the capabilities.
 You approve the install. Then Moss opens from the Dock of Rumi.

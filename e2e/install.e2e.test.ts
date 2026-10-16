@@ -29,7 +29,7 @@ beforeAll(async () => {
   const repo = join(rumi.base, 'tools');
   mkdirSync(repo, { recursive: true });
   writeFileSync(join(repo, 'README.md'), '# Tools\n');
-  copyFileSync(inject('mossPackage'), join(repo, 'Moss-0.1.2.rumiapp'));
+  copyFileSync(inject('mossPackage'), join(repo, 'Moss-0.2.0.rumiapp'));
   await rumi.cli.call('repo.mount', { path: repo });
 });
 
@@ -51,7 +51,7 @@ describe('the install of Moss', () => {
     await page.getByTestId('repo-view').waitFor();
     await page
       .getByTestId('repo-view')
-      .getByRole('button', { name: 'File Moss-0.1.2.rumiapp', exact: true })
+      .getByRole('button', { name: 'File Moss-0.2.0.rumiapp', exact: true })
       .press('Enter');
     const view = page.getByTestId('install-view');
     await view.getByText('Signed').waitFor();
@@ -78,20 +78,27 @@ describe('the install of Moss', () => {
     // The Halo: the page of the window in front is the page of Moss.
     await page.getByTestId('halo-state').hover();
     const halo = page.getByTestId('halo-activity');
-    await halo.getByText('Moss 0.1.2').waitFor();
+    await halo.getByText('Moss 0.2.0').waitFor();
     await halo.getByText('Run code').waitFor();
     await shot(page, 'install-halo');
     // The panel of the Halo closes when the pointer goes from it into Moss. (Moss tells the
     // desktop: the desktop does not always see the pointer go into a frame.) First the panel
-    // ends its motion: then its box stands still.
-    let panel = await halo.boundingBox();
-    await expect
-      .poll(async () => {
-        const before = panel;
-        panel = await halo.boundingBox();
-        return Boolean(before && panel && before.height === panel.height && panel.height > 100);
-      })
-      .toBe(true);
+    // ends its motion: while it grows, a part of it does not catch the pointer yet, and the
+    // pointer would go into Moss too early (Moss then tells the desktop once a second only).
+    await expect.poll(() => page.getByTestId('halo').getAttribute('data-phase')).toBe('open');
+    await page.getByTestId('halo').evaluate((root) =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => {
+            const target = (a.effect as KeyframeEffect | null)?.target;
+            const endless = a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY;
+            return !endless && target instanceof Element && root.contains(target);
+          })
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
+    );
+    const panel = await halo.boundingBox();
     if (!panel) throw new Error('The Halo has no panel.');
     await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height / 2);
     await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height + 160, { steps: 5 });
@@ -99,10 +106,10 @@ describe('the install of Moss', () => {
       .poll(() => page.getByTestId('halo').getAttribute('data-phase'), { timeout: 5000 })
       .toBe('closed');
 
-    // The top of Moss moves its window, as a title bar does, to the end of the drag.
+    // An empty part of the top bar of Moss moves its window, as a title bar does.
     const frameEl = page.getByTestId('appframe-frame-moss');
     const before = await frameEl.boundingBox();
-    const head = await moss.locator('.rumi-moss-home-head').boundingBox();
+    const head = await moss.locator('.tw-home-grip').boundingBox();
     if (!before || !head) throw new Error('The window of Moss has no box.');
     const x = head.x + head.width / 2;
     const y = head.y + 14;

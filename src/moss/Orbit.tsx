@@ -133,15 +133,32 @@ export function useFlyIn(el: RefObject<HTMLElement | null>, path: string | null)
 
 const base = (p: string) => p.split('/').pop() ?? p;
 
+/** The name of a file with no extension, cut to 12 characters: for the small labels of a compact orbit. */
+const shortName = (p: string) => {
+  const name = base(p).replace(/\.[^.]+$/, '') || base(p);
+  return name.length > 12 ? `${name.slice(0, 11)}…` : name;
+};
+
 export function Orbit({
   repoId,
   path,
   onClose,
+  compact = false,
+  width = 240,
+  height = 150,
 }: {
   repoId: string;
   /** The file in the center, or null. */
   path: string | null;
   onClose?: () => void;
+  /**
+   * A small orbit for a panel of Threadwork: no head and no legend (the panel
+   * has its caption), and rings that are ovals, to fit a short panel.
+   */
+  compact?: boolean;
+  /** The width and the height of a compact orbit. */
+  width?: number;
+  height?: number;
 }) {
   const [graph, setGraph] = useState<RepoGraph | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -168,19 +185,29 @@ export function Orbit({
   );
   const changed = useMemo(() => new Set((status?.entries ?? []).map((e) => e.path)), [status]);
 
-  const W = large ? 420 : 290;
-  const H = large ? 420 : 300;
+  const big = large && !compact;
+  const W = compact ? Math.max(160, Math.round(width)) : big ? 420 : 290;
+  const H = compact ? Math.max(96, Math.round(height)) : big ? 420 : 300;
   const cx = W / 2;
-  const cy = H / 2 + 4;
-  const r1 = large ? 104 : 70;
-  const r2 = large ? 170 : 116;
+  const cy = compact ? H / 2 : H / 2 + 4;
+  const r1 = big ? 104 : 70;
+  const r2 = big ? 170 : 116;
+  // A compact orbit has oval rings: wide and short.
+  const ring = (n: 1 | 2) =>
+    compact
+      ? n === 1
+        ? { rx: W * 0.33, ry: H * 0.3 }
+        : { rx: W * 0.45, ry: H * 0.42 }
+      : { rx: n === 1 ? r1 : r2, ry: n === 1 ? r1 : r2 };
   const at = (n: OrbitNode) => {
-    const r = n.ring === 1 ? r1 : r2;
+    const r = ring(n.ring);
     const a = (n.angle * Math.PI) / 180;
-    return [cx + r * Math.cos(a), cy + r * Math.sin(a)] as const;
+    return [cx + r.rx * Math.cos(a), cy + r.ry * Math.sin(a)] as const;
   };
   const place = new Map<string, readonly [number, number]>();
   for (const n of layout?.nodes ?? []) place.set(n.path, at(n));
+  const centerName = path ? shortName(path) : '';
+  const pillW = centerName.length * 6.4 + 22;
 
   const go = (n: OrbitNode) => {
     useOrbitFly.setState({ side: n.side, at: Date.now(), path: n.path });
@@ -189,35 +216,38 @@ export function Orbit({
 
   return (
     <section
-      className={`rumi-orbit ${large ? 'is-large' : ''}`}
+      className={`rumi-orbit ${big ? 'is-large' : ''} ${compact ? 'is-compact' : ''}`}
       aria-label="Orbit map"
       data-testid="moss-orbit"
-      style={{ width: W, height: H + 72 }}
+      // A compact orbit is as tall as its map, or as its note when there is no map.
+      style={compact ? { width: W } : { width: W, height: H + 72 }}
     >
-      <div className="rumi-orbit-head">
-        <Glyph name="orbit" size={15} />
-        <b>Orbit</b>
-        <small>{path ? base(path) : 'no file'}</small>
-        <span className="flex-1" />
-        <button
-          type="button"
-          className="rumi-moss-icon"
-          aria-label={large ? 'Make the orbit small' : 'Make the orbit large'}
-          onClick={() => setLarge((v) => !v)}
-        >
-          <Glyph name={large ? 'shrink' : 'expand'} size={14} />
-        </button>
-        {onClose ? (
+      {compact ? null : (
+        <div className="rumi-orbit-head">
+          <Glyph name="orbit" size={15} />
+          <b>Orbit</b>
+          <small>{path ? base(path) : 'no file'}</small>
+          <span className="flex-1" />
           <button
             type="button"
             className="rumi-moss-icon"
-            aria-label="Hide the orbit"
-            onClick={onClose}
+            aria-label={large ? 'Make the orbit small' : 'Make the orbit large'}
+            onClick={() => setLarge((v) => !v)}
           >
-            <Glyph name="close" size={13} />
+            <Glyph name={large ? 'shrink' : 'expand'} size={14} />
           </button>
-        ) : null}
-      </div>
+          {onClose ? (
+            <button
+              type="button"
+              className="rumi-moss-icon"
+              aria-label="Hide the orbit"
+              onClick={onClose}
+            >
+              <Glyph name="close" size={13} />
+            </button>
+          ) : null}
+        </div>
+      )}
       {error ? <p className="rumi-moss-note">{error}</p> : null}
       {!path ? <p className="rumi-moss-note">Open a file: its links show here.</p> : null}
       {path && layout && layout.nodes.length === 0 ? (
@@ -231,8 +261,14 @@ export function Orbit({
         role="group"
         aria-label={`The links of ${path ?? 'no file'}`}
       >
-        <circle cx={cx} cy={cy} r={r1} className="rumi-orbit-ring" />
-        <circle cx={cx} cy={cy} r={r2} className="rumi-orbit-ring is-outer" />
+        <ellipse cx={cx} cy={cy} rx={ring(1).rx} ry={ring(1).ry} className="rumi-orbit-ring" />
+        <ellipse
+          cx={cx}
+          cy={cy}
+          rx={ring(2).rx}
+          ry={ring(2).ry}
+          className="rumi-orbit-ring is-outer"
+        />
         {(layout?.nodes ?? []).map((n) => {
           const [x, y] = place.get(n.path) as readonly [number, number];
           const [fx, fy] = n.via ? (place.get(n.via) ?? [cx, cy]) : [cx, cy];
@@ -247,11 +283,30 @@ export function Orbit({
             />
           );
         })}
-        <circle cx={cx} cy={cy} r={28} className="rumi-orbit-glow" />
-        <circle cx={cx} cy={cy} r={8.5} className="rumi-orbit-center" />
-        <text x={cx} y={cy + 26} textAnchor="middle" className="rumi-orbit-label is-center">
-          {path ? base(path) : ''}
-        </text>
+        {compact ? (
+          // A compact orbit: the name of the file in a pill in the middle.
+          <>
+            <rect
+              x={cx - pillW / 2}
+              y={cy - 11}
+              width={pillW}
+              height={22}
+              rx={11}
+              className="rumi-orbit-glow is-pill"
+            />
+            <text x={cx} y={cy + 3.5} textAnchor="middle" className="rumi-orbit-label is-center">
+              {centerName}
+            </text>
+          </>
+        ) : (
+          <>
+            <circle cx={cx} cy={cy} r={28} className="rumi-orbit-glow" />
+            <circle cx={cx} cy={cy} r={8.5} className="rumi-orbit-center" />
+            <text x={cx} y={cy + 26} textAnchor="middle" className="rumi-orbit-label is-center">
+              {path ? base(path) : ''}
+            </text>
+          </>
+        )}
         {(layout?.nodes ?? []).map((n) => {
           const [x, y] = place.get(n.path) as readonly [number, number];
           const a = ((n.angle % 360) + 360) % 360;
@@ -267,9 +322,32 @@ export function Orbit({
           const room = base(n.path).length * 6.3 + 14;
           const flip = (side === 'right' && x + room > W - 4) || (side === 'left' && x - room < 4);
           const lside = flip ? (side === 'right' ? 'left' : 'right') : side;
-          const lx = lside === 'left' ? -10 : lside === 'right' ? 10 : 0;
-          const ly = side === 'top' ? -11 : side === 'bottom' ? 18 : 4;
-          const anchor = lside === 'left' ? 'end' : lside === 'right' ? 'start' : 'middle';
+          // A compact orbit puts each label over or under its dot, inside the map.
+          const name = compact ? shortName(n.path) : base(n.path);
+          const half = (name.length * 6 + 4) / 2;
+          const lx = compact
+            ? Math.min(Math.max(x, half + 2), W - half - 2) - x
+            : lside === 'left'
+              ? -10
+              : lside === 'right'
+                ? 10
+                : 0;
+          const ly = compact
+            ? y < cy
+              ? -9
+              : 16
+            : side === 'top'
+              ? -11
+              : side === 'bottom'
+                ? 18
+                : 4;
+          const anchor = compact
+            ? 'middle'
+            : lside === 'left'
+              ? 'end'
+              : lside === 'right'
+                ? 'start'
+                : 'middle';
           const isOpen = open.has(n.path);
           return (
             // biome-ignore lint/a11y/useSemanticElements: an SVG node can not be a button element
@@ -290,13 +368,16 @@ export function Orbit({
               data-testid={`moss-orbit-${n.path}`}
             >
               <title>{n.path}</title>
-              <circle r={14} className="rumi-orbit-hit" />
-              <circle r={n.ring === 2 ? 4 : 5.5} className="rumi-orbit-dot" />
+              <circle r={compact ? 11 : 14} className="rumi-orbit-hit" />
+              <circle
+                r={n.ring === 2 ? (compact ? 3.2 : 4) : compact ? 4.5 : 5.5}
+                className="rumi-orbit-dot"
+              />
               {changed.has(n.path) ? (
                 <circle cx={5} cy={-5} r={2.6} className="rumi-orbit-mod" />
               ) : null}
               <text x={lx} y={ly} textAnchor={anchor} className="rumi-orbit-label">
-                {base(n.path)}
+                {name}
               </text>
             </g>
           );
@@ -312,17 +393,19 @@ export function Orbit({
           </text>
         ) : null}
       </svg>
-      <div className="rumi-orbit-foot">
-        <span>
-          <i className="is-uses" /> uses
-        </span>
-        <span>
-          <i className="is-by" /> used by
-        </span>
-        <span>
-          <i className="is-closed" /> not open
-        </span>
-      </div>
+      {compact ? null : (
+        <div className="rumi-orbit-foot">
+          <span>
+            <i className="is-uses" /> uses
+          </span>
+          <span>
+            <i className="is-by" /> used by
+          </span>
+          <span>
+            <i className="is-closed" /> not open
+          </span>
+        </div>
+      )}
     </section>
   );
 }

@@ -722,10 +722,18 @@ export function laneIndex(lanes: Readonly<Record<string, LaneLike>>): Map<string
   return out;
 }
 
+/** The lane of a test: by its file and its name, else by the short name of its class. */
+export function testLaneOf(
+  index: ReadonlyMap<string, LaneLike>,
+  test: TestRef,
+): LaneLike | undefined {
+  const simple = test.className.split(/[.$/]/).pop() ?? test.className;
+  return index.get(`f:${test.file}#${test.name}`) ?? index.get(`${simple}#${test.name}`);
+}
+
 /** The state of a test from its last run, or "unknown". */
 export function testMark(index: ReadonlyMap<string, LaneLike>, test: TestRef): TestMark {
-  const simple = test.className.split(/[.$/]/).pop() ?? test.className;
-  const lane = index.get(`f:${test.file}#${test.name}`) ?? index.get(`${simple}#${test.name}`);
+  const lane = testLaneOf(index, test);
   const last = lane?.runs.at(-1)?.state;
   if (last === 'passed') return 'passed';
   if (last === 'failed' || last === 'error') return 'failed';
@@ -828,6 +836,8 @@ export interface Reach {
   indirect: string[];
   /** The tests in the files of the reach. */
   tests: TestRef[];
+  /** For each file of the next level: the file of the first level that it refers to. */
+  via?: Record<string, string>;
 }
 
 /**
@@ -849,12 +859,14 @@ export function reachOf(input: {
   const direct = [...new Set(input.refFiles)].filter((f) => f !== input.file).slice(0, max);
   const seen = new Set([input.file, ...direct]);
   const indirect: string[] = [];
+  const via: Record<string, string> = {};
   for (const d of direct) {
     if (ends.has(d)) continue;
     for (const f of input.referrers[d] ?? []) {
       if (seen.has(f) || indirect.length >= max) continue;
       seen.add(f);
       indirect.push(f);
+      via[f] = d;
     }
   }
   const files = new Set([...direct, ...indirect]);
@@ -864,7 +876,7 @@ export function reachOf(input: {
     for (const m of c.methods)
       tests.push({ className: c.className, file: c.file, name: m.name, line: m.line });
   }
-  return { direct, indirect, tests };
+  return { direct, indirect, tests, via };
 }
 
 /** The words of a reach: "reaches 4 files · 5 tests". */
@@ -878,6 +890,24 @@ export function reachWords(reach: Reach): string {
 /** The words of a number of uses: "no usages", "1 usage", "4 usages". */
 export function usageWords(n: number): string {
   return n === 0 ? 'no usages' : `${n} ${n === 1 ? 'usage' : 'usages'}`;
+}
+
+/**
+ * The words of the lens of Threadwork, a pill at the end of the first line
+ * of a function: "5 places · 2 tests" (the files that a change reaches), or
+ * "4 callers · 3 tests" in Java (its references). Before the reach comes,
+ * the usages; before them, "…".
+ */
+export function lensPillWords(refs: number | null, reach: Reach | null, java: boolean): string {
+  if (refs === null) return '…';
+  if (!reach) return usageWords(refs);
+  const files = new Set([...reach.direct, ...reach.indirect]).size;
+  const t = reach.tests.length;
+  const tests = `${t} ${t === 1 ? 'test' : 'tests'}`;
+  if (java)
+    return refs === 0 ? 'no callers' : `${refs} ${refs === 1 ? 'caller' : 'callers'} · ${tests}`;
+  if (files === 0) return usageWords(refs);
+  return `${files} ${files === 1 ? 'place' : 'places'} · ${tests}`;
 }
 
 // ---------------------------------------------------------------------------

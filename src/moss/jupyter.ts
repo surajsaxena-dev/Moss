@@ -85,6 +85,8 @@ export interface Plot {
   id: string;
   mime: string;
   data: string;
+  /** The run that drew it, when known. */
+  msgId?: string;
 }
 
 /** A small preview of a value, for the cards of the Variable Explorer. */
@@ -283,11 +285,11 @@ function apply(id: string, seq: number, o: Output): void {
     } else outputs.push(out);
     cells[i] = { ...c, outputs: outputs.slice(-200), clearNext: false };
   };
-  const plot = (data: Mime) => {
+  const plot = (data: Mime, msgId: string) => {
     for (const mime of ['image/png', 'image/jpeg', 'image/gif', 'image/svg+xml']) {
       const v = data[mime];
       if (typeof v === 'string') {
-        plots = [...plots, { id: `p${++plotN}`, mime, data: v }].slice(-MAX_PLOTS);
+        plots = [...plots, { id: `p${++plotN}`, mime, data: v, msgId }].slice(-MAX_PLOTS);
         return;
       }
     }
@@ -309,7 +311,7 @@ function apply(id: string, seq: number, o: Output): void {
       break;
     case 'result':
       add(o.msgId, { kind: 'data', data: o.data, count: o.count, result: true, displayId: null });
-      plot(o.data);
+      plot(o.data, o.msgId);
       break;
     case 'display':
       add(o.msgId, {
@@ -319,7 +321,7 @@ function apply(id: string, seq: number, o: Output): void {
         result: false,
         displayId: o.displayId,
       });
-      plot(o.data);
+      plot(o.data, o.msgId);
       break;
     case 'update':
       cells = cells.map((c) => ({

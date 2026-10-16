@@ -1,0 +1,1456 @@
+/*
+ * Threadwork: Moss Home and the compass (src/moss/Home.tsx, src/moss/thread/HomeMap.tsx,
+ * thread/HomeParts.tsx and thread/Compass.tsx). Built on moss-threadwork.css.
+ *
+ * - Home: the map of the repo (a tile for each top folder) and the tools under it on the left,
+ *   the plates of the IDEs on the right. The lit plate picks its folders: they take the fill of
+ *   its hue, 70 ms apart; then an envelope goes around them, and a thread draws itself (520 ms)
+ *   from the envelope to the plate.
+ * - The compass: a scrim, a dial with the IDEs as points, a needle that turns to the target
+ *   (420 ms, a spring), and what comes with you in the middle. It has its own root
+ *   (.tw-compass), so it works in every look.
+ * - A small window: the plates are compact under 900 px of height, and the map scrolls.
+ * - Paper (the Pastel finish) changes a few colors at the end of the file.
+ * - With "reduce motion", each change is a short fade.
+ */
+
+.tw-home {
+  --tw-tile-h: 156px;
+  --tw-side-w: clamp(360px, 33vw, 560px);
+  --tw-tools-h: 112px;
+  --tw-dot-other: rgba(255, 255, 255, 0.24);
+}
+
+/* ---- The top bar: the repo in the place of the path, and an empty part that moves the window ---- */
+
+.tw-home-repo {
+  gap: 8px;
+  max-width: 260px;
+  padding: 0 12px 0 10px;
+  color: var(--tw-ink-2);
+  font-size: 12px;
+  cursor: default;
+}
+
+.tw-home-repo-name {
+  overflow: hidden;
+  color: var(--tw-ink);
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+.tw-home-repo.is-choice {
+  cursor: pointer;
+}
+
+.tw-home-repo select {
+  min-width: 0;
+  max-width: 180px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  color: var(--tw-ink);
+  font: 500 12px var(--tw-mono);
+  cursor: pointer;
+}
+
+.tw-home-repo select:focus {
+  outline: none;
+}
+
+.tw-home-repo.is-choice:focus-within {
+  outline: 2px solid var(--hue);
+  outline-offset: 1px;
+}
+
+.tw-home-grip {
+  display: block;
+  flex: 0 1 140px;
+  align-self: stretch;
+  min-width: 16px;
+  padding: 0;
+}
+
+.tw-home-size {
+  cursor: default;
+}
+
+.tw-home-size .tw-mono {
+  font-size: 11.5px;
+}
+
+/* ---- The body: the map and the tools on the left, the plates on the right ---------------------- */
+
+.tw-home-body {
+  grid-template-columns: minmax(0, 1fr) var(--tw-side-w);
+  grid-template-rows: minmax(0, 1fr) var(--tw-tools-h);
+  grid-template-areas:
+    "map side"
+    "tools side";
+}
+
+.tw-home-mapcell {
+  display: flex;
+  grid-area: map;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tw-home-mapcell > .tw-panel {
+  flex: 1;
+}
+
+.tw-home-toolcell {
+  grid-area: tools;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tw-home-side {
+  display: flex;
+  grid-area: side;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tw-cascade > .tw-home-thread {
+  animation: none;
+}
+
+/* ---- The map ------------------------------------------------------------------------------------- */
+
+.tw-home-map .tw-panel-body {
+  scrollbar-gutter: stable;
+}
+
+.tw-home-legend {
+  display: flex;
+  gap: 14px;
+  color: var(--tw-ink-3);
+  font: 10.5px var(--tw-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tw-home-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tw-home-swatch {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--hue);
+}
+
+.tw-home-swatch.is-hatch {
+  background: repeating-linear-gradient(135deg, var(--tw-ink-3) 0 2px, transparent 2px 4px);
+}
+
+.tw-home-grid {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 18px;
+}
+
+/* A tile: a top folder of the repo, in the hue of the IDE that fits it. */
+.tw-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 12px 11px;
+  overflow: hidden;
+  border: 1px solid var(--tw-line);
+  border-radius: 12px;
+  background: var(--tw-panel-2);
+  color: var(--tw-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 280ms var(--tw-curve),
+    border-color 280ms var(--tw-curve),
+    color 280ms var(--tw-curve);
+}
+
+.tw-tile:hover {
+  border-color: var(--tw-line-2);
+}
+
+.tw-tile:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 2px;
+}
+
+.tw-tile-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.tw-tile-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-tile-slash {
+  color: var(--tw-ink-3);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.tw-tile-fit {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--hue-soft);
+  color: var(--hue);
+}
+
+.tw-tile-sub {
+  margin-top: 2px;
+  color: var(--tw-ink-3);
+  font: 10.5px var(--tw-mono);
+}
+
+.tw-tile-dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+}
+
+.tw-tile-dots .tw-dots {
+  gap: 5px;
+}
+
+.tw-tile-dots .tw-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+
+.tw-tile-more {
+  color: var(--tw-ink-3);
+  font: 10px var(--tw-mono);
+}
+
+.tw-tile .tw-bars {
+  box-sizing: content-box;
+  gap: 3px;
+  height: 26px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.tw-tile .tw-bars i {
+  flex: 1;
+  width: auto;
+  opacity: 0.62;
+}
+
+.tw-tile-nobars {
+  height: 26px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.tw-tile-big {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-top: 8px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.tw-tile-unit {
+  color: var(--tw-ink-3);
+  font: 500 10.5px var(--tw-mono);
+  letter-spacing: 0;
+}
+
+/* The number of a picked folder: it comes in with its pick. */
+.tw-tile .tw-pick {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 22px;
+  height: 22px;
+  font-size: 10.5px;
+  font-weight: 700;
+  animation: tw-home-badge 360ms var(--tw-spring) both;
+  animation-delay: calc(var(--n, 0) * 70ms);
+}
+
+@keyframes tw-home-badge {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+/* A folder whose IDE Moss does not know: it opens nothing. */
+.tw-tile.is-plain {
+  cursor: default;
+}
+
+/* A folder that Rumi does not read: hatched, with "skipped" as its big word. */
+.tw-tile.is-skipped {
+  background-color: var(--tw-panel);
+  color: var(--tw-ink-3);
+  cursor: default;
+}
+
+.tw-tile.is-skipped .tw-tile-name {
+  flex: none;
+  font-weight: 500;
+}
+
+.tw-tile.is-skipped .tw-tile-big {
+  margin-top: auto;
+  color: var(--tw-ink-3);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* A picked folder: the pastel fill of the hue with dark ink, 70 ms after the one before. */
+.tw-tile.is-picked {
+  border-color: transparent;
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+  transition-delay: calc(var(--n, 0) * 70ms);
+}
+
+.tw-tile.is-picked .tw-tile-slash,
+.tw-tile.is-picked .tw-tile-sub,
+.tw-tile.is-picked .tw-tile-more,
+.tw-tile.is-picked .tw-tile-unit {
+  color: color-mix(in srgb, var(--hue-ink) 75%, transparent);
+}
+
+.tw-tile.is-picked .tw-tile-fit {
+  background: var(--hue-ink);
+  color: var(--hue-fill);
+}
+
+.tw-tile.is-picked .tw-dots i {
+  filter: saturate(0.45) brightness(0.55);
+}
+
+.tw-tile.is-picked .tw-bars i {
+  background: var(--hue-ink);
+  opacity: 0.42;
+}
+
+.tw-tile.is-picked .tw-bars i.is-none {
+  opacity: 0.2;
+}
+
+/* The other folders step back while an IDE is lit. Their text keeps its contrast. */
+.tw-tile.is-dim .tw-tile-name,
+.tw-tile.is-dim .tw-tile-big {
+  color: var(--tw-ink-2);
+}
+
+.tw-tile.is-dim .tw-tile-dots,
+.tw-tile.is-dim .tw-bars,
+.tw-tile.is-dim .tw-tile-fit {
+  opacity: 0.42;
+}
+
+.tw-tile.is-dim:hover .tw-tile-dots,
+.tw-tile.is-dim:hover .tw-bars,
+.tw-tile.is-dim:hover .tw-tile-fit {
+  opacity: 1;
+}
+
+/* The envelope around the picked folders, with its tag. It comes after the picks. */
+.tw-home-env {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  animation: tw-fade 260ms var(--tw-curve) both;
+  animation-delay: calc(var(--count, 0) * 70ms + 80ms);
+}
+
+.tw-home-env-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tw-home-env-line path {
+  fill: none;
+  stroke: var(--hue);
+  stroke-width: 1.5;
+}
+
+.tw-home-env-line .tw-home-env-glow {
+  stroke: var(--hue-soft);
+  stroke-width: 9;
+  filter: drop-shadow(0 16px 26px var(--hue-soft));
+}
+
+/* The tag: the hue with the dark of the page on it (on paper: a deeper hue with white text). */
+.tw-home-env-tag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 23px;
+  padding: 0 10px 0 7px;
+  border-radius: 8px;
+  background: var(--hue);
+  color: var(--tw-bg);
+  font: 600 10.5px var(--tw-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.tw-home-env-knob {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* The thread from the envelope to the plate: it draws itself after the picks. */
+.tw-home-thread .tw-thread-path {
+  animation-delay: var(--wait, 0ms);
+}
+
+.tw-home-thread .tw-thread-node,
+.tw-home-thread .tw-thread-dot {
+  animation: tw-fade 200ms var(--tw-curve) both;
+  animation-delay: var(--wait, 0ms);
+}
+
+.tw-home-thread .tw-thread-node {
+  fill: var(--tw-bg);
+}
+
+/* The calm state of the map while the scan runs. */
+.tw-home-calm {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px;
+}
+
+.tw-home-calm-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.tw-home-ghost {
+  height: 120px;
+  border: 1px dashed var(--tw-line-2);
+  border-radius: 12px;
+}
+
+.tw-home-calm p {
+  margin: 0;
+  color: var(--tw-ink-2);
+  font-size: 13px;
+}
+
+/* ---- The plates of the IDEs ---------------------------------------------------------------------- */
+
+.tw-home-plates {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tw-plate {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  min-height: 180px;
+  padding: 14px;
+  border: 1px solid var(--tw-line);
+  border-radius: 14px;
+  background: var(--tw-panel);
+  color: var(--tw-ink);
+  transition:
+    background-color 300ms var(--tw-curve),
+    border-color 300ms var(--tw-curve),
+    color 300ms var(--tw-curve);
+}
+
+/* The IDE that fits the repo best: the outline of its hue. */
+.tw-plate.is-best::after {
+  position: absolute;
+  inset: -1px;
+  border: 1.5px solid var(--hue);
+  border-radius: 14px;
+  content: "";
+  pointer-events: none;
+}
+
+.tw-plate-plan {
+  width: 190px;
+  overflow: hidden;
+  border: 1px solid var(--tw-line);
+  border-radius: 10px;
+  background: var(--tw-sunk);
+  transition:
+    background-color 300ms var(--tw-curve),
+    border-color 300ms var(--tw-curve);
+}
+
+.tw-plate-plan svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tw-plate .tw-plan-art .p {
+  fill: var(--hue-soft);
+  stroke: var(--hue);
+  stroke-width: 1;
+}
+
+.tw-plate .tw-plan-art .q {
+  fill: none;
+  stroke: var(--tw-line-2);
+  stroke-width: 1;
+}
+
+.tw-plate .tw-plan-art .l {
+  stroke: var(--tw-ink-3);
+  stroke-linecap: round;
+  stroke-width: 2;
+  opacity: 0.55;
+}
+
+.tw-plate .tw-plan-art .h {
+  stroke: var(--hue);
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.tw-plate-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tw-plate-name {
+  display: flex;
+  grid-area: name;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 21px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  line-height: 24px;
+}
+
+.tw-plate-name svg {
+  flex: none;
+  color: var(--hue);
+}
+
+.tw-plate-way {
+  grid-area: way;
+  margin: 3px 0 0;
+  overflow: hidden;
+  color: var(--tw-ink-3);
+  font: 10.5px var(--tw-mono);
+  letter-spacing: 0.09em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tw-plate .tw-keys {
+  flex-wrap: nowrap;
+  grid-area: keys;
+  gap: 4px 10px;
+  margin-top: 10px;
+  overflow: hidden;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.tw-plate-feats {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: feats;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tw-plate-feats li {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--hue-soft);
+  color: var(--hue);
+}
+
+.tw-plate-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.tw-plate-score {
+  display: flex;
+  grid-area: score;
+  align-items: center;
+  gap: 10px;
+}
+
+.tw-plate-fit {
+  color: var(--tw-ink-3);
+  font: 10.5px var(--tw-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tw-plate-open {
+  display: inline-flex;
+  grid-area: open;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin-left: auto;
+  padding: 0 10px 0 13px;
+  border: 1px solid var(--tw-line-2);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tw-ink-2);
+  font: 600 12.5px var(--r-font-ui, inherit);
+  cursor: pointer;
+  transition:
+    background-color 300ms var(--tw-curve),
+    border-color 300ms var(--tw-curve),
+    color 300ms var(--tw-curve);
+}
+
+.tw-plate-open:hover {
+  border-color: var(--hue);
+  color: var(--tw-ink);
+}
+
+.tw-plate-open:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 2px;
+}
+
+/* The main Open (the IDE that fits best): the hue with the dark of the page on it. */
+.tw-plate-open.is-primary {
+  border-color: transparent;
+  background: var(--hue);
+  color: var(--tw-bg);
+}
+
+/* ---- Your VS Code and the env doctor: two quiet tiles under the plates ---------------------------- */
+
+.tw-home-also {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tw-also {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 48px;
+  margin: 0;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--tw-line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--tw-ink-3);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 250ms var(--tw-curve),
+    background-color 250ms var(--tw-curve),
+    color 250ms var(--tw-curve);
+}
+
+.tw-also:hover {
+  border-color: var(--tw-line-2);
+  background: var(--tw-panel);
+  color: var(--tw-ink-2);
+}
+
+.tw-also:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 2px;
+}
+
+.tw-also-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--tw-panel-2);
+  color: var(--tw-ink-2);
+}
+
+.tw-also-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tw-also-title {
+  color: var(--tw-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.tw-also-note {
+  overflow: hidden;
+  color: var(--tw-ink-3);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- The tools of Moss ------------------------------------------------------------------------------ */
+
+.tw-home-tools {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 10px;
+  height: 100%;
+}
+
+.tw-tool {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 4px 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--tw-line);
+  border-radius: 13px;
+  background: var(--tw-panel);
+  color: var(--tw-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  container-type: inline-size;
+  transition: border-color 250ms var(--tw-curve);
+}
+
+.tw-tool:hover {
+  border-color: var(--tw-line-2);
+}
+
+.tw-tool:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 2px;
+}
+
+.tw-tool-art {
+  grid-row: 1;
+  grid-column: 1 / span 2;
+  align-self: start;
+  width: 64px;
+  max-width: 100%;
+  height: auto;
+  color: var(--tw-ink-2);
+  transition: color 250ms var(--tw-curve);
+}
+
+.tw-tool:hover .tw-tool-art {
+  color: var(--tw-ink);
+}
+
+.tw-tool-art .tw-art-bad {
+  fill: var(--tw-bad);
+}
+
+.tw-tool-name {
+  align-self: end;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-tool-ides {
+  display: flex;
+  align-self: end;
+  gap: 4px;
+  padding-bottom: 4px;
+}
+
+.tw-tool-dot {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hue);
+}
+
+/* A narrow tool: the dots of the IDEs stand at the top right, the name takes the whole width. */
+@container (max-width: 99px) {
+  .tw-tool-art {
+    grid-column: 1;
+  }
+
+  .tw-tool-ides {
+    flex-direction: column;
+    grid-row: 1;
+    grid-column: 2;
+    align-self: start;
+    padding: 0;
+  }
+
+  .tw-tool-name {
+    grid-column: 1 / span 2;
+  }
+}
+
+/* ---- The status line: the setting of the fit and the key of the compass ----------------------------- */
+
+.tw-home-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tw-home-fitswitch,
+.tw-home-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tw-ink-3);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tw-home-fitswitch:hover,
+.tw-home-switch:hover {
+  color: var(--tw-ink);
+}
+
+.tw-home-fitswitch:focus-visible,
+.tw-home-switch:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 1px;
+}
+
+/* ---- A window of less than 900 px of height: compact plates and tools ------------------------------- */
+
+@media (max-height: 899px) {
+  .tw-home {
+    --tw-tile-h: 148px;
+    --tw-tools-h: 96px;
+  }
+
+  .tw-plate {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 120px;
+    padding: 10px 12px;
+  }
+
+  .tw-plate-plan {
+    display: none;
+  }
+
+  .tw-plate-who {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "name score"
+      "way score"
+      "keys keys"
+      "feats open";
+    column-gap: 10px;
+  }
+
+  .tw-plate-name {
+    font-size: 17px;
+    line-height: 22px;
+  }
+
+  .tw-plate .tw-keys {
+    margin-top: 8px;
+  }
+
+  .tw-plate-feats {
+    flex-wrap: nowrap;
+    align-self: end;
+    gap: 5px;
+    margin-top: 8px;
+    overflow: hidden;
+  }
+
+  .tw-plate-feats li {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+
+  .tw-plate-foot {
+    display: contents;
+  }
+
+  .tw-plate-score {
+    align-self: start;
+    gap: 8px;
+  }
+
+  .tw-plate-score .tw-ring {
+    zoom: 0.84;
+  }
+
+  .tw-plate-open {
+    align-self: end;
+    height: 28px;
+  }
+
+  .tw-tool {
+    padding: 8px 10px;
+  }
+
+  .tw-tool-art {
+    width: 52px;
+  }
+}
+
+/* ---- A window of less than 680 px of height: the plates keep their name, their parts and Open ---- */
+
+@media (max-height: 679px) {
+  .tw-home {
+    --tw-tools-h: 84px;
+  }
+
+  .tw-plate {
+    min-height: 92px;
+    padding: 8px 12px;
+  }
+
+  .tw-plate-who {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "name score"
+      "way score"
+      "feats open";
+  }
+
+  .tw-plate .tw-keys {
+    display: none;
+  }
+
+  .tw-plate-feats {
+    margin-top: 6px;
+  }
+
+  .tw-tool {
+    padding: 7px 10px;
+  }
+
+  .tw-tool-art {
+    width: 44px;
+  }
+}
+
+/* ---- The lit plate: the pastel fill of its hue with dark ink ----------------------------------------- */
+
+.tw-plate.is-lit {
+  border-color: transparent;
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+}
+
+.tw-plate.is-lit .tw-plate-plan {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--hue-ink) 7%, transparent);
+}
+
+.tw-plate.is-lit .tw-plan-art .q {
+  stroke: color-mix(in srgb, var(--hue-ink) 22%, transparent);
+}
+
+.tw-plate.is-lit .tw-plan-art .l {
+  stroke: var(--hue-ink);
+  opacity: 0.4;
+}
+
+.tw-plate.is-lit .tw-plan-art .p {
+  fill: color-mix(in srgb, var(--hue-ink) 10%, transparent);
+  stroke: var(--hue-ink);
+}
+
+.tw-plate.is-lit .tw-plan-art .h {
+  stroke: var(--hue-ink);
+}
+
+.tw-plate.is-lit .tw-plate-name svg {
+  color: color-mix(in srgb, var(--hue) 45%, var(--hue-ink));
+}
+
+.tw-plate.is-lit .tw-plate-way,
+.tw-plate.is-lit .tw-plate-fit,
+.tw-plate.is-lit .tw-keys {
+  color: color-mix(in srgb, var(--hue-ink) 75%, transparent);
+}
+
+.tw-plate.is-lit .tw-kbd {
+  border-color: color-mix(in srgb, var(--hue-ink) 25%, transparent);
+  background: color-mix(in srgb, var(--hue-ink) 8%, transparent);
+  color: var(--hue-ink);
+}
+
+.tw-plate.is-lit .tw-plate-feats li {
+  background: color-mix(in srgb, var(--hue-ink) 9%, transparent);
+  color: var(--hue-ink);
+}
+
+.tw-plate.is-lit .tw-ring,
+.tw-plate.is-lit .tw-ring b {
+  color: var(--hue-ink);
+}
+
+.tw-plate.is-lit .tw-plate-open {
+  border-color: color-mix(in srgb, var(--hue-ink) 30%, transparent);
+  color: var(--hue-ink);
+}
+
+.tw-plate.is-lit .tw-plate-open:focus-visible {
+  outline-color: var(--hue-ink);
+}
+
+.tw-plate.is-lit .tw-plate-open.is-primary {
+  border-color: transparent;
+  background: var(--hue-ink);
+  color: var(--hue-fill);
+}
+
+/* ---- The compass (⌃⌘M) ------------------------------------------------------------------------------- */
+
+.tw-compass {
+  --tw-panel: var(--moss-raised);
+  --tw-panel-2: var(--moss-raised2);
+  --tw-line: var(--moss-line);
+  --tw-line-2: var(--moss-line2);
+  --tw-ink: var(--moss-ink);
+  --tw-ink-2: var(--moss-ink2);
+  --tw-ink-3: var(--moss-ink3);
+  --tw-bg: var(--moss-bedrock);
+  --tw-curve: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tw-spring: cubic-bezier(0.34, 1.36, 0.5, 1);
+  --tw-mono: var(--r-font-mono, "Geist Mono", ui-monospace, monospace);
+  position: absolute;
+  z-index: 90;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 5, 9, 0.62);
+  opacity: 0;
+  transition: opacity 240ms var(--tw-curve);
+}
+
+.tw-compass.is-open {
+  opacity: 1;
+}
+
+/* While it fades out, the compass takes no click: the room under it has the pointer again. */
+.tw-compass:not(.is-open) {
+  pointer-events: none;
+}
+
+.tw-compass-body {
+  position: relative;
+  width: 520px;
+  height: 520px;
+  opacity: 0;
+  transform: scale(0.86);
+  transition:
+    opacity 220ms var(--tw-curve),
+    transform 420ms var(--tw-spring);
+}
+
+.tw-compass.is-open .tw-compass-body {
+  opacity: 1;
+  transform: none;
+}
+
+.tw-compass-disc {
+  position: absolute;
+  inset: 70px;
+  border: 1px solid var(--tw-line-2);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tw-panel) 90%, transparent);
+  box-shadow: 0 40px 90px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+.tw-compass-ticks {
+  position: absolute;
+  inset: 70px;
+}
+
+.tw-compass-ticks line {
+  stroke: var(--tw-line-2);
+  stroke-width: 1;
+}
+
+.tw-compass-ticks line.is-long {
+  stroke-width: 2;
+}
+
+/* The needle: from the middle to the target, in the hue of the target. */
+.tw-compass-needle {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+
+.tw-compass-arm {
+  position: absolute;
+  top: -168px;
+  left: -11px;
+  width: 22px;
+  height: 168px;
+  transform-origin: 11px 168px;
+  transition: transform 420ms var(--tw-spring);
+}
+
+.tw-compass-arm::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, transparent 20%, var(--hue) 100%);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  content: "";
+  opacity: 0.9;
+}
+
+/* An IDE on the dial. */
+.tw-compass-pt {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 104px;
+  height: 104px;
+  margin: -52px 0 0 -52px;
+  padding: 0;
+  border: 1px solid var(--tw-line-2);
+  border-radius: 50%;
+  background: var(--tw-panel);
+  color: var(--tw-ink);
+  font: 600 13px var(--r-font-ui, inherit);
+  cursor: pointer;
+  transition:
+    background-color 260ms var(--tw-curve),
+    color 260ms var(--tw-curve),
+    box-shadow 260ms var(--tw-curve);
+}
+
+.tw-compass-pt:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 4px;
+}
+
+.tw-compass-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--hue-soft);
+  color: var(--hue);
+  transition:
+    background-color 260ms var(--tw-curve),
+    color 260ms var(--tw-curve);
+}
+
+/* The room in front: a small dot under its name. */
+.tw-compass-pt.is-here::after {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--tw-ink-3);
+  content: "";
+}
+
+/* The target: the fill of its hue and a soft ring. */
+.tw-compass-pt.is-target {
+  border-color: transparent;
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+  box-shadow:
+    0 0 0 6px var(--hue-soft),
+    0 20px 50px var(--hue-soft);
+}
+
+.tw-compass-pt.is-target .tw-compass-mark {
+  background: var(--hue-ink);
+  color: var(--hue-fill);
+}
+
+.tw-compass-pt.is-target.is-here::after {
+  background: color-mix(in srgb, var(--hue-ink) 60%, transparent);
+}
+
+/* What comes with you: the file in front and the counts. */
+.tw-compass-core {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 170px;
+  height: 170px;
+  margin: -85px 0 0 -85px;
+  padding: 0 14px;
+  border: 1px solid var(--tw-line-2);
+  border-radius: 50%;
+  background: var(--tw-panel-2);
+  text-align: center;
+}
+
+.tw-compass-file {
+  max-width: 142px;
+  overflow: hidden;
+  color: var(--tw-ink);
+  font: 600 15px var(--tw-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-compass-file.is-none {
+  color: var(--tw-ink-3);
+  font: 500 12.5px var(--r-font-ui, inherit);
+}
+
+.tw-compass-counts {
+  display: flex;
+  gap: 6px;
+  min-height: 20px;
+}
+
+.tw-compass-counts > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--tw-line);
+  border-radius: 6px;
+  background: var(--tw-panel);
+  color: var(--tw-ink-2);
+  font: 10.5px var(--tw-mono);
+}
+
+.tw-compass-hint {
+  position: absolute;
+  bottom: -26px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--tw-line-2);
+  border-radius: 10px;
+  background: var(--tw-panel);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  color: var(--tw-ink-2);
+  font-size: 12px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* A short window: the compass is smaller. */
+@media (max-height: 640px) {
+  .tw-compass-body {
+    transform: scale(0.7);
+  }
+
+  .tw-compass.is-open .tw-compass-body {
+    transform: scale(0.8);
+  }
+}
+
+/* ---- Paper: the Pastel finish ---------------------------------------------------------------------- */
+
+.rumi-moss.is-light .tw-home {
+  --tw-dot-other: rgba(27, 25, 40, 0.2);
+}
+
+.rumi-moss.is-light .tw-tile-dots .tw-dots i {
+  opacity: 0.66;
+}
+
+.rumi-moss.is-light .tw-tile.is-picked .tw-dots i {
+  opacity: 1;
+  filter: saturate(0.8) brightness(0.82);
+}
+
+/* A tag or a main button in a hue: a deeper hue with white text (4.5:1 or more). */
+.rumi-moss.is-light .tw-home-env-tag,
+.rumi-moss.is-light .tw-plate-open.is-primary {
+  background: color-mix(in srgb, var(--hue) 82%, var(--hue-ink));
+  color: #ffffff;
+}
+
+.rumi-moss.is-light .tw-plate.is-lit .tw-plate-open.is-primary {
+  background: var(--hue-ink);
+  color: var(--hue-fill);
+}
+
+.rumi-moss.is-light .tw-compass {
+  background: rgba(52, 44, 88, 0.16);
+}
+
+.rumi-moss.is-light .tw-compass-disc {
+  background: color-mix(in srgb, var(--moss-surface) 88%, transparent);
+  box-shadow: 0 40px 90px rgba(52, 44, 88, 0.22);
+}
+
+.rumi-moss.is-light .tw-compass-pt {
+  background: var(--moss-surface);
+}
+
+.rumi-moss.is-light .tw-compass-pt.is-target {
+  background: var(--hue-fill);
+}
+
+.rumi-moss.is-light .tw-compass-core {
+  background: color-mix(in srgb, var(--moss-raised) 70%, var(--moss-surface));
+}
+
+.rumi-moss.is-light .tw-compass-counts > span {
+  background: var(--moss-surface);
+}
+
+.rumi-moss.is-light .tw-compass-hint {
+  background: var(--moss-surface);
+  box-shadow: 0 10px 30px rgba(52, 44, 88, 0.14);
+}
+
+/* ---- Reduce motion: each change is a short fade --------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-tile,
+  .tw-tile.is-picked,
+  .tw-plate,
+  .tw-plate-plan,
+  .tw-plate-open,
+  .tw-also,
+  .tw-tool,
+  .tw-compass-pt,
+  .tw-compass-mark {
+    transition-duration: 1ms;
+    transition-delay: 0s;
+  }
+
+  .tw-tile .tw-pick,
+  .tw-home-env,
+  .tw-home-thread .tw-thread-node,
+  .tw-home-thread .tw-thread-dot {
+    animation: tw-fade 160ms ease both;
+    animation-delay: 0s;
+  }
+
+  .tw-home-thread .tw-thread-path {
+    animation-delay: 0s;
+  }
+
+  .tw-compass,
+  .tw-compass-body {
+    transition: opacity 160ms ease;
+  }
+
+  .tw-compass-body,
+  .tw-compass.is-open .tw-compass-body {
+    transform: none;
+  }
+
+  .tw-compass-arm {
+    transition: none;
+    animation: tw-fade 160ms ease both;
+  }
+}

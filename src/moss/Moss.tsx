@@ -1,11 +1,13 @@
 /**
  * Moss: one app with IDEs in it (ides.ts).
  *
- * - Moss Home opens an IDE: Soul (the VS Code way), Atman (the Spyder way),
- *   Zeal (the Jupyter way) or Gusto (the IntelliJ IDEA way), or the VS Code
- *   that you installed on this computer.
- * - Each IDE has its own open files, its own look and its own color theme.
- *   The theme of the Rumi desktop does not change Moss.
+ * - Moss Home opens an IDE: Soul (code in any language), Atman (run a line,
+ *   see the result), Zeal (code, notes and charts on one page) or Gusto (the
+ *   shape of a large codebase), or the VS Code that you installed on this
+ *   computer.
+ * - Each IDE has its own open files, its own look and its own hue. Its theme
+ *   "auto" follows the Rumi desktop: Dark or Pastel. A theme that you choose
+ *   for an IDE stays.
  * - Moss opens a file in the IDE that fits it: a notebook in Zeal, a Java
  *   file in Gusto. A setting turns this off.
  * - Hold Control and Command and press M to change the IDE (Switcher.tsx);
@@ -50,7 +52,7 @@ import { isTestFile } from './gustomodel.ts';
 import { MossHome } from './Home.tsx';
 import { fitOfPath, fitOfText, IDES, type IdeDef, type IdeEngine, ideDef, isIde } from './ides.ts';
 import { attachSessions } from './jupyter.ts';
-import { LOOKS, type LookId } from './looks.ts';
+import { type LookId, looksOf } from './looks.ts';
 import { loadLspStatus } from './lsp.ts';
 import { lookOf, openRoom, prefsOf, setFit, setLook, switchTo, themeOf, useMoss } from './moss.ts';
 import { type Command, doubleShift, filesOf, openEverywhere, Palette } from './Palette.tsx';
@@ -62,7 +64,11 @@ import { openSwitcher, SwitcherHud, useSwitcherKeys } from './Switcher.tsx';
 import { focusGroup, moveTab, recentTabs, showTab, unsplit, useCode } from './store.ts';
 import { TideScience, TideWorkbench } from './Tide.tsx';
 import { testCommands, testKey } from './testcommands.ts';
-import { chromeVars, HOME_CHROME, themeDef } from './themes.ts';
+import { chromeVars, homeChrome, themeDef } from './themes.ts';
+import { ThreadworkWorkbench } from './thread/Code.tsx';
+import { ThreadworkNotebook } from './thread/Notebook.tsx';
+import { ThreadworkScience } from './thread/Science.tsx';
+import { Sheen } from './thread/Sheen.tsx';
 import { VsCodeRoom } from './VsCode.tsx';
 import { ZealLayout } from './Zeal.tsx';
 
@@ -71,16 +77,19 @@ type Layout = (p: LayoutProps) => ReactNode;
 /** The layouts of each engine in each look. A new look is one more entry for each engine. */
 const LAYOUTS: Record<IdeEngine, Partial<Record<LookId, Layout>>> = {
   workbench: {
+    threadwork: (p) => <ThreadworkWorkbench {...p} />,
     tide: (p) => <TideWorkbench {...p} />,
     strata: (p) => <StrataWorkbench {...p} />,
     constellation: (p) => <ConstellationWorkbench {...p} />,
   },
   science: {
+    threadwork: (p) => <ThreadworkScience {...p} />,
     tide: (p) => <TideScience {...p} />,
     strata: (p) => <StrataScience {...p} />,
     constellation: (p) => <ConstellationScience {...p} />,
   },
   notebook: {
+    threadwork: (p) => <ThreadworkNotebook {...p} />,
     folio: (p) => <ZealLayout {...p} look="folio" />,
     loom: (p) => <ZealLayout {...p} look="loom" />,
     lens: (p) => <ZealLayout {...p} look="lens" />,
@@ -96,6 +105,8 @@ function layoutOf(def: IdeDef, look: LookId): Layout {
 function useRepoFit(repoId: string | null): RepoFit | null {
   const [fit, setFitState] = useState<RepoFit | null>(null);
   useEffect(() => {
+    // A new repo starts with no fit: the fit of the repo before must not show for it.
+    setFitState(null);
     if (!repoId) return;
     let live = true;
     filesOf(repoId).then(
@@ -137,9 +148,12 @@ function useFitSuggestions(): void {
       if (fitOfText(tab.path, text) !== 'atman') return;
       const name = tab.path.split('/').pop();
       window.setTimeout(() => {
-        toast(`${name} is code for data and science: it fits Atman, the IDE of Spyder.`, {
-          action: { label: 'Open in Atman', run: () => switchTo('atman') },
-        });
+        toast(
+          `${name} is code for data and science: it fits Atman, where you run a line and see the result.`,
+          {
+            action: { label: 'Open in Atman', run: () => switchTo('atman') },
+          },
+        );
       }, 0);
     });
   }, []);
@@ -291,18 +305,16 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
         title: 'Docs: Open the Docs App',
         run: () => openApp('docs', repoId ? { repoId } : {}),
       },
-      ...LOOKS.filter((l) => l.family === (def.engine === 'notebook' ? 'notebook' : 'code')).map(
-        (l) => ({
-          id: `look-${l.id}`,
-          title: `Moss: Look: ${l.name}`,
-          run: () => setLook(def.id, l.id),
-        }),
-      ),
+      ...looksOf(def.engine === 'notebook' ? 'notebook' : 'code').map((l) => ({
+        id: `look-${l.id}`,
+        title: `Moss: Look: ${l.name}`,
+        run: () => setLook(def.id, l.id),
+      })),
       { id: 'moss-switch', title: 'Moss: Change the IDE…', keys: '⌃⌘M', run: () => openSwitcher() },
       { id: 'moss-home', title: 'Moss: Go to Moss Home', run: () => openRoom('home') },
       ...IDES.map((d, i) => ({
         id: `moss-${d.id}`,
-        title: `Moss: Open ${d.name} (the ${d.inspired} way)`,
+        title: `Moss: Open ${d.name} (${d.way.toLowerCase()})`,
         keys: `⌃⌘${i + 1}`,
         run: () => switchTo(d.id),
       })),
@@ -425,7 +437,7 @@ function useIdeKeys(root: React.RefObject<HTMLDivElement | null>): void {
 }
 
 /**
- * The keys of IntelliJ IDEA (the macOS keymap) for Gusto. Returns true when
+ * The keys of Gusto (its own keymap, for macOS). Returns true when
  * the key was one of them. The keys of the debugger and of the tests (⌃R,
  * ⌃D, ⌃⇧R, ⌘4) come before these (debugkeys.ts, testcommands.ts).
  *
@@ -555,9 +567,11 @@ export function MossApp({ params }: { params: Record<string, string> }) {
     if (tab && !tab.loading && !tab.binary) void showBlame(tab.id, blame);
   }, [tab?.id, tab?.loading, tab?.binary, blame, tab]);
 
+  // Moss Home and the room of your VS Code take the periwinkle of Moss, in the finish of the desktop.
+  const desktop = useMoss((s) => s.desktop);
   const th = theme ? themeDef(theme) : null;
-  const vars = chromeVars(th ? th.chrome : HOME_CHROME) as React.CSSProperties;
-  const dark = th ? th.dark : true;
+  const vars = chromeVars(th ? th.chrome : homeChrome(desktop)) as React.CSSProperties;
+  const dark = th ? th.dark : desktop === 'dark';
 
   let body: ReactNode;
   if (!repoId) {
@@ -636,6 +650,7 @@ export function MossApp({ params }: { params: Record<string, string> }) {
         </>
       ) : null}
       <SwitcherHud fits={fit?.best ?? null} />
+      <Sheen room={room} />
     </div>
   );
 }

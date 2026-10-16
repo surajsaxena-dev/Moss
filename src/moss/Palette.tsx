@@ -41,10 +41,10 @@ import {
   workspaceSymbols,
 } from './gustomodel.ts';
 import { isOpenInServer, lspRequest, useLsp } from './lsp.ts';
-import { restoreTheme, setTheme, themeOf } from './moss.ts';
+import { restoreTheme, setTheme, themeChoiceOf, useMoss } from './moss.ts';
 import { Paper } from './Paper.tsx';
 import { useCode } from './store.ts';
-import { IDE_THEMES, THEME_IDS } from './themes.ts';
+import { IDE_THEMES, type ThemeId, themesFor, threadTheme } from './themes.ts';
 
 export interface Command {
   id: string;
@@ -54,14 +54,24 @@ export interface Command {
 }
 
 const files = new Map<string, { at: number; paths: string[] }>();
+/** The lists on their way: two parts that ask at the same time share one call. */
+const coming = new Map<string, Promise<string[]>>();
 
 /** The files of a repo, with a short cache. */
-export async function filesOf(repoId: string): Promise<string[]> {
+export function filesOf(repoId: string): Promise<string[]> {
   const cached = files.get(repoId);
-  if (cached && Date.now() - cached.at < 30_000) return cached.paths;
-  const r = await kernel.call<{ paths: string[] }>('fs.files', { repoId }, 40_000);
-  files.set(repoId, { at: Date.now(), paths: r.paths });
-  return r.paths;
+  if (cached && Date.now() - cached.at < 30_000) return Promise.resolve(cached.paths);
+  const now = coming.get(repoId);
+  if (now) return now;
+  const call = kernel
+    .call<{ paths: string[] }>('fs.files', { repoId }, 40_000)
+    .then((r) => {
+      files.set(repoId, { at: Date.now(), paths: r.paths });
+      return r.paths;
+    })
+    .finally(() => coming.delete(repoId));
+  coming.set(repoId, call);
+  return call;
 }
 
 /** The capsule of Tide: the palette grows out of it. */
@@ -129,7 +139,24 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
   const waiting = useRef(false);
   const isThemes = mode === 'themes';
   const isCommands = !isThemes && query.startsWith('>');
-  const themes = useMemo(() => THEME_IDS.map((id) => IDE_THEMES[id]), []);
+  const desktop = useMoss((s) => s.desktop);
+  /** The theme list of the IDE: Auto, its Dark and Pastel, then the named themes. */
+  const themes = useMemo(
+    () => [
+      {
+        id: 'auto',
+        label: 'Auto',
+        mode: desktop === 'dark' ? 'dark' : 'light',
+        idea: 'Dark or Pastel, as the Rumi desktop is.',
+        swatch: threadTheme(ide, desktop),
+      },
+      ...themesFor(ide).map((id) => {
+        const t = IDE_THEMES[id];
+        return { id, label: t.label, mode: t.dark ? 'dark' : 'light', idea: t.idea, swatch: id };
+      }),
+    ],
+    [ide, desktop],
+  );
 
   useLayoutEffect(() => {
     if (mode) setPlace(placeOf(root.current, atCaret));
@@ -138,7 +165,9 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
   useEffect(() => {
     setQuery(mode === 'commands' ? '>' : '');
     // The list of themes starts at the theme of now, as in VS Code.
-    setIndex(mode === 'themes' ? Math.max(0, THEME_IDS.indexOf(themeOf(ide))) : 0);
+    setIndex(
+      mode === 'themes' ? Math.max(0, ['auto', ...themesFor(ide)].indexOf(themeChoiceOf(ide))) : 0,
+    );
     window.setTimeout(() => input.current?.focus(), 0);
   }, [mode, ide]);
 
@@ -154,7 +183,8 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
         command: null as Command | null,
         path: null as string | null,
         theme: t.id as string | null,
-        label: `${t.label} · ${t.dark ? 'dark' : 'light'}`,
+        swatch: t.swatch as ThemeId | null,
+        label: `${t.label} · ${t.mode}`,
         note: t.idea,
       }));
     }
@@ -164,6 +194,7 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
         command: c,
         path: null as string | null,
         theme: null as string | null,
+        swatch: null as ThemeId | null,
         label: c.title,
         note: '',
       }));
@@ -175,6 +206,7 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
       command: null as Command | null,
       path: p,
       theme: null as string | null,
+      swatch: null as ThemeId | null,
       label: p,
       note: '',
     }));
@@ -320,14 +352,15 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
                     <span
                       className="rumi-palette-swatch"
                       style={{
-                        background: IDE_THEMES[item.theme as keyof typeof IDE_THEMES]?.editor.bg,
+                        background: item.swatch ? IDE_THEMES[item.swatch].editor.bg : undefined,
                       }}
                       aria-hidden
                     >
                       <i
                         style={{
-                          background:
-                            IDE_THEMES[item.theme as keyof typeof IDE_THEMES]?.chrome.accent,
+                          background: item.swatch
+                            ? IDE_THEMES[item.swatch].chrome.accent
+                            : undefined,
                         }}
                       />
                     </span>

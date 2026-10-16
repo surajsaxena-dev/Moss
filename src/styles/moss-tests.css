@@ -969,19 +969,6 @@
   max-width: 420px;
 }
 
-/* The entry of the env doctor on Moss Home. */
-.rumi-env-home-mark {
-  display: inline-flex;
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9px;
-  background: var(--moss-accent-soft);
-  color: var(--moss-accent);
-}
-
 /* ---- Motion -------------------------------------------------------------------------- */
 
 /* A sheet comes down from the top bar, one time. */

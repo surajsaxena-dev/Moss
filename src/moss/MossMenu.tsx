@@ -91,7 +91,7 @@ export function MossMenu({ compact = false }: { compact?: boolean }) {
             >
               <span className="rumi-moss-dot" style={{ background: d.accent }} aria-hidden />
               <span className="flex-1">{d.name}</span>
-              <span className="rumi-moss-menu-note">the IDE of {d.inspired}</span>
+              <span className="rumi-moss-menu-note">{d.way}</span>
             </button>
           ))}
           <hr className="rumi-moss-menu-sep" />

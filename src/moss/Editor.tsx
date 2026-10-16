@@ -199,6 +199,16 @@ export function ClosePrompt() {
   );
 }
 
+/**
+ * The name of a language server for people. Moss names no other product:
+ * the label of the Java server of the kernel names one, so it shows as the
+ * Java language server.
+ */
+export function serverName(label: string | null | undefined): string | null {
+  if (!label) return null;
+  return /\bJDT\b/.test(label) ? 'Java language server' : label;
+}
+
 export function LspChip({ repoId, tab }: { repoId: string; tab: CodeTab | null }) {
   const status = useLsp((s) => s.status[repoId]);
   const open = useLsp((s) => (tab ? s.open[tab.id] : undefined));
@@ -208,16 +218,17 @@ export function LspChip({ repoId, tab }: { repoId: string; tab: CodeTab | null }
   if (!tab || !lang) return null;
   let text = 'No language server';
   let tone = 'muted';
+  const name = serverName(st?.label);
   if (open && st) {
-    text = `${st.label ?? st.server} · ${st.state === 'ready' ? 'ready' : st.state}`;
+    text = `${name ?? st.server} · ${st.state === 'ready' ? 'ready' : st.state}`;
     tone = st.state === 'ready' ? 'ok' : st.state === 'failed' ? 'error' : 'busy';
   } else if (st?.server && st.needs === 'write') {
-    text = `${st.label} · needs changes allowed`;
+    text = `${name} · needs changes allowed`;
   } else if (st?.server && st.needs === 'shell') {
-    text = `${st.label} · needs terminals allowed`;
+    text = `${name} · needs terminals allowed`;
     tone = 'warn';
   } else if (st?.server) {
-    text = `${st.label} · off`;
+    text = `${name} · off`;
   }
   return (
     <span

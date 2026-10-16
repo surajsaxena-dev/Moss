@@ -500,7 +500,7 @@ async function startKernel(key: string): Promise<Session | null> {
     specs.find((s) => s.language.toLowerCase() === lang) ??
     specs[0];
   if (!spec) {
-    toast('This computer has no Jupyter kernel. Install ipykernel for your Python first.', {
+    toast('This computer has no Python kernel. Install ipykernel for your Python first.', {
       tone: 'error',
     });
     return null;

@@ -2,17 +2,20 @@
  * The IDEs of Moss. Moss is one app; each IDE in it has its own way of work,
  * its own open files and its own color theme.
  *
- * - Soul: the VS Code way of work, for any language.
- * - Atman: the Spyder way of work, for data and science.
- * - Zeal: the Jupyter way of work, for notebooks.
- * - Gusto: the IntelliJ IDEA way of work, for Java.
+ * - Soul: code in any language.
+ * - Atman: run a line and see the result, for data and science.
+ * - Zeal: code, notes and charts on one page, in notebooks.
+ * - Gusto: the shape of a large codebase, for Java and Kotlin.
+ *
+ * Moss describes each IDE by what it does. No text that a person sees names
+ * another product.
  *
  * To add an IDE, add one entry to IDES. An IDE uses an engine: the layout
  * and the functions that it has.
  *
  * - "workbench": a side bar of views, editor groups, a panel, a status and
  *   the command palette. Gusto adds the tools for Java ("java" flavor).
- * - "science": the editor, a console of a Jupyter kernel, the Variable
+ * - "science": the editor, a console of a kernel, the Variable
  *   Explorer, the plots, the help, the outline and the history.
  * - "notebook": the cells of a notebook file (.ipynb) with their outputs.
  *
@@ -20,23 +23,26 @@
  * look of its family (looks.ts): Tide, Strata and Constellation for code;
  * Folio, Loom and Lens for notebooks.
  *
- * All IDEs can use all the themes of Moss (themes.ts). An IDE names the
- * theme and the look that it shows first. The theme of the Rumi desktop does
- * not change them.
+ * Each IDE has its own hue (themes.ts). It starts in Threadwork, the first
+ * look, with the theme "auto": Dark or Pastel, as the Rumi desktop is. The
+ * named themes and the other looks stay as choices.
  */
-import { isLook, LOOKS, type LookFamily, type LookId } from './looks.ts';
-import { isThemeId, type ThemeId } from './themes.ts';
+import { isLook, type LookFamily, type LookId, lookFits } from './looks.ts';
+import { isThemeId, type ThemeChoice } from './themes.ts';
 
 export type IdeId = string;
 export type IdeEngine = 'workbench' | 'science' | 'notebook';
-/** The keys of an IDE: the keys of the IDE whose way of work it follows. */
+/** The set of keys of an IDE. The ids are internal: a person never sees them. */
 export type Keymap = 'vscode' | 'spyder' | 'jupyter' | 'intellij';
 
 export interface IdeDef {
   id: IdeId;
   name: string;
-  /** The IDE whose way of work it follows, for example "VS Code". */
-  inspired: string;
+  /**
+   * Its way of work in a few words, for the plates, the menu and the
+   * compass: "Code in any language". Moss names no other product.
+   */
+  way: string;
   engine: IdeEngine;
   /** The tools of a language on top of the engine: "java" gives Gusto its run capsule and Blueprint. */
   flavor?: 'java';
@@ -47,8 +53,8 @@ export interface IdeDef {
   features: readonly string[];
   /** The main keys: [keys, what they do]. */
   keys: ReadonlyArray<readonly [string, string]>;
-  /** The theme that it shows first (themes.ts). */
-  theme: ThemeId;
+  /** The theme that it shows first (themes.ts): "auto" follows the desktop in its own hue. */
+  theme: ThemeChoice;
   /** The look that it shows first (looks.ts). */
   look: LookId;
   /** For the "science" and "notebook" engines: the kernel languages to start first. */
@@ -63,12 +69,13 @@ export const IDES: readonly IdeDef[] = [
   {
     id: 'soul',
     name: 'Soul',
-    inspired: 'VS Code',
+    way: 'Code in any language',
     engine: 'workbench',
     keymap: 'vscode',
-    tagline: 'For any language, with the keys and the views of VS Code.',
+    tagline:
+      'Write and ship code in any language: files, search, changes and a panel, one key away.',
     features: [
-      'Explorer, search, source control and problems in the side bar',
+      'Files, search, source control and problems in the side bar',
       'Two editor groups side by side',
       'A panel with terminals, problems and output',
       'The command palette and Go to File',
@@ -81,20 +88,21 @@ export const IDES: readonly IdeDef[] = [
       ['⌘J', 'Panel'],
       ['⌘\\', 'Split'],
     ],
-    theme: 'grove',
-    look: 'tide',
+    theme: 'auto',
+    look: 'threadwork',
     accent: '#5EDB9C',
     mark: 'S',
   },
   {
     id: 'atman',
     name: 'Atman',
-    inspired: 'Spyder',
+    way: 'Run a line, see the result',
     engine: 'science',
     keymap: 'spyder',
-    tagline: 'For data and science, with the keys and the panes of Spyder.',
+    tagline:
+      'Run a line and see the result at once: the values, the plots and the help next to the code.',
     features: [
-      'An IPython console with any Jupyter kernel',
+      'A Python console with any kernel of this computer',
       'The Variable Explorer, the plots and the help',
       'Run a file, a cell, a selection or a line',
       'Cells with "# %%", an outline, find and the history',
@@ -106,8 +114,8 @@ export const IDES: readonly IdeDef[] = [
       ['F9', 'Run line'],
       ['⌘I', 'Help'],
     ],
-    theme: 'basalt',
-    look: 'constellation',
+    theme: 'auto',
+    look: 'threadwork',
     kernelLanguages: ['python'],
     accent: '#FF8A70',
     mark: 'A',
@@ -115,14 +123,14 @@ export const IDES: readonly IdeDef[] = [
   {
     id: 'zeal',
     name: 'Zeal',
-    inspired: 'Jupyter',
+    way: 'Code, notes and charts on one page',
     engine: 'notebook',
     keymap: 'jupyter',
-    tagline: 'For notebooks, with the keys and the cells of Jupyter.',
+    tagline: 'Code, notes and charts on one page: each cell with its output, run by any kernel.',
     features: [
       'Code cells and text cells, with their outputs',
-      'Any Jupyter kernel of this computer',
-      'The keys of Jupyter: ⇧↩, A, B, D D, M, Y',
+      'Any kernel of this computer',
+      'Cell keys: ⇧↩, A, B, D D, M, Y',
       'Outputs never run a script',
       'Three looks: Folio, Loom and Lens',
     ],
@@ -133,8 +141,8 @@ export const IDES: readonly IdeDef[] = [
       ['D D', 'Delete cell'],
       ['M · Y', 'Text · code'],
     ],
-    theme: 'heath',
-    look: 'folio',
+    theme: 'auto',
+    look: 'threadwork',
     kernelLanguages: ['python'],
     accent: '#B9A4FF',
     mark: 'Z',
@@ -142,11 +150,12 @@ export const IDES: readonly IdeDef[] = [
   {
     id: 'gusto',
     name: 'Gusto',
-    inspired: 'IntelliJ IDEA',
+    way: 'The shape of a large codebase',
     engine: 'workbench',
     flavor: 'java',
     keymap: 'intellij',
-    tagline: 'For Java, with the keys and the tool windows of IntelliJ IDEA.',
+    tagline:
+      'See the shape of a large codebase: what a change reaches, where a class comes from, how its tests run.',
     features: [
       'Run configurations: main classes, Gradle, Maven and JUnit',
       'Blueprint: the members, the uses and the tests of a class',
@@ -161,8 +170,8 @@ export const IDES: readonly IdeDef[] = [
       ['⌥↩', 'Quick fix'],
       ['⌘7', 'Blueprint'],
     ],
-    theme: 'pumice',
-    look: 'strata',
+    theme: 'auto',
+    look: 'threadwork',
     accent: '#E8A15A',
     mark: 'G',
   },
@@ -190,13 +199,11 @@ export function checkIdes(list: readonly IdeDef[]): string[] {
     if (seen.has(d.id)) out.push(`Two IDEs have the id "${d.id}".`);
     seen.add(d.id);
     if (!(d.engine in ENGINE_GROUPS)) out.push(`${d.name} has an unknown engine "${d.engine}".`);
-    if (!isThemeId(d.theme)) out.push(`${d.name} has an unknown theme "${d.theme}".`);
+    if (d.theme !== 'auto' && !isThemeId(d.theme))
+      out.push(`${d.name} has an unknown theme "${d.theme}".`);
     if (!isLook(d.look)) out.push(`${d.name} has an unknown look "${d.look}".`);
-    else if (d.engine in ENGINE_GROUPS) {
-      const family = familyOf(d.engine);
-      if (LOOKS.find((l) => l.id === d.look)?.family !== family)
-        out.push(`${d.name} starts with the look "${d.look}", which is not a look of its engine.`);
-    }
+    else if (d.engine in ENGINE_GROUPS && !lookFits(d.look, familyOf(d.engine)))
+      out.push(`${d.name} starts with the look "${d.look}", which is not a look of its engine.`);
   }
   return out;
 }
