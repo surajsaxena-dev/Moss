@@ -1,7 +1,7 @@
 /*
  * The parts of the engines of Moss and of its tools: the palette at the
  * capsule or at the caret, the menus and the run tools of Atman, the
- * Variable Explorer (a list, cards, a large view), the console (a log or a
+ * values (a list, cards, a large view), the console (a log or a
  * stack of runs), the plots, the outline, the history, the dialogs, the
  * caret tag, the orbit map, the run river, a snapshot of a run and "Made
  * from".
@@ -255,7 +255,7 @@
   padding: 0 4px 0 0;
 }
 
-/* ---- The Variable Explorer --------------------------------------------------------------- */
+/* ---- Values --------------------------------------------------------------- */
 
 .rumi-vars-pane {
   display: flex;

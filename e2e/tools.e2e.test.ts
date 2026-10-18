@@ -9,7 +9,7 @@
  *   with the consent "write"), Now, and the risk marks in the editor.
  * - The test lanes, the commit guard and the env doctor.
  * - The debugger: a breakpoint, the river of the pauses and the output.
- * - Gusto: its run capsule and Search Everywhere.
+ * - Gusto: its run capsule and Find Anything.
  * - No CSP violation and no console error.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -265,11 +265,11 @@ describe('Moss: the debugger and Gusto', () => {
     await close();
   });
 
-  it('shows the run capsule of Gusto and its Search Everywhere', async () => {
+  it('shows the run capsule of Gusto and its Find Anything', async () => {
     const { page, problems, close } = await newPage();
     const moss = await openMoss(page, 'gusto');
     await moss.getByTestId('gusto-run-capsule').waitFor();
-    // Shift, Shift: Search Everywhere, with its tabs.
+    // Shift, Shift: Find Anything, with its tabs.
     await moss.getByTestId('moss-app').press('Shift');
     await moss.getByTestId('moss-app').press('Shift');
     await moss.getByTestId('everywhere').waitFor();

@@ -1,0 +1,1543 @@
+/*
+ * Settings ("Specimen", moss/settings/): every choice of Moss on one ruled
+ * sheet, each with all its options drawn small. The right margin shows what
+ * you point at, larger, tied to it by a thread; it also holds the sheet of an
+ * IDE. The frame is the frame of Threadwork (.tw) in the periwinkle of Moss.
+ *
+ * Motion only on a change: a pointed option lifts (120 ms), the thread draws
+ * (520 ms), the preview fades in (180 ms), the ring moves to a new choice
+ * (240 ms), the sheet of an IDE comes in (240 ms), the line of a change fades
+ * in (160 ms). With "reduce motion" each of them only fades.
+ */
+
+/* ---- The tokens of the page ------------------------------------------------------------------------------ */
+
+.tw-settings {
+  --mset-label: clamp(172px, 14vw, 216px);
+  --mset-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.rumi-moss.is-dark .tw-settings {
+  --mset-layer: #151821;
+  --mset-layer-edge: rgba(255, 255, 255, 0.075);
+  --mset-layer-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 16px 38px rgba(0, 0, 0, 0.42);
+  --mset-glow: 34%;
+  --mset-plate-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 22px 50px -18px rgba(0, 0, 0, 0.6);
+  --fig-win: #10131a;
+  --fig-panel: #161a24;
+  --fig-q: rgba(150, 158, 186, 0.44);
+  --fig-l: rgba(150, 158, 186, 0.4);
+  --fig-l2: rgba(196, 202, 222, 0.66);
+  --fig-f: rgba(150, 158, 186, 0.24);
+  --fig-t: rgba(208, 212, 230, 0.74);
+  --fig-warn: #f5c56b;
+  --mset-lsw-edge: rgba(255, 255, 255, 0.12);
+}
+
+.rumi-moss.is-light .tw-settings {
+  --mset-layer: #ffffff;
+  --mset-layer-edge: rgba(60, 50, 110, 0.09);
+  --mset-layer-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 14px 32px rgba(70, 60, 120, 0.1);
+  --mset-glow: 26%;
+  --mset-plate-shadow: 0 0 0 1px rgba(60, 50, 110, 0.09), 0 22px 50px -18px rgba(40, 30, 90, 0.28);
+  --fig-win: #ffffff;
+  --fig-panel: #f8f7fc;
+  --fig-q: rgba(93, 89, 111, 0.36);
+  --fig-l: rgba(93, 89, 111, 0.32);
+  --fig-l2: rgba(60, 56, 80, 0.56);
+  --fig-f: rgba(93, 89, 111, 0.17);
+  --fig-t: rgba(60, 56, 80, 0.62);
+  --fig-warn: #a8770c;
+  --mset-lsw-edge: rgba(60, 50, 110, 0.2);
+}
+
+/* ---- The drawings ------------------------------------------------------------------------------------------------- */
+
+.mset-fig {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.mset-fig .wf {
+  fill: var(--fig-win);
+  stroke: var(--fig-q);
+}
+.mset-fig .q {
+  fill: none;
+  stroke: var(--fig-q);
+}
+.mset-fig .q2 {
+  fill: none;
+  stroke: var(--fig-l2);
+}
+.mset-fig .qf {
+  fill: var(--fig-panel);
+  stroke: var(--fig-q);
+}
+.mset-fig .qf2 {
+  fill: var(--fig-win);
+  stroke: var(--fig-q);
+}
+.mset-fig .l {
+  stroke: var(--fig-l);
+  stroke-linecap: round;
+}
+.mset-fig .l2 {
+  stroke: var(--fig-l2);
+  stroke-linecap: round;
+}
+.mset-fig .l.dim {
+  opacity: 0.5;
+}
+.mset-fig .t {
+  fill: var(--fig-t);
+}
+.mset-fig .t.dim {
+  opacity: 0.45;
+}
+.mset-fig .f {
+  fill: var(--fig-f);
+}
+.mset-fig .h {
+  fill: none;
+  stroke: var(--hue);
+  stroke-linecap: round;
+}
+.mset-fig .h2 {
+  stroke: var(--hue);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.mset-fig .hf {
+  fill: var(--hue);
+}
+.mset-fig .hf.a1 {
+  opacity: 0.42;
+}
+.mset-fig .hf.a2 {
+  opacity: 0.7;
+}
+.mset-fig .p {
+  fill: var(--hue-soft);
+  stroke: var(--hue);
+}
+.mset-fig .qp {
+  fill: none;
+  stroke: color-mix(in srgb, var(--hue) 55%, transparent);
+}
+.mset-fig .lp {
+  fill: none;
+  stroke: color-mix(in srgb, var(--hue) 70%, transparent);
+  stroke-linecap: round;
+}
+.mset-fig .k {
+  fill: var(--hue);
+}
+.mset-fig .r {
+  fill: var(--fig-win);
+  stroke: var(--hue);
+}
+.mset-fig .env {
+  fill: none;
+  stroke: var(--hue);
+}
+.mset-fig .warp {
+  stroke: var(--fig-l);
+  opacity: 0.45;
+}
+.mset-fig .warp-h {
+  stroke: color-mix(in srgb, var(--hue) 55%, transparent);
+}
+.mset-fig .hatch {
+  fill: var(--fig-f);
+  stroke: var(--fig-q);
+  stroke-dasharray: 2 2;
+}
+.mset-fig .hatchbox {
+  stroke-dasharray: 2.5 2;
+}
+.mset-fig .layer {
+  fill: var(--mset-layer);
+  stroke: var(--fig-q);
+}
+.mset-fig .float {
+  fill: var(--fig-panel);
+  stroke: var(--fig-l2);
+}
+.mset-fig .back {
+  opacity: 0.6;
+}
+.mset-fig .slab {
+  fill: var(--fig-panel);
+  stroke: var(--fig-l2);
+}
+.mset-fig .paper {
+  fill: var(--fig-win);
+  stroke: var(--fig-q);
+}
+.mset-fig .well {
+  fill: var(--fig-panel);
+  stroke: var(--fig-q);
+}
+.mset-fig .foot {
+  fill: var(--hue-soft);
+}
+.mset-fig .dash {
+  stroke-dasharray: 2 2.4;
+}
+.mset-fig .glass {
+  fill-opacity: 0.74;
+}
+.mset-fig .glow {
+  mix-blend-mode: var(--light-blend, screen);
+}
+.mset-fig .thin {
+  opacity: 0.75;
+}
+.mset-fig .chip-old {
+  fill: color-mix(in srgb, var(--fig-warn) 30%, transparent);
+}
+.mset-fig .faint {
+  opacity: 0.4;
+}
+.mset-fig .strong {
+  stroke-width: 2;
+}
+.mset-fig .soft {
+  opacity: 0.55;
+}
+.mset-fig.is-big .l,
+.mset-fig.is-big .l2 {
+  stroke-width: 1.15;
+}
+
+/* The hues of the rooms in a drawing (--mset-<hue>: Settings.tsx). */
+.mset-fig .s-soul {
+  stroke: var(--mset-soul);
+}
+.mset-fig .s-atman {
+  stroke: var(--mset-atman);
+}
+.mset-fig .s-zeal {
+  stroke: var(--mset-zeal);
+}
+.mset-fig .s-gusto {
+  stroke: var(--mset-gusto);
+}
+.mset-fig .s-pulse {
+  stroke: var(--mset-pulse);
+  stroke-linecap: round;
+}
+.mset-fig .k-soul {
+  fill: var(--mset-soul);
+}
+.mset-fig .k-atman {
+  fill: var(--mset-atman);
+}
+.mset-fig .k-zeal {
+  fill: var(--mset-zeal);
+}
+.mset-fig .k-gusto {
+  fill: var(--mset-gusto);
+}
+.mset-fig .k-home {
+  fill: var(--mset-home);
+}
+.mset-fig .k-pulse {
+  fill: var(--mset-pulse);
+}
+.mset-fig .r-soul {
+  fill: var(--fig-win);
+  stroke: var(--mset-soul);
+}
+.mset-fig .r-atman {
+  fill: var(--fig-win);
+  stroke: var(--mset-atman);
+}
+.mset-fig .r-zeal {
+  fill: var(--fig-win);
+  stroke: var(--mset-zeal);
+}
+.mset-fig .r-gusto {
+  fill: var(--fig-win);
+  stroke: var(--mset-gusto);
+}
+.mset-fig .chip-soul {
+  fill: var(--mset-soul-soft);
+  stroke: color-mix(in srgb, var(--mset-soul) 55%, transparent);
+}
+.mset-fig .chip-atman {
+  fill: var(--mset-atman-soft);
+  stroke: color-mix(in srgb, var(--mset-atman) 55%, transparent);
+}
+.mset-fig .chip-zeal {
+  fill: var(--mset-zeal-soft);
+  stroke: color-mix(in srgb, var(--mset-zeal) 55%, transparent);
+}
+.mset-fig .chip-gusto {
+  fill: var(--mset-gusto-soft);
+  stroke: color-mix(in srgb, var(--mset-gusto) 55%, transparent);
+}
+.mset-fig .chip-pulse {
+  fill: var(--mset-pulse-soft);
+  stroke: color-mix(in srgb, var(--mset-pulse) 55%, transparent);
+}
+.mset-fig .halo-zeal {
+  fill: var(--mset-zeal-soft);
+  stroke: color-mix(in srgb, var(--mset-zeal) 45%, transparent);
+}
+.mset-fig .pill-zeal {
+  fill: var(--fig-panel);
+  stroke: var(--mset-zeal);
+}
+.mset-fig .wash-zeal {
+  fill: var(--mset-zeal);
+  opacity: 0.08;
+}
+
+/* The colors of the light in a drawing: the stops take the colors of the set of their group (moss-light.css). */
+.mset-fig stop.c1 {
+  stop-color: var(--light-c1);
+}
+.mset-fig stop.c2 {
+  stop-color: var(--light-c2);
+}
+.mset-fig stop.c3 {
+  stop-color: var(--light-c3);
+}
+.mset-fig stop.c4 {
+  stop-color: var(--light-c4);
+}
+
+.mset-fig .edge {
+  fill: none;
+  stroke: var(--light-c1);
+  stroke-linecap: round;
+}
+
+.rumi-moss.is-light .mset-fig .edge {
+  stroke: oklch(from var(--light-c1) calc(l - 0.13) calc(c + 0.06) h);
+}
+
+/* On paper an edge of light is a line: a deeper version of each color, as the real edge (moss-light.css). */
+.rumi-moss.is-light .mset-fig stop.is-edge.c1 {
+  stop-color: oklch(from var(--light-c1) calc(l - 0.13) calc(c + 0.06) h);
+}
+.rumi-moss.is-light .mset-fig stop.is-edge.c2 {
+  stop-color: oklch(from var(--light-c2) calc(l - 0.13) calc(c + 0.06) h);
+}
+.rumi-moss.is-light .mset-fig stop.is-edge.c3 {
+  stop-color: oklch(from var(--light-c3) calc(l - 0.13) calc(c + 0.06) h);
+}
+.rumi-moss.is-light .mset-fig stop.is-edge.c4 {
+  stop-color: oklch(from var(--light-c4) calc(l - 0.13) calc(c + 0.06) h);
+}
+
+/* ---- The frame: the body scrolls; the thread lies under the sheet ---------------------------------------- */
+
+.tw-settings .mset-body {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+
+.mset-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.mset-scroll {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.mset-grid {
+  display: grid;
+  grid-template-columns: minmax(700px, 944px) minmax(300px, 468px);
+  justify-content: center;
+  column-gap: clamp(36px, 3.6vw, 56px);
+  /* No space under the grid: the margin sticks to the top until the last row (the sheet has it). */
+  padding: 14px clamp(24px, 4.5vw, 72px) 0;
+}
+
+.mset-threads {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.mset-threads .tw-thread-node {
+  fill: var(--tw-bg);
+}
+
+.mset-kbd {
+  height: 17px;
+  min-width: 17px;
+  padding: 0 4px;
+  border-bottom-width: 1px;
+  font-size: 9.5px;
+  vertical-align: 1px;
+}
+
+/* The tab of Settings at the end of the rail. */
+.mset-rail-sep {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--tw-line-2);
+}
+
+.tw-rail button.mset-rail-tab {
+  gap: 6px;
+  cursor: default;
+}
+
+/* The rail is wider with the tab of Settings on it: the path of the project leaves it the room (the
+   half of the rail, the Moss menu and a gap; with Pulse on the rail, one room more). */
+.tw-settings .tw-top .tw-crumb {
+  max-width: min(340px, calc(50% - 382px));
+}
+
+.tw-settings .tw-top:has(.tw-rail [data-testid="tw-rail-pulse"]) .tw-crumb {
+  max-width: min(340px, calc(50% - 420px));
+}
+
+.mset-crumb b {
+  color: var(--tw-ink);
+  font-weight: 500;
+}
+
+.mset-status-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mset-status-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mset-status-btn:hover:not(:disabled) {
+  color: var(--tw-ink-2);
+}
+
+.mset-status-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.mset-status-btn .tw-kbd {
+  height: 16px;
+  min-width: 16px;
+  border-bottom-width: 1px;
+  font-size: 9.5px;
+}
+
+/* ---- The sheet ------------------------------------------------------------------------------------------------ */
+
+.mset-sheet {
+  position: relative;
+  min-width: 0;
+  padding-bottom: 40px;
+  outline: none;
+}
+
+.mset-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 4px;
+}
+
+.mset-title h1 {
+  display: inline;
+  font-size: 22px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  color: var(--tw-ink);
+}
+
+.mset-title span {
+  margin-left: 14px;
+  font-size: 13px;
+  color: var(--tw-ink-3);
+}
+
+.mset-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tw-ink-3);
+  font: 12.5px var(--r-font-ui, inherit);
+  cursor: pointer;
+  transition: color 160ms var(--mset-ease);
+}
+
+.mset-back:hover {
+  color: var(--tw-ink);
+}
+
+.mset-back .tw-kbd {
+  height: 19px;
+  font-size: 10px;
+}
+
+.mset-group {
+  margin-top: 10px;
+}
+
+.mset-capline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 20px;
+}
+
+.mset-capline .tw-cap,
+.mset-idehead .tw-cap,
+.mset-ide .tw-cap {
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.15em;
+}
+
+.mset-capline .tw-key {
+  height: 17px;
+  min-width: 17px;
+  font-size: 10px;
+  border-radius: 5px;
+}
+
+/* A row: its name and what it does, then its options. */
+.mset-row {
+  display: grid;
+  grid-template-columns: var(--mset-label) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 16px;
+  padding: 6px 0 5px;
+  border-top: 1px solid var(--tw-line);
+}
+
+.mset-capline + .mset-row,
+.mset-idehead + .mset-row {
+  border-top: 0;
+}
+
+.mset-lab b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--tw-ink);
+  font-size: 14px;
+  font-weight: 570;
+  letter-spacing: -0.01em;
+}
+
+.mset-lab b .mset-kbd {
+  color: var(--tw-ink-3);
+}
+
+.mset-lab > span {
+  display: block;
+  margin-top: 3px;
+  color: var(--tw-ink-3);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.mset-lab > span .mset-kbd {
+  height: 15px;
+  min-width: 15px;
+  padding: 0 3px;
+  margin: 0 1px;
+  font-size: 9px;
+}
+
+.mset-row.is-words {
+  padding: 6px 0;
+}
+
+/* Two switches share a row. */
+.mset-row.is-pair {
+  grid-template-columns: 1fr 1fr;
+  column-gap: 40px;
+}
+
+.mset-switchrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  /* A thread from the switch next to it passes behind it. */
+  background: var(--tw-bg);
+}
+
+.mset-switch-at {
+  display: inline-flex;
+  padding: 3px;
+}
+
+/* ---- A set of choices ------------------------------------------------------------------------------------------- */
+
+.mset-choices {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 22px;
+  min-width: 0;
+}
+
+.mset-opt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+
+.mset-of {
+  position: relative;
+  display: block;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  transition:
+    background-color 120ms var(--mset-ease),
+    border-color 120ms var(--mset-ease),
+    box-shadow 120ms var(--mset-ease),
+    transform 120ms var(--mset-ease);
+}
+
+/* The options of a row hide the thread that passes behind them. */
+.mset-choices.is-drawn .mset-of,
+.mset-choices.is-light .mset-of {
+  background: var(--tw-bg);
+}
+
+.mset-of .mset-fig {
+  display: block;
+  border-radius: 6px;
+}
+
+.mset-nm {
+  color: var(--tw-ink-2);
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: color 160ms var(--mset-ease);
+}
+
+.mset-opt.is-on .mset-nm {
+  color: var(--tw-ink);
+  font-weight: 560;
+}
+
+/* Pointed at (the pointer or the focus): the option lifts on the soft layer. */
+.mset-opt.is-pt .mset-of {
+  background: var(--mset-layer);
+  border-color: var(--mset-layer-edge);
+  box-shadow:
+    var(--mset-layer-shadow),
+    0 18px 40px -18px color-mix(in srgb, var(--hue) var(--mset-glow), transparent);
+  transform: translateY(-1px);
+}
+
+/* The focus ring is on the drawing, not on its name too; the sheet takes the focus with no ring. */
+.rumi-moss .mset-opt:focus-visible,
+.rumi-moss .mset-sheet:focus-visible {
+  outline: none;
+}
+
+.mset-opt:focus-visible .mset-of {
+  outline: 2px solid var(--hue);
+  outline-offset: 2px;
+}
+
+/* The old choice of a change, for as long as Settings shows: a dashed ring. */
+.mset-opt.is-was .mset-of {
+  border: 1px dashed color-mix(in srgb, var(--tw-ink-3) 70%, transparent);
+}
+
+/* The ring of the chosen option: one element that moves to a new choice. */
+.mset-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  border: 1px solid var(--hue);
+  border-radius: 9px;
+  box-shadow: 0 0 0 3px var(--hue-soft);
+  pointer-events: none;
+  transition:
+    transform 240ms var(--tw-spring),
+    width 240ms var(--tw-spring),
+    height 240ms var(--tw-spring);
+}
+
+.mset-ring.is-still {
+  transition: none;
+}
+
+.mset-pick {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+  box-shadow: 0 0 0 2px var(--tw-bg);
+}
+
+.mset-pick.is-lg {
+  left: -7px;
+  top: -7px;
+  width: 16px;
+  height: 16px;
+}
+
+.mset-pick.is-sm {
+  left: -6px;
+  top: -6px;
+  width: 13px;
+  height: 13px;
+}
+
+/* The colors of the light. */
+.mset-choices.is-light .mset-of {
+  padding: 2px;
+}
+
+.mset-choices.is-light .mset-nm {
+  font-size: 11.5px;
+}
+
+.mset-lsw {
+  position: relative;
+  display: block;
+  width: 40px;
+  height: 26px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--fig-win);
+}
+
+.mset-lsw::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--mset-lsw-edge);
+}
+
+.mset-lsw .mset-lglow.is-one {
+  background: radial-gradient(
+    50px circle at 0 0,
+    color-mix(in oklab, var(--light-c1) 95%, transparent),
+    color-mix(in oklab, var(--light-c2) 60%, transparent) 40%,
+    color-mix(in oklab, var(--light-c3) 22%, transparent) 72%,
+    transparent 100%
+  );
+  mix-blend-mode: var(--light-blend);
+}
+
+.mset-lsw .mset-lglow:not(.is-one) {
+  mix-blend-mode: var(--light-blend);
+}
+
+.mset-lsw .mset-lglow.at-tl:not(.is-one) {
+  background: radial-gradient(
+    25px circle at 0 0,
+    color-mix(in oklab, var(--light-c1) 95%, transparent),
+    color-mix(in oklab, var(--light-c2) 50%, transparent) 45%,
+    transparent 100%
+  );
+}
+
+.mset-lsw .mset-lglow.at-tr {
+  background: radial-gradient(
+    25px circle at 100% 0,
+    color-mix(in oklab, var(--light-c1) 95%, transparent),
+    color-mix(in oklab, var(--light-c2) 50%, transparent) 45%,
+    transparent 100%
+  );
+}
+
+.mset-lsw .mset-lglow.at-br {
+  background: radial-gradient(
+    25px circle at 100% 100%,
+    color-mix(in oklab, var(--light-c1) 95%, transparent),
+    color-mix(in oklab, var(--light-c2) 50%, transparent) 45%,
+    transparent 100%
+  );
+}
+
+.mset-lsw .mset-lglow.at-bl {
+  background: radial-gradient(
+    25px circle at 0 100%,
+    color-mix(in oklab, var(--light-c1) 95%, transparent),
+    color-mix(in oklab, var(--light-c2) 50%, transparent) 45%,
+    transparent 100%
+  );
+}
+
+/* ---- Words, and a switch ---------------------------------------------------------------------------------------- */
+
+.mset-words {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid var(--tw-line);
+  border-radius: 9px;
+  background: var(--tw-bg);
+  justify-self: start;
+}
+
+.mset-words > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tw-ink-2);
+  font: 12px var(--r-font-ui, inherit);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--mset-ease),
+    color 160ms var(--mset-ease),
+    box-shadow 160ms var(--mset-ease);
+}
+
+.mset-words > button:hover {
+  color: var(--tw-ink);
+}
+
+.mset-words > button.is-on {
+  background: var(--mset-layer);
+  color: var(--tw-ink);
+  box-shadow: var(--mset-layer-shadow);
+}
+
+.mset-words > button.is-on::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hue);
+}
+
+.mset-words > button.is-was {
+  border: 1px dashed color-mix(in srgb, var(--tw-ink-3) 70%, transparent);
+}
+
+.mset-words > button:focus-visible,
+.mset-switch:focus-visible,
+.mset-idename:focus-visible,
+.mset-reset-btn:focus-visible,
+.mset-undo-btn:focus-visible,
+.mset-ide-close:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 2px;
+}
+
+.mset-switch {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 30px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: var(--tw-line-2);
+  cursor: pointer;
+  transition: background-color 240ms var(--mset-ease);
+}
+
+.mset-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--tw-ink-3);
+  transition:
+    left 240ms var(--tw-spring),
+    background-color 240ms var(--mset-ease);
+}
+
+.mset-switch.is-on {
+  background: var(--hue);
+}
+
+.rumi-moss.is-light .mset-switch.is-on {
+  background: color-mix(in srgb, var(--hue) 80%, #000);
+}
+
+.mset-switch.is-on::after {
+  left: 14px;
+  background: #fff;
+}
+
+.mset-switchrow.is-changed .mset-switch-at {
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tw-ink-3) 40%, transparent);
+}
+
+/* ---- The four IDEs ------------------------------------------------------------------------------------------------- */
+
+.mset-idehead {
+  display: grid;
+  grid-template-columns: var(--mset-label) 220px minmax(0, 1fr);
+  column-gap: 16px;
+  padding: 7px 0 1px;
+  border-top: 1px solid var(--tw-line);
+}
+
+.mset-row.mset-iderow {
+  position: relative;
+  grid-template-columns: var(--mset-label) 220px minmax(0, 1fr);
+  padding: 4px 0;
+}
+
+.mset-idename {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mset-idename b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--tw-ink);
+  font-size: 14px;
+  font-weight: 570;
+  letter-spacing: -0.01em;
+}
+
+.mset-idename > span {
+  display: block;
+  margin-top: 3px;
+  color: var(--tw-ink-3);
+  font-size: 11.5px;
+}
+
+.mset-mk {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--tw-hue-text);
+}
+
+.mset-choices.is-looks {
+  gap: 8px;
+}
+
+.mset-choices.is-looks .mset-opt {
+  gap: 0;
+}
+
+.mset-choices.is-looks .mset-of {
+  padding: 2px;
+  border-radius: 7px;
+}
+
+.mset-choices.is-looks .mset-ring {
+  border-radius: 7px;
+}
+
+.mset-choices.is-colors {
+  align-items: center;
+  gap: 4px;
+}
+
+.mset-choices.is-colors .mset-of,
+.mset-choices.is-sheet-colors .mset-of {
+  padding: 2px;
+  border-radius: 6px;
+}
+
+.mset-choices.is-colors .mset-ring,
+.mset-choices.is-sheet-colors .mset-ring {
+  border-radius: 6px;
+  box-shadow: 0 0 0 2.5px var(--hue-soft);
+}
+
+.mset-tsw {
+  display: block;
+  flex: none;
+}
+
+/* The IDE whose sheet is open: its row stands on the soft layer, with a mark of its hue. */
+.mset-iderow::before {
+  content: "";
+  position: absolute;
+  inset: 0 -14px;
+  z-index: -1;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  opacity: 0;
+  transition: opacity 240ms var(--mset-ease);
+}
+
+.mset-iderow.is-lit::before {
+  background: var(--mset-layer);
+  border-color: var(--mset-layer-edge);
+  box-shadow:
+    var(--mset-layer-shadow),
+    0 22px 48px -22px color-mix(in srgb, var(--hue) var(--mset-glow), transparent);
+  opacity: 1;
+}
+
+.mset-iderow.is-lit::after {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  width: 2px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 2px;
+  background: var(--hue);
+}
+
+.mset-sheet {
+  isolation: isolate;
+}
+
+/* ---- The margin ---------------------------------------------------------------------------------------------------- */
+
+.mset-margin {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  min-width: 0;
+  max-height: calc(100vh - 80px);
+  /* Room for the pick of a ring at the edge (the margin scrolls, so it clips). */
+  margin: 0 -10px 0 -10px;
+  padding: 10px 10px 12px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/* At rest: how Settings works, and the way back to the defaults. */
+.mset-how {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 44px;
+  color: var(--tw-ink-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+  animation: mset-in 180ms var(--mset-ease) both;
+}
+
+.mset-how > div {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 10px;
+}
+
+.mset-how svg {
+  margin-top: 2px;
+  color: var(--tw-ink-3);
+}
+
+.mset-how .mset-reset {
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--tw-line);
+  color: var(--tw-ink-3);
+}
+
+.mset-reset-btn {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tw-hue-text);
+  font: 580 12.5px var(--r-font-ui, inherit);
+  cursor: pointer;
+}
+
+.mset-reset-btn:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mset-reset-btn:disabled {
+  color: var(--tw-ink-2);
+  cursor: default;
+}
+
+/* The preview of what you point at: its drawing large, on a plate. */
+.mset-pv {
+  animation: mset-in 180ms var(--mset-ease) 120ms both;
+}
+
+.mset-pvf {
+  position: relative;
+  padding: 34px 26px 24px;
+  border-radius: 12px;
+  background: var(--mset-layer);
+  box-shadow:
+    var(--mset-plate-shadow),
+    0 26px 60px -30px color-mix(in srgb, var(--hue) var(--mset-glow), transparent);
+}
+
+.mset-pvf > .mset-fig {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.mset-pvf.is-twin {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.mset-pv-half {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mset-pv-half .mset-fig {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  opacity: 0.8;
+}
+
+.mset-pv-half.is-on .mset-fig {
+  opacity: 1;
+  box-shadow:
+    0 0 0 1px var(--hue),
+    0 0 0 4px var(--hue-soft);
+}
+
+.mset-pv-half-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--tw-ink-3);
+  font-size: 12px;
+}
+
+.mset-pv-half.is-on .mset-pv-half-name {
+  color: var(--tw-ink);
+  font-weight: 560;
+}
+
+.mset-pv-tag {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--tw-ink);
+  color: var(--tw-bg);
+  font: 600 9.5px var(--tw-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mset-pvcap {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.mset-pvcap b {
+  color: var(--tw-ink);
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+.mset-pvcap .tw-cap {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+}
+
+.mset-pv p {
+  margin-top: 6px;
+  color: var(--tw-ink-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.mset-pv-text b {
+  color: var(--tw-ink);
+  font-weight: 560;
+}
+
+.mset-pv p.mset-pv-act {
+  color: var(--tw-ink-3);
+}
+
+/* The sheet of an IDE: every look and color, a sample, the settings of its look. */
+.mset-ide {
+  animation: mset-sheet-in 240ms var(--mset-ease) both;
+}
+
+.mset-ide-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.mset-ide-head .mset-mk {
+  align-self: center;
+}
+
+.mset-ide-head b {
+  color: var(--tw-ink);
+  font-size: 18px;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+}
+
+.mset-ide-head > span:not(.mset-mk) {
+  color: var(--tw-ink-3);
+  font-size: 12.5px;
+}
+
+.mset-ide-close {
+  align-self: center;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tw-ink-3);
+  cursor: pointer;
+}
+
+.mset-ide-close:hover {
+  background: var(--mset-layer);
+  color: var(--tw-ink);
+}
+
+.mset-ide h3.tw-cap {
+  display: block;
+  margin: 16px 0 9px;
+}
+
+.mset-choices.is-sheet-looks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.mset-choices.is-sheet-looks .mset-opt {
+  align-items: stretch;
+  gap: 6px;
+}
+
+.mset-choices.is-sheet-looks .mset-fig {
+  width: 100%;
+  height: auto;
+}
+
+.mset-choices.is-sheet-looks .mset-nm {
+  font-size: 12.5px;
+}
+
+.mset-choices.is-sheet-colors {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  row-gap: 10px;
+  column-gap: 4px;
+}
+
+.mset-choices.is-sheet-colors .mset-opt {
+  align-items: center;
+  gap: 4px;
+}
+
+.mset-choices.is-sheet-colors .mset-nm {
+  color: var(--tw-ink-3);
+  font-size: 10.5px;
+}
+
+.mset-choices.is-sheet-colors .mset-opt.is-on .mset-nm {
+  color: var(--tw-ink);
+}
+
+/* A sample of code in the colors of a theme. */
+.mset-sample {
+  margin: 14px 0 0;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px rgba(127, 127, 160, 0.18),
+    0 14px 32px -14px rgba(0, 0, 0, 0.45);
+  transition:
+    background-color 160ms var(--mset-ease),
+    color 160ms var(--mset-ease);
+}
+
+.mset-sample-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  background: var(--sp-bed);
+}
+
+.mset-sample-bar i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sp-n);
+  opacity: 0.55;
+}
+
+.mset-sample-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  font: 10.5px var(--tw-mono);
+  opacity: 0.85;
+}
+
+.mset-sample-tab b {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sp-acc);
+}
+
+.mset-sample-body {
+  padding: 9px 0 11px;
+  font: 11.5px / 1.75 var(--tw-mono);
+  white-space: pre;
+  overflow: hidden;
+}
+
+.mset-sample-line {
+  display: flex;
+  gap: 14px;
+  padding: 0 12px 0 8px;
+  border-left: 2px solid transparent;
+}
+
+.mset-sample-line.is-caret {
+  background: var(--sp-cur);
+  border-left-color: var(--sp-acc);
+}
+
+.mset-sample-n {
+  flex: none;
+  width: 14px;
+  color: var(--sp-n);
+  text-align: right;
+}
+
+.mset-prefs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  row-gap: 7px;
+  column-gap: 14px;
+  color: var(--tw-ink-2);
+  font-size: 12.5px;
+}
+
+.mset-prefs .mset-words {
+  justify-self: end;
+}
+
+.mset-prefs .mset-words > button {
+  height: 21px;
+  font-size: 11.5px;
+}
+
+/* The line of the last change, with its Undo. It stays in view at the foot of the margin. */
+.mset-undo {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--mset-layer);
+  box-shadow:
+    0 0 0 1px var(--mset-layer-edge),
+    0 10px 28px -14px rgba(0, 0, 0, 0.35);
+  color: var(--tw-ink-2);
+  font-size: 12.5px;
+  animation: mset-fade 160ms var(--mset-ease) both;
+}
+
+/* What scrolls under the line fades out above it and hides below it. */
+.mset-undo::before,
+.mset-undo::after {
+  content: "";
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  pointer-events: none;
+}
+
+.mset-undo::before {
+  bottom: 100%;
+  height: 18px;
+  background: linear-gradient(to bottom, transparent, var(--tw-bg));
+}
+
+.mset-undo::after {
+  top: 100%;
+  height: 14px;
+  background: var(--tw-bg);
+}
+
+.mset-undo > svg {
+  flex: none;
+  color: var(--tw-hue-text);
+}
+
+.mset-undo b {
+  color: var(--tw-ink);
+  font-weight: 580;
+}
+
+.mset-undo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tw-hue-text);
+  font: 600 12.5px var(--r-font-ui, inherit);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* ---- States that win over the rules above (later, and more specific) ------------------------------------ */
+
+.mset-opt:not(.is-on) .mset-of > .mset-fig {
+  opacity: 0.86;
+}
+
+.mset-idename:hover b {
+  color: var(--tw-hue-text);
+}
+
+.mset-pv-half.is-on .mset-pv-half-name svg {
+  color: var(--tw-hue-text);
+}
+
+/* ---- Motion ---------------------------------------------------------------------------------------------------------- */
+
+@keyframes mset-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes mset-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+
+@keyframes mset-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Reduce motion: what moves only fades. */
+@media (prefers-reduced-motion: reduce) {
+  .mset-ring {
+    transition: none;
+  }
+
+  .mset-ring .mset-pick {
+    animation: mset-fade 160ms var(--mset-ease) both;
+  }
+
+  .mset-opt.is-pt .mset-of {
+    transform: none;
+  }
+
+  .tw-settings .mset-switch::after,
+  .tw-settings .mset-switch.is-on::after {
+    transition: none;
+  }
+
+  .mset-how,
+  .mset-pv,
+  .mset-ide {
+    animation-name: mset-fade;
+  }
+}

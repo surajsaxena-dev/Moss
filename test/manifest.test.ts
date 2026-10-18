@@ -46,12 +46,22 @@ describe('the manifest template', () => {
   });
 
   it('asks for the groups that Moss uses, and opens the files that it edits', () => {
-    expect(manifest.capabilities).toEqual(['read', 'write', 'run', 'code', 'consent']);
+    // "projects": the start screen opens, gets and makes projects (Rumi asks each time).
+    // "net": Pulse sends web requests through Rumi, only to the hosts that you allow.
+    expect(manifest.capabilities).toEqual([
+      'read',
+      'write',
+      'run',
+      'code',
+      'consent',
+      'projects',
+      'net',
+    ]);
     expect(manifest.window).toEqual({ title: 'Moss', w: 1280, h: 800, frame: 'unified' });
     expect(new Set(manifest.opens).size).toBe(manifest.opens.length);
     expect(manifest.opens.length).toBeLessThanOrEqual(200);
     for (const end of manifest.opens) expect(end).toMatch(/^\.[a-z0-9][a-z0-9.+-]{0,15}$/);
-    for (const end of ['.ts', '.py', '.ipynb', '.java', '.md'])
+    for (const end of ['.ts', '.py', '.ipynb', '.java', '.md', '.http'])
       expect(manifest.opens).toContain(end);
   });
 });

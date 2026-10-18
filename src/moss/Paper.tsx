@@ -46,6 +46,8 @@ const TINT: Record<string, string> = {
   jpg: '#FFC845',
   sh: '#2EE6A8',
   lock: '#8D88A2',
+  // Pulse: a request, in the sky of its room.
+  http: '#6CC9E6',
 };
 
 /** The tint of a file name. */
@@ -60,6 +62,26 @@ export function tintOf(name: string): string {
 export function Paper({ name, size = 14 }: { name: string; size?: number }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const tint = tintOf(name);
+  // Pulse: a request is a thread that goes out and comes back.
+  if (/\.http$/i.test(name))
+    return (
+      <svg
+        className="rumi-paper-icon pl-paper"
+        width={size}
+        height={size}
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        style={{ '--paper-tint': tint } as CSSProperties}
+        aria-hidden
+      >
+        <circle cx="3.3" cy="4.8" r="1.6" />
+        <path d="M4.9 4.8h6.3a3.2 3.2 0 0 1 0 6.4H4.6" />
+        <circle cx="3.4" cy="11.2" r="1.6" fill="currentColor" stroke="none" />
+      </svg>
+    );
   return (
     <svg
       className="rumi-paper-icon"

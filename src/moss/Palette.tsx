@@ -1,6 +1,6 @@
 /**
- * The command palette (Command-Shift-P), Go to File (Command-P), the list
- * of color themes of Moss, and Search Everywhere of Gusto. A typed ">" in
+ * The list of commands (Command-Shift-P), Go to File (Command-P), the list
+ * of color themes of Moss, and Find Anything of Gusto. A typed ">" in
  * Go to File changes to the commands, as in VS Code.
  *
  * The palette opens in one of three places:
@@ -12,7 +12,7 @@
  * A click on a folder in the capsule of Tide searches only in that folder.
  * Backspace in an empty field searches in the whole repo again.
  *
- * Search Everywhere (Shift Shift in Gusto) finds classes, files, symbols and
+ * Find Anything (Shift Shift in Gusto) finds classes, files, symbols and
  * actions in one field, with a tab for each (Command-O, Shift-Command-O,
  * Option-Command-O, Shift-Command-A). The classes and the symbols come from
  * the language server of a file that is open ("workspace/symbol"); an empty
@@ -127,7 +127,7 @@ export function Palette(props: PaletteProps) {
   return mode === 'everywhere' ? <Everywhere {...props} /> : <ClassicPalette {...props} />;
 }
 
-/** The command palette, Go to File and the color themes. */
+/** The list of commands, Go to File and the color themes. */
 function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: PaletteProps) {
   const mode = useCode((s) => s.palette);
   const scope = useCode((s) => s.paletteScope);
@@ -393,7 +393,7 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
 }
 
 // ---------------------------------------------------------------------------
-// Search Everywhere (Gusto)
+// Find Anything (Gusto)
 
 // Shift, Shift: two Shift keys in 400 ms with no other key between them (a
 // Shift for a capital letter does not count). A listener of the window sees
@@ -409,7 +409,7 @@ if (typeof window !== 'undefined')
     true,
   );
 
-/** True for the second of two Shift keys alone (Search Everywhere of IntelliJ IDEA). */
+/** True for the second of two Shift keys alone (Find Anything of Gusto). */
 export function doubleShift(e: KeyboardEvent): boolean {
   if (e.key !== 'Shift' || e.repeat || e.metaKey || e.altKey || e.ctrlKey) return false;
   const now = Date.now();
@@ -418,10 +418,10 @@ export function doubleShift(e: KeyboardEvent): boolean {
   return twice;
 }
 
-/** The tab of Search Everywhere. */
+/** The tab of Find Anything. */
 const useEverywhere = create<{ tab: EverywhereTab }>(() => ({ tab: 'all' }));
 
-/** Open Search Everywhere on a tab: Shift Shift, Command-O and the other keys of Gusto. */
+/** Open Find Anything on a tab: Shift Shift, Command-O and the other keys of Gusto. */
 export function openEverywhere(tab: EverywhereTab = 'all'): void {
   useEverywhere.setState({ tab });
   useCode.setState({ palette: 'everywhere', paletteScope: null, paletteFromCapsule: false });
@@ -633,7 +633,7 @@ function Everywhere({ repoId, commands, onClosed }: PaletteProps) {
                 step(e.shiftKey ? -1 : 1);
               }
             }}
-            aria-label="Search Everywhere"
+            aria-label="Find Anything"
             data-testid="code-palette-input"
           />
           {asking ? <span className="gusto-ew-asking">Searching…</span> : null}

@@ -18,6 +18,9 @@ import { groupsOf } from './ides.ts';
 import { useLsp } from './lsp.ts';
 import { type OutlineItem, outlineOf } from './outline.ts';
 import { Paper } from './Paper.tsx';
+// Pulse: a request file opens as its request page.
+import { isRequestPath } from './pulse/format.ts';
+import { RequestPage } from './pulse/Page.tsx';
 import { TimeScrubber, useScrub } from './Scrubber.tsx';
 import { type CodeTab, focusGroup, groupIn, moveTab, showTab, useCode } from './store.ts';
 
@@ -79,7 +82,7 @@ export const useCaret = create<{
  * constructable style sheet, which the CSP of the desktop allows. (In the
  * document itself it would write a `<style>` element, which the CSP blocks.)
  */
-function Editor({ tab, group }: { tab: CodeTab; group: 0 | 1 }) {
+export function Editor({ tab, group }: { tab: CodeTab; group: 0 | 1 }) {
   const box = useRef<HTMLDivElement | null>(null);
   const view = useRef<EditorView | null>(null);
 
@@ -563,6 +566,11 @@ export function EditorGroup({
               Show it in Explorer
             </button>
           </div>
+        ) : isRequestPath(tab.path) ? (
+          // Pulse: the request page, with the file as its editor (its history is in the page).
+          <RequestPage tab={tab}>
+            <Editor tab={tab} group={group} />
+          </RequestPage>
         ) : (
           <div className="relative flex min-h-0 flex-1 flex-col">
             <Editor tab={tab} group={group} />

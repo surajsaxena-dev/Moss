@@ -282,8 +282,24 @@ export function mossFrame(page: Page): FrameLocator {
 export type Room = 'home' | 'soul' | 'atman' | 'zeal' | 'gusto' | 'vscode';
 
 /**
- * Open Moss from the Dock, then a room of it: from Moss Home, or from the
- * Moss menu. Moss is online when the room shows.
+ * On the start screen of Moss, open the most recent project: it is lit, and
+ * ↩ opens its Home. Nothing happens when Moss shows a room already.
+ */
+export async function openFromStart(moss: FrameLocator): Promise<void> {
+  const start = moss.getByTestId('moss-start');
+  const home = moss.getByTestId('moss-home');
+  const menu = moss.getByTestId('moss-menu').first();
+  await start.or(home).or(menu).first().waitFor({ timeout: 30_000 });
+  if (!(await start.isVisible())) return;
+  await moss.getByTestId('moss-start-row-0').waitFor({ timeout: 30_000 });
+  await start.press('Enter');
+  await home.waitFor({ timeout: 30_000 });
+}
+
+/**
+ * Open Moss from the Dock, then a room of it: Moss opens at its start screen,
+ * ↩ opens the most recent project in its Home, then the room opens from Moss
+ * Home or from the Moss menu. Moss is online when the room shows.
  */
 export async function openMoss(page: Page, room: Room = 'home'): Promise<FrameLocator> {
   await page.getByTestId('dock-app-moss').click();
@@ -291,6 +307,7 @@ export async function openMoss(page: Page, room: Room = 'home'): Promise<FrameLo
   await windowSettled(page);
   const moss = mossFrame(page);
   await moss.getByTestId('moss-app').waitFor({ timeout: 30_000 });
+  await openFromStart(moss);
   const home = moss.getByTestId('moss-home');
   if (room === 'home') {
     // Moss shows Home, or the IDE that you used last with its menu.

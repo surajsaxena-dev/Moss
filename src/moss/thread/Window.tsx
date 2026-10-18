@@ -21,8 +21,14 @@ import { allowAccess, type RepoAccess, revokeAccess, useAccess } from '../../ker
 import { Glyph } from '../../ui/icons.tsx';
 import { IDES } from '../ides.ts';
 import { MossMenu } from '../MossMenu.tsx';
-import { openRoom, type Room } from '../moss.ts';
+import { openRoom, pulseOnRailOf, type Room, useMoss } from '../moss.ts';
+// Pulse: its room on the rail, and the hosts that you allowed next to the consents.
+import { HostsChip } from '../pulse/Hosts.tsx';
+// Settings: while it shows, its tab ends the rail.
+import { SettingsTab } from '../settings/rail.tsx';
+import { closeSettings, useSettings } from '../settings/state.ts';
 import { useCode } from '../store.ts';
+import { useRailBreath } from '../switcher/railBreath.ts';
 import { Mark } from './art.tsx';
 
 /** The rooms of the rail: Moss Home, then the four IDEs. */
@@ -31,27 +37,48 @@ const ROOMS: ReadonlyArray<{ id: string; name: string }> = [
   ...IDES.map((d) => ({ id: d.id, name: d.name })),
 ];
 
-/** The rail of the rooms. The pill slides to the room in front. */
+/** Pulse: its room after Gusto, unless you hid it (it shows while it is in front). */
+const PULSE_ROOM = { id: 'pulse', name: 'Pulse' };
+
+/**
+ * The rail of the rooms. The pill slides to the room in front. With the
+ * switcher (⌃⌘M) in the style Rail breath, the rail is the switcher: it
+ * grows and its pill goes to the target (switcher/railBreath.ts).
+ */
 export function Rail({ room }: { room: Room }) {
   const box = useRef<HTMLDivElement | null>(null);
+  const pulse = useMoss(pulseOnRailOf) || room === 'pulse';
+  const rooms = pulse ? [...ROOMS, PULSE_ROOM] : ROOMS;
   const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  const breath = useRailBreath();
+  const at = breath?.pill ?? null;
+  // Settings: its tab is the room in front while it shows; a tab of a room goes back to that room.
+  const settings = useSettings((s) => s.open);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the pill moves to the new room (aria-current)
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const place = () => {
-      const on = el.querySelector<HTMLElement>('button[aria-current="page"]');
+      const on = el.querySelector<HTMLElement>(
+        at ? `[data-testid="tw-rail-${at}"]` : 'button[aria-current="page"]',
+      );
       setPill(on ? { x: on.offsetLeft, w: on.offsetWidth } : null);
     };
     place();
     const r = new ResizeObserver(place);
     r.observe(el);
     return () => r.disconnect();
-  }, [room]);
+  }, [room, at, pulse, settings]);
 
   return (
-    <nav ref={box} className="tw-rail" aria-label="Rooms of Moss" data-testid="tw-rail">
+    <nav
+      ref={box}
+      className={`tw-rail ${breath?.className ?? ''}`}
+      aria-label="Rooms of Moss"
+      data-testid="tw-rail"
+      style={breath?.style}
+    >
       {pill ? (
         <span
           className="tw-rail-pill"
@@ -59,18 +86,23 @@ export function Rail({ room }: { room: Room }) {
           style={{ transform: `translateX(${pill.x - 3}px)`, width: pill.w }}
         />
       ) : null}
-      {ROOMS.map((r) => (
+      {rooms.map((r) => (
         <button
           key={r.id}
           type="button"
-          aria-current={room === r.id ? 'page' : undefined}
-          onClick={() => openRoom(r.id as Room)}
+          aria-current={room === r.id && !settings ? 'page' : undefined}
+          onClick={() => {
+            closeSettings();
+            openRoom(r.id as Room);
+          }}
           data-testid={`tw-rail-${r.id}`}
+          {...breath?.button(r.id)}
         >
           <Mark id={r.id} size={15} />
           {r.name}
         </button>
       ))}
+      {settings ? <SettingsTab /> : null}
     </nav>
   );
 }
@@ -279,7 +311,10 @@ export function TwFrame({
         <MossMenu compact />
         {crumbNode ?? <Crumb parts={crumb} />}
         <Rail room={room} />
-        <div className="tw-chips">{chips}</div>
+        <div className="tw-chips">
+          <HostsChip />
+          {chips}
+        </div>
       </header>
       <div className={`tw-body ${bodyClassName}`}>{children}</div>
       <footer className="tw-status">

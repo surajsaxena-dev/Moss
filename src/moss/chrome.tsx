@@ -20,6 +20,8 @@ import type { LookId, MossPrefs } from './looks.ts';
 import { lookOf, togglePref, useMoss, usePrefs } from './moss.ts';
 import { setPaletteCapsule } from './Palette.tsx';
 import { Paper } from './Paper.tsx';
+// Pulse: the hosts that you allowed, next to the consent of the repo.
+import { HostsChip } from './pulse/index.ts';
 import {
   KeysWatermark,
   ManageMenu,
@@ -73,8 +75,12 @@ export function ConsentChip({
   repoId: string;
   access: RepoAccess | undefined;
 }) {
-  if (!access || access.write) return null;
-  return <ConsentBar repoId={repoId} scope="write" variant="chip" />;
+  return (
+    <>
+      <HostsChip />
+      {access && !access.write ? <ConsentBar repoId={repoId} scope="write" variant="chip" /> : null}
+    </>
+  );
 }
 
 /** The controls of the layout: the side view, the panel, the split, and the orbit map. */

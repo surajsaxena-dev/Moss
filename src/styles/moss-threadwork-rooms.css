@@ -1,93 +1,8 @@
 /*
- * The parts of Threadwork that belong to all rooms: the sheen of a change of
- * room, and the room of your VS Code.
- *
- * The sheen (thread/Sheen.tsx): when you open an IDE, a band of glass in its
- * hue sweeps once over the window, in 760 ms. With "reduce motion", the band
- * does not move: a wash of the hue fades in and out. The colors are the
- * colors of the room in front (--moss-accent, --moss-hue-fill).
+ * The parts of Threadwork that belong to all rooms: the room of your VS Code,
+ * and the info cards of the tools. (The light of a change of room is in
+ * moss-light.css.)
  */
-
-.tw-sheen {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  overflow: hidden;
-  pointer-events: none;
-  /* The life of the sheen: the band ends with it. */
-  animation: tw-sheen-life 760ms linear both;
-}
-
-.tw-sheen i {
-  position: absolute;
-  top: -10%;
-  bottom: -10%;
-  left: 0;
-  width: 46%;
-  background: linear-gradient(
-    100deg,
-    transparent 0%,
-    color-mix(in srgb, var(--moss-accent) 10%, transparent) 30%,
-    color-mix(in srgb, var(--moss-hue-fill) 34%, transparent) 78%,
-    color-mix(in srgb, var(--moss-hue-fill) 70%, transparent) 97%,
-    transparent 100%
-  );
-  transform: translateX(-120%) skewX(-12deg);
-  animation: tw-sheen-band 760ms cubic-bezier(0.5, 0.05, 0.3, 1) both;
-}
-
-/* The bright edge of the glass. */
-.tw-sheen i::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 3%;
-  bottom: 0;
-  width: 2px;
-  background: color-mix(in srgb, var(--moss-hue-fill) 85%, white);
-  box-shadow: 0 0 18px 4px color-mix(in srgb, var(--moss-accent) 40%, transparent);
-}
-
-@keyframes tw-sheen-band {
-  from {
-    transform: translateX(-120%) skewX(-12deg);
-  }
-  to {
-    transform: translateX(330%) skewX(-12deg);
-  }
-}
-
-@keyframes tw-sheen-life {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes tw-sheen-wash {
-  from {
-    opacity: 0;
-  }
-  40% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tw-sheen {
-    background: color-mix(in srgb, var(--moss-hue-fill) 16%, transparent);
-    animation: tw-sheen-wash 280ms ease both;
-  }
-
-  .tw-sheen i {
-    display: none;
-  }
-}
 
 /* ---- The room of your VS Code (VsCode.tsx) ------------------------------------------------------ */
 
@@ -211,4 +126,213 @@ a.tw-chip {
   max-width: 460px;
   color: var(--tw-bad);
   font-size: 12px;
+}
+
+/* ---- The ⓘ of a tool and its card (thread/Info.tsx) ---------------------------------------------- */
+
+.tw-info {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tw-ink-3, var(--moss-ink3));
+  cursor: pointer;
+}
+
+.tw-info:hover,
+.tw-info.is-open {
+  background: var(--hue-soft, var(--moss-accent-soft));
+  color: var(--tw-hue-text, var(--moss-accent));
+}
+
+.tw-info:focus-visible {
+  outline: 2px solid var(--hue, var(--moss-accent));
+  outline-offset: 1px;
+}
+
+/* The card: the colors of the room in front, also where it shows out of a frame (Gauge). */
+.tw-info-card {
+  --tw-panel: var(--moss-raised);
+  --tw-line: var(--moss-line);
+  --tw-line-2: var(--moss-line2);
+  --tw-ink: var(--moss-ink);
+  --tw-ink-2: var(--moss-ink2);
+  --tw-ink-3: var(--moss-ink3);
+  --tw-mono: var(--r-font-mono, "Geist Mono", ui-monospace, monospace);
+  --tw-spring: cubic-bezier(0.34, 1.36, 0.5, 1);
+  position: fixed;
+  z-index: 95;
+  display: grid;
+  gap: 8px;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  padding: 14px 16px 16px;
+  border: 1px solid var(--tw-line-2);
+  border-radius: 14px;
+  background: var(--tw-panel);
+  box-shadow: var(--moss-shadow);
+  color: var(--tw-ink);
+  font-size: 12.5px;
+  line-height: 1.5;
+  transform-origin: top center;
+  animation: tw-info-in 220ms var(--tw-spring) both;
+}
+
+.tw-info-card.is-above {
+  transform-origin: bottom center;
+  animation-name: tw-info-in-up;
+}
+
+.tw-info-card:focus {
+  outline: none;
+}
+
+.tw-info-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tw-info-art {
+  flex: none;
+  color: var(--tw-hue-text, var(--moss-accent));
+}
+
+.tw-info-where {
+  color: var(--tw-ink-2);
+  font-size: 12px;
+}
+
+.tw-info-label {
+  margin-top: 2px;
+  color: var(--tw-ink-3);
+  font: 600 10.5px var(--tw-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tw-info-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tw-info-steps li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  color: var(--tw-ink-2);
+}
+
+/* The steps are numbered as the picks of Threadwork: the pastel fill of the hue, dark ink. */
+.tw-info-n {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--hue-fill, var(--moss-hue-fill));
+  color: var(--hue-ink, var(--moss-hue-fill-ink));
+  font: 600 10px var(--tw-mono);
+}
+
+.tw-info-keys {
+  padding-top: 8px;
+  border-top: 1px dashed var(--tw-line);
+}
+
+/* Pulse: the format of its files, as an example and a few notes. */
+.tw-info-format {
+  display: grid;
+  gap: 6px;
+}
+
+.tw-info-example {
+  margin: 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border: 1px solid var(--tw-line);
+  border-radius: 9px;
+  background: var(--moss-surface);
+  color: var(--tw-ink-2);
+  font: 11px / 1.6 var(--tw-mono);
+  white-space: pre;
+}
+
+@keyframes tw-info-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@keyframes tw-info-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-info-card,
+  .tw-info-card.is-above {
+    animation: tw-info-fade 160ms ease both;
+  }
+}
+
+@keyframes tw-info-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A caption with its ⓘ at the end of the line. */
+.tw-cap.tw-cap-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow: visible;
+}
+
+.tw-cap.tw-cap-row > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The tools of Moss Home: the ⓘ stands in the top corner of each tile. */
+.tw-tool-wrap {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+
+.tw-tool-info {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+/* Made from in Atman: the ⓘ at the end of its head line. */
+.tw-sci-made {
+  position: relative;
+}
+
+.tw-sci-made-info {
+  position: absolute;
+  top: 6px;
+  right: 0;
+}
+
+.rumi-gauge-title .tw-info {
+  margin-left: 4px;
 }

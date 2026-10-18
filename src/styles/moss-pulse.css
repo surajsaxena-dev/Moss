@@ -1,0 +1,3162 @@
+/*
+ * Pulse: the runner of web requests of Moss (src/moss/pulse/), in the
+ * language of Threadwork. Three ways in: the request page in each IDE (the
+ * file stays the editor, the answer is woven in), the quick sheet (⌃⌘R) and
+ * the room on the rail, in a sky hue of its own.
+ *
+ * - Each class starts with "pl-". The sheet is adopted by the page and by the
+ *   shadow root of each request editor (pulse/sheet.ts): the parts in the
+ *   editor (chips, picks, the answer) have the same look as in the sheet and
+ *   the room. The colors come in as custom properties, which pass into the
+ *   shadow root: the rules here use only var(--pl-…) and classes of Pulse.
+ * - Motion only on a change of state: the line of the request lights, the
+ *   thread goes out through the phases and comes back, the answer opens
+ *   line by line 40 ms apart, the checks settle 70 ms apart. With "reduce
+ *   motion", fades only.
+ */
+
+/* ---- The tokens: from the theme in front (--moss-*) and its hue (--hue…) ---------------------- */
+
+.pl-scope {
+  --pl-hue: var(--hue, var(--moss-accent));
+  --pl-hue-fill: var(--hue-fill, var(--moss-hue-fill));
+  --pl-hue-ink: var(--hue-ink, var(--moss-hue-fill-ink));
+  --pl-hue-soft: var(--hue-soft, var(--moss-accent-soft));
+  --pl-hue-text: var(--pl-hue);
+  --pl-ink: var(--moss-ink);
+  --pl-ink-2: var(--moss-ink2);
+  --pl-ink-3: var(--moss-ink3);
+  --pl-line: var(--moss-line);
+  --pl-line-2: var(--moss-line2);
+  --pl-panel: var(--moss-surface);
+  --pl-panel-2: var(--moss-raised);
+  --pl-sunk: color-mix(in srgb, var(--moss-surface), #000 24%);
+  --pl-layer: color-mix(in srgb, var(--moss-surface), #fff 2.2%);
+  --pl-layer-edge: rgba(255, 255, 255, 0.075);
+  --pl-layer-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 16px 38px rgba(0, 0, 0, 0.42);
+  --pl-glow: 34%;
+  --pl-ok: var(--moss-ok);
+  --pl-bad: var(--moss-err);
+  --pl-warn: var(--moss-warn);
+  --pl-ok-soft: color-mix(in srgb, var(--pl-ok) 12%, transparent);
+  --pl-new-soft: color-mix(in srgb, var(--pl-ok) 10%, transparent);
+  --pl-bad-soft: color-mix(in srgb, var(--pl-bad) 13%, transparent);
+  --pl-bad-fill: color-mix(in srgb, var(--pl-bad) 32%, #fff);
+  --pl-bad-ink: #4a0e0e;
+  --pl-hatch: rgba(255, 255, 255, 0.06);
+  --pl-lift: 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --pl-on-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 0 0 1px var(--pl-line-2);
+  --pl-on-bg: var(--moss-raised);
+  --pl-mono: var(--r-font-mono, "Geist Mono", ui-monospace, monospace);
+  --pl-ui: var(--r-font-ui, "Geist", system-ui, sans-serif);
+  --pl-curve: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --pl-spring: cubic-bezier(0.34, 1.36, 0.5, 1);
+}
+
+.rumi-moss.is-light .pl-scope {
+  --pl-hue-text: color-mix(in srgb, var(--pl-hue) 78%, #000);
+  --pl-sunk: var(--moss-raised2);
+  --pl-layer: #fff;
+  --pl-layer-edge: color-mix(in srgb, var(--moss-ink) 9%, transparent);
+  --pl-layer-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 14px 32px color-mix(in srgb, var(--moss-ink) 10%, transparent);
+  --pl-glow: 26%;
+  --pl-bad-fill: color-mix(in srgb, var(--pl-bad) 15%, #fff);
+  --pl-bad-ink: #5a1010;
+  --pl-hatch: color-mix(in srgb, var(--moss-ink) 8%, transparent);
+  --pl-lift:
+    0 24px 56px color-mix(in srgb, var(--moss-ink) 20%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--moss-ink) 8%, transparent);
+  --pl-on-shadow:
+    0 1px 2px color-mix(in srgb, var(--moss-ink) 12%, transparent), 0 0 0 1px var(--pl-line-2);
+  --pl-on-bg: #fff;
+}
+
+/* ---- Text and small parts ------------------------------------------------------------------------ */
+
+.pl-mono {
+  font-family: var(--pl-mono);
+}
+
+.pl-cap {
+  color: var(--pl-ink-3);
+  font: 10px var(--pl-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pl-cap b {
+  color: var(--pl-ink-2);
+  font-weight: 500;
+}
+
+.pl-icon {
+  flex: none;
+}
+
+.pl-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--pl-line-2);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: 500 10.5px var(--pl-mono);
+  white-space: nowrap;
+}
+
+.pl-meth {
+  display: inline-grid;
+  flex: none;
+  align-self: center;
+  place-items: center;
+  height: 20px;
+  min-width: 40px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--pl-hue-soft);
+  color: var(--pl-hue-text);
+  font: 650 10.5px var(--pl-mono);
+  letter-spacing: 0.08em;
+}
+
+.pl-addr {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.pl-url {
+  overflow: hidden;
+  color: var(--pl-ink-2);
+  font: 450 15px var(--pl-mono);
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  /* Room for the glosses over the values. */
+  padding-top: 12px;
+}
+
+.pl-addr.is-small .pl-url {
+  font-size: 13px;
+}
+
+.pl-val {
+  position: relative;
+  display: inline-block;
+  border-bottom: 1px dotted color-mix(in srgb, var(--pl-hue) 75%, transparent);
+  color: var(--pl-ink);
+  line-height: 1.25;
+}
+
+.pl-val > i {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 2px;
+  color: var(--pl-hue-text);
+  font: 500 8.5px var(--pl-mono);
+  font-style: normal;
+  letter-spacing: 0.14em;
+  opacity: 0.9;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pl-val.is-missing {
+  border-bottom-color: var(--pl-bad);
+  color: var(--pl-bad);
+}
+
+.pl-hdrs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 22px;
+  color: var(--pl-ink-3);
+  font: 12px var(--pl-mono);
+}
+
+.pl-hdrs > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.pl-hdrs b {
+  color: var(--pl-ink-3);
+  font-weight: 450;
+}
+
+/* A secret of the vault: a masked chip with a dashed edge (it lives outside the repo). */
+.pl-secret {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 21px;
+  padding: 0 8px 0 6px;
+  border: 1px dashed color-mix(in srgb, var(--pl-ink-3) 60%, transparent);
+  border-radius: 7px;
+  background: var(--pl-sunk);
+  color: var(--pl-ink-2);
+  font: 500 11.5px var(--pl-mono);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.pl-secret .pl-icon {
+  color: var(--pl-ink-3);
+}
+
+.pl-secret-dots {
+  color: var(--pl-ink-3);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+}
+
+.pl-status {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.pl-code {
+  font: 600 15px var(--pl-mono);
+  letter-spacing: -0.01em;
+}
+
+.pl-code.is-ok {
+  color: var(--pl-ok);
+}
+
+.pl-code.is-warn {
+  color: var(--pl-warn);
+}
+
+.pl-code.is-bad {
+  color: var(--pl-bad);
+}
+
+.pl-word {
+  margin-left: 6px;
+  color: var(--pl-ink-2);
+  font: 500 13px var(--pl-ui);
+}
+
+.pl-status.is-sm .pl-code {
+  font-size: 13px;
+}
+
+.pl-status.is-sm .pl-word {
+  margin-left: 5px;
+  font-size: 12px;
+}
+
+.pl-status.is-lg .pl-code {
+  font-size: 21px;
+}
+
+.pl-status.is-lg .pl-word {
+  font-size: 14px;
+}
+
+.pl-pick {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--pl-hue-fill);
+  color: var(--pl-hue-ink);
+  font: 650 10px var(--pl-mono);
+}
+
+.pl-pick.is-ring {
+  border: 1.5px solid var(--pl-line-2);
+  background: transparent;
+  color: var(--pl-ink-3);
+  font-weight: 600;
+}
+
+.pl-pick.is-bad {
+  background: var(--pl-bad-fill);
+  color: var(--pl-bad-ink);
+}
+
+.pl-pick.is-small {
+  width: 17px;
+  height: 17px;
+  font-size: 9px;
+}
+
+.pl-got {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 12px var(--pl-mono);
+  white-space: nowrap;
+}
+
+.pl-got.is-ok {
+  color: var(--pl-ok);
+}
+
+.pl-got.is-bad {
+  color: var(--pl-bad);
+}
+
+.pl-got.is-problem {
+  color: var(--pl-warn);
+  font-weight: 450;
+}
+
+.pl-want {
+  color: var(--pl-ink-3);
+}
+
+/* The switch of the places: a quiet switch of two (or more). */
+.pl-places {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--pl-line);
+  border-radius: 9px;
+  background: var(--pl-sunk);
+}
+
+.pl-places button {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pl-ink-3);
+  font: 500 12px var(--pl-mono);
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--pl-curve),
+    color 200ms var(--pl-curve);
+}
+
+.pl-places button:hover {
+  color: var(--pl-ink-2);
+}
+
+.pl-places button.is-on {
+  background: var(--pl-on-bg);
+  box-shadow: var(--pl-on-shadow);
+  color: var(--pl-ink);
+}
+
+.pl-places button:focus-visible,
+.pl-btn:focus-visible,
+.pl-end:focus-visible,
+.pl-link:focus-visible {
+  outline: 2px solid var(--pl-hue);
+  outline-offset: 1px;
+}
+
+.pl-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 7px 0 12px;
+  border: 1px solid var(--pl-line-2);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: 550 12.5px var(--pl-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 200ms var(--pl-curve),
+    color 200ms var(--pl-curve),
+    transform 160ms var(--pl-curve);
+}
+
+.pl-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--pl-hue) 55%, var(--pl-line-2));
+  color: var(--pl-ink);
+}
+
+.pl-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.pl-btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.pl-btn .pl-kbd {
+  height: 18px;
+}
+
+.pl-btn.is-lit {
+  border-color: color-mix(in srgb, var(--pl-hue) 55%, var(--pl-line-2));
+  color: var(--pl-ink);
+}
+
+.pl-btn.is-plain {
+  border-color: transparent;
+  padding: 0 8px;
+}
+
+.pl-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pl-ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pl-link:hover {
+  color: var(--pl-ink);
+}
+
+/* The hosts you allowed: one quiet line, each host with its End. */
+.pl-hosts {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 22px;
+  overflow: hidden;
+  color: var(--pl-ink-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pl-host {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.pl-host .pl-icon {
+  color: var(--pl-ink-3);
+}
+
+.pl-end {
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--pl-line-2);
+  background: none;
+  color: var(--pl-ink-3);
+  font: 500 11px var(--pl-ui);
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.pl-end:hover:not(:disabled) {
+  border-bottom-color: var(--pl-ink-3);
+  color: var(--pl-ink);
+}
+
+.pl-hosts-none {
+  color: var(--pl-ink-3);
+}
+
+/* ---- The request page: the file is the editor; what is not in the file sits on a soft layer ---- */
+
+.pl-page {
+  position: relative;
+  display: flex;
+  background: var(--moss-surface);
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.pl-page-row {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+
+.pl-page-editor {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* The tools of the page with no tab bar: the place and Send, at the top right. */
+.pl-page-head {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  z-index: 3;
+}
+
+.pl-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pl-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  width: min(920px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 16px 0 20px 82px;
+  border-top: 1px solid var(--pl-line);
+}
+
+.pl-foot .pl-cap {
+  flex: none;
+}
+
+/* A run of the set: one quiet line under the tabs. */
+.pl-runline {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 18px;
+  height: 42px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--pl-line);
+  white-space: nowrap;
+}
+
+.pl-beads {
+  display: inline-flex;
+  align-items: center;
+}
+
+.pl-bead {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pl-hue-fill);
+  color: var(--pl-hue-ink);
+  font: 650 9.5px var(--pl-mono);
+  cursor: pointer;
+}
+
+.pl-bead.is-bad {
+  background: var(--pl-bad-fill);
+  box-shadow: 0 0 0 3px var(--pl-bad-soft);
+  color: var(--pl-bad-ink);
+}
+
+.pl-bead.is-wait,
+.pl-bead.is-no,
+.pl-bead.is-failed {
+  border: 1.5px solid var(--pl-line-2);
+  background: transparent;
+  color: var(--pl-ink-3);
+}
+
+.pl-bead.is-out {
+  background: var(--pl-hue-soft);
+  color: var(--pl-hue-text);
+}
+
+.pl-beads i {
+  width: 12px;
+  height: 1.5px;
+  background: var(--pl-hue);
+  opacity: 0.55;
+}
+
+.pl-sum {
+  margin-left: auto;
+  color: var(--pl-ink-3);
+  font: 12px var(--pl-mono);
+}
+
+.pl-sum b {
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+/* ---- The editor of a request (in its shadow root) ------------------------------------------------- */
+
+.cm-editor.pl-req .cm-scroller {
+  font-family: var(--pl-mono);
+  font-size: 13.5px;
+  line-height: 28px;
+}
+
+.cm-editor.pl-req .cm-gutters {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+}
+
+.cm-editor.pl-req .cm-content {
+  flex: 0 0 min(838px, calc(100% - 110px));
+  /* Its own height: an answer that grows changes it, so the editor measures its lines again. */
+  min-height: 0;
+  margin-right: auto;
+  padding: 34px 0 48px;
+}
+
+.cm-editor.pl-req .cm-line {
+  padding: 0 4px 0 0;
+}
+
+/* A request has no folds and no problems of a language server: their gutters take no room
+   (the editor keeps its gutters on display: flex). */
+.cm-editor.pl-req .cm-foldGutter,
+.cm-editor.pl-req .cm-gutter-lint {
+  width: 0;
+  min-width: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.cm-editor.pl-req .cm-lineNumbers .cm-gutterElement {
+  min-width: 42px;
+  padding: 0 16px 0 0;
+  color: var(--pl-ink-3);
+  font-size: 11.5px;
+  text-align: right;
+}
+
+.cm-editor.pl-req .cm-activeLine,
+.cm-editor.pl-req .cm-activeLineGutter {
+  background: transparent;
+  box-shadow: none;
+}
+
+.cm-editor.pl-req .cm-activeLineGutter {
+  color: var(--pl-ink-2);
+  font-weight: 500;
+}
+
+.cm-editor.pl-req .pl-picks .cm-gutterElement {
+  display: flex;
+  width: 40px;
+  align-items: center;
+  padding-right: 16px;
+  justify-content: center;
+}
+
+/* The title line: "# Get one order". */
+.cm-editor.pl-req .pl-l-title {
+  padding-bottom: 8px;
+  line-height: 36px;
+}
+
+.pl-hash {
+  margin-right: 4px;
+  color: var(--pl-ink-3);
+  font-size: 15px;
+}
+
+.pl-title {
+  color: var(--pl-ink);
+  font: 620 22px var(--pl-ui);
+  letter-spacing: -0.02em;
+}
+
+.pl-m {
+  color: var(--pl-hue-text);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.pl-hk,
+.pl-gt {
+  color: var(--pl-ink-3);
+}
+
+.pl-tok {
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: var(--pl-hue-soft);
+  color: var(--pl-hue-text);
+}
+
+/* A secret in the file: a chip; the caret on it shows the plain text. */
+.pl-stok {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 21px;
+  padding: 0 7px 0 5px;
+  border: 1px dashed color-mix(in srgb, var(--pl-ink-3) 65%, transparent);
+  border-radius: 6px;
+  background: var(--pl-sunk);
+  color: var(--pl-ink-2);
+  font-size: 12.5px;
+  line-height: 19px;
+  vertical-align: 1px;
+  cursor: text;
+}
+
+.pl-stok .pl-icon {
+  color: var(--pl-ink-3);
+}
+
+.pl-inlay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 26px;
+  color: var(--pl-ink-3);
+  font: 12px var(--pl-mono);
+  vertical-align: 1px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.pl-inlay .pl-icon {
+  opacity: 0.7;
+}
+
+.pl-inlay.is-check {
+  margin-left: 12px;
+}
+
+/* The results of the checks in one column (at 25 characters of the line). */
+.cm-editor.pl-req .pl-l-check {
+  position: relative;
+}
+
+.pl-inlay.is-check.is-col {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  margin-left: 0;
+  vertical-align: baseline;
+}
+
+/* The line of the request lights while it is out. */
+.cm-editor.pl-req .pl-l-going {
+  border-radius: 6px;
+  background: var(--pl-hue-soft);
+  transition: background-color 200ms var(--pl-curve);
+}
+
+/* A line that a version of the history changed. */
+.cm-editor.pl-req .pl-l-hist {
+  border-radius: 6px;
+  background: var(--pl-hue-soft);
+}
+
+/* A line with a change that is not committed yet: a bar of the warn color at its start. */
+.cm-editor.pl-req .pl-l-changed {
+  box-shadow: inset 2px 0 0 var(--pl-warn);
+}
+
+/* ---- The answer, woven in between the request and its checks ----------------------------------- */
+
+.pl-weave {
+  position: relative;
+  padding: 6px 0 20px;
+  cursor: default;
+  font-family: var(--pl-ui);
+  line-height: normal;
+  white-space: normal;
+}
+
+.pl-answer {
+  position: relative;
+  overflow: hidden;
+  padding: 18px 22px 12px;
+  border: 1px solid var(--pl-layer-edge);
+  border-radius: 14px;
+  background: var(--pl-layer);
+  box-shadow:
+    var(--pl-layer-shadow),
+    0 20px 44px -26px color-mix(in srgb, var(--pl-hue) var(--pl-glow), transparent);
+}
+
+/* A short stitch of the hue: the layer is not in the file. */
+.pl-answer::before {
+  position: absolute;
+  top: 20px;
+  left: -1px;
+  width: 2px;
+  height: 22px;
+  border-radius: 2px;
+  background: var(--pl-hue);
+  content: "";
+}
+
+.pl-answer.is-bad::before {
+  background: var(--pl-bad);
+}
+
+.pl-loop {
+  position: relative;
+  margin: 0 0 10px;
+}
+
+.pl-loop svg {
+  display: block;
+  overflow: visible;
+}
+
+.pl-seg,
+.pl-turn,
+.pl-back {
+  fill: none;
+  stroke: var(--pl-hue);
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+.pl-knot,
+.pl-ring {
+  fill: var(--pl-layer);
+  stroke: var(--pl-hue);
+  stroke-width: 1.6;
+}
+
+.pl-dot {
+  fill: var(--pl-hue);
+}
+
+.pl-knot,
+.pl-ring,
+.pl-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pl-wait-line {
+  fill: none;
+  stroke: var(--pl-ink-3);
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+.pl-lab {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.pl-lab i {
+  color: var(--pl-ink-3);
+  font: 500 8.5px var(--pl-mono);
+  font-style: normal;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.pl-lab b {
+  color: var(--pl-ink-2);
+  font: 500 12.5px var(--pl-mono);
+}
+
+.pl-lab.is-back {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 9px;
+  background: var(--pl-layer);
+}
+
+.pl-lab.is-end {
+  align-items: flex-end;
+}
+
+.pl-loop-host {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pl-ink-3);
+  font: 11.5px var(--pl-mono);
+  white-space: nowrap;
+}
+
+.pl-loop-arrive {
+  position: absolute;
+  display: inline-flex;
+  align-items: baseline;
+  line-height: 34px;
+  white-space: nowrap;
+}
+
+.pl-loop-size {
+  position: absolute;
+  color: var(--pl-ink-2);
+  font: 12px var(--pl-mono);
+  white-space: nowrap;
+}
+
+.pl-loop-note {
+  position: absolute;
+  color: var(--pl-ink-3);
+  font: 11.5px var(--pl-mono);
+  white-space: nowrap;
+}
+
+.pl-ahead {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 0 6px;
+  border-top: 1px solid var(--pl-line);
+  white-space: nowrap;
+}
+
+.pl-cap button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.pl-cap button:hover {
+  color: var(--pl-ink);
+}
+
+.pl-same,
+.pl-chg {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  color: var(--pl-ink-3);
+  font: 12px var(--pl-ui);
+}
+
+.pl-chg i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 2px;
+}
+
+.pl-chg i.is-add {
+  background: var(--pl-ok);
+}
+
+.pl-chg i.is-chg {
+  background: var(--pl-bad);
+}
+
+.pl-chg i.is-gone {
+  background: var(--pl-ink-3);
+}
+
+.pl-headers {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 18px;
+  margin: 2px 0 8px;
+  padding: 8px 0 8px 22px;
+  border-bottom: 1px dashed var(--pl-line);
+  color: var(--pl-ink-2);
+  font: 12px / 20px var(--pl-mono);
+}
+
+.pl-headers dt {
+  color: var(--pl-ink-3);
+}
+
+.pl-headers dd {
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The answer as JSON: folds, and what changed since the last run. */
+.pl-json {
+  margin-left: -4px;
+  color: var(--pl-ink-2);
+  font: 12.5px / 21px var(--pl-mono);
+}
+
+.pl-ln {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  border-radius: 6px;
+  white-space: pre;
+}
+
+.pl-ln > .pl-tx {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pl-fg {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pl-ink-3);
+  font: 700 11px var(--pl-mono);
+}
+
+button.pl-fg {
+  cursor: pointer;
+}
+
+button.pl-fg:hover {
+  color: var(--pl-ink);
+}
+
+.pl-k {
+  color: var(--pl-key, var(--pl-ink));
+}
+
+.pl-s {
+  color: var(--pl-str, var(--pl-ink-2));
+}
+
+.pl-n {
+  color: var(--pl-num, var(--pl-ink-2));
+}
+
+.pl-l {
+  color: var(--pl-num, var(--pl-ink-2));
+}
+
+.pl-p {
+  color: var(--pl-ink-3);
+}
+
+.pl-fold i {
+  color: var(--pl-ink-2);
+  font-style: normal;
+}
+
+.pl-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 17px;
+  padding: 0 6px;
+  border: 1px solid var(--pl-line-2);
+  border-radius: 5px;
+  background: var(--pl-panel-2);
+  color: var(--pl-ink-3);
+  font-size: 10.5px;
+  line-height: 1;
+  vertical-align: 1px;
+}
+
+.pl-ln.is-add {
+  background: var(--pl-new-soft);
+}
+
+.pl-ln.is-add .pl-fg {
+  color: var(--pl-ok);
+}
+
+.pl-ln.is-chg .pl-fg {
+  color: var(--pl-bad);
+}
+
+.pl-ln.is-gone {
+  opacity: 0.8;
+}
+
+.pl-tag {
+  margin-left: 10px;
+  color: var(--pl-ok);
+  font: 600 9px var(--pl-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.pl-was {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background-image: repeating-linear-gradient(135deg, var(--pl-hatch) 0 5px, transparent 5px 10px);
+  color: var(--pl-ink-3);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--pl-ink-3) 70%, transparent);
+}
+
+.pl-now {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--pl-bad-soft);
+  color: var(--pl-bad);
+}
+
+.pl-text-body {
+  overflow: hidden;
+  margin: 4px 0 6px;
+  color: var(--pl-ink-2);
+  font: 12.5px / 21px var(--pl-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.pl-image {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 10px 0 8px;
+}
+
+.pl-image img {
+  display: block;
+  max-width: min(100%, 420px);
+  max-height: 260px;
+  border: 1px solid var(--pl-line);
+  border-radius: 10px;
+  background-image: repeating-linear-gradient(135deg, var(--pl-hatch) 0 5px, transparent 5px 10px);
+}
+
+.pl-more {
+  padding: 6px 0 2px 22px;
+  color: var(--pl-ink-3);
+  font: 11.5px var(--pl-mono);
+}
+
+/* The answer kept from an earlier send, folded to one line. */
+.pl-answer.is-folded {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 18px;
+  white-space: nowrap;
+}
+
+.pl-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pl-ink-2);
+  font: 12px var(--pl-ui);
+  cursor: pointer;
+}
+
+.pl-open:hover {
+  color: var(--pl-ink);
+}
+
+/* Not sent yet: the answer shows here (a hatch), and the words of the consent. */
+.pl-answer.is-empty {
+  padding: 14px 18px;
+}
+
+.pl-hold {
+  display: flex;
+  min-height: 74px;
+  align-items: flex-start;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px dashed var(--pl-line-2);
+  border-radius: 12px;
+  background-image: repeating-linear-gradient(135deg, var(--pl-hatch) 0 5px, transparent 5px 10px);
+  color: var(--pl-ink-3);
+  font-size: 12.5px;
+}
+
+.pl-hold > span,
+.pl-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pl-state {
+  color: var(--pl-ink-2);
+  font: 12.5px var(--pl-ui);
+}
+
+.pl-problem {
+  margin: 10px 0 2px;
+  color: var(--pl-warn);
+  font: 12.5px / 1.5 var(--pl-ui);
+}
+
+.pl-state.is-bad {
+  color: var(--pl-bad);
+}
+
+.pl-state.is-warn {
+  color: var(--pl-warn);
+}
+
+/* ---- The history of a request: its versions on a thread ----------------------------------------- */
+
+.pl-hist {
+  display: flex;
+  width: clamp(280px, 30%, 384px);
+  min-height: 0;
+  flex: none;
+  flex-direction: column;
+  border-left: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.pl-hist.is-panel {
+  width: auto;
+  flex: 1;
+  border-left: 0;
+}
+
+.pl-hist-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.pl-hist-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: var(--pl-hue-soft);
+  color: var(--pl-hue-text);
+  font: 600 10.5px var(--pl-mono);
+}
+
+.pl-hist-head .pl-hist-n {
+  margin-left: auto;
+}
+
+.pl-vlist {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 14px 16px 10px 14px;
+}
+
+.pl-ver {
+  position: relative;
+  display: grid;
+  width: 100%;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 10px;
+  padding: 11px 10px 11px 8px;
+  border-radius: 11px;
+}
+
+.pl-ver::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 18px;
+  width: 1.5px;
+  background: var(--pl-line-2);
+  content: "";
+}
+
+.pl-ver:first-child::before {
+  top: 18px;
+}
+
+.pl-ver:last-child::before {
+  bottom: calc(100% - 18px);
+}
+
+.pl-ver:only-child::before {
+  display: none;
+}
+
+.pl-vk {
+  position: relative;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  margin: 3px 0 0 5px;
+  border: 1.5px solid var(--pl-hue);
+  border-radius: 50%;
+  background: var(--pl-panel);
+}
+
+.pl-ver.is-now .pl-vk {
+  border: 1.5px dashed var(--pl-warn);
+}
+
+.pl-ver.is-sel {
+  background: var(--pl-hue-soft);
+}
+
+.pl-ver.is-sel .pl-vk {
+  background: var(--pl-hue);
+  box-shadow: 0 0 0 4px var(--pl-hue-soft);
+}
+
+.pl-vt {
+  min-width: 0;
+}
+
+.pl-ver-pick {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pl-ver-pick:disabled {
+  cursor: default;
+}
+
+.pl-ver-pick:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--pl-hue);
+  outline-offset: 2px;
+}
+
+.pl-vt b {
+  display: block;
+  overflow: hidden;
+  color: var(--pl-ink);
+  font: 560 13px var(--pl-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-vt > .pl-vmeta {
+  display: block;
+  margin-top: 3px;
+  color: var(--pl-ink-3);
+  font: 11px var(--pl-mono);
+}
+
+.pl-vdiff {
+  overflow: hidden;
+  margin-top: 9px;
+  border: 1px solid var(--pl-line);
+  border-radius: 8px;
+  background: var(--pl-panel);
+  font: 11px / 22px var(--pl-mono);
+}
+
+.pl-vdiff > div {
+  overflow: hidden;
+  padding-right: 8px;
+  color: var(--pl-ink);
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.pl-vdiff i {
+  display: inline-block;
+  width: 20px;
+  color: var(--pl-ink-3);
+  font-style: normal;
+  text-align: center;
+}
+
+.pl-vdiff .is-del {
+  background: var(--pl-bad-soft);
+}
+
+.pl-vdiff .is-ins {
+  background: var(--pl-ok-soft);
+}
+
+.pl-vdiff .pl-tok {
+  padding: 1px 3px;
+  border-radius: 4px;
+}
+
+.pl-vbtns {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.pl-vbtns .pl-btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.pl-hist-foot {
+  flex: none;
+  padding: 12px 16px;
+  border-top: 1px solid var(--pl-line);
+}
+
+.pl-hist-empty {
+  padding: 18px 16px;
+  color: var(--pl-ink-3);
+  font-size: 12.5px;
+}
+
+/* ---- The quick sheet: it comes down from the top bar over any room --------------------------------- */
+
+.pl-sheet-layer {
+  position: absolute;
+  inset: 52px 0 28px;
+  z-index: 70;
+}
+
+.pl-sheet-dim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--moss-page, #000) 55%, transparent);
+  backdrop-filter: blur(1.5px) saturate(0.85);
+  animation: pl-fade 240ms var(--pl-curve) both;
+}
+
+.rumi-moss.is-light .pl-sheet-dim {
+  background: color-mix(in srgb, var(--moss-ink) 14%, transparent);
+}
+
+.pl-sheet {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: flex;
+  width: min(900px, calc(100% - 40px));
+  max-height: calc(100% - 24px);
+  flex-direction: column;
+  border: 1px solid var(--pl-line-2);
+  border-top: 0;
+  border-radius: 0 0 20px 20px;
+  background: var(--pl-panel);
+  box-shadow: var(--pl-lift);
+  transform: translateX(-50%);
+  animation: pl-down 320ms var(--pl-curve) both;
+}
+
+.pl-sin {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 0 30px 20px;
+}
+
+/* The hem: a thread along the seam, a knot at the end of each part, the names under it. */
+.pl-hem {
+  position: relative;
+  height: 58px;
+  flex: none;
+  margin: 0 0 0;
+}
+
+.pl-hem.is-wait {
+  height: 40px;
+}
+
+.pl-hem > svg {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  overflow: visible;
+}
+
+.pl-hem-seam {
+  fill: none;
+  stroke: var(--pl-line-2);
+  stroke-width: 1.5;
+}
+
+.pl-hem-seg {
+  fill: none;
+  stroke: var(--pl-hue);
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.pl-hem-seg.is-bad {
+  stroke: var(--pl-bad);
+}
+
+.pl-hem .pl-lab {
+  top: 14px;
+}
+
+.pl-hem-pick {
+  position: absolute;
+  top: -8px;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pl-hue-fill);
+  box-shadow: 0 0 0 2px var(--pl-panel);
+  color: var(--pl-hue-ink);
+  font: 650 9.5px var(--pl-mono);
+}
+
+.pl-hem-pick.is-bad {
+  background: var(--pl-bad-fill);
+  box-shadow:
+    0 0 0 2px var(--pl-panel),
+    0 0 0 5px var(--pl-bad-soft);
+  color: var(--pl-bad-ink);
+}
+
+.pl-hem-pick.is-wait {
+  border: 1.5px solid var(--pl-line-2);
+  background: var(--pl-panel);
+  color: var(--pl-ink-3);
+}
+
+.pl-hem-hold {
+  position: absolute;
+  top: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--pl-ink-3);
+  font: 11px var(--pl-mono);
+}
+
+.pl-find {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pl-field {
+  display: flex;
+  min-width: 0;
+  height: 40px;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--pl-line);
+  border-radius: 11px;
+  background: var(--pl-sunk);
+  color: var(--pl-ink-3);
+}
+
+.pl-field:focus-within {
+  border-color: color-mix(in srgb, var(--pl-hue) 55%, var(--pl-line));
+}
+
+.pl-field input {
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pl-ink);
+  caret-color: var(--pl-hue);
+  font: 14px var(--pl-ui);
+  outline: none;
+}
+
+.pl-field input:focus,
+.pl-field input:focus-visible {
+  outline: none;
+}
+
+.pl-field input::placeholder {
+  color: var(--pl-ink-3);
+}
+
+.pl-hit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+  max-width: 60%;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pl-hue-soft);
+  color: var(--pl-ink-2);
+  font: 12.5px var(--pl-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pl-hit b {
+  overflow: hidden;
+  color: var(--pl-ink);
+  font-weight: 560;
+  text-overflow: ellipsis;
+}
+
+.pl-hit .pl-mono {
+  overflow: hidden;
+  color: var(--pl-ink-3);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+}
+
+.pl-hits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.pl-hits button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--pl-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: 12px var(--pl-ui);
+  cursor: pointer;
+}
+
+.pl-hits button:hover,
+.pl-hits button.is-on {
+  border-color: color-mix(in srgb, var(--pl-hue) 45%, var(--pl-line));
+  color: var(--pl-ink);
+}
+
+.pl-fend {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.pl-esc {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.pl-req-sheet {
+  padding: 22px 0 16px;
+}
+
+.pl-req-sheet h2 {
+  margin: 0;
+  color: var(--pl-ink);
+  font: 640 24px var(--pl-ui);
+  letter-spacing: -0.02em;
+}
+
+.pl-rl {
+  margin-top: 12px;
+}
+
+.pl-rl.is-first {
+  margin-top: 16px;
+}
+
+.pl-sahead {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 0;
+  border-top: 1px solid var(--pl-line);
+  white-space: nowrap;
+}
+
+.pl-sahead .pl-q {
+  color: var(--pl-ink-2);
+  font: 12.5px var(--pl-mono);
+}
+
+.pl-sahead.is-waiting {
+  min-height: 50px;
+}
+
+.pl-sans {
+  padding: 8px 0 10px;
+  border-top: 1px solid var(--pl-line);
+}
+
+.pl-ckrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 30px;
+  padding: 12px 0 14px;
+  border-top: 1px solid var(--pl-line);
+}
+
+.pl-ck {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--pl-ink);
+  font: 12.5px var(--pl-mono);
+  white-space: nowrap;
+}
+
+.pl-sfoot {
+  /* The foot of the sheet (the hosts, Send) stays in view when its answer is long. */
+  position: sticky;
+  bottom: -20px;
+  z-index: 2;
+  margin-bottom: -20px;
+  padding-bottom: 20px;
+  background: var(--pl-panel);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--pl-line);
+}
+
+.pl-acts {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.pl-sempty {
+  padding: 26px 0 18px;
+  color: var(--pl-ink-3);
+  font-size: 13px;
+}
+
+/* A run of a set in the sheet: one line for each request; the failed one opens. */
+.pl-runs {
+  margin-top: 16px;
+  border-top: 1px solid var(--pl-line);
+}
+
+.pl-run {
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.pl-rrow {
+  display: grid;
+  min-width: 0;
+  height: 42px;
+  grid-template-columns: 32px minmax(0, 230px) minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.pl-rt {
+  overflow: hidden;
+  color: var(--pl-ink);
+  font: 520 14px var(--pl-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-rp {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  color: var(--pl-ink-3);
+  font: 12px var(--pl-mono);
+  white-space: nowrap;
+}
+
+.pl-rp .pl-meth,
+.pl-vp .pl-meth {
+  height: 18px;
+  font-size: 9.5px;
+}
+
+.pl-rr {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+.pl-rr .pl-q {
+  min-width: 40px;
+  color: var(--pl-ink-3);
+  font: 12px var(--pl-mono);
+  text-align: right;
+}
+
+.pl-cks {
+  display: inline-flex;
+  min-width: 52px;
+  align-items: center;
+  gap: 5px;
+  color: var(--pl-ok);
+  font: 12px var(--pl-mono);
+}
+
+.pl-cks.is-bad {
+  color: var(--pl-bad);
+}
+
+.pl-cks.is-quiet {
+  color: var(--pl-ink-3);
+}
+
+.pl-run.is-open {
+  margin: 6px -14px;
+  padding: 0 14px 12px;
+  border: 1px solid var(--pl-line);
+  border-radius: 12px;
+  background: var(--pl-sunk);
+}
+
+.pl-ropen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 32px;
+}
+
+.pl-vfail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--pl-ink);
+  font: 12.5px var(--pl-mono);
+}
+
+.pl-cmp {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--pl-line);
+}
+
+.pl-edited {
+  margin-left: 10px;
+  padding: 2px 5px;
+  border: 1px solid color-mix(in srgb, var(--pl-warn) 45%, transparent);
+  border-radius: 5px;
+  color: var(--pl-warn);
+  font: 550 9px var(--pl-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+
+.pl-img-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border: 1px solid var(--pl-line);
+  border-radius: 6px;
+  background: var(--pl-sunk);
+  color: var(--pl-ink-3);
+  font-size: 11px;
+}
+
+/* ---- The room of Pulse: one column with generous margins, hairline rules and fine type ---------- */
+
+.pl-room-body {
+  display: flex;
+  min-height: 0;
+  justify-content: center;
+  overflow: auto;
+  padding: 0;
+}
+
+.pl-col {
+  position: relative;
+  display: flex;
+  width: min(980px, calc(100% - 64px));
+  min-height: 100%;
+  flex-direction: column;
+  padding: 22px 0 0;
+}
+
+.pl-whead {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 12px;
+}
+
+.pl-sets {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  color: var(--pl-ink-3);
+  font-size: 13px;
+}
+
+.pl-sets > .pl-cap {
+  margin-right: -4px;
+}
+
+.pl-sets button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--pl-ink-3);
+  font: 13px var(--pl-ui);
+  cursor: pointer;
+}
+
+.pl-sets button:hover {
+  color: var(--pl-ink-2);
+}
+
+.pl-sets button i {
+  color: var(--pl-ink-3);
+  font: 10.5px var(--pl-mono);
+  font-style: normal;
+}
+
+.pl-sets button.is-on {
+  box-shadow: 0 1.5px 0 var(--pl-hue);
+  color: var(--pl-ink);
+  font-weight: 560;
+}
+
+.pl-wend {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.pl-settitle {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin: 22px 0 12px;
+}
+
+.pl-settitle h2 {
+  margin: 0;
+  color: var(--pl-ink);
+  font: 640 27px var(--pl-ui);
+  letter-spacing: -0.025em;
+}
+
+.pl-settitle .pl-sum {
+  font-size: 12.5px;
+}
+
+.pl-verses {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--pl-line);
+}
+
+.pl-warp {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pl-warp path {
+  fill: none;
+  stroke: var(--pl-hue);
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+.pl-warp path.is-soft {
+  stroke-dasharray: 2 5;
+  stroke-opacity: 0.6;
+}
+
+.pl-verse {
+  position: relative;
+  z-index: 1;
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.pl-vrow {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  grid-template-columns: 36px minmax(0, 290px) minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pl-vrow:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--pl-hue);
+  outline-offset: -2px;
+}
+
+.pl-kn {
+  display: grid;
+  justify-items: start;
+}
+
+.pl-vt-title {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  overflow: hidden;
+  color: var(--pl-ink);
+  font: 520 15px var(--pl-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-vp {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  color: var(--pl-ink-3);
+  font: 12.5px var(--pl-mono);
+  white-space: nowrap;
+}
+
+.pl-vp .pl-pv {
+  color: var(--pl-ink-2);
+}
+
+.pl-res {
+  display: inline-flex;
+  align-items: baseline;
+  justify-self: end;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+.pl-res .pl-ms {
+  min-width: 44px;
+  color: var(--pl-ink-3);
+  font: 12px var(--pl-mono);
+  text-align: right;
+}
+
+.pl-res.is-quiet {
+  color: var(--pl-ink-3);
+  font: 11.5px var(--pl-mono);
+}
+
+.pl-res-file {
+  color: var(--pl-ink-3);
+  font: 11.5px var(--pl-mono);
+}
+
+/* A sent request opens in place, on a soft layer. */
+.pl-verse.is-open {
+  margin: 6px -20px;
+  padding: 0 20px 18px;
+  border: 1px solid var(--pl-layer-edge);
+  border-radius: 14px;
+  background: var(--pl-layer);
+  box-shadow:
+    var(--pl-layer-shadow),
+    0 22px 48px -24px color-mix(in srgb, var(--pl-hue) var(--pl-glow), transparent);
+}
+
+.pl-verse.is-open::before {
+  position: absolute;
+  top: 14px;
+  left: -1px;
+  width: 2px;
+  height: 22px;
+  border-radius: 2px;
+  background: var(--pl-hue);
+  content: "";
+}
+
+.pl-verse.is-open.is-bad::before {
+  background: var(--pl-bad);
+}
+
+.pl-vopen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 36px;
+}
+
+.pl-vline {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 22px;
+}
+
+.pl-passrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 26px;
+  margin-top: 6px;
+}
+
+.pl-passline {
+  position: relative;
+  height: 52px;
+  flex: none;
+}
+
+.pl-passline svg {
+  display: block;
+  overflow: visible;
+}
+
+.pl-passline .pl-lab {
+  top: 22px;
+}
+
+.pl-arr {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: -6px;
+  white-space: nowrap;
+}
+
+.pl-arr .pl-q {
+  color: var(--pl-ink-3);
+  font: 12px var(--pl-mono);
+}
+
+.pl-acap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--pl-line);
+}
+
+.pl-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 30px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pl-line);
+}
+
+.pl-wfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: var(--moss-bedrock);
+  /* It also covers the margin where an open request stands out of the column. */
+  box-shadow:
+    -24px 0 0 var(--moss-bedrock),
+    24px 0 0 var(--moss-bedrock);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: auto;
+  padding: 14px 0 18px;
+  border-top: 1px solid var(--pl-line);
+}
+
+.pl-room-empty {
+  max-width: 560px;
+  margin: 80px auto 0;
+  color: var(--pl-ink-2);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.pl-room-empty h2 {
+  margin: 0 0 10px;
+  color: var(--pl-ink);
+  font: 640 24px var(--pl-ui);
+  letter-spacing: -0.02em;
+}
+
+.pl-room-empty pre {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--pl-line);
+  border-radius: 12px;
+  background: var(--pl-panel);
+  color: var(--pl-ink-2);
+  font: 12.5px / 1.7 var(--pl-mono);
+}
+
+/* The places page: where the values come from. */
+.pl-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 34px;
+  padding: 22px 0 46px;
+}
+
+.pl-psec {
+  margin-top: 26px;
+}
+
+.pl-psec + .pl-psec {
+  margin-top: 44px;
+}
+
+.pl-phd {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.pl-vfiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+  margin-top: 18px;
+}
+
+.pl-vfile {
+  overflow: hidden;
+  border: 1px solid var(--pl-line);
+  border-radius: 12px;
+  background: var(--pl-panel);
+}
+
+.pl-vfile.is-on {
+  border-color: color-mix(in srgb, var(--pl-hue) 45%, var(--pl-line));
+  box-shadow: 0 0 0 3px var(--pl-hue-soft);
+}
+
+.pl-vfh {
+  display: flex;
+  height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--pl-line);
+  color: var(--pl-ink-2);
+  font-size: 12px;
+}
+
+.pl-vfh button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 12px var(--pl-mono);
+  cursor: pointer;
+}
+
+.pl-vfh button:hover {
+  color: var(--pl-ink);
+}
+
+.pl-vfl {
+  display: grid;
+  height: 26px;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  padding-right: 14px;
+  color: var(--pl-ink-2);
+  font: 13px var(--pl-mono);
+  white-space: pre;
+}
+
+.pl-vfl:first-of-type {
+  margin-top: 6px;
+}
+
+.pl-vfl:last-child {
+  margin-bottom: 8px;
+}
+
+.pl-vfl .pl-no {
+  padding-right: 14px;
+  color: var(--pl-ink-3);
+  font-size: 11.5px;
+  text-align: right;
+}
+
+.pl-vfl .pl-c {
+  color: var(--pl-ink-3);
+}
+
+.pl-vfl .pl-vk-name {
+  color: var(--pl-key, var(--pl-ink));
+}
+
+.pl-vfl .pl-vv {
+  color: var(--pl-ink);
+}
+
+.pl-vfile:not(.is-on) .pl-vfl .pl-vv {
+  color: var(--pl-ink-2);
+}
+
+.pl-vfl.is-used {
+  background: var(--pl-hue-soft);
+}
+
+.pl-srow {
+  display: grid;
+  min-height: 52px;
+  grid-template-columns: minmax(0, 200px) minmax(0, 250px) minmax(0, 1fr) auto;
+  align-items: center;
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.pl-srow .pl-sk {
+  color: var(--pl-ink);
+  font: 13px var(--pl-mono);
+}
+
+.pl-srow .pl-su {
+  color: var(--pl-ink-2);
+  font-size: 12.5px;
+}
+
+.pl-srow .pl-sn {
+  color: var(--pl-ink-3);
+  font-size: 12px;
+}
+
+.pl-hrow {
+  display: grid;
+  min-height: 48px;
+  grid-template-columns: minmax(0, 290px) minmax(0, 1fr) auto;
+  align-items: center;
+  border-bottom: 1px solid var(--pl-line);
+  font-size: 13px;
+}
+
+.pl-hrow .pl-hname {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+}
+
+.pl-hrow .pl-hname .pl-icon {
+  color: var(--pl-ink-3);
+}
+
+.pl-hrow .pl-since {
+  color: var(--pl-ink-3);
+  font-size: 12.5px;
+}
+
+.pl-hrow .pl-end {
+  color: var(--pl-ink-2);
+  font-size: 12px;
+}
+
+.pl-threads {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pl-threads path {
+  fill: none;
+  stroke: var(--pl-hue);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.pl-threads path.is-bad {
+  stroke: var(--pl-bad);
+}
+
+.pl-threads circle.is-node {
+  fill: var(--pl-panel);
+  stroke: var(--pl-hue);
+  stroke-width: 1.5;
+}
+
+.pl-threads circle.is-dot {
+  fill: var(--pl-hue);
+}
+
+.pl-threads .is-bad circle.is-node {
+  stroke: var(--pl-bad);
+}
+
+.pl-threads .is-bad circle.is-dot {
+  fill: var(--pl-bad);
+}
+
+/* ---- The chip of the hosts in the top bar, with its small sheet ------------------------------------- */
+
+.pl-hostchip {
+  position: relative;
+  display: inline-flex;
+}
+
+.pl-hostchip > button {
+  display: flex;
+  height: 30px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid var(--pl-line);
+  border-radius: 9px;
+  background: var(--moss-raised, transparent);
+  color: var(--pl-ink-2);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pl-hostchip > button:hover {
+  border-color: var(--pl-line-2);
+  color: var(--pl-ink);
+}
+
+.pl-hostchip > button b {
+  color: var(--pl-ink);
+  font: 500 11.5px var(--pl-mono);
+}
+
+.pl-hostsheet {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  display: grid;
+  width: 320px;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--pl-line-2);
+  border-radius: 13px;
+  background: var(--moss-raised);
+  box-shadow: var(--moss-shadow);
+  animation: pl-rise 220ms var(--pl-spring) both;
+}
+
+.pl-hostsheet p {
+  margin: 0;
+}
+
+.pl-hostsheet .pl-hs-title {
+  color: var(--pl-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pl-hostsheet .pl-hs-note {
+  margin-bottom: 6px;
+  color: var(--pl-ink-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.pl-hs-row {
+  display: grid;
+  min-height: 34px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--pl-line);
+  font-size: 12.5px;
+}
+
+.pl-hs-row .pl-hname {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-hs-row .pl-since {
+  color: var(--pl-ink-3);
+  font-size: 11.5px;
+}
+
+/* ---- Motion: only on a change of state ------------------------------------------------------------- */
+
+@keyframes pl-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pl-rise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+@keyframes pl-down {
+  from {
+    opacity: 0.4;
+    transform: translate(-50%, -100%);
+  }
+}
+
+@keyframes pl-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* A pick of a check that settles now (its delay comes from pulse/motion.ts). */
+.pl-pick.is-settle {
+  animation: pl-pop 300ms var(--pl-curve) both;
+}
+
+.pl-inlay.is-settle {
+  animation: pl-rise 240ms var(--pl-curve) both;
+}
+
+.pl-rise {
+  animation: pl-rise 260ms var(--pl-curve) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-sheet,
+  .pl-sheet-dim,
+  .pl-hostsheet,
+  .pl-pick.is-settle,
+  .pl-inlay.is-settle,
+  .pl-rise {
+    animation: pl-fade 160ms ease both;
+  }
+
+  .pl-places button,
+  .pl-btn,
+  .cm-editor.pl-req .pl-l-going {
+    transition: none;
+  }
+}
+
+.pl-set-title {
+  color: var(--pl-ink);
+  font: 640 22px var(--pl-ui);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.pl-pick.is-out {
+  background: var(--pl-hue-soft);
+  color: var(--pl-hue-text);
+}
+
+.pl-vp .pl-pv-path {
+  overflow: hidden;
+  color: var(--pl-ink-2);
+  text-overflow: ellipsis;
+}
+
+.pl-status-ring {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pl-status-ring .pl-ring-mark {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--moss-warn);
+  border-radius: 50%;
+}
+
+/* The history in the panel of the tools (Threadwork). */
+.tw-panel > .pl-hist.is-panel {
+  background: transparent;
+}
+
+.tw-editor-tools > .pl-tools-slot {
+  display: inline-flex;
+}
+
+/* The request page in Zeal: it fills the place of the notebook. */
+.pl-zeal-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  min-height: 0;
+}
+
+/* The status line of a request page: "● Request · staging". */
+.pl-status-req {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pl-status-req .pl-req-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--moss-ink3);
+}
+
+.pl-status-req .pl-req-dot.is-ok {
+  background: var(--moss-ok);
+}
+
+.pl-status-req .pl-req-dot.is-bad {
+  background: var(--moss-err);
+}
+
+.pl-status-req .pl-req-dot.is-none {
+  border: 1.5px solid var(--moss-ink3);
+  background: transparent;
+}
+
+/* A request in the files and the tabs: the mark of Pulse, in the hue of the room. */
+.rumi-paper-icon.pl-paper {
+  flex: none;
+  color: var(--tw-hue-text, var(--moss-accent));
+}
+
+.tw-code .rumi-ftree-row .rumi-paper-icon.pl-paper,
+.tw-code .rumi-file-tab .rumi-paper-icon.pl-paper {
+  width: 13px;
+  height: 13px;
+  border-radius: 0;
+  background: none;
+}
+
+.tw-code .rumi-ftree-row .rumi-paper-icon.pl-paper > *,
+.tw-code .rumi-file-tab .rumi-paper-icon.pl-paper > * {
+  display: inline;
+}
+
+/* A failed check, tied to the value that it read: a red thread that draws itself once. */
+.pl-fail-thread {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pl-fail-thread path {
+  fill: none;
+  stroke: var(--pl-bad);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.pl-fail-thread .is-node {
+  fill: var(--pl-layer);
+  stroke: var(--pl-bad);
+  stroke-width: 1.5;
+}
+
+.pl-fail-thread .is-dot {
+  fill: var(--pl-bad);
+}
+
+.pl-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: pl-draw 520ms var(--pl-curve) forwards;
+}
+
+@keyframes pl-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-draw {
+    stroke-dashoffset: 0;
+    animation: pl-fade 160ms ease both;
+  }
+}
+
+/* States that are more specific than the parts above (they come last). */
+
+.pl-answer.is-folded .pl-q {
+  color: var(--pl-ink-3);
+  font: 12px var(--pl-mono);
+}
+
+.pl-ver.is-now .pl-vt b {
+  color: var(--pl-warn);
+}
+
+.pl-hem.is-set .pl-lab {
+  top: 16px;
+}
+
+.pl-vfile.is-on .pl-vfh .pl-cap b {
+  color: var(--pl-hue-text);
+}
+
+/* The rail has one room more with Pulse on it: the path of the top bar leaves it the room. */
+.tw-top:has(.tw-rail [data-testid="tw-rail-pulse"]) .tw-crumb {
+  max-width: min(340px, calc(50% - 334px));
+}
+
+/* ---- The plan of a set run: what goes out, before anything goes out ------------------------------ */
+
+/* The card: a soft layer with a stitch of the hue, as an answer (it is not in a file). */
+.pl-plan {
+  position: relative;
+  container-type: inline-size;
+  padding: 14px 22px 14px;
+  border: 1px solid var(--pl-layer-edge);
+  border-radius: 14px;
+  background: var(--pl-layer);
+  box-shadow:
+    var(--pl-layer-shadow),
+    0 20px 44px -26px color-mix(in srgb, var(--pl-hue) var(--pl-glow), transparent);
+  font-family: var(--pl-ui);
+}
+
+.pl-plan::before {
+  position: absolute;
+  top: 16px;
+  left: -1px;
+  width: 2px;
+  height: 22px;
+  border-radius: 2px;
+  background: var(--pl-hue);
+  content: "";
+}
+
+/* In the request page: under the tabs, in the column of the page. */
+.pl-plan-slot {
+  flex: none;
+  width: min(920px, calc(100% - 48px));
+  margin: 14px auto 8px;
+}
+
+/* In the room: under the title of the set. */
+.pl-plan.is-room {
+  margin: 0 0 18px;
+}
+
+/* In the sheet: the sheet is the layer already. */
+.pl-plan.is-sheet {
+  padding: 14px 0 4px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pl-plan.is-sheet::before {
+  display: none;
+}
+
+.pl-plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.pl-plan-head .pl-cap {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pl-plan-note {
+  flex: none;
+  color: var(--pl-ink-3);
+  font-size: 12px;
+}
+
+/* One grid for all the requests: their columns line up (each item is a subgrid). */
+.pl-plan-list {
+  display: grid;
+  grid-template-columns: 22px minmax(84px, 0.8fr) 50px minmax(0, 1.7fr) auto;
+  column-gap: 14px;
+  margin: 0;
+  padding: 4px 0 0;
+  list-style: none;
+}
+
+.pl-plan.is-page .pl-plan-list {
+  max-height: min(46vh, 420px);
+  overflow: auto;
+}
+
+/* One request: its pick on the thread, its title, its method, its host; the secrets hang below. */
+.pl-plan-item {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 8px 0;
+}
+
+/* The thread through the picks: dashed, as nothing went out yet. */
+.pl-plan-item:not(:last-child)::after {
+  position: absolute;
+  top: 31px;
+  bottom: -7px;
+  left: 10px;
+  width: 1.5px;
+  background: repeating-linear-gradient(to bottom, var(--pl-hue) 0 2px, transparent 2px 7px);
+  content: "";
+  opacity: 0.6;
+}
+
+.pl-plan-k {
+  display: grid;
+  place-items: center;
+}
+
+.pl-plan-k .pl-pick.is-ring {
+  border-color: color-mix(in srgb, var(--pl-hue) 60%, var(--pl-line-2));
+  background: var(--pl-layer);
+  color: var(--pl-hue-text);
+}
+
+.pl-plan-k .pl-pick.is-off {
+  border-color: var(--pl-line-2);
+  border-style: dashed;
+  color: var(--pl-ink-3);
+}
+
+.pl-plan-title {
+  overflow: hidden;
+  color: var(--pl-ink);
+  font-size: 13.5px;
+  font-weight: 540;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-plan-item.is-problem .pl-plan-title {
+  color: var(--pl-ink-2);
+}
+
+.pl-plan-item .pl-meth {
+  justify-self: start;
+}
+
+.pl-plan-to,
+.pl-plan-sec {
+  font: 12.5px var(--pl-mono);
+}
+
+.pl-plan-to {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.pl-plan-scheme,
+.pl-plan-rest {
+  color: var(--pl-ink-3);
+}
+
+.pl-plan-host {
+  flex: none;
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+.pl-plan-rest {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pl-plan-ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pl-hue-text);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.pl-plan-problem {
+  grid-column: 4 / -1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pl-warn);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A secret hangs from the host that gets it: a short thread from the first letter of the host. */
+.pl-plan-sec {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  grid-column: 4 / -1;
+  align-items: center;
+  gap: 3px 10px;
+  margin-top: 7px;
+  padding-left: calc(var(--pl-plan-at, 8ch) + 16px);
+}
+
+.pl-plan-sec::before {
+  position: absolute;
+  top: -10px;
+  left: calc(var(--pl-plan-at, 8ch) + 3px);
+  width: 13px;
+  height: 20px;
+  border-bottom: 1.5px solid var(--pl-hue);
+  border-left: 1.5px solid var(--pl-hue);
+  border-bottom-left-radius: 7px;
+  content: "";
+  opacity: 0.75;
+}
+
+.pl-plan-where {
+  min-width: 0;
+  color: var(--pl-ink-3);
+  font: 12px / 1.35 var(--pl-ui);
+}
+
+.pl-plan-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pl-line);
+}
+
+.pl-plan-rule {
+  min-width: 0;
+  max-width: 46ch;
+  flex: 1 1 260px;
+  color: var(--pl-ink-3);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.pl-plan-acts {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* A narrow card (a page next to its panels): the method and the host go on a second line. */
+@container (max-width: 760px) {
+  .pl-plan-list {
+    grid-template-columns: 22px 50px minmax(0, 1fr) auto;
+  }
+
+  .pl-plan-item {
+    row-gap: 5px;
+  }
+
+  .pl-plan-k {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .pl-plan-title {
+    grid-row: 1;
+    grid-column: 2 / 4;
+  }
+
+  .pl-plan-ask {
+    grid-row: 1;
+    grid-column: 4;
+  }
+
+  .pl-plan-item .pl-meth {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .pl-plan-to,
+  .pl-plan-problem {
+    grid-row: 2;
+    grid-column: 3 / -1;
+  }
+
+  .pl-plan-sec {
+    grid-column: 3 / -1;
+  }
+}
+
+/* The default button of a decision: filled with the hue. */
+.pl-btn.is-default {
+  border-color: transparent;
+  background: var(--pl-hue-fill);
+  color: var(--pl-hue-ink);
+}
+
+.pl-btn.is-default:hover:not(:disabled) {
+  border-color: transparent;
+  color: var(--pl-hue-ink);
+  filter: brightness(1.06);
+}
+
+.pl-btn.is-default .pl-kbd {
+  border-color: color-mix(in srgb, var(--pl-hue-ink) 30%, transparent);
+  color: var(--pl-hue-ink);
+}
+
+/* ---- Small states of 0.3: a stopped set, the host of an address, a place to pick ------------------- */
+
+.pl-stopped {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 52ch;
+  align-items: center;
+  gap: 6px;
+  color: var(--pl-warn);
+  font: 12px var(--pl-ui);
+}
+
+.pl-stopped-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* In the room, the line of a stop goes under the title of the set, in full. */
+.pl-settitle {
+  flex-wrap: wrap;
+}
+
+.pl-settitle > .pl-stopped {
+  max-width: none;
+  flex-basis: 100%;
+}
+
+.pl-settitle > .pl-stopped .pl-stopped-text {
+  white-space: normal;
+}
+
+.pl-bead.is-skip {
+  border: 1.5px dashed var(--pl-line-2);
+  background: transparent;
+  color: var(--pl-ink-3);
+}
+
+.pl-addr-host {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--pl-ink-3);
+  font: 600 12.5px var(--pl-mono);
+}
+
+.pl-addr-hostname {
+  color: var(--pl-ink);
+}
+
+.pl-placewrap {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+}
+
+.pl-pickplace {
+  color: var(--pl-hue-text);
+  font: 500 11.5px var(--pl-ui);
+  white-space: nowrap;
+}
+
+.pl-places.is-still button:disabled {
+  cursor: default;
+}
+
+.pl-places.is-still button:not(.is-on) {
+  opacity: 0.55;
+}
+
+.pl-forget {
+  margin: 18px 0 0;
+  color: var(--pl-ink-3);
+  font-size: 12px;
+}
+
+.pl-quiet-link {
+  border-bottom: 1px solid var(--pl-line-2);
+  color: var(--pl-ink-2);
+  font-size: 12px;
+}
+
+.pl-hs-repo {
+  color: var(--pl-hue-text);
+}

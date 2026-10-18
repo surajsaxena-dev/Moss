@@ -26,8 +26,11 @@ import {
   threadTheme,
 } from './themes.ts';
 
-/** The page of Moss: Moss Home, an IDE (its id), or the VS Code of this computer. */
-export type Room = 'home' | 'vscode' | IdeId;
+/**
+ * The page of Moss: Moss Home, an IDE (its id), the VS Code of this computer,
+ * or the room of Pulse ("pulse", the runner of web requests).
+ */
+export type Room = 'home' | 'vscode' | 'pulse' | IdeId;
 
 const ROOM_KEY = 'rumi.moss.room';
 const LAST_KEY = 'rumi.moss.last';
@@ -35,6 +38,119 @@ const themeKey = (ide: IdeId) => `rumi.moss.theme.${ide}`;
 const lookKey = (ide: IdeId) => `rumi.moss.look.${ide}`;
 const prefsKey = (ide: IdeId, look: LookId) => `rumi.moss.prefs.${ide}.${look}`;
 const FIT_KEY = 'rumi.moss.fit';
+const HOME_LAYOUT_KEY = 'rumi.moss.home.layout';
+/** Pulse: its room shows on the rail (on at first). */
+const PULSE_RAIL_KEY = 'rumi.moss.pulse.rail';
+
+/**
+ * The layouts of Moss Home, in the order of their menu (thread/homeLayouts.tsx
+ * has their names and their views). The first one is the layout for a new
+ * person. A new layout is one more id here and one more entry there.
+ */
+export const HOME_LAYOUT_IDS = ['stage', 'stage-woven', 'weave', 'margin'] as const;
+export type HomeLayoutId = (typeof HOME_LAYOUT_IDS)[number];
+
+export function isHomeLayout(value: unknown): value is HomeLayoutId {
+  return (HOME_LAYOUT_IDS as readonly unknown[]).includes(value);
+}
+
+function readHomeLayout(): HomeLayoutId | null {
+  const v = read(HOME_LAYOUT_KEY);
+  return isHomeLayout(v) ? v : null;
+}
+
+const START_STYLE_KEY = 'rumi.moss.start.style';
+const AT_START_KEY = 'rumi.moss.start.at';
+
+/**
+ * The styles of the start screen (start/Start.tsx), in the order of their
+ * control. The first one is the style for a new person.
+ */
+export const START_STYLE_IDS = ['sentence', 'threads', 'ledger'] as const;
+export type StartStyleId = (typeof START_STYLE_IDS)[number];
+
+/** The names of the styles of the start screen, for the control and the palette. */
+export const START_STYLE_NAMES: Record<StartStyleId, string> = {
+  sentence: 'Sentence',
+  threads: 'Threads',
+  ledger: 'Ledger',
+};
+
+export function isStartStyle(value: unknown): value is StartStyleId {
+  return (START_STYLE_IDS as readonly unknown[]).includes(value);
+}
+
+/**
+ * What Moss shows when it opens with no project in its launch context: the
+ * start screen ("start", the first choice), or the last project, in its
+ * Home ("last").
+ */
+export const AT_START_IDS = ['start', 'last'] as const;
+export type AtStartId = (typeof AT_START_IDS)[number];
+
+/** The names of the choices of "At start", for the palette and a Settings page. */
+export const AT_START_NAMES: Record<AtStartId, string> = {
+  start: 'Show the start screen',
+  last: 'Open the last project',
+};
+
+export function isAtStart(value: unknown): value is AtStartId {
+  return (AT_START_IDS as readonly unknown[]).includes(value);
+}
+
+/**
+ * The light of a change of room (light.ts, Light.tsx): its style and its
+ * colors. The first id of each is the choice for a new person: Bevel, and
+ * the colors of each room. light.ts has their names.
+ */
+export const LIGHT_STYLE_IDS = ['bevel', 'lamp', 'corners'] as const;
+export type LightStyleId = (typeof LIGHT_STYLE_IDS)[number];
+export const LIGHT_COLOR_IDS = [
+  'room',
+  'pearl',
+  'daybreak',
+  'lagoon',
+  'nightfall',
+  'frost',
+] as const;
+export type LightColorsId = (typeof LIGHT_COLOR_IDS)[number];
+const LIGHT_STYLE_KEY = 'rumi.moss.light.style';
+const LIGHT_COLORS_KEY = 'rumi.moss.light.colors';
+
+export function isLightStyle(value: unknown): value is LightStyleId {
+  return (LIGHT_STYLE_IDS as readonly unknown[]).includes(value);
+}
+
+export function isLightColors(value: unknown): value is LightColorsId {
+  return (LIGHT_COLOR_IDS as readonly unknown[]).includes(value);
+}
+
+function readLight(): { lightStyle: LightStyleId | null; lightColors: LightColorsId | null } {
+  const style = read(LIGHT_STYLE_KEY);
+  const colors = read(LIGHT_COLORS_KEY);
+  return {
+    lightStyle: isLightStyle(style) ? style : null,
+    lightColors: isLightColors(colors) ? colors : null,
+  };
+}
+
+/**
+ * The styles of the switcher (⌃⌘M), in the order of their commands
+ * (switcher/model.ts has their names). The first one is the style for a new
+ * person. A new style is one more id here and one more entry there.
+ */
+export const SWITCHER_STYLE_IDS = ['bead-pull', 'shuttle', 'rail-breath'] as const;
+export type SwitcherStyleId = (typeof SWITCHER_STYLE_IDS)[number];
+const SWITCHER_KEY = 'rumi.moss.switcher';
+
+export function isSwitcherStyle(value: unknown): value is SwitcherStyleId {
+  return (SWITCHER_STYLE_IDS as readonly unknown[]).includes(value);
+}
+
+function readSwitcherStyle(): SwitcherStyleId | null {
+  const v = read(SWITCHER_KEY);
+  return isSwitcherStyle(v) ? v : null;
+}
 
 function read(key: string): string | null {
   try {
@@ -54,7 +170,7 @@ function write(key: string, value: string): void {
 
 function readRoom(): Room {
   const v = read(ROOM_KEY);
-  if (v === 'vscode' || (v !== null && isIde(v))) return v;
+  if (v === 'vscode' || v === 'pulse' || (v !== null && isIde(v))) return v;
   // Moss continues the IDE that you used last.
   return readLast() ?? 'home';
 }
@@ -73,6 +189,52 @@ export function savedTheme(ide: IdeId): ThemeChoice {
 /** The finish of the desktop: Midnight is Dark, Pastel is Pastel. */
 function desktopMode(): ThreadMode {
   return useThemeStore.getState().theme === 'pastel' ? 'pastel' : 'dark';
+}
+
+// ---- Settings: the finish of Moss -----------------------------------------------------------------
+
+/**
+ * The finish of every room of Moss: "system" (the first choice: Dark or
+ * Pastel, as the Rumi desktop is), "dark" or "pastel". The store keeps the
+ * finish in effect as `desktop`: the theme "auto" of each IDE, Moss Home, the
+ * start screen and Pulse follow it.
+ */
+export const FINISH_IDS = ['system', 'dark', 'pastel'] as const;
+export type FinishId = (typeof FINISH_IDS)[number];
+const FINISH_KEY = 'rumi.moss.finish';
+
+export function isFinish(value: unknown): value is FinishId {
+  return (FINISH_IDS as readonly unknown[]).includes(value);
+}
+
+function readFinish(): FinishId | null {
+  const v = read(FINISH_KEY);
+  return isFinish(v) ? v : null;
+}
+
+/** The finish in effect for a choice: Dark or Pastel, or the finish of the desktop. */
+function finishMode(finish: FinishId | null): ThreadMode {
+  return finish === 'dark' || finish === 'pastel' ? finish : desktopMode();
+}
+
+/** The design tokens of Rumi on the page take the finish of Moss too (the menus, the toasts). */
+function paintFinish(mode: ThreadMode): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.theme = mode === 'pastel' ? 'pastel' : 'midnight';
+}
+
+/** The finish of Moss now: the one that you chose, or the first one (as the system is). */
+export function finishOf(s: MossStore = useMoss.getState()): FinishId {
+  return s.finish ?? FINISH_IDS[0];
+}
+
+/** Choose the finish of Moss. The choice stays; an unknown id changes nothing. */
+export function setFinish(id: string): void {
+  if (!isFinish(id)) return;
+  write(FINISH_KEY, id);
+  const mode = finishMode(id);
+  useMoss.setState({ finish: id, desktop: mode });
+  paintFinish(mode);
 }
 
 /** True when a look belongs to the family of the engine of an IDE. */
@@ -102,14 +264,36 @@ interface MossStore {
   last: IdeId | null;
   /** The theme choice of each IDE that has one now (also a theme that the theme list only shows). */
   themes: Record<IdeId, ThemeChoice>;
-  /** The finish of the Rumi desktop, for the choice "auto". */
+  /** The finish in effect (the choice of Moss, or the finish of the Rumi desktop), for the choice "auto". */
   desktop: ThreadMode;
+  /** Settings: the finish that you chose, or null: then as the system is (finishOf). */
+  finish: FinishId | null;
   /** The look of each IDE that has one now. */
   looks: Record<IdeId, LookId>;
   /** The changed settings of each look of each IDE, by "ide.look". */
   prefs: Record<string, Partial<MossPrefs>>;
   /** Moss opens a file in the IDE that fits it: a notebook in Zeal, a Java file in Gusto. */
   fit: boolean;
+  /**
+   * The layout of Moss Home that you chose, or null before you choose one:
+   * then Home shows the first layout, Stage (homeLayoutOf).
+   */
+  homeLayout: HomeLayoutId | null;
+  /**
+   * The style of the start screen that you chose, or null before you choose
+   * one: then the start screen shows the first style, Sentence (startStyleOf).
+   */
+  startStyle: StartStyleId | null;
+  /** What Moss shows when it opens that you chose, or null: the start screen (atStartOf). */
+  atStart: AtStartId | null;
+  /** The light of a change of room that you chose, or null: then Bevel (lightStyleOf). */
+  lightStyle: LightStyleId | null;
+  /** The colors of the light that you chose, or null: then each room its own (lightColorsOf). */
+  lightColors: LightColorsId | null;
+  /** The style of the switcher (⌃⌘M) that you chose, or null: then Bead pull (switcherStyleOf). */
+  switcher: SwitcherStyleId | null;
+  /** Pulse: its room shows on the rail. ⌃⌘5 and the palette open it in each case. */
+  pulseOnRail: boolean;
 }
 
 function readLast(): IdeId | null {
@@ -117,20 +301,43 @@ function readLast(): IdeId | null {
   return v !== null && isIde(v) ? v : null;
 }
 
+function readStartStyle(): StartStyleId | null {
+  const v = read(START_STYLE_KEY);
+  return isStartStyle(v) ? v : null;
+}
+
+function readAtStart(): AtStartId | null {
+  const v = read(AT_START_KEY);
+  return isAtStart(v) ? v : null;
+}
+
 export const useMoss = create<MossStore>(() => ({
   room: readRoom(),
   last: readLast(),
   themes: {},
-  desktop: desktopMode(),
+  // Settings: the finish of Moss, or the finish of the desktop.
+  desktop: finishMode(readFinish()),
+  finish: readFinish(),
   looks: {},
   prefs: {},
   fit: read(FIT_KEY) !== 'off',
+  homeLayout: readHomeLayout(),
+  startStyle: readStartStyle(),
+  atStart: readAtStart(),
+  ...readLight(),
+  switcher: readSwitcherStyle(),
+  pulseOnRail: read(PULSE_RAIL_KEY) !== 'off',
 }));
 
 // "auto" follows the desktop: a change of the desktop theme changes the finish.
+// Settings: unless you chose Dark or Pastel for Moss.
 useThemeStore.subscribe((s, before) => {
-  if (s.theme !== before.theme) useMoss.setState({ desktop: desktopMode() });
+  if (s.theme === before.theme) return;
+  const mode = finishMode(useMoss.getState().finish);
+  useMoss.setState({ desktop: mode });
+  paintFinish(mode);
 });
+if (finishOf() !== 'system') paintFinish(useMoss.getState().desktop);
 
 // The open files follow the IDE that Moss shows first.
 const first = useMoss.getState().room;
@@ -141,8 +348,10 @@ export function openRoom(room: Room): void {
   write(ROOM_KEY, room);
   if (isIde(room)) {
     write(LAST_KEY, room);
-    setIde(room);
+    // The room changes first. Then the tabs of the IDE come back, and what
+    // listens to the tab in front already sees the new room (the fit of a file).
     useMoss.setState({ room, last: room });
+    setIde(room);
   } else useMoss.setState({ room });
 }
 
@@ -217,6 +426,91 @@ export function setFit(on: boolean): void {
   useMoss.setState({ fit: on });
 }
 
+/** The layout of Moss Home now: the one that you chose, or the first one (Stage). */
+export function homeLayoutOf(s: MossStore = useMoss.getState()): HomeLayoutId {
+  return s.homeLayout ?? HOME_LAYOUT_IDS[0];
+}
+
+/** Show Moss Home in another layout. The choice stays; an unknown id changes nothing. */
+export function setHomeLayout(id: string): void {
+  if (!isHomeLayout(id)) return;
+  write(HOME_LAYOUT_KEY, id);
+  useMoss.setState({ homeLayout: id });
+}
+
+/** The style of the start screen now: the one that you chose, or the first one (Sentence). */
+export function startStyleOf(s: MossStore = useMoss.getState()): StartStyleId {
+  return s.startStyle ?? START_STYLE_IDS[0];
+}
+
+/** Show the start screen in another style. The choice stays; an unknown id changes nothing. */
+export function setStartStyle(id: string): void {
+  if (!isStartStyle(id)) return;
+  write(START_STYLE_KEY, id);
+  useMoss.setState({ startStyle: id });
+}
+
+/** What Moss shows when it opens now: the one that you chose, or the first one (the start screen). */
+export function atStartOf(s: MossStore = useMoss.getState()): AtStartId {
+  return s.atStart ?? AT_START_IDS[0];
+}
+
+/** Choose what Moss shows when it opens. The choice stays; an unknown id changes nothing. */
+export function setAtStart(id: string): void {
+  if (!isAtStart(id)) return;
+  write(AT_START_KEY, id);
+  useMoss.setState({ atStart: id });
+}
+
+/** The light of a change of room now: the one that you chose, or the first one (Bevel). */
+export function lightStyleOf(s: MossStore = useMoss.getState()): LightStyleId {
+  return s.lightStyle ?? LIGHT_STYLE_IDS[0];
+}
+
+/** Choose the light of a change of room. The choice stays; an unknown id changes nothing. */
+export function setLightStyle(id: string): void {
+  if (!isLightStyle(id)) return;
+  write(LIGHT_STYLE_KEY, id);
+  useMoss.setState({ lightStyle: id });
+}
+
+/** The colors of the light now: the ones that you chose, or the colors of each room. */
+export function lightColorsOf(s: MossStore = useMoss.getState()): LightColorsId {
+  return s.lightColors ?? LIGHT_COLOR_IDS[0];
+}
+
+/** Choose the colors of the light: "room" (each room its own) or a named set. An unknown id changes nothing. */
+export function setLightColors(id: string): void {
+  if (!isLightColors(id)) return;
+  write(LIGHT_COLORS_KEY, id);
+  useMoss.setState({ lightColors: id });
+}
+
+/** The style of the switcher (⌃⌘M) now: the one that you chose, or the first one (Bead pull). */
+export function switcherStyleOf(s: MossStore = useMoss.getState()): SwitcherStyleId {
+  return s.switcher ?? SWITCHER_STYLE_IDS[0];
+}
+
+/** Change the style of the switcher (⌃⌘M). The choice stays; an unknown id changes nothing. */
+export function setSwitcherStyle(id: string): void {
+  if (!isSwitcherStyle(id)) return;
+  write(SWITCHER_KEY, id);
+  useMoss.setState({ switcher: id });
+}
+
+// ---- Pulse: its room on the rail ----------------------------------------------------------------
+
+/** The room of Pulse shows on the rail (true at first). */
+export function pulseOnRailOf(s: MossStore = useMoss.getState()): boolean {
+  return s.pulseOnRail;
+}
+
+/** Show the room of Pulse on the rail, or not. The choice stays; ⌃⌘5 and the palette still open it. */
+export function setPulseOnRail(on: boolean): void {
+  write(PULSE_RAIL_KEY, on ? 'on' : 'off');
+  useMoss.setState({ pulseOnRail: on });
+}
+
 /**
  * Go to another IDE, with the file in front: it opens there too, unless the
  * other IDE cannot show it (a notebook shows only in a notebook IDE). The
@@ -229,5 +523,7 @@ export function switchTo(ide: IdeId): void {
   openRoom(ide);
   if (!front || front.binary || front.error) return;
   const notebook = front.path.toLowerCase().endsWith('.ipynb');
-  if (notebook === (ideDef(ide).engine === 'notebook')) showTab(front.id);
+  // A request of Pulse (.http) shows in each IDE, as its request page.
+  const request = front.path.toLowerCase().endsWith('.http');
+  if (request || notebook === (ideDef(ide).engine === 'notebook')) showTab(front.id);
 }

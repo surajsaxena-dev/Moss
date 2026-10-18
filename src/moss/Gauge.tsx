@@ -67,6 +67,7 @@ import type { IdeDef } from './ides.ts';
 import { lineDiff } from './linediff.ts';
 import { MossMenu } from './MossMenu.tsx';
 import { type GaugeView, useCode } from './store.ts';
+import { InfoButton } from './thread/Info.tsx';
 
 const VIEWS: ReadonlyArray<{ id: GaugeView; title: string; glyph: GlyphName; note: string }> = [
   { id: 'now', title: 'Now', glyph: 'pulse', note: 'Live · the processes that Moss started' },
@@ -155,6 +156,7 @@ export function GaugeLayer({ repoId, def }: { repoId: string; def: IdeDef }) {
           <Glyph name="gauge" size={16} />
           <strong>Gauge</strong>
           <span className="rumi-gauge-repo">· {repoName}</span>
+          <InfoButton tool="gauge" />
         </span>
         <div className="rumi-seg rumi-gauge-tabs" role="tablist" aria-label="Gauge views">
           {VIEWS.map((v) => (

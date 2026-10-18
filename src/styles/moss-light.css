@@ -1,0 +1,616 @@
+/*
+ * The light of a change of room (moss/Light.tsx, moss/light.ts): a soft light
+ * of four colors from a corner of the window. Bevel (the edge of the window),
+ * Lamp (a fan in the top left corner) and Corners (the corner of each IDE).
+ *
+ * How a light is made (one or two layers):
+ * - .moss-light covers the frame of the room and clips its layers. It is no
+ *   stacking context: its layers lie in the stacking context of the frame.
+ * - .moss-light-layer is a layer: only its opacity moves. It blends with the
+ *   room: added light in Dark (plus-lighter), a tint that multiplies in a
+ *   light finish. A layer on the edges also has a fixed mask (the band of the
+ *   edges).
+ * - .moss-light-source in it is a square centered at the source of the light,
+ *   with a fixed picture: a conic gradient of the colors, shaped by a round
+ *   alpha mask (the falloff of the light). Only its scale (the light opens from
+ *   the corner) and its turn (the colors flow around the corner) move. The mask
+ *   is centered at the center of the turn, so the turn moves the colors and
+ *   never the light.
+ * No gradient changes while the light moves: each layer is painted once.
+ */
+
+/* ---- The stage: the frame of the room in front ------------------------------------------------- */
+
+/*
+ * The frame of each room holds its light. It isolates its layers: the fan of
+ * Lamp under the panels (z-index -1) lights the ground of the frame (the top
+ * bar, the gaps, the status line), and the layers over the panels stay under
+ * the menus, the sheets and the cards.
+ */
+.tw,
+.rumi-look {
+  isolation: isolate;
+}
+
+/* ---- The color sets ------------------------------------------------------------------------------
+   Four colors each (--light-c1 … --light-c4). The gradient goes 1 → 2 → 3 → 4 and back, twice around,
+   so a corner of the window always shows the four of them, with no seam. Dark: bright colors, added to
+   the dark room. A light finish: pale tints of the same colors (light and clear), multiplied on the
+   paper, so they never turn grey.
+   By room: each set owns a quarter of the color wheel around the hue of its IDE, and the four make the
+   whole wheel. The named sets light every room. */
+
+.rumi-moss.is-dark .moss-light.set-soul {
+  --light-c1: oklch(0.85 0.15 158);
+  --light-c2: oklch(0.82 0.12 190);
+  --light-c3: oklch(0.8 0.12 230);
+  --light-c4: oklch(0.75 0.13 266);
+}
+
+.rumi-moss.is-dark .moss-light.set-atman {
+  --light-c1: oklch(0.84 0.12 52);
+  --light-c2: oklch(0.78 0.15 26);
+  --light-c3: oklch(0.76 0.15 358);
+  --light-c4: oklch(0.77 0.15 326);
+}
+
+.rumi-moss.is-dark .moss-light.set-zeal {
+  --light-c1: oklch(0.79 0.13 298);
+  --light-c2: oklch(0.76 0.13 270);
+  --light-c3: oklch(0.8 0.1 238);
+  --light-c4: oklch(0.8 0.14 332);
+}
+
+.rumi-moss.is-dark .moss-light.set-gusto {
+  --light-c1: oklch(0.85 0.12 68);
+  --light-c2: oklch(0.89 0.13 92);
+  --light-c3: oklch(0.88 0.15 122);
+  --light-c4: oklch(0.86 0.14 150);
+}
+
+.rumi-moss.is-dark .moss-light.set-pearl {
+  --light-c1: oklch(0.85 0.08 20);
+  --light-c2: oklch(0.83 0.09 300);
+  --light-c3: oklch(0.85 0.08 235);
+  --light-c4: oklch(0.88 0.09 170);
+}
+
+.rumi-moss.is-dark .moss-light.set-daybreak {
+  --light-c1: oklch(0.76 0.13 335);
+  --light-c2: oklch(0.77 0.14 8);
+  --light-c3: oklch(0.83 0.12 50);
+  --light-c4: oklch(0.89 0.12 88);
+}
+
+.rumi-moss.is-dark .moss-light.set-lagoon {
+  --light-c1: oklch(0.88 0.15 130);
+  --light-c2: oklch(0.85 0.12 185);
+  --light-c3: oklch(0.77 0.12 228);
+  --light-c4: oklch(0.68 0.15 262);
+}
+
+.rumi-moss.is-dark .moss-light.set-nightfall {
+  --light-c1: oklch(0.66 0.16 268);
+  --light-c2: oklch(0.71 0.17 300);
+  --light-c3: oklch(0.75 0.16 338);
+  --light-c4: oklch(0.8 0.13 22);
+}
+
+.rumi-moss.is-dark .moss-light.set-frost {
+  --light-c1: oklch(0.93 0.04 225);
+  --light-c2: oklch(0.89 0.05 285);
+  --light-c3: oklch(0.96 0.02 210);
+  --light-c4: oklch(0.92 0.045 190);
+}
+
+.rumi-moss.is-light .moss-light.set-soul {
+  --light-c1: oklch(0.91 0.07 158);
+  --light-c2: oklch(0.9 0.06 190);
+  --light-c3: oklch(0.89 0.06 230);
+  --light-c4: oklch(0.87 0.06 266);
+}
+
+.rumi-moss.is-light .moss-light.set-atman {
+  --light-c1: oklch(0.91 0.06 52);
+  --light-c2: oklch(0.89 0.07 26);
+  --light-c3: oklch(0.88 0.07 358);
+  --light-c4: oklch(0.88 0.07 326);
+}
+
+.rumi-moss.is-light .moss-light.set-zeal {
+  --light-c1: oklch(0.88 0.07 298);
+  --light-c2: oklch(0.87 0.06 270);
+  --light-c3: oklch(0.9 0.05 238);
+  --light-c4: oklch(0.89 0.07 332);
+}
+
+.rumi-moss.is-light .moss-light.set-gusto {
+  --light-c1: oklch(0.9 0.07 68);
+  --light-c2: oklch(0.92 0.08 92);
+  --light-c3: oklch(0.92 0.08 122);
+  --light-c4: oklch(0.91 0.07 150);
+}
+
+.rumi-moss.is-light .moss-light.set-pearl {
+  --light-c1: oklch(0.91 0.05 20);
+  --light-c2: oklch(0.9 0.05 300);
+  --light-c3: oklch(0.91 0.05 235);
+  --light-c4: oklch(0.93 0.05 170);
+}
+
+.rumi-moss.is-light .moss-light.set-daybreak {
+  --light-c1: oklch(0.88 0.07 335);
+  --light-c2: oklch(0.88 0.07 8);
+  --light-c3: oklch(0.9 0.07 50);
+  --light-c4: oklch(0.93 0.08 88);
+}
+
+.rumi-moss.is-light .moss-light.set-lagoon {
+  --light-c1: oklch(0.93 0.08 130);
+  --light-c2: oklch(0.91 0.06 185);
+  --light-c3: oklch(0.88 0.06 228);
+  --light-c4: oklch(0.86 0.07 262);
+}
+
+.rumi-moss.is-light .moss-light.set-nightfall {
+  --light-c1: oklch(0.86 0.08 268);
+  --light-c2: oklch(0.87 0.08 300);
+  --light-c3: oklch(0.88 0.07 338);
+  --light-c4: oklch(0.9 0.06 22);
+}
+
+.rumi-moss.is-light .moss-light.set-frost {
+  --light-c1: oklch(0.92 0.05 225);
+  --light-c2: oklch(0.91 0.05 285);
+  --light-c3: oklch(0.94 0.035 210);
+  --light-c4: oklch(0.93 0.045 190);
+}
+
+/* ---- The parts ------------------------------------------------------------------------------------ */
+
+.moss-light {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.rumi-moss.is-dark .moss-light {
+  --light-blend: plus-lighter;
+}
+
+.rumi-moss.is-light .moss-light {
+  --light-blend: multiply;
+}
+
+/* The corner: where it is (--light-px, --light-py: 0 or 1), which way is out of the window (--light-sx,
+   --light-sy), and the way into the window along its diagonal (--light-diag, as an angle of a conic
+   gradient: 0 is up, clockwise). */
+.moss-light.from-tl {
+  --light-px: 0;
+  --light-py: 0;
+  --light-sx: -1;
+  --light-sy: -1;
+  --light-diag: 135deg;
+}
+
+.moss-light.from-tr {
+  --light-px: 1;
+  --light-py: 0;
+  --light-sx: 1;
+  --light-sy: -1;
+  --light-diag: 225deg;
+}
+
+.moss-light.from-br {
+  --light-px: 1;
+  --light-py: 1;
+  --light-sx: 1;
+  --light-sy: 1;
+  --light-diag: 315deg;
+}
+
+.moss-light.from-bl {
+  --light-px: 0;
+  --light-py: 1;
+  --light-sx: -1;
+  --light-sy: 1;
+  --light-diag: 45deg;
+}
+
+/* The sizes and strengths of each light (the radius of the square of a layer, how far its source stands
+   outside the corner, its strength) and, for an edge, its band: a sharp line of 2 px and a soft glow
+   inside it. */
+
+/* Bevel: the edge, 80 px deep, lit from the top left corner over 1150 px. */
+.moss-light.is-bevel {
+  --light-band:
+    #000 0 2px, rgb(0 0 0 / 0.78) 4px, rgb(0 0 0 / 0.48) 12px, rgb(0 0 0 / 0.25) 26px,
+    rgb(0 0 0 / 0.1) 44px, rgb(0 0 0 / 0.03) 62px, transparent 80px;
+  --light-edge-r: 1150px;
+  --light-edge-k: 1;
+}
+
+/* Lamp: a fan under the panels at full strength, and the same fan over them, only a whisper. */
+.moss-light.is-lamp {
+  --light-fan-o: 40px;
+  --light-back-r: 1100px;
+  --light-back-k: 1;
+  --light-air-r: 1000px;
+}
+
+.rumi-moss.is-dark .moss-light.is-lamp {
+  --light-air-k: 0.2;
+}
+
+.rumi-moss.is-light .moss-light.is-lamp {
+  --light-air-k: 0.5;
+}
+
+/* Corners: the edges, 84 px deep, lit over 900 px, a faint fan over the room, and the glow that stays
+   (--light-rest). On paper the edge of a bottom corner lies on the bare text of the status line: a
+   little less of it, and a less deep line. */
+.moss-light.is-corners {
+  --light-band:
+    #000 0 2px, rgb(0 0 0 / 0.74) 4px, rgb(0 0 0 / 0.4) 10px, rgb(0 0 0 / 0.2) 22px,
+    rgb(0 0 0 / 0.09) 40px, rgb(0 0 0 / 0.03) 60px, transparent 84px;
+  --light-edge-r: 900px;
+  --light-edge-k: 1;
+  --light-fan-o: 40px;
+  --light-air-r: 900px;
+}
+
+.rumi-moss.is-dark .moss-light.is-corners {
+  --light-air-k: 0.16;
+  --light-rest: 0.32;
+}
+
+.rumi-moss.is-light .moss-light.is-corners {
+  --light-edge-k: 0.9;
+  --light-deep: 0.1;
+  --light-air-k: 0.36;
+  --light-rest: 0.38;
+}
+
+/* A layer. */
+.moss-light-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  opacity: 0;
+  mix-blend-mode: var(--light-blend);
+}
+
+/* Under the panels, on the ground of the frame. */
+.moss-light-layer.is-back {
+  z-index: -1;
+}
+
+/* Over the panels and the top bar (z-index 20 in the looks), under the menus and the popovers (30 and up). */
+.moss-light-layer.is-air {
+  z-index: 25;
+}
+
+/* The light of the edges: a fixed band along the four edges. Its colors: in Dark the colors of the set.
+   In a light finish the edge is a line, and a pale tint does not show as a line on paper: the edge takes
+   a deeper version of each color (darker by 0.13, or by --light-deep, and a little more chroma), still
+   multiplied. */
+.moss-light-layer.is-edge {
+  --light-e1: var(--light-c1);
+  --light-e2: var(--light-c2);
+  --light-e3: var(--light-c3);
+  --light-e4: var(--light-c4);
+  z-index: 25;
+  mask:
+    linear-gradient(to right, var(--light-band)), linear-gradient(to left, var(--light-band)),
+    linear-gradient(to bottom, var(--light-band)), linear-gradient(to top, var(--light-band));
+}
+
+.rumi-moss.is-light .moss-light-layer.is-edge {
+  --light-e1: oklch(from var(--light-c1) calc(l - var(--light-deep, 0.13)) calc(c + 0.06) h);
+  --light-e2: oklch(from var(--light-c2) calc(l - var(--light-deep, 0.13)) calc(c + 0.06) h);
+  --light-e3: oklch(from var(--light-c3) calc(l - var(--light-deep, 0.13)) calc(c + 0.06) h);
+  --light-e4: oklch(from var(--light-c4) calc(l - var(--light-deep, 0.13)) calc(c + 0.06) h);
+}
+
+/* The square of the light: its radius --light-r, centered at the source, --light-o outside the corner. */
+.moss-light-source {
+  position: absolute;
+  display: block;
+  width: calc(2 * var(--light-r));
+  height: calc(2 * var(--light-r));
+  left: calc(var(--light-px) * 100% + var(--light-sx) * var(--light-o) - var(--light-r));
+  top: calc(var(--light-py) * 100% + var(--light-sy) * var(--light-o) - var(--light-r));
+}
+
+/* A fan of light: the colors are rays from the source, across the corner. The mask is round and
+   centered, and transparent at the edges of the square, so a turned square never shows its edge. */
+.moss-light-layer.is-back > .moss-light-source,
+.moss-light-layer.is-air > .moss-light-source {
+  background-image: conic-gradient(
+    in oklch from calc(var(--light-diag) - 45deg),
+    var(--light-c1) 0deg,
+    var(--light-c2) 30deg,
+    var(--light-c3) 60deg,
+    var(--light-c4) 90deg,
+    var(--light-c3) 120deg,
+    var(--light-c2) 150deg,
+    var(--light-c1) 180deg,
+    var(--light-c2) 210deg,
+    var(--light-c3) 240deg,
+    var(--light-c4) 270deg,
+    var(--light-c3) 300deg,
+    var(--light-c2) 330deg,
+    var(--light-c1) 360deg
+  );
+  mask-image: radial-gradient(
+    closest-side,
+    rgb(0 0 0 / calc(var(--light-k) * 1)) 0%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.986)) 1.9%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.886)) 5.7%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.677)) 10.9%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.446)) 17.2%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.27)) 24.6%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.157)) 33%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.088)) 42.2%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.047)) 52.3%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.023)) 63.1%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.009)) 74.7%,
+    transparent 87%
+  );
+}
+
+.moss-light-layer.is-back > .moss-light-source {
+  --light-r: var(--light-back-r);
+  --light-o: var(--light-fan-o);
+  --light-k: var(--light-back-k);
+}
+
+.moss-light-layer.is-air > .moss-light-source {
+  --light-r: var(--light-air-r);
+  --light-o: var(--light-fan-o);
+  --light-k: var(--light-air-k);
+}
+
+/* The colors flow along the edges, from a conic gradient whose center stands 340 px inside the window,
+   along the diagonal of the corner. */
+.moss-light-layer.is-edge > .moss-light-source {
+  --light-r: var(--light-edge-r);
+  --light-o: 0px;
+  --light-d: 240px;
+  --light-k: var(--light-edge-k);
+  background-image: conic-gradient(
+    in oklch from calc(var(--light-diag) + 135deg) at calc(50% - var(--light-sx) * var(--light-d))
+      calc(50% - var(--light-sy) * var(--light-d)),
+    var(--light-e1) 0deg,
+    var(--light-e2) 30deg,
+    var(--light-e3) 60deg,
+    var(--light-e4) 90deg,
+    var(--light-e3) 120deg,
+    var(--light-e2) 150deg,
+    var(--light-e1) 180deg,
+    var(--light-e2) 210deg,
+    var(--light-e3) 240deg,
+    var(--light-e4) 270deg,
+    var(--light-e3) 300deg,
+    var(--light-e2) 330deg,
+    var(--light-e1) 360deg
+  );
+  mask-image: radial-gradient(
+    closest-side,
+    rgb(0 0 0 / calc(var(--light-k) * 1)) 0%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.78)) 10%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.5)) 22%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.26)) 36%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.1)) 54%,
+    rgb(0 0 0 / calc(var(--light-k) * 0.03)) 74%,
+    transparent 100%
+  );
+}
+
+/* ---- Bevel: the motion -------------------------------------------------------------------------------
+   The light is born on the round of the top left corner and spreads along the two edges (scale 0.1 → 1),
+   while its colors flow along them (a turn of −26° → 24°). 0 → 80 ms it lights up; 80 → 680 ms it runs
+   and fades. */
+
+.moss-light.is-bevel.is-go > .moss-light-layer {
+  animation: moss-light-bevel 680ms linear both;
+}
+
+.moss-light.is-bevel.is-go .moss-light-source {
+  animation:
+    moss-light-run 680ms cubic-bezier(0.25, 0.7, 0.3, 1) both,
+    moss-light-flow 680ms cubic-bezier(0.3, 0.2, 0.3, 1) both;
+}
+
+/* ---- Lamp: the motion --------------------------------------------------------------------------------
+   0 → 170 ms the lamp opens (scale 0.72 → 1); 170 → 680 ms it fades. All the while the fan turns 42°, so
+   the colors drift across the corner. Nothing stays. */
+
+.moss-light.is-lamp.is-go > .moss-light-layer {
+  animation: moss-light-lamp 680ms linear both;
+}
+
+.moss-light.is-lamp.is-go .moss-light-source {
+  animation:
+    moss-light-open 680ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    moss-light-turn 680ms cubic-bezier(0.3, 0.2, 0.3, 1) both;
+}
+
+/* ---- Corners: the motion -----------------------------------------------------------------------------
+   Soul top left, Atman top right, Zeal bottom right, Gusto bottom left: clockwise, as the rail and ⌃⌘1–4.
+   0 → 200 ms the corner you leave goes out; 0 → 190 ms the new one comes on while its colors turn 42°,
+   and a fan of them falls a little into the room; by 700 ms it settles to a faint glow of its edges,
+   which stays, still. */
+
+.moss-light.is-corners.is-go > .is-edge {
+  animation: moss-light-corner-on 700ms linear both;
+}
+
+.moss-light.is-corners.is-go > .is-air {
+  animation: moss-light-lamp 680ms linear both;
+}
+
+.moss-light.is-corners.is-go .moss-light-source {
+  animation:
+    moss-light-open 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    moss-light-turn 700ms cubic-bezier(0.3, 0.2, 0.3, 1) both;
+}
+
+/* The glow that stays: the end of the light that came on, with no motion. */
+.moss-light.is-corners.is-rest > .is-edge {
+  opacity: var(--light-rest);
+}
+
+.moss-light.is-corners.is-rest .moss-light-source,
+.moss-light.is-corners.is-out .moss-light-source {
+  scale: 1.04;
+  rotate: 18deg;
+}
+
+.moss-light.is-corners.is-out > .is-edge {
+  animation: moss-light-corner-off 200ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+/* ---- The motion ----------------------------------------------------------------------------------- */
+
+@keyframes moss-light-bevel {
+  0% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  12% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes moss-light-run {
+  from {
+    scale: 0.1;
+  }
+  to {
+    scale: 1;
+  }
+}
+
+@keyframes moss-light-flow {
+  from {
+    rotate: -26deg;
+  }
+  to {
+    rotate: 24deg;
+  }
+}
+
+@keyframes moss-light-lamp {
+  0% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.25, 0.8, 0.3, 1);
+  }
+  25% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes moss-light-open {
+  from {
+    scale: 0.72;
+  }
+  to {
+    scale: 1.04;
+  }
+}
+
+@keyframes moss-light-turn {
+  from {
+    rotate: -24deg;
+  }
+  to {
+    rotate: 18deg;
+  }
+}
+
+@keyframes moss-light-corner-on {
+  0% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.25, 0.8, 0.3, 1);
+  }
+  27% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  100% {
+    opacity: var(--light-rest);
+  }
+}
+
+@keyframes moss-light-corner-off {
+  from {
+    opacity: var(--light-rest);
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes moss-light-calm-glow {
+  0% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes moss-light-calm-rest {
+  0% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: var(--light-rest);
+  }
+}
+
+/* ---- Reduce motion: nothing grows or turns; the light only fades, in 240 ms ------------------------
+   The squares stand still where a light rests (the picture of the glow that stays in Corners). */
+
+@media (prefers-reduced-motion: reduce) {
+  .moss-light.is-bevel.is-go .moss-light-source,
+  .moss-light.is-lamp.is-go .moss-light-source,
+  .moss-light.is-corners.is-go .moss-light-source {
+    animation: none;
+    scale: 1.04;
+    rotate: 18deg;
+  }
+
+  .moss-light.is-bevel.is-go > .moss-light-layer,
+  .moss-light.is-lamp.is-go > .moss-light-layer {
+    animation: moss-light-calm-glow 240ms ease both;
+  }
+
+  .moss-light.is-corners.is-go > .is-edge {
+    animation: moss-light-calm-rest 240ms ease both;
+  }
+
+  .moss-light.is-corners.is-go > .is-air {
+    display: none;
+  }
+
+  .moss-light.is-corners.is-out > .is-edge {
+    animation: moss-light-corner-off 160ms ease both;
+  }
+}

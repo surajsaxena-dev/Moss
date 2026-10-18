@@ -2,7 +2,7 @@
  * The pure model of the code tools of Gusto and Soul: the members of a type
  * (or of a module) from the symbols of a language server, the words of a
  * signature, the tests of a method, the reach of a change, the order of
- * Search Everywhere, the preview of a quick fix and the run configurations
+ * Find Anything, the preview of a quick fix and the run configurations
  * of Java. The functions are pure, so the tests can check them with no
  * browser.
  *
@@ -911,7 +911,7 @@ export function lensPillWords(refs: number | null, reach: Reach | null, java: bo
 }
 
 // ---------------------------------------------------------------------------
-// Search Everywhere
+// Find Anything
 
 export type EverywhereTab = 'all' | 'classes' | 'files' | 'symbols' | 'actions';
 
@@ -1022,7 +1022,7 @@ export interface EverywhereSection {
 }
 
 /**
- * The sections of Search Everywhere for a tab: one section in a tab, and
+ * The sections of Find Anything for a tab: one section in a tab, and
  * the best few of each section in the tab All. Classes and symbols come
  * from the language server; with no query, there are none.
  */

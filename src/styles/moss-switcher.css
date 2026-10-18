@@ -1,0 +1,1303 @@
+/*
+ * The switcher of the IDEs (⌃⌘M) in its three styles (src/moss/switcher/): Bead pull (the first),
+ * Shuttle and Rail breath. It has its own root (.tw-sw), so it works over every room and in every
+ * look. The colors come from the theme in front (--moss-*) and from the hue of each IDE (--hue,
+ * --hue-fill, --hue-ink, --hue-soft: thread/parts.tsx hueVars).
+ *
+ * - Bead pull: one thread across the window with a bead for each IDE; each M pulls the next bead
+ *   into the knot in the middle, and the file in front hangs from the knot as a tag.
+ * - Shuttle: four warp threads, one for each IDE; a shuttle with the file in front glides from
+ *   thread to thread and leaves its weft behind it.
+ * - Rail breath: no overlay; the rail of the rooms takes a breath and grows, its pill goes to the
+ *   target, the file hangs from the pill, and the window takes a faint wash of the target.
+ *
+ * Motion only on a change of state. With "reduce motion" (.is-calm), things only fade.
+ */
+
+@property --sw-wash {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+/* ---- The root and the shared parts ------------------------------------------------------------ */
+
+.tw-sw {
+  --tw-bg: var(--moss-bedrock);
+  --tw-panel: var(--moss-raised);
+  --tw-panel-2: var(--moss-raised2);
+  --tw-line: var(--moss-line);
+  --tw-line-2: var(--moss-line2);
+  --tw-ink: var(--moss-ink);
+  --tw-ink-2: var(--moss-ink2);
+  --tw-ink-3: var(--moss-ink3);
+  --tw-curve: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tw-spring: cubic-bezier(0.34, 1.36, 0.5, 1);
+  --tw-mono: var(--r-font-mono, "Geist Mono", ui-monospace, monospace);
+  --sw-glide: cubic-bezier(0.3, 1.18, 0.4, 1);
+  --sw-ui: var(--r-font-ui, inherit);
+  --sw-glass: color-mix(in srgb, var(--moss-raised) 84%, transparent);
+  --sw-glass-line: rgba(255, 255, 255, 0.09);
+  --sw-lift: 0 22px 50px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --sw-hatch: rgba(255, 255, 255, 0.07);
+  position: absolute;
+  z-index: 90;
+  inset: 0;
+  color: var(--tw-ink);
+  font-family: var(--sw-ui);
+  font-feature-settings: "ss01", "cv11";
+  pointer-events: none;
+}
+
+.tw-sw.is-on {
+  pointer-events: auto;
+}
+
+/* The hue as text: the hue itself on ink, a deeper hue on paper (each part has its own hue). */
+.tw-sw *,
+.tw-rail [data-key] {
+  --sw-hue-text: var(--hue);
+}
+
+.rumi-moss.is-light .tw-sw {
+  --sw-glass-line: rgba(60, 50, 110, 0.1);
+  --sw-lift: 0 20px 44px rgba(70, 60, 120, 0.18), 0 0 0 1px rgba(60, 50, 110, 0.07);
+  --sw-hatch: rgba(60, 50, 110, 0.07);
+}
+
+.rumi-moss.is-light .tw-sw *,
+.rumi-moss.is-light .tw-rail [data-key] {
+  --sw-hue-text: color-mix(in srgb, var(--hue) 78%, #000);
+}
+
+/* A button of the switcher starts plain; each part gives it its own place and type. */
+:where(.tw-sw) button {
+  margin: 0;
+  font: inherit;
+}
+
+.tw-sw-glass {
+  border: 1px solid var(--sw-glass-line);
+  background: var(--sw-glass);
+  box-shadow: var(--sw-lift);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+
+/* A caption: mono capitals, a little spaced. */
+.tw-sw-cap {
+  color: var(--tw-ink-3);
+  font-family: var(--tw-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* The small counts: the files open in the target, the terminals and the kernels that run. */
+.tw-sw-counts {
+  display: flex;
+  gap: 6px;
+}
+
+.tw-sw-counts > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--tw-line);
+  border-radius: 7px;
+  background: var(--tw-panel-2);
+  color: var(--tw-ink-2);
+  font: 11px var(--tw-mono);
+}
+
+.tw-sw-counts svg {
+  color: var(--tw-ink-3);
+}
+
+/* The file in front. When it stays, it is hatched: a thing that does not come along. */
+.tw-sw-file {
+  max-width: 300px;
+  overflow: hidden;
+  color: var(--tw-ink);
+  font: 600 15px var(--tw-mono);
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-sw-file.is-stays {
+  color: var(--tw-ink-2);
+}
+
+.tw-sw-file.is-stays > span {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: repeating-linear-gradient(135deg, var(--sw-hatch) 0 5px, transparent 5px 10px);
+  box-shadow: inset 0 0 0 1px var(--tw-line-2);
+  line-height: 1.2;
+}
+
+/* No file in front (over Moss Home): the words are quiet. */
+.tw-sw-file.is-none {
+  color: var(--tw-ink-3);
+  font: 500 13px var(--sw-ui);
+  letter-spacing: 0;
+}
+
+/* The hint of the keys: the keycaps go down while you hold them. */
+.tw-sw-keys {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--tw-ink-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tw-sw-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--tw-line-2);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--tw-panel-2);
+  color: var(--tw-ink-2);
+  font: 500 10.5px var(--tw-mono);
+  transition:
+    background-color 120ms,
+    color 120ms,
+    border-color 120ms,
+    transform 120ms;
+}
+
+.tw-sw-kbd.is-down {
+  border-color: transparent;
+  border-bottom-width: 1px;
+  background: var(--tw-ink-2);
+  color: var(--tw-bg);
+  transform: translateY(1px);
+}
+
+.tw-sw-sep {
+  color: var(--tw-ink-3);
+}
+
+/* What a screen reader says: the target, the file and its key. */
+.tw-sw-say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* A tag on a thread: the cord with a ring at the top and a dot at the bottom. */
+.tw-bd-cord,
+.tw-rb-cord {
+  position: absolute;
+  top: 0;
+  left: -0.75px;
+  width: 1.5px;
+  background: var(--hue);
+  transform: scaleY(0);
+  transform-origin: 0 0;
+}
+
+.tw-bd-cord::before,
+.tw-rb-cord::before {
+  position: absolute;
+  top: -5px;
+  left: -4.25px;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--hue);
+  border-radius: 50%;
+  background: var(--tw-bg);
+  content: "";
+}
+
+.tw-bd-cord::after,
+.tw-rb-cord::after {
+  position: absolute;
+  bottom: -4px;
+  left: -3.25px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--hue);
+  content: "";
+}
+
+/* The file stays: the cord goes soft. */
+.tw-bd-cord.is-soft,
+.tw-rb-cord.is-soft {
+  background: repeating-linear-gradient(180deg, var(--hue) 0 4px, transparent 4px 8px);
+}
+
+/* ---- Bead pull --------------------------------------------------------------------------------- */
+
+.tw-bd {
+  --lane: 47.8%;
+}
+
+.tw-bd-scrim,
+.tw-sh-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 6, 10, 0.64);
+  opacity: 0;
+  -webkit-backdrop-filter: blur(3px) saturate(0.9);
+  backdrop-filter: blur(3px) saturate(0.9);
+  transition: opacity 220ms var(--tw-curve);
+}
+
+.tw-sh-scrim {
+  background: rgba(5, 6, 10, 0.66);
+}
+
+.rumi-moss.is-light .tw-bd-scrim {
+  background: rgba(236, 232, 246, 0.6);
+}
+
+.rumi-moss.is-light .tw-sh-scrim {
+  background: rgba(236, 232, 246, 0.62);
+}
+
+.tw-bd.is-on .tw-bd-scrim,
+.tw-sh.is-on .tw-sh-scrim {
+  opacity: 1;
+}
+
+/* The thread: twisted, so that you see it move when it is pulled. */
+.tw-bd-thread {
+  position: absolute;
+  top: calc(var(--lane) - 1px);
+  right: 0;
+  left: 0;
+  height: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transform: scaleX(0);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 78%, transparent 100%);
+  /* Closing: the thread only fades; it draws back after, unseen. */
+  transition:
+    opacity 200ms var(--tw-curve),
+    transform 0s linear 220ms;
+}
+
+/* Opening: the thread draws out of the knot to both sides. */
+.tw-bd.is-on .tw-bd-thread {
+  opacity: 1;
+  transform: none;
+  transition:
+    transform 420ms var(--tw-curve),
+    opacity 160ms var(--tw-curve);
+}
+
+.tw-bd-thread i {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--tw-ink-3) 0 7px,
+    color-mix(in srgb, var(--tw-ink-3) 35%, transparent) 7px 10px
+  );
+  background-position: var(--twist, 0px) 0;
+  transition: background-position var(--sw-pull, 440ms) var(--sw-glide);
+}
+
+/* The knot in the middle: a ring in the hue of the bead that it holds. */
+.tw-bd-knot {
+  position: absolute;
+  top: var(--lane);
+  left: 50%;
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.7);
+  transition:
+    opacity 220ms var(--tw-curve),
+    transform 420ms var(--tw-spring);
+}
+
+.tw-bd-knot i {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--hue);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 7px var(--hue-soft),
+    0 24px 60px rgba(0, 0, 0, 0.28);
+  transition:
+    border-color 240ms var(--tw-curve),
+    box-shadow 240ms var(--tw-curve);
+}
+
+.rumi-moss.is-light .tw-bd-knot i {
+  box-shadow:
+    0 0 0 7px var(--hue-soft),
+    0 20px 50px rgba(70, 60, 120, 0.16);
+}
+
+.tw-bd.is-on .tw-bd-knot {
+  opacity: 1;
+  transform: none;
+}
+
+/* Let go: the knot opens. */
+.tw-bd-knot.is-go {
+  opacity: 0;
+  transform: scale(1.6);
+  transition:
+    transform 420ms var(--tw-curve),
+    opacity 380ms var(--tw-curve);
+}
+
+/* A bead: the mark of its IDE. The bead in the knot takes the fill of its hue. */
+.tw-bd-bead {
+  position: absolute;
+  top: var(--lane);
+  left: 50%;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  opacity: 0;
+  cursor: pointer;
+  transform: translateX(var(--x, 0px));
+  transition:
+    transform var(--sw-pull, 440ms) var(--sw-glide),
+    opacity 200ms var(--tw-curve);
+}
+
+.tw-bd.is-on .tw-bd-bead {
+  opacity: var(--o, 1);
+}
+
+.tw-bd-bead:focus-visible {
+  outline: none;
+}
+
+.tw-bd-b {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tw-panel) 92%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--hue) 40%, var(--tw-line-2)),
+    0 10px 24px rgba(0, 0, 0, 0.22);
+  color: var(--sw-hue-text);
+  transition:
+    transform 380ms var(--tw-spring),
+    background-color 240ms var(--tw-curve),
+    color 240ms var(--tw-curve),
+    box-shadow 240ms var(--tw-curve);
+}
+
+.rumi-moss.is-light .tw-bd-b {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--hue) 35%, var(--tw-line-2)),
+    0 8px 20px rgba(70, 60, 120, 0.12);
+}
+
+.tw-bd-b::after {
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: var(--hue-soft);
+  content: "";
+  transition: opacity 240ms var(--tw-curve);
+}
+
+.tw-bd-b svg {
+  position: relative;
+  z-index: 1;
+}
+
+.tw-bd-bead:focus-visible .tw-bd-b {
+  outline: 2px solid var(--hue);
+  outline-offset: 4px;
+}
+
+.tw-bd-name {
+  position: absolute;
+  top: 70px;
+  left: 32px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--tw-ink-2);
+  font: 600 13px var(--sw-ui);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition: opacity 200ms var(--tw-curve);
+}
+
+.tw-bd-name b {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--hue-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 35%, transparent);
+  color: var(--sw-hue-text);
+  font: 600 10px var(--tw-mono);
+}
+
+/* The room in front: a small dot after its name. */
+.tw-bd-bead.is-here .tw-bd-name::after {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--tw-ink-3);
+  content: "";
+}
+
+.tw-bd-bead.is-to .tw-bd-b {
+  background: var(--hue-fill);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+  color: var(--hue-ink);
+  transform: scale(1.36);
+}
+
+.tw-bd-bead.is-to .tw-bd-b::after,
+.tw-bd-bead.is-to .tw-bd-name {
+  opacity: 0;
+}
+
+/* The name of the target, over the knot. */
+.tw-bd-title {
+  position: absolute;
+  top: calc(var(--lane) - 118px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 200ms var(--tw-curve);
+}
+
+.tw-bd.is-on .tw-bd-title {
+  opacity: 1;
+  transition-delay: 140ms;
+}
+
+.tw-bd.is-on .tw-bd-title.is-swap {
+  opacity: 0;
+  transition-delay: 0s;
+  transition-duration: 100ms;
+}
+
+.tw-bd-title b {
+  color: var(--tw-ink);
+  font: 650 24px var(--sw-ui);
+  letter-spacing: -0.02em;
+}
+
+.tw-bd-title .tw-sw-cap {
+  color: var(--sw-hue-text);
+}
+
+/* The tag: the file in front hangs from the knot. */
+.tw-bd-drop {
+  position: absolute;
+  top: calc(var(--lane) + 48px);
+  left: 50%;
+  pointer-events: none;
+}
+
+.tw-bd-swing,
+.tw-rb-swing {
+  transform-origin: 0 0;
+}
+
+.tw-bd-cord {
+  height: 34px;
+  transition:
+    transform 220ms var(--tw-curve),
+    background-color 240ms var(--tw-curve);
+}
+
+.tw-bd.is-on .tw-bd-cord {
+  transform: none;
+}
+
+.tw-bd-tag {
+  position: absolute;
+  top: 38px;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 210px;
+  padding: 13px 16px 12px;
+  border-radius: 16px;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition:
+    opacity 200ms var(--tw-curve),
+    transform 380ms var(--tw-spring);
+}
+
+.tw-bd.is-on .tw-bd-tag {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.tw-bd-load,
+.tw-rb-load {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  transition: opacity 110ms var(--tw-curve);
+}
+
+.tw-bd-load.is-swap,
+.tw-rb-load.is-swap {
+  opacity: 0;
+}
+
+.tw-bd-hint,
+.tw-sh-hint {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity 220ms var(--tw-curve),
+    transform 360ms var(--tw-spring);
+}
+
+.tw-bd-hint {
+  top: calc(var(--lane) + 222px);
+}
+
+.tw-sh-hint {
+  top: calc(var(--lane) + 78px);
+}
+
+.tw-bd.is-on .tw-bd-hint,
+.tw-sh.is-on .tw-sh-hint {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Reduce motion: the thread does not slide; the beads fade into their places. */
+.tw-bd.is-calm .tw-bd-thread,
+.tw-bd.is-calm .tw-bd-knot,
+.tw-bd.is-calm .tw-bd-cord {
+  transform: none;
+}
+
+.tw-bd.is-calm .tw-bd-thread i {
+  transition: none;
+}
+
+.tw-bd.is-calm .tw-bd-bead {
+  transition-property: opacity;
+}
+
+.tw-bd.is-calm .tw-bd-b {
+  transition-property: background-color, color, box-shadow;
+}
+
+.tw-bd.is-calm .tw-bd-tag,
+.tw-bd.is-calm .tw-bd-hint {
+  transform: translate(-50%, 0);
+}
+
+.rumi-moss.is-light .tw-bd-bead.is-to .tw-bd-b {
+  box-shadow: 0 12px 28px rgba(70, 60, 120, 0.18);
+}
+
+/* ---- Shuttle ------------------------------------------------------------------------------------ */
+
+.tw-sh {
+  --lane: 51.2%;
+}
+
+/* The warp: a thin thread from the top of the window to the bottom, faint, in the hue of its IDE. */
+.tw-sh-warp {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  pointer-events: none;
+}
+
+.tw-sh-base,
+.tw-sh-lit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transform-origin: 50% 0;
+}
+
+.tw-sh-base {
+  left: -0.75px;
+  width: 1.5px;
+  background: linear-gradient(to bottom, transparent, var(--hue) 14%, var(--hue) 86%, transparent);
+  opacity: 0;
+  transform: scaleY(0);
+  /* Closing: the threads only fade; they draw back after, unseen. */
+  transition:
+    opacity 200ms var(--tw-curve),
+    transform 0s linear 220ms;
+}
+
+/* Opening: the threads draw down from the top, one after the other. */
+.tw-sh.is-on .tw-sh-base {
+  opacity: 0.42;
+  transform: none;
+  transition:
+    transform 380ms var(--tw-curve) var(--d, 0ms),
+    opacity 120ms var(--tw-curve) var(--d, 0ms);
+}
+
+/* The target thread lights from the top down. */
+.tw-sh-lit {
+  left: -1px;
+  width: 2px;
+  background: linear-gradient(to bottom, transparent, var(--hue) 10%, var(--hue) 90%, transparent);
+  box-shadow: 0 0 10px 0 color-mix(in srgb, var(--hue) 40%, transparent);
+  opacity: 0;
+  transform: scaleY(0);
+  transition:
+    transform 340ms var(--tw-curve),
+    opacity 160ms var(--tw-curve);
+}
+
+.tw-sh-warp.is-lit .tw-sh-lit {
+  opacity: 1;
+  transform: none;
+}
+
+.tw-sh-warp.is-out .tw-sh-lit {
+  opacity: 0;
+  transform: none;
+}
+
+/* Let go: the target thread widens a little into the change of room, and fades. */
+.tw-sh-warp.is-flare .tw-sh-lit {
+  opacity: 0;
+  transform: scaleX(7);
+  transition:
+    transform 320ms var(--tw-curve),
+    opacity 320ms var(--tw-curve);
+}
+
+/* The names, in a row over the lane: the key (⌃⌘1 to 4) and the name. */
+.tw-sh-label {
+  position: absolute;
+  top: calc(var(--lane) - 88px);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  padding: 0 15px 0 7px;
+  border: 0;
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--tw-panel) 82%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--sw-glass-line),
+    0 8px 20px rgba(0, 0, 0, 0.18);
+  color: var(--tw-ink);
+  font: 600 13.5px var(--sw-ui);
+  white-space: nowrap;
+  opacity: 0;
+  cursor: pointer;
+  transform: translate(-50%, 6px);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition:
+    opacity 220ms var(--tw-curve),
+    transform 360ms var(--tw-spring),
+    background-color 220ms var(--tw-curve),
+    color 220ms var(--tw-curve),
+    box-shadow 220ms var(--tw-curve);
+}
+
+.rumi-moss.is-light .tw-sh-label {
+  box-shadow:
+    inset 0 0 0 1px var(--sw-glass-line),
+    0 8px 20px rgba(70, 60, 120, 0.12);
+}
+
+.tw-sh-label b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--hue-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 35%, transparent);
+  color: var(--sw-hue-text);
+  font: 600 10.5px var(--tw-mono);
+  transition:
+    background-color 220ms var(--tw-curve),
+    color 220ms var(--tw-curve);
+}
+
+.tw-sh.is-on .tw-sh-label {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.tw-sh-label:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 3px;
+}
+
+.tw-sh-label.is-to {
+  background: var(--hue-fill);
+  box-shadow:
+    0 0 0 5px var(--hue-soft),
+    0 14px 30px rgba(0, 0, 0, 0.18);
+  color: var(--hue-ink);
+}
+
+.tw-sh-label.is-to b {
+  background: var(--hue-ink);
+  box-shadow: none;
+  color: var(--hue-fill);
+}
+
+/* The weft: the thread that the shuttle leaves behind it, from the room in front to the target. */
+.tw-sh-weft {
+  position: absolute;
+  top: calc(var(--lane) - 1px);
+  left: calc(50% + var(--l, 0px));
+  width: var(--w, 0px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--hue);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    left var(--sw-glide-ms, 420ms) var(--sw-glide),
+    width var(--sw-glide-ms, 420ms) var(--sw-glide),
+    opacity 200ms var(--tw-curve),
+    background-color 220ms var(--tw-curve);
+}
+
+.tw-sh.is-on .tw-sh-weft {
+  opacity: 0.9;
+}
+
+/* The file stays: the weft goes soft. */
+.tw-sh-weft.is-soft {
+  background: repeating-linear-gradient(90deg, var(--hue) 0 4px, transparent 4px 9px);
+}
+
+.tw-sh.is-on .tw-sh-weft.is-soft {
+  opacity: 0.8;
+}
+
+/* The ring: where the weft starts, on the thread of the room in front. */
+.tw-sh-ring {
+  position: absolute;
+  top: calc(var(--lane) - 7px);
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border: 2px solid var(--hue);
+  border-radius: 50%;
+  background: var(--tw-bg);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 200ms var(--tw-curve),
+    border-color 220ms var(--tw-curve);
+}
+
+.tw-sh.is-on .tw-sh-ring {
+  opacity: 1;
+}
+
+/* The shuttle: the file in front, on the lane. Its two tips point along the lane. */
+.tw-sh-shuttle {
+  position: absolute;
+  top: var(--lane);
+  left: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(var(--x, 0px), -50%);
+  transition:
+    transform var(--sw-glide-ms, 420ms) var(--sw-glide),
+    opacity 160ms var(--tw-curve);
+}
+
+.tw-sh.is-on .tw-sh-shuttle {
+  opacity: 1;
+}
+
+.tw-sh-hull {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 62px;
+  padding: 0 16px 0 11px;
+  border-radius: 31px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.tw-sh-hull::before,
+.tw-sh-hull::after {
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 6px;
+  margin-top: -3px;
+  background: var(--hue);
+  content: "";
+  transition: background-color 220ms var(--tw-curve);
+}
+
+.tw-sh-hull::before {
+  left: -16px;
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+
+.tw-sh-hull::after {
+  right: -16px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.tw-sh-load {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: opacity 110ms var(--tw-curve);
+}
+
+.tw-sh-load.is-swap {
+  opacity: 0;
+}
+
+.tw-sh-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+  transition:
+    background-color 220ms var(--tw-curve),
+    color 220ms var(--tw-curve);
+}
+
+.tw-sh-what {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tw-sh-what .tw-sw-cap {
+  font-size: 10px;
+}
+
+/* Reduce motion: nothing glides or draws; things fade. */
+.tw-sh.is-calm .tw-sh-base,
+.tw-sh.is-calm .tw-sh-lit,
+.tw-sh.is-calm .tw-sh-warp.is-flare .tw-sh-lit {
+  transform: none;
+}
+
+.tw-sh.is-calm .tw-sh-label,
+.tw-sh.is-calm .tw-sh-hint {
+  transform: translate(-50%, 0);
+}
+
+.tw-sh.is-calm .tw-sh-shuttle,
+.tw-sh.is-calm .tw-sh-weft {
+  transition-property: opacity, background-color;
+}
+
+.rumi-moss.is-light .tw-sh.is-on .tw-sh-base {
+  opacity: 0.5;
+}
+
+/* ---- Rail breath -------------------------------------------------------------------------------- */
+
+/* No overlay: the switcher takes no pointer, except its rail and its tag. */
+.tw-sw.tw-rb,
+.tw-sw.tw-rb.is-on {
+  pointer-events: none;
+}
+
+/* Opened with the pointer, a click out of the rail and the tag closes it. */
+.tw-rb-catch {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+
+/* The wash: a faint light of the hue of the target, from the rail down over the window. */
+.tw-rb-wash {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background:
+    radial-gradient(
+      1000px 560px at 50% -60px,
+      color-mix(in srgb, var(--sw-wash) 28%, transparent),
+      transparent 72%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--sw-wash) 5%, transparent),
+      color-mix(in srgb, var(--sw-wash) 5%, transparent)
+    );
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sw-wash) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 260ms var(--tw-curve),
+    --sw-wash 320ms var(--tw-curve);
+}
+
+.rumi-moss.is-light .tw-rb-wash {
+  background:
+    radial-gradient(
+      1000px 560px at 50% -60px,
+      color-mix(in srgb, var(--sw-wash) 20%, transparent),
+      transparent 72%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--sw-wash) 6%, transparent),
+      color-mix(in srgb, var(--sw-wash) 6%, transparent)
+    );
+}
+
+.tw-rb.is-on .tw-rb-wash {
+  opacity: 1;
+}
+
+/* The breath: the rail of the rooms grows from its top edge and lifts (switcher/railBreath.ts). */
+.tw-rail {
+  transform-origin: 50% 0;
+  transition:
+    transform 420ms var(--tw-spring),
+    border-color 300ms var(--tw-curve),
+    box-shadow 300ms var(--tw-curve);
+}
+
+.tw-rail.is-breath {
+  z-index: 92;
+  border-color: color-mix(in srgb, var(--hue) 40%, var(--tw-line-2));
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.42),
+    0 0 0 4px color-mix(in srgb, var(--hue) 12%, transparent);
+  /* It grows less in a narrow top bar: it never covers the path or the chips (--sw-breath). */
+  transform: translateX(-50%) scale(var(--sw-breath, 1.14));
+}
+
+.rumi-moss.is-light .tw-rail.is-breath {
+  box-shadow:
+    0 16px 40px rgba(70, 60, 120, 0.18),
+    0 0 0 4px color-mix(in srgb, var(--hue) 12%, transparent);
+}
+
+/* After a change, the rail of the new room breathes out. */
+.tw-rail.is-exhale {
+  z-index: 92;
+  animation: tw-rail-exhale 420ms var(--tw-spring) both;
+}
+
+@keyframes tw-rail-exhale {
+  from {
+    transform: translateX(-50%) scale(var(--sw-breath, 1.14));
+  }
+}
+
+/* While it breathes, the room in front loses the pill: it keeps a small dot. The target takes it. */
+.tw-rail.is-breath button[aria-current="page"] {
+  color: var(--tw-ink-2);
+  font-weight: 500;
+}
+
+.tw-rail button[aria-current="page"]::after {
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--tw-ink-3);
+  content: "";
+  opacity: 0;
+  transition: opacity 200ms var(--tw-curve);
+}
+
+.tw-rail.is-breath button[aria-current="page"]::after {
+  opacity: 1;
+}
+
+.tw-rail.is-breath button[data-to] {
+  color: var(--hue-ink);
+  font-weight: 600;
+}
+
+.tw-rail.is-breath button[aria-current="page"][data-to]::after {
+  background: color-mix(in srgb, var(--hue-ink) 60%, transparent);
+}
+
+/* The keys 1 to 4: while the rail breathes, a numbered pick takes the place of the mark of each IDE. */
+.tw-rail button svg {
+  transition:
+    opacity 160ms var(--tw-curve),
+    transform 240ms var(--tw-curve);
+}
+
+.tw-rail button[data-key]::before {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin-top: -8.5px;
+  border-radius: 50%;
+  background: var(--hue-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 40%, transparent);
+  color: var(--sw-hue-text);
+  content: attr(data-key);
+  font: 600 9.5px var(--tw-mono);
+  opacity: 0;
+  transform: scale(0.5);
+  transition:
+    opacity 160ms var(--tw-curve),
+    transform 300ms var(--tw-spring),
+    background-color 200ms var(--tw-curve),
+    color 200ms var(--tw-curve);
+}
+
+.tw-rail.is-breath button[data-key]::before {
+  opacity: 1;
+  transform: none;
+}
+
+.tw-rail.is-breath button[data-key] svg {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+.tw-rail.is-breath button[data-to]::before {
+  background: var(--hue-ink);
+  box-shadow: none;
+  color: var(--hue-fill);
+}
+
+/* A look with no rail: its top bar steps back under a veil while the own rail of the switcher shows. */
+.tw-rb-veil {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 64px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--tw-bg) 88%, transparent) 0,
+    color-mix(in srgb, var(--tw-bg) 80%, transparent) 46px,
+    transparent 64px
+  );
+  opacity: 0;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 46px, transparent 64px);
+  mask-image: linear-gradient(to bottom, #000 46px, transparent 64px);
+  transition: opacity 220ms var(--tw-curve);
+}
+
+.tw-rb.is-on .tw-rb-veil {
+  opacity: 1;
+}
+
+/* The own rail of the switcher, at the top middle, for a look with no rail in its top bar. */
+.tw-sw-rail {
+  z-index: 92;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 200ms var(--tw-curve),
+    transform 420ms var(--tw-spring),
+    border-color 300ms var(--tw-curve),
+    box-shadow 300ms var(--tw-curve);
+}
+
+.tw-sw-rail.is-on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tw-sw-rail.is-gone {
+  animation: tw-sw-rail-gone 420ms var(--tw-curve) both;
+}
+
+@keyframes tw-sw-rail-gone {
+  from {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.14);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateX(-50%);
+  }
+}
+
+/* The tag: the file in front hangs from the pill on a thread, and swings when the pill slides. */
+.tw-rb-hang {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 93;
+  pointer-events: none;
+  transform: translate(var(--x, 50vw), var(--y, 47px));
+  transition: transform 420ms var(--tw-spring);
+}
+
+.tw-rb-cord {
+  height: 30px;
+  transition:
+    transform 240ms var(--tw-curve),
+    background-color 240ms var(--tw-curve);
+}
+
+.tw-rb.is-on .tw-rb-cord {
+  transform: none;
+}
+
+.tw-rb-tag {
+  position: absolute;
+  top: 34px;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 232px;
+  padding: 13px 16px 12px;
+  border-radius: 16px;
+  opacity: 0;
+  transform: translate(-50%, -10px) scale(0.92);
+  transform-origin: 50% 0;
+  transition:
+    opacity 200ms var(--tw-curve),
+    transform 380ms var(--tw-spring);
+}
+
+.tw-rb.is-on .tw-rb-tag {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+
+.tw-rb-keys {
+  margin-top: 2px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--tw-line-2);
+}
+
+.tw-rb-keys .tw-sw-keys {
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+/* Reduce motion: the rail does not grow and the tag does not swing; things fade. */
+.tw-rb.is-calm .tw-rb-hang {
+  transition: none;
+}
+
+.tw-rb.is-calm .tw-rb-cord {
+  transform: none;
+}
+
+.tw-rb.is-calm .tw-rb-tag {
+  transform: translate(-50%, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-rail,
+  .tw-rail button svg,
+  .tw-rail button[data-key]::before {
+    transition-duration: 1ms;
+  }
+
+  .tw-rail.is-breath {
+    transform: translateX(-50%);
+  }
+
+  .tw-rail.is-exhale {
+    animation: none;
+  }
+
+  .tw-sw-rail.is-gone {
+    animation: tw-fade-out 200ms ease both;
+  }
+
+  .tw-sw-rail {
+    transition-property: opacity;
+  }
+}
+
+@keyframes tw-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---- A short window: the parts move closer together ---------------------------------------------- */
+
+@media (max-height: 600px) {
+  .tw-bd {
+    --lane: 44%;
+  }
+
+  .tw-bd-title {
+    top: calc(var(--lane) - 104px);
+  }
+
+  .tw-bd-hint {
+    top: calc(var(--lane) + 196px);
+  }
+}

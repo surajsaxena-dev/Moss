@@ -1,24 +1,71 @@
 /*
- * Threadwork: Moss Home and the compass (src/moss/Home.tsx, src/moss/thread/HomeMap.tsx,
- * thread/HomeParts.tsx and thread/Compass.tsx). Built on moss-threadwork.css.
+ * Threadwork: Moss Home (src/moss/Home.tsx, thread/HomeParts.tsx, thread/HomeStage.tsx and
+ * thread/HomeWeave.tsx). Built on moss-threadwork.css. The switcher (⌃⌘M) is moss-switcher.css.
  *
- * - Home: the map of the repo (a tile for each top folder) and the tools under it on the left,
- *   the plates of the IDEs on the right. The lit plate picks its folders: they take the fill of
- *   its hue, 70 ms apart; then an envelope goes around them, and a thread draws itself (520 ms)
- *   from the envelope to the plate.
- * - The compass: a scrim, a dial with the IDEs as points, a needle that turns to the target
- *   (420 ms, a spring), and what comes with you in the middle. It has its own root
- *   (.tw-compass), so it works in every look.
- * - A small window: the plates are compact under 900 px of height, and the map scrolls.
- * - Paper (the Pastel finish) changes a few colors at the end of the file.
- * - With "reduce motion", each change is a short fade.
+ * - Home has layouts (thread/homeLayouts.tsx). Each one sets the class "is-<id>" on the body:
+ *   "is-stage" and "is-stage-woven" (the stage on the left, the project on the right), "is-weave"
+ *   (the beam on top, the cloth under it, the facts on the right). The tools are the last row.
+ * - The card of the best fit is lit at rest: the pastel fill of its hue. An envelope with a tag goes
+ *   around the rows of the lit IDE. The pointer or the focus on a card lights it, numbers its rows
+ *   70 ms apart, and a thread draws itself (520 ms) from the rows to the card. Panels come in
+ *   40 ms apart.
+ * - A small window: under 820 px of height the parts are compact, under 680 px they keep only
+ *   what matters. Paper (the Pastel finish) changes a few colors. With "reduce motion", each
+ *   change is a short fade.
  */
 
 .tw-home {
-  --tw-tile-h: 156px;
-  --tw-side-w: clamp(360px, 33vw, 560px);
-  --tw-tools-h: 112px;
-  --tw-dot-other: rgba(255, 255, 255, 0.24);
+  --tw-tools-h: 104px;
+  --tw-stage-side: clamp(400px, 33.5vw, 556px);
+  --tw-ledger-cols: 30px minmax(0, 1.25fr) minmax(0, 1.1fr) 52px 72px 150px 112px;
+  --tw-beam-h: 204px;
+  --tw-beam-side: 520px;
+  --tw-part-w: 372px;
+  --tw-glance-w: 320px;
+  --tw-weave-label: 76px;
+  --tw-weave-gap: 16px;
+  --tw-weave-min: 58px;
+  --tw-weave-all: 40px;
+  --tw-weave-cap: 24px;
+  --tw-weave-heads: 88px;
+  --tw-weave-week: 14px;
+  --tw-weave-hem: 30px;
+}
+
+/* A part in the hue of an IDE: its text color is the hue on ink, a deeper hue on paper. */
+.tw-stage-card,
+.tw-stage-part,
+.tw-home-quietrow,
+.tw-stage-grp,
+.tw-stage-row,
+.tw-weave-hero,
+.tw-weave-part,
+.tw-weave-other,
+.tw-weave-head,
+.tw-weave-hem,
+.tw-margin-line,
+.tw-margin-part,
+.tw-home-env {
+  --tw-hue-text: var(--hue);
+}
+
+.rumi-moss.is-light
+  :is(
+    .tw-stage-card,
+    .tw-stage-part,
+    .tw-home-quietrow,
+    .tw-stage-grp,
+    .tw-stage-row,
+    .tw-weave-hero,
+    .tw-weave-part,
+    .tw-weave-other,
+    .tw-weave-head,
+    .tw-weave-hem,
+    .tw-margin-line,
+    .tw-margin-part,
+    .tw-home-env
+  ) {
+  --tw-hue-text: color-mix(in srgb, var(--hue) 78%, #000);
 }
 
 /* ---- The top bar: the repo in the place of the path, and an empty part that moves the window ---- */
@@ -81,228 +128,462 @@
   font-size: 11.5px;
 }
 
-/* ---- The body: the map and the tools on the left, the plates on the right ---------------------- */
+/* ---- The body of each layout -------------------------------------------------------------------- */
 
 .tw-home-body {
-  grid-template-columns: minmax(0, 1fr) var(--tw-side-w);
+  padding-bottom: 10px;
+}
+
+.tw-home-body.is-stage,
+.tw-home-body.is-stage-woven {
+  grid-template-columns: var(--tw-stage-side) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) var(--tw-tools-h);
-  grid-template-areas:
-    "map side"
-    "tools side";
+  column-gap: 34px;
+  row-gap: 10px;
 }
 
-.tw-home-mapcell {
-  display: flex;
-  grid-area: map;
-  min-width: 0;
-  min-height: 0;
-}
-
-.tw-home-mapcell > .tw-panel {
-  flex: 1;
-}
-
-.tw-home-toolcell {
-  grid-area: tools;
-  min-width: 0;
-  min-height: 0;
-}
-
-.tw-home-side {
-  display: flex;
-  grid-area: side;
-  flex-direction: column;
+.tw-home-body.is-weave {
+  grid-template-columns: minmax(0, 1fr) var(--tw-glance-w);
+  grid-template-rows: var(--tw-beam-h) minmax(0, 1fr) var(--tw-tools-h);
   gap: 10px;
-  min-width: 0;
-  min-height: 0;
 }
 
 .tw-cascade > .tw-home-thread {
   animation: none;
 }
 
-/* ---- The map ------------------------------------------------------------------------------------- */
-
-.tw-home-map .tw-panel-body {
-  scrollbar-gutter: stable;
+/* A box that scrolls: a thin bar, and no jump of the width when it shows. */
+.tw-home-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--tw-line-2) transparent;
 }
 
-.tw-home-legend {
-  display: flex;
-  gap: 14px;
-  color: var(--tw-ink-3);
-  font: 10.5px var(--tw-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
+/* ---- The Open of an IDE ---------------------------------------------------------------------------- */
 
-.tw-home-legend > span {
-  display: flex;
+.tw-home-open {
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 6px;
-}
-
-.tw-home-swatch {
-  display: block;
-  width: 8px;
-  height: 8px;
-  border-radius: 3px;
-  background: var(--hue);
-}
-
-.tw-home-swatch.is-hatch {
-  background: repeating-linear-gradient(135deg, var(--tw-ink-3) 0 2px, transparent 2px 4px);
-}
-
-.tw-home-grid {
-  position: relative;
-  display: grid;
-  gap: 12px;
-  box-sizing: border-box;
-  min-height: 100%;
-  padding: 18px;
-}
-
-/* A tile: a top folder of the repo, in the hue of the IDE that fits it. */
-.tw-tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  min-width: 0;
-  min-height: 0;
-  margin: 0;
-  padding: 12px 12px 11px;
-  overflow: hidden;
-  border: 1px solid var(--tw-line);
-  border-radius: 12px;
-  background: var(--tw-panel-2);
-  color: var(--tw-ink);
-  font: inherit;
-  text-align: left;
+  justify-content: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--tw-line-2);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--tw-ink-2);
+  font: 600 12px var(--r-font-ui, inherit);
+  white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 280ms var(--tw-curve),
-    border-color 280ms var(--tw-curve),
-    color 280ms var(--tw-curve);
+    background-color 300ms var(--tw-curve),
+    border-color 300ms var(--tw-curve),
+    color 300ms var(--tw-curve);
 }
 
-.tw-tile:hover {
-  border-color: var(--tw-line-2);
+.tw-home-open:hover {
+  border-color: var(--hue);
+  color: var(--tw-ink);
 }
 
-.tw-tile:focus-visible {
+.tw-home-open:focus-visible {
   outline: 2px solid var(--hue);
   outline-offset: 2px;
 }
 
-.tw-tile-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
+/* The main Open: the hue with the dark of the page on it, its key in a quiet cap. */
+.tw-home-open.is-primary {
+  height: 44px;
+  padding: 0 18px;
+  border-color: transparent;
+  border-radius: 12px;
+  background: var(--hue);
+  color: var(--tw-bg);
+  font-size: 14px;
+}
+/* ---- The other IDEs: quiet rows ------------------------------------------------------------------------- */
+
+.tw-home-quiet {
+  flex: none;
 }
 
-.tw-tile-name {
-  flex: 1;
+.tw-home-quietlist {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tw-home-quietrow {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 7px 14px;
+  border-bottom: 1px dashed var(--tw-line);
+  transition: background-color 250ms var(--tw-curve);
+}
+
+.tw-home-quietrow:last-child {
+  border-bottom: 0;
+}
+
+.tw-home-quietrow:hover {
+  background: color-mix(in srgb, var(--tw-panel-2) 70%, transparent);
+}
+
+.tw-home-quietmark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--hue-soft);
+  color: var(--tw-hue-text);
+}
+
+.tw-home-quietwho {
   min-width: 0;
   overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tw-home-quietwho b {
+  color: var(--tw-ink);
   font-size: 13.5px;
   font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 20px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.tw-tile-slash {
+.tw-home-quietway {
+  margin-left: 6px;
   color: var(--tw-ink-3);
-  font-style: normal;
-  font-weight: 400;
 }
 
-.tw-tile-fit {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  background: var(--hue-soft);
-  color: var(--hue);
-}
-
-.tw-tile-sub {
-  margin-top: 2px;
-  color: var(--tw-ink-3);
-  font: 10.5px var(--tw-mono);
-}
-
-.tw-tile-dots {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  margin-top: 12px;
-}
-
-.tw-tile-dots .tw-dots {
-  gap: 5px;
-}
-
-.tw-tile-dots .tw-dots i {
-  width: 9px;
-  height: 9px;
-  border-radius: 3px;
-}
-
-.tw-tile-more {
+.tw-home-quietnote {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
   color: var(--tw-ink-3);
   font: 10px var(--tw-mono);
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
 }
 
-.tw-tile .tw-bars {
-  box-sizing: content-box;
-  gap: 3px;
-  height: 26px;
-  margin-top: auto;
-  padding-top: 8px;
+/* ---- The set of an IDE: a picture of its layout ------------------------------------------------------- */
+
+.tw-set {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.tw-tile .tw-bars i {
-  flex: 1;
-  width: auto;
-  opacity: 0.62;
+.tw-set-pane {
+  fill: color-mix(in srgb, var(--tw-panel) 70%, transparent);
+  stroke: var(--tw-line-2);
+  stroke-width: 1;
 }
 
-.tw-tile-nobars {
-  height: 26px;
-  margin-top: auto;
-  padding-top: 8px;
+.tw-set-pane.is-on {
+  fill: var(--hue-soft);
+  stroke: var(--hue);
 }
 
-.tw-tile-big {
+.tw-set-pane.is-dashed {
+  fill: none;
+  stroke-dasharray: 4 4;
+}
+
+.tw-set-ln {
+  stroke: var(--tw-ink-3);
+  stroke-linecap: round;
+  stroke-width: 3;
+  opacity: 0.5;
+}
+
+.tw-set-ln.is-hot {
+  stroke: var(--hue);
+  opacity: 0.95;
+}
+
+.tw-set-lb {
+  fill: var(--tw-ink-3);
+  font: 600 8.5px var(--tw-mono);
+  letter-spacing: 0.1em;
+}
+
+.tw-set-fl {
+  fill: var(--hue);
+  opacity: 0.18;
+}
+
+.tw-set-fl.is-dot {
+  opacity: 0.6;
+}
+
+.tw-set-fl.is-solid {
+  opacity: 0.5;
+}
+
+.tw-set-fl.is-faint {
+  opacity: 0.09;
+}
+
+.tw-set-st {
+  fill: none;
+  stroke: var(--hue);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+}
+
+/* ---- The plan of an IDE (art.tsx Plan): in a part of Stage and in the beam of Weave ------------------- */
+
+.tw-plan-art .p {
+  fill: var(--hue-soft);
+  stroke: var(--hue);
+  stroke-width: 1;
+}
+
+.tw-plan-art .q {
+  fill: none;
+  stroke: var(--tw-line-2);
+  stroke-width: 1;
+}
+
+.tw-plan-art .l {
+  stroke: var(--tw-ink-3);
+  stroke-linecap: round;
+  stroke-width: 2;
+  opacity: 0.55;
+}
+
+.tw-plan-art .h {
+  stroke: var(--hue);
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+:is(.tw-stage-part, .tw-weave-hero).is-lit .tw-plan-art .q {
+  stroke: color-mix(in srgb, var(--hue-ink) 22%, transparent);
+}
+
+:is(.tw-stage-part, .tw-weave-hero).is-lit .tw-plan-art .l {
+  stroke: var(--hue-ink);
+  opacity: 0.4;
+}
+
+:is(.tw-stage-part, .tw-weave-hero).is-lit .tw-plan-art .p {
+  fill: color-mix(in srgb, var(--hue-ink) 10%, transparent);
+  stroke: var(--hue-ink);
+}
+
+:is(.tw-stage-part, .tw-weave-hero).is-lit .tw-plan-art .h {
+  stroke: var(--hue-ink);
+}
+
+/* ---- The commits of the weeks: bars, a woven line, a spark ----------------------------------------------- */
+
+.tw-home-bars {
   display: flex;
-  align-items: baseline;
-  gap: 5px;
-  margin-top: 8px;
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1;
+  align-items: flex-end;
+  gap: 3px;
+  height: 20px;
 }
 
-.tw-tile-unit {
-  color: var(--tw-ink-3);
-  font: 500 10.5px var(--tw-mono);
-  letter-spacing: 0;
+.tw-home-bars i {
+  display: block;
+  flex: 1;
+  border-radius: 2px;
+  background: var(--tw-ink-3);
+  opacity: 0.55;
+  transition:
+    background-color 280ms var(--tw-curve),
+    opacity 280ms var(--tw-curve);
 }
 
-/* The number of a picked folder: it comes in with its pick. */
-.tw-tile .tw-pick {
+.tw-home-bars i.is-none {
+  height: 2px;
+  opacity: 0.25;
+}
+
+/* A week that Moss does not know: a dotted line, no bar. */
+.tw-home-bars i.is-unknown {
+  height: 0;
+  border-top: 1.5px dotted var(--tw-ink-3);
+  background: none;
+  opacity: 0.6;
+}
+
+.tw-woven {
+  display: block;
+  width: 100%;
+  height: 24px;
+  overflow: visible;
+}
+
+.tw-woven-warp {
+  stroke: var(--tw-line-2);
+  stroke-linecap: round;
+  stroke-width: 1.5;
+  transition: stroke 280ms var(--tw-curve);
+}
+
+.tw-woven-warp.is-unknown {
+  stroke-dasharray: 2 3;
+}
+
+.tw-woven-stitch {
+  fill: color-mix(in srgb, var(--tw-ink-2) 58%, transparent);
+  transition: fill 280ms var(--tw-curve);
+}
+
+/* A stitch under the thread lies a little deeper. */
+.tw-woven-stitch.is-under {
+  opacity: 0.7;
+}
+
+/* Where the thread crosses over a stitch: a thin cut in the color of the row. */
+.tw-woven-cut line {
+  stroke: var(--row-bg, var(--tw-panel));
+  stroke-dasharray: none;
+  stroke-linecap: butt;
+  stroke-width: 3.4;
+  transition: stroke 280ms var(--tw-curve);
+}
+
+.tw-home-spark {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 20px;
+  margin-left: 8px;
+}
+
+.tw-home-spark i {
+  display: block;
+  width: 4.5px;
+  border-radius: 2px;
+  background: var(--tw-ink-3);
+  opacity: 0.85;
+}
+
+.tw-home-spark i.is-none {
+  height: 2px;
+  opacity: 0.35;
+}
+
+.tw-home-spark i.is-unknown {
+  height: 0;
+  border-top: 1.5px dotted var(--tw-ink-3);
+  background: none;
+}
+
+/* ---- The envelope around the rows of the lit IDE, its tag, and the thread ----------------------------------- */
+
+.tw-home-env {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  border: 1.5px solid var(--hue);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 4px var(--hue-soft),
+    0 18px 50px var(--hue-soft);
+  pointer-events: none;
+  animation: tw-fade 260ms var(--tw-curve) both;
+  animation-delay: calc(var(--count, 0) * 70ms + 80ms);
+}
+
+/* The rows of Stage: the top edge runs through the caption of the group. */
+.tw-home-env.is-rows {
+  grid-column: 1;
+  margin: 15px -6px -4px;
+}
+
+/* The threads of Weave: from the caption of the group to the hem. */
+.tw-home-env.is-cloth {
+  margin: 12px -7px -6px;
+}
+
+.tw-home-env-tag {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  top: 0;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100% - 28px);
+  height: 23px;
+  padding: 0 10px 0 7px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--hue);
+  color: var(--tw-bg);
+  font: 600 10.5px var(--tw-mono);
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.tw-home-env-tag svg {
+  flex: none;
+}
+
+/* Where the thread leaves the envelope, and where it ends in a card: points with no size. */
+.tw-home-knob,
+.tw-home-end {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.tw-home-knob.is-left {
+  top: min(50%, 150px);
+  left: -1px;
+}
+
+.tw-home-knob.is-top {
+  top: -1px;
+  left: 50%;
+}
+
+.tw-home-knob.is-right {
+  top: 52px;
+  right: -1px;
+}
+
+.tw-home-end.is-bottom {
+  bottom: 0;
+  left: 50%;
+}
+
+.tw-home-end.is-bottom-left {
+  bottom: 0;
+  left: 44px;
+}
+
+.tw-home-thread .tw-thread-path {
+  animation-delay: var(--wait, 0ms);
+}
+
+.tw-home-thread .tw-thread-node,
+.tw-home-thread .tw-thread-dot {
+  animation: tw-fade 200ms var(--tw-curve) both;
+  animation-delay: var(--wait, 0ms);
+}
+
+.tw-home-thread .tw-thread-node {
+  fill: var(--tw-bg);
+}
+
+/* The number of a picked row: it comes in with its pick, 70 ms after the one before. */
+.tw-home .tw-pick {
   width: 22px;
   height: 22px;
   font-size: 10.5px;
@@ -318,195 +599,766 @@
   }
 }
 
-/* A folder whose IDE Moss does not know: it opens nothing. */
-.tw-tile.is-plain {
-  cursor: default;
+/* A folder that Rumi does not read: a hatch of wide stripes, as a skipped part of the cloth. */
+.tw-stage-row.is-skipped,
+.tw-margin-row.is-skipped,
+.tw-weave-skip {
+  background-image: repeating-linear-gradient(135deg, var(--tw-hatch) 0 6px, transparent 6px 12px);
 }
 
-/* A folder that Rumi does not read: hatched, with "skipped" as its big word. */
-.tw-tile.is-skipped {
-  background-color: var(--tw-panel);
-  color: var(--tw-ink-3);
-  cursor: default;
-}
+/* ---- Why one IDE, and the calm states ------------------------------------------------------------------------ */
 
-.tw-tile.is-skipped .tw-tile-name {
+.tw-home-why {
+  display: flex;
   flex: none;
-  font-weight: 500;
-}
-
-.tw-tile.is-skipped .tw-tile-big {
-  margin-top: auto;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 11px 26px 13px;
+  border-top: 1px dashed var(--tw-line);
   color: var(--tw-ink-3);
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
-/* A picked folder: the pastel fill of the hue with dark ink, 70 ms after the one before. */
-.tw-tile.is-picked {
-  border-color: transparent;
-  background: var(--hue-fill);
-  color: var(--hue-ink);
-  transition-delay: calc(var(--n, 0) * 70ms);
-}
-
-.tw-tile.is-picked .tw-tile-slash,
-.tw-tile.is-picked .tw-tile-sub,
-.tw-tile.is-picked .tw-tile-more,
-.tw-tile.is-picked .tw-tile-unit {
-  color: color-mix(in srgb, var(--hue-ink) 75%, transparent);
-}
-
-.tw-tile.is-picked .tw-tile-fit {
-  background: var(--hue-ink);
-  color: var(--hue-fill);
-}
-
-.tw-tile.is-picked .tw-dots i {
-  filter: saturate(0.45) brightness(0.55);
-}
-
-.tw-tile.is-picked .tw-bars i {
-  background: var(--hue-ink);
-  opacity: 0.42;
-}
-
-.tw-tile.is-picked .tw-bars i.is-none {
-  opacity: 0.2;
-}
-
-/* The other folders step back while an IDE is lit. Their text keeps its contrast. */
-.tw-tile.is-dim .tw-tile-name,
-.tw-tile.is-dim .tw-tile-big {
+.tw-home-why b {
   color: var(--tw-ink-2);
+  font-weight: 600;
 }
 
-.tw-tile.is-dim .tw-tile-dots,
-.tw-tile.is-dim .tw-bars,
-.tw-tile.is-dim .tw-tile-fit {
-  opacity: 0.42;
-}
-
-.tw-tile.is-dim:hover .tw-tile-dots,
-.tw-tile.is-dim:hover .tw-bars,
-.tw-tile.is-dim:hover .tw-tile-fit {
-  opacity: 1;
-}
-
-/* The envelope around the picked folders, with its tag. It comes after the picks. */
-.tw-home-env {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  pointer-events: none;
-  animation: tw-fade 260ms var(--tw-curve) both;
-  animation-delay: calc(var(--count, 0) * 70ms + 80ms);
-}
-
-.tw-home-env-line {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.tw-home-env-line path {
-  fill: none;
-  stroke: var(--hue);
-  stroke-width: 1.5;
-}
-
-.tw-home-env-line .tw-home-env-glow {
-  stroke: var(--hue-soft);
-  stroke-width: 9;
-  filter: drop-shadow(0 16px 26px var(--hue-soft));
-}
-
-/* The tag: the hue with the dark of the page on it (on paper: a deeper hue with white text). */
-.tw-home-env-tag {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 23px;
-  padding: 0 10px 0 7px;
-  border-radius: 8px;
-  background: var(--hue);
-  color: var(--tw-bg);
-  font: 600 10.5px var(--tw-mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  transform: translateY(-50%);
-}
-
-.tw-home-env-knob {
-  position: absolute;
-  width: 0;
-  height: 0;
-}
-
-/* The thread from the envelope to the plate: it draws itself after the picks. */
-.tw-home-thread .tw-thread-path {
-  animation-delay: var(--wait, 0ms);
-}
-
-.tw-home-thread .tw-thread-node,
-.tw-home-thread .tw-thread-dot {
-  animation: tw-fade 200ms var(--tw-curve) both;
-  animation-delay: var(--wait, 0ms);
-}
-
-.tw-home-thread .tw-thread-node {
-  fill: var(--tw-bg);
-}
-
-/* The calm state of the map while the scan runs. */
-.tw-home-calm {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding: 18px;
-}
-
-.tw-home-calm-tiles {
+.tw-home-why-i {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 12px;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1px solid var(--tw-line-2);
+  border-radius: 50%;
+  color: var(--tw-ink-3);
+  font:
+    italic 600 10.5px / 1 Georgia,
+    "Times New Roman",
+    serif;
 }
 
-.tw-home-ghost {
-  height: 120px;
-  border: 1px dashed var(--tw-line-2);
-  border-radius: 12px;
+.tw-home-calm {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  padding: 24px;
 }
 
 .tw-home-calm p {
+  max-width: 420px;
+  margin: 0;
+  color: var(--tw-ink-2);
+  font-size: 13px;
+  text-align: center;
+}
+
+.tw-home-calmcard {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  min-height: 0;
+  padding: 20px;
+  border: 1px dashed var(--tw-line-2);
+  border-radius: 16px;
+}
+
+.tw-home-calmcard p {
   margin: 0;
   color: var(--tw-ink-2);
   font-size: 13px;
 }
 
-/* ---- The plates of the IDEs ---------------------------------------------------------------------- */
+.tw-home-calmset {
+  display: block;
+  flex: 0 1 160px;
+  min-height: 0;
+  border: 1px dashed var(--tw-line-2);
+  border-radius: 12px;
+}
 
-.tw-home-plates {
+/* ---- Stage: the IDE for the whole project, on the left ------------------------------------------------------- */
+
+.tw-stage-ides {
   display: flex;
-  flex: 1;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tw-stage-card {
+  --pad-r: 20px;
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 18px var(--pad-r) 20px 20px;
+  border: 1px solid var(--tw-line);
+  border-radius: 16px;
+  background: var(--tw-panel);
+  color: var(--tw-ink);
+  transition:
+    background-color 300ms var(--tw-curve),
+    border-color 300ms var(--tw-curve),
+    color 300ms var(--tw-curve);
+}
+
+/* The best fit: the outline of its hue, also when another card is lit. */
+.tw-stage-card.is-best::after,
+.tw-weave-hero.is-best::after {
+  position: absolute;
+  inset: -1px;
+  border: 1.5px solid var(--hue);
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+  transition: border-color 300ms var(--tw-curve);
+}
+
+.tw-stage-card.is-lit,
+.tw-weave-hero.is-lit {
+  border-color: transparent;
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+}
+
+.tw-stage-card.is-lit::after,
+.tw-weave-hero.is-lit::after {
+  border-color: transparent;
+}
+
+.tw-stage-set {
+  position: relative;
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  min-height: 0;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid var(--tw-line);
+  border-radius: 12px;
+  background: var(--tw-sunk);
+  transition:
+    background-color 300ms var(--tw-curve),
+    border-color 300ms var(--tw-curve);
+}
+
+.tw-stage-set .tw-set {
+  max-width: 480px;
+  max-height: 280px;
+}
+
+/* The light on the stage: a soft cone from the top. */
+.tw-stage-card.is-lit .tw-stage-set::before {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 90% at 50% -10%, rgba(255, 255, 255, 0.36), transparent 72%);
+  content: "";
+  pointer-events: none;
+}
+
+.tw-stage-cap {
+  flex: none;
+  margin: 18px 0 0;
+  color: var(--tw-hue-text);
+  font: 10.5px var(--tw-mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.tw-stage-name {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 0;
+  font-size: 40px;
+  font-weight: 660;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.tw-stage-name svg {
+  flex: none;
+  color: var(--tw-hue-text);
+}
+
+.tw-stage-name .tw-home-end {
+  top: 50%;
+  right: calc(-1 * var(--pad-r) - 1px);
+}
+
+.tw-stage-reason {
+  flex: none;
+  margin: 12px 0 0;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+.tw-stage-way {
+  flex: none;
+  margin: 8px 0 0;
+  color: var(--tw-ink-3);
+  font: 10.5px var(--tw-mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.tw-stage-card .tw-keys {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 6px 14px;
+  margin-top: 14px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.tw-stage-go {
+  display: flex;
+  flex: none;
+  margin-top: 18px;
+}
+
+.tw-stage-go .tw-home-open {
+  flex: 1;
+}
+
+/* The stage of a repo with parts: smaller, the way of work and Open in one row. */
+.tw-stage-card.is-split {
+  flex: 1 1 auto;
+}
+
+.tw-stage-card.is-split .tw-stage-cap {
+  margin-top: 14px;
+}
+
+.tw-stage-card.is-split .tw-stage-name {
+  font-size: 34px;
+}
+
+.tw-stage-card.is-split .tw-stage-reason {
+  margin-top: 10px;
+  font-size: 18px;
+}
+.tw-stage-foot {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.tw-stage-foot .tw-stage-way {
+  margin: 0 0 4px;
+}
+
+.tw-stage-foot .tw-home-open {
+  height: 40px;
+  margin-left: auto;
+}
+
+/* The lit stage: the pastel fill of the hue, its parts in its dark ink. */
+.tw-stage-card.is-lit .tw-stage-set {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--hue-ink) 6%, transparent);
+}
+
+.tw-stage-card.is-lit .tw-set-pane {
+  fill: rgba(255, 255, 255, 0.4);
+  stroke: color-mix(in srgb, var(--hue-ink) 20%, transparent);
+}
+
+.tw-stage-card.is-lit .tw-set-pane.is-on {
+  fill: color-mix(in srgb, var(--hue-ink) 9%, transparent);
+  stroke: color-mix(in srgb, var(--hue-ink) 55%, transparent);
+}
+
+.tw-stage-card.is-lit .tw-set-pane.is-dashed {
+  fill: none;
+}
+
+.tw-stage-card.is-lit .tw-set-ln {
+  stroke: var(--hue-ink);
+  opacity: 0.32;
+}
+
+.tw-stage-card.is-lit .tw-set-ln.is-hot {
+  opacity: 0.85;
+}
+
+.tw-stage-card.is-lit .tw-set-lb {
+  fill: color-mix(in srgb, var(--hue-ink) 62%, transparent);
+}
+
+.tw-stage-card.is-lit .tw-set-fl {
+  fill: var(--hue-ink);
+  opacity: 0.12;
+}
+
+.tw-stage-card.is-lit .tw-set-fl.is-dot,
+.tw-stage-card.is-lit .tw-set-fl.is-solid {
+  opacity: 0.4;
+}
+
+.tw-stage-card.is-lit .tw-set-st {
+  stroke: var(--hue-ink);
+}
+.tw-stage-card.is-lit .tw-home-open:focus-visible,
+.tw-weave-hero.is-lit .tw-home-open:focus-visible,
+.tw-stage-part.is-lit .tw-home-open:focus-visible,
+.tw-weave-part.is-lit .tw-home-open:focus-visible {
+  outline-color: var(--hue-ink);
+}
+
+/* ---- Stage: the parts in other languages ---------------------------------------------------------------------- */
+
+.tw-stage-parts {
+  flex: none;
+  max-height: 62%;
+}
+
+.tw-stage-partlist {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   overflow-y: auto;
 }
 
-.tw-plate {
+.tw-stage-part {
   position: relative;
   display: grid;
-  flex: 1 1 0;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 16px;
-  min-height: 180px;
-  padding: 14px;
+  grid-template-columns: 136px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  margin: 4px 6px 0;
+  padding: 10px 10px 10px 8px;
+  border-radius: 12px;
+  color: var(--tw-ink);
+  transition:
+    background-color 300ms var(--tw-curve),
+    color 300ms var(--tw-curve);
+}
+
+.tw-stage-part + .tw-stage-part {
+  margin-top: 0;
+}
+
+.tw-stage-part:last-of-type {
+  margin-bottom: 4px;
+}
+
+.tw-stage-part.is-lit {
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+}
+
+.tw-stage-mini {
+  display: grid;
+  place-items: center;
+  height: 88px;
+  overflow: hidden;
+  border: 1px solid var(--tw-line);
+  border-radius: 9px;
+  background: var(--tw-sunk);
+}
+
+.tw-stage-mini svg,
+.tw-weave-plan svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tw-stage-part.is-lit .tw-stage-mini {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--hue-ink) 7%, transparent);
+}
+
+.tw-stage-partwho {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tw-stage-partwho .tw-cap {
+  color: inherit;
+  opacity: 0.72;
+}
+
+.tw-stage-partrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tw-stage-partname {
+  --pad-r: 10px;
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  margin: 5px 0 0;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.tw-stage-partname svg {
+  color: var(--tw-hue-text);
+}
+/* The thread ends at the height of the name of the part (and at the right side of the part). */
+.tw-stage-partname .tw-home-end {
+  top: 50%;
+  right: 0;
+}
+
+.tw-stage-folders {
+  margin-top: 6px;
+  overflow: hidden;
+  font: 600 12px var(--tw-mono);
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.tw-stage-partwords {
+  margin-top: 3px;
+  overflow: hidden;
+  color: var(--tw-ink-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-stage-part.is-lit .tw-stage-partwords {
+  color: color-mix(in srgb, var(--hue-ink) 70%, transparent);
+}
+.tw-stage-partlist .tw-home-quietrow:first-of-type {
+  margin-top: 4px;
+  border-top: 1px solid var(--tw-line);
+}
+
+/* ---- Stage: the project ----------------------------------------------------------------------------------- */
+
+.tw-stage-ledger {
+  min-width: 0;
+}
+
+.tw-stage-ledger > .tw-panel-head .tw-panel-tools {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tw-stage-facts {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1.5fr 0.8fr 1fr 1.35fr 0.8fr;
+  border-bottom: 1px solid var(--tw-line);
+}
+
+.tw-stage-fact {
+  min-width: 0;
+  padding: 14px 18px;
+  border-right: 1px dashed var(--tw-line);
+}
+
+.tw-stage-fact:last-child {
+  border-right: 0;
+}
+
+.tw-stage-v {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 7px 0 0;
+  overflow: hidden;
+  font-size: 22px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.tw-stage-v small {
+  color: var(--tw-ink-3);
+  font: 500 11px var(--tw-mono);
+  letter-spacing: 0;
+}
+
+.tw-stage-v .tw-home-spark {
+  align-self: center;
+}
+
+.tw-stage-v.is-branch {
+  align-items: center;
+  gap: 8px;
+  font: 600 18px var(--tw-mono);
+  letter-spacing: 0;
+}
+.tw-stage-d {
+  min-height: 1.4em;
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--tw-ink-3);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-stage-rows {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0 14px 12px;
+  overflow-y: auto;
+}
+
+.tw-stage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 3px;
+  padding-top: 2px;
+}
+
+.tw-stage-row {
+  --row-bg: var(--tw-panel);
+  position: relative;
+  display: grid;
+  grid-column: 1;
+  grid-template-columns: var(--tw-ledger-cols);
+  align-items: center;
+  gap: 12px;
+  height: 43px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tw-ink-2);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 280ms var(--tw-curve),
+    color 280ms var(--tw-curve);
+}
+
+.tw-stage-row:hover {
+  --row-bg: color-mix(in srgb, var(--tw-panel-2) 80%, var(--tw-panel));
+  background: var(--row-bg);
+}
+
+.tw-stage-row:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: -2px;
+}
+
+/* The names of the columns: they stay at the top while the rows scroll. */
+.tw-stage-row.is-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 34px;
+  border-radius: 0;
+  background: var(--tw-panel);
+  color: var(--tw-ink-3);
+  font: 10px var(--tw-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: default;
+}
+.tw-stage-eye {
+  display: grid;
+  place-items: center;
+}
+
+.tw-stage-ring {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--tw-line-2);
+  border-radius: 50%;
+}
+
+.tw-stage-ring.is-dashed {
+  border-style: dashed;
+}
+
+.tw-stage-nm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--tw-ink);
+  font-weight: 600;
+}
+
+.tw-stage-nm svg {
+  flex: none;
+  color: var(--tw-ink-3);
+}
+
+.tw-stage-nmtext,
+.tw-stage-what {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-stage-n {
+  font: 12px var(--tw-mono);
+  text-align: right;
+}
+
+.tw-stage-ago {
+  overflow: hidden;
+  color: var(--tw-ink-3);
+  font: 11.5px var(--tw-mono);
+  white-space: nowrap;
+}
+
+.tw-stage-noweeks {
+  display: block;
+  height: 0;
+  border-top: 1.5px dotted var(--tw-line-2);
+}
+
+.tw-stage-grp {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  margin: 0;
+  padding: 8px 12px 0;
+  color: var(--tw-ink-3);
+  font: 10px var(--tw-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tw-stage-grp::after {
+  flex: 1;
+  height: 1px;
+  margin-left: 6px;
+  background: var(--tw-line);
+  content: "";
+}
+
+/* The caption of the lit group: the tag of its envelope takes its place. */
+.tw-stage-grp.is-on {
+  visibility: hidden;
+}
+
+/* A picked row: the pastel fill of the hue with dark ink, 70 ms after the one before. */
+.tw-stage-row.is-picked {
+  --row-bg: var(--hue-fill);
+  background: var(--row-bg);
+  color: var(--hue-ink);
+  transition-delay: calc(var(--n, 0) * 70ms);
+}
+.tw-stage-row.is-picked .tw-stage-ago {
+  color: color-mix(in srgb, var(--hue-ink) 65%, transparent);
+}
+.tw-stage-row.is-picked .tw-home-bars i.is-none {
+  opacity: 0.2;
+}
+
+.tw-stage-row.is-picked .tw-woven-warp {
+  stroke: var(--hue-ink);
+}
+
+.tw-stage-row.is-picked .tw-woven-stitch {
+  fill: var(--hue-ink);
+}
+
+/* On ink, a picked row takes a deep tint of the fill: the lit card stays the brightest part. */
+.rumi-moss.is-dark .tw-stage-row.is-picked {
+  --row-bg: color-mix(in srgb, var(--hue-fill) 16%, var(--tw-panel));
+  color: var(--tw-ink);
+}
+.rumi-moss.is-dark .tw-stage-row.is-picked .tw-stage-ago {
+  color: var(--tw-ink-2);
+}
+.rumi-moss.is-dark .tw-stage-row.is-picked .tw-home-bars i.is-none {
+  opacity: 0.3;
+}
+
+.rumi-moss.is-dark .tw-stage-row.is-picked .tw-woven-warp {
+  stroke: var(--hue);
+}
+
+.rumi-moss.is-dark .tw-stage-row.is-picked .tw-woven-stitch {
+  fill: var(--hue);
+}
+/* A folder that Rumi does not read: hatched. */
+.tw-stage-row.is-skipped {
+  color: var(--tw-ink-3);
+  cursor: default;
+}
+
+.tw-stage-row.is-skipped:hover {
+  background-color: transparent;
+}
+
+.tw-stage-row.is-skipped .tw-stage-nm {
+  color: var(--tw-ink-3);
+  font-weight: 500;
+}
+
+/* ---- Weave: the beam ------------------------------------------------------------------------------------------- */
+
+.tw-weave-beam {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) var(--tw-beam-side);
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tw-weave-beam.is-split {
+  grid-template-columns: minmax(0, 1fr) var(--tw-part-w) var(--tw-part-w);
+}
+
+.tw-weave-beam > .tw-home-quiet {
+  min-height: 0;
+}
+
+.tw-weave-beam > .tw-home-quiet .tw-home-quietlist {
+  flex: 1;
+  justify-content: space-evenly;
+  overflow: hidden;
+}
+
+.tw-weave-beam > .tw-home-quiet .tw-home-quietrow {
+  min-height: 0;
+  padding-block: 0;
+  flex: 1;
+}
+
+.tw-weave-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 24px;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px 18px 16px 16px;
   border: 1px solid var(--tw-line);
   border-radius: 14px;
   background: var(--tw-panel);
@@ -517,124 +1369,236 @@
     color 300ms var(--tw-curve);
 }
 
-/* The IDE that fits the repo best: the outline of its hue. */
-.tw-plate.is-best::after {
-  position: absolute;
-  inset: -1px;
-  border: 1.5px solid var(--hue);
-  border-radius: 14px;
-  content: "";
-  pointer-events: none;
+.tw-weave-hero.is-split {
+  gap: 20px;
 }
 
-.tw-plate-plan {
-  width: 190px;
+.tw-weave-plan {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 190 / 128;
+  height: 100%;
+  min-height: 0;
+  padding: 8px;
   overflow: hidden;
   border: 1px solid var(--tw-line);
-  border-radius: 10px;
+  border-radius: 11px;
   background: var(--tw-sunk);
   transition:
     background-color 300ms var(--tw-curve),
     border-color 300ms var(--tw-curve);
 }
 
-.tw-plate-plan svg {
-  display: block;
-  width: 100%;
-  height: auto;
+.tw-weave-hero.is-lit .tw-weave-plan {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--hue-ink) 7%, transparent);
 }
 
-.tw-plate .tw-plan-art .p {
-  fill: var(--hue-soft);
-  stroke: var(--hue);
-  stroke-width: 1;
-}
-
-.tw-plate .tw-plan-art .q {
-  fill: none;
-  stroke: var(--tw-line-2);
-  stroke-width: 1;
-}
-
-.tw-plate .tw-plan-art .l {
-  stroke: var(--tw-ink-3);
-  stroke-linecap: round;
-  stroke-width: 2;
-  opacity: 0.55;
-}
-
-.tw-plate .tw-plan-art .h {
-  stroke: var(--hue);
-  stroke-linecap: round;
-  stroke-width: 2;
-}
-
-.tw-plate-who {
+.tw-weave-who {
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-
-.tw-plate-name {
-  display: flex;
-  grid-area: name;
-  align-items: center;
-  gap: 9px;
-  margin: 0;
-  font-size: 21px;
-  font-weight: 640;
-  letter-spacing: -0.02em;
-  line-height: 24px;
-}
-
-.tw-plate-name svg {
-  flex: none;
-  color: var(--hue);
-}
-
-.tw-plate-way {
-  grid-area: way;
-  margin: 3px 0 0;
+  min-height: 0;
   overflow: hidden;
+}
+
+.tw-weave-cap {
+  margin: 0;
+  color: var(--tw-hue-text);
+  font: 10.5px var(--tw-mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.tw-weave-name {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 8px 0 0;
+  font-size: 32px;
+  font-weight: 660;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+.tw-weave-name svg {
+  flex: none;
+  color: var(--tw-hue-text);
+}
+
+.tw-weave-hero.is-split .tw-weave-name {
+  font-size: 30px;
+}
+
+.tw-weave-reason {
+  margin: 11px 0 0;
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+.tw-weave-hero.is-split .tw-weave-reason {
+  font-size: 17px;
+}
+
+.tw-weave-way {
+  margin: 7px 0 0;
   color: var(--tw-ink-3);
   font: 10.5px var(--tw-mono);
   letter-spacing: 0.09em;
-  text-overflow: ellipsis;
   text-transform: uppercase;
-  white-space: nowrap;
 }
 
-.tw-plate .tw-keys {
-  flex-wrap: nowrap;
-  grid-area: keys;
-  gap: 4px 10px;
-  margin-top: 10px;
-  overflow: hidden;
-  font-size: 11.5px;
-  white-space: nowrap;
-}
-
-.tw-plate-feats {
+.tw-weave-feats {
   display: flex;
   flex-wrap: wrap;
-  grid-area: feats;
   gap: 6px;
-  margin: 10px 0 0;
+  max-height: 26px;
+  margin: 12px 0 0;
   padding: 0;
+  overflow: hidden;
   list-style: none;
 }
 
-.tw-plate-feats li {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
+.tw-weave-feats li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border-radius: 8px;
   background: var(--hue-soft);
-  color: var(--hue);
+  color: var(--tw-hue-text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.tw-weave-who .tw-keys {
+  flex-wrap: nowrap;
+  margin-top: auto;
+  padding-top: 8px;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
-.tw-plate-foot {
+/* An IDE that is left, as a line in the beam (a repo with two parts). */
+.tw-weave-other {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 7px;
+  max-width: 100%;
+  margin: 9px 0 0;
+  padding: 3px 8px 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tw-ink-3);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tw-weave-other svg:first-child {
+  flex: none;
+  color: var(--tw-hue-text);
+}
+
+.tw-weave-other b {
+  color: var(--tw-ink-2);
+  font-weight: 600;
+}
+
+.tw-weave-other span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tw-weave-other:hover {
+  border-color: var(--tw-line-2);
+  color: var(--tw-ink-2);
+}
+
+.tw-weave-other:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 1px;
+}
+.tw-weave-act {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
+.tw-weave-act .tw-home-open.is-primary {
+  height: 38px;
+  padding: 0 16px;
+  font-size: 13.5px;
+}
+
+.tw-weave-part {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 15px 16px 14px;
+  overflow: hidden;
+  border: 1px solid var(--tw-line);
+  border-radius: 14px;
+  background: var(--tw-panel);
+  color: var(--tw-ink);
+  transition:
+    background-color 300ms var(--tw-curve),
+    border-color 300ms var(--tw-curve),
+    color 300ms var(--tw-curve);
+}
+
+.tw-weave-part.is-lit {
+  border-color: transparent;
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+}
+
+.tw-weave-part > .tw-cap {
+  color: var(--tw-hue-text);
+}
+.tw-weave-partname {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.tw-weave-partname svg {
+  color: var(--tw-hue-text);
+}
+.tw-weave-folders {
+  margin: 9px 0 0;
+  overflow: hidden;
+  font: 600 13px var(--tw-mono);
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.tw-weave-partwords {
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--tw-ink-2);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.tw-weave-part.is-lit .tw-weave-partwords {
+  color: color-mix(in srgb, var(--hue-ink) 72%, transparent);
+}
+
+.tw-weave-partfoot {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -642,145 +1606,1116 @@
   padding-top: 8px;
 }
 
-.tw-plate-score {
+.tw-weave-partfoot .tw-keys {
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.tw-weave-partfoot .tw-home-open {
+  margin-left: auto;
+}
+
+/* ---- Weave: the cloth -------------------------------------------------------------------------------------------- */
+
+.tw-weave-cloth {
+  min-width: 0;
+}
+
+.tw-weave-legend {
   display: flex;
-  grid-area: score;
-  align-items: center;
-  gap: 10px;
-}
-
-.tw-plate-fit {
-  color: var(--tw-ink-3);
+  gap: 14px;
   font: 10.5px var(--tw-mono);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.tw-plate-open {
-  display: inline-flex;
-  grid-area: open;
+.tw-weave-legend > span {
+  display: flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  margin-left: auto;
-  padding: 0 10px 0 13px;
-  border: 1px solid var(--tw-line-2);
-  border-radius: 10px;
-  background: transparent;
-  color: var(--tw-ink-2);
-  font: 600 12.5px var(--r-font-ui, inherit);
-  cursor: pointer;
-  transition:
-    background-color 300ms var(--tw-curve),
-    border-color 300ms var(--tw-curve),
-    color 300ms var(--tw-curve);
 }
 
-.tw-plate-open:hover {
-  border-color: var(--hue);
-  color: var(--tw-ink);
+.tw-weave-legend i {
+  display: block;
+  height: 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tw-ink-2) 70%, transparent);
 }
 
-.tw-plate-open:focus-visible {
-  outline: 2px solid var(--hue);
-  outline-offset: 2px;
+.tw-weave-legend i.is-one {
+  width: 23px;
 }
 
-/* The main Open (the IDE that fits best): the hue with the dark of the page on it. */
-.tw-plate-open.is-primary {
-  border-color: transparent;
-  background: var(--hue);
-  color: var(--tw-bg);
+.tw-weave-legend i.is-four {
+  width: 56px;
 }
 
-/* ---- Your VS Code and the env doctor: two quiet tiles under the plates ---------------------------- */
+.tw-weave-legend i.is-hatch {
+  width: 12px;
+  height: 10px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(135deg, var(--tw-ink-3) 0 1.5px, transparent 1.5px 4px);
+}
 
-.tw-home-also {
+.tw-weave-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.tw-weave-loom {
+  position: relative;
   display: grid;
-  flex: none;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 10px 6px 8px 0;
 }
 
-.tw-also {
+.tw-weave-loom > * {
+  min-width: 0;
+}
+
+.tw-weave-rowcap {
+  position: sticky;
+  left: 0;
+  z-index: 4;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-width: 0;
-  height: 48px;
-  margin: 0;
-  padding: 0 10px 0 8px;
-  border: 1px solid var(--tw-line);
-  border-radius: 12px;
-  background: transparent;
-  color: var(--tw-ink-3);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 250ms var(--tw-curve),
-    background-color 250ms var(--tw-curve),
-    color 250ms var(--tw-curve);
-}
-
-.tw-also:hover {
-  border-color: var(--tw-line-2);
+  justify-content: flex-end;
+  padding-right: 12px;
   background: var(--tw-panel);
-  color: var(--tw-ink-2);
+  color: var(--tw-ink-3);
+  font: 10px var(--tw-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.tw-also:focus-visible {
-  outline: 2px solid var(--hue);
-  outline-offset: 2px;
+.tw-weave-rowcap.is-low {
+  align-items: flex-end;
+  padding-bottom: 12px;
 }
 
-.tw-also-mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: var(--tw-panel-2);
-  color: var(--tw-ink-2);
+.tw-weave-rowcap.is-hem {
+  margin-top: 0;
+  border-top: 1px solid var(--tw-line);
 }
 
-.tw-also-text {
+.tw-weave-grp {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 6px 4px;
+  padding-bottom: 6px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--tw-line);
+  color: var(--tw-ink-3);
+  font: 10px var(--tw-mono);
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.tw-also-title {
+.tw-weave-grp svg {
+  flex: none;
+}
+
+.tw-weave-grp span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tw-weave-grp.is-on {
+  visibility: hidden;
+}
+
+.tw-weave-head {
+  --warp: var(--tw-line-2);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 3px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   color: var(--tw-ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.tw-weave-head:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: -2px;
+}
+
+/* The end of the warp under its head. */
+.tw-weave-head::after {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 1.5px;
+  height: 6px;
+  margin-left: -0.75px;
+  background: var(--warp);
+  content: "";
+}
+
+.tw-weave-head.is-lit,
+.tw-weave-head.is-picked {
+  --warp: var(--hue);
+}
+
+.tw-weave-nm {
+  max-width: 100%;
+  overflow: hidden;
   font-size: 12.5px;
   font-weight: 600;
-}
-
-.tw-also-note {
-  overflow: hidden;
-  color: var(--tw-ink-3);
-  font-size: 11px;
+  letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* ---- The tools of Moss ------------------------------------------------------------------------------ */
+.tw-weave-kd {
+  max-width: 100%;
+  margin-top: 3px;
+  overflow: hidden;
+  color: var(--tw-ink-3);
+  font: 10px var(--tw-mono);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
+.tw-weave-kd + .tw-weave-kd {
+  margin-top: 0;
+}
+
+.tw-weave-eye {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  height: 22px;
+  margin-top: auto;
+  padding-bottom: 4px;
+}
+
+.tw-weave-ring {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--tw-line-2);
+  border-radius: 50%;
+  background: var(--tw-panel);
+}
+
+.tw-weave-head.is-skipped {
+  justify-content: flex-start;
+  color: var(--tw-ink-3);
+  cursor: default;
+}
+
+.tw-weave-head.is-skipped::after {
+  display: none;
+}
+
+.tw-weave-head.is-skipped .tw-weave-nm {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.tw-weave-cell {
+  --warp: var(--tw-line-2);
+  --stitch: color-mix(in srgb, var(--tw-ink-2) 58%, transparent);
+  position: relative;
+}
+
+/* The weft of the week: a thin line across the cloth. */
+.tw-weave-cell::after {
+  position: absolute;
+  top: 50%;
+  right: -1px;
+  left: -1px;
+  height: 1px;
+  background: var(--tw-line);
+  content: "";
+  opacity: 0.8;
+}
+
+.tw-weave-cell.is-now::after {
+  background: var(--tw-line-2);
+  opacity: 1;
+}
+
+.tw-weave-warp {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1.5px;
+  margin-left: -0.75px;
+  background: var(--warp);
+  transition: background-color 280ms var(--tw-curve);
+  transition-delay: calc(var(--n, 0) * 70ms);
+}
+
+.tw-weave-stitch {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: min(var(--w), calc(100% - 8px));
+  height: 9px;
+  border-radius: 5px;
+  background: var(--stitch);
+  transform: translate(-50%, -50%);
+  transition: background-color 280ms var(--tw-curve);
+  transition-delay: calc(var(--n, 0) * 70ms);
+}
+
+/* Under: the warp passes over the stitch, so the stitch has a gap where they cross. */
+.tw-weave-cell.is-under .tw-weave-warp {
+  z-index: 3;
+}
+
+.tw-weave-cell.is-under .tw-weave-stitch {
+  mask: linear-gradient(
+    90deg,
+    #000 calc(50% - 3.5px),
+    transparent calc(50% - 3.5px),
+    transparent calc(50% + 3.5px),
+    #000 calc(50% + 3.5px)
+  );
+}
+
+/* The cloth of the lit IDE is in its hue at rest, as in the approved Weave. Picks come on pointing. */
+.tw-weave-cell.is-lit,
+.tw-weave-cell.is-picked {
+  --warp: var(--hue);
+  --stitch: var(--hue);
+}
+
+.rumi-moss.is-light .tw-weave-cell.is-lit,
+.rumi-moss.is-light .tw-weave-cell.is-picked {
+  --stitch: color-mix(in srgb, var(--hue) 85%, #000);
+}
+
+/* A week that Moss does not know: a dashed warp, no stitch. */
+.tw-weave-cell.is-unknown .tw-weave-warp {
+  width: 0;
+  border-left: 1.5px dashed var(--tw-line-2);
+  background: none;
+}
+
+.tw-weave-skip {
+  position: relative;
+  margin: 0 4px;
+  border-radius: 6px;
+}
+
+.tw-weave-skip::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 1.5px dashed var(--tw-line-2);
+  content: "";
+}
+
+.tw-weave-wk {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+  padding-right: 12px;
+  overflow: hidden;
+  background: var(--tw-panel);
+  color: var(--tw-ink-3);
+  font: 10px / 1 var(--tw-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tw-weave-wk.is-now {
+  color: var(--tw-ink);
+  font-weight: 600;
+}
+
+.tw-weave-allcap,
+.tw-weave-sum {
+  display: flex;
+  align-items: center;
+  min-height: 0;
+  padding-left: 10px;
+  overflow: hidden;
+  color: var(--tw-ink-3);
+  font: 10.5px / 1 var(--tw-mono);
+}
+
+.tw-weave-allcap {
+  align-items: flex-end;
+  padding-bottom: 12px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tw-weave-hem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 6px;
+  border-top: 1px solid var(--tw-line);
+  color: var(--tw-ink-2);
+  font: 600 11px var(--tw-mono);
+}
+
+.tw-weave-hem.is-picked {
+  color: var(--tw-hue-text);
+}
+
+.tw-weave-hem.is-skipped {
+  color: var(--tw-ink-3);
+  font-weight: 400;
+}
+
+.tw-weave-hem.is-all {
+  justify-content: flex-start;
+  margin: 0;
+  padding-left: 10px;
+}
+
+/* ---- Weave: at a glance ----------------------------------------------------------------------------------------- */
+
+.tw-weave-glance {
+  min-width: 0;
+}
+
+.tw-weave-facts {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tw-weave-fact {
+  padding: 11px 16px 10px;
+  border-bottom: 1px dashed var(--tw-line);
+}
+
+.tw-weave-fact:last-child {
+  border-bottom: 0;
+}
+
+.tw-weave-langs {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tw-weave-langs li {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 10px;
+  height: 23px;
+  font-size: 12.5px;
+}
+
+.tw-weave-langs b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-weave-langbar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--tw-line);
+}
+
+.tw-weave-langbar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--tw-ink-2);
+  opacity: 0.75;
+}
+
+.tw-weave-langn {
+  color: var(--tw-ink-3);
+  font: 11px var(--tw-mono);
+  text-align: right;
+}
+
+.tw-weave-why,
+.tw-weave-d {
+  margin: 8px 0 0;
+  color: var(--tw-ink-3);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.tw-weave-why b {
+  color: var(--tw-ink-2);
+  font-weight: 600;
+}
+
+.tw-weave-d {
+  margin-top: 4px;
+}
+
+.tw-weave-v {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 5px 0 0;
+  font-size: 21px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.tw-weave-v small {
+  overflow: hidden;
+  color: var(--tw-ink-3);
+  font: 500 11px var(--tw-mono);
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+}
+
+.tw-weave-v .tw-home-spark {
+  align-self: center;
+  margin-left: auto;
+}
+
+.tw-weave-v.is-branch {
+  align-items: center;
+  font: 600 17px var(--tw-mono);
+  letter-spacing: 0;
+}
+
+/* ---- Margin: one quiet column ------------------------------------------------------------------------------- */
+
+.tw-home.is-margin {
+  --mg-layer: color-mix(in srgb, var(--tw-sunk) 50%, var(--tw-panel));
+  --mg-edge: rgba(255, 255, 255, 0.075);
+  --mg-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 16px 38px rgba(0, 0, 0, 0.42);
+  --mg-glow: 34%;
+  --mg-row: 27px;
+}
+
+.rumi-moss.is-light .tw-home.is-margin {
+  --mg-layer: var(--tw-sunk);
+  --mg-edge: rgba(60, 50, 110, 0.09);
+  --mg-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 14px 32px rgba(70, 60, 120, 0.1);
+  --mg-glow: 26%;
+}
+
+/* The body scrolls; the column stands in its middle when it fits. */
+.tw-home-body.is-margin {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 26px 24px 30px;
+  overflow-y: auto;
+  scrollbar-color: var(--tw-line-2) transparent;
+  scrollbar-width: thin;
+}
+
+.tw-margin-sec {
+  flex: none;
+  width: min(880px, 100% - 120px);
+  margin-inline: auto;
+}
+
+.tw-margin-answer {
+  margin-top: auto;
+}
+
+.tw-margin-tools {
+  margin-bottom: auto;
+}
+
+/* A hairline between the sections. */
+.tw-margin-sec + .tw-margin-sec {
+  margin-top: 26px;
+  padding-top: 26px;
+  border-top: 1px solid var(--tw-line);
+}
+
+.tw-margin-cap {
+  color: var(--tw-ink-3);
+  font: 10px var(--tw-mono);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tw-margin-cap b {
+  color: var(--tw-ink-2);
+  font-weight: 500;
+}
+
+.tw-margin-cap.is-parts {
+  display: block;
+  margin: 22px 0 0;
+}
+
+.tw-margin-calm {
+  margin: 0;
+  color: var(--tw-ink-2);
+  font-size: 13px;
+}
+
+/* The answer: one typeset line. Lit, it is the only soft layer of the page. */
+.tw-margin-line,
+.tw-margin-part {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  border: 1px solid transparent;
+  color: var(--tw-ink);
+  transition:
+    background-color 300ms var(--tw-curve),
+    border-color 300ms var(--tw-curve),
+    box-shadow 300ms var(--tw-curve);
+}
+
+.tw-margin-line {
+  column-gap: 12px;
+  margin: 0 -20px;
+  padding: 15px 20px 14px;
+  border-radius: 14px;
+}
+
+.tw-margin-line.is-lit {
+  border-color: var(--mg-edge);
+  background: var(--mg-layer);
+  box-shadow:
+    var(--mg-shadow),
+    0 22px 48px -22px color-mix(in srgb, var(--hue) var(--mg-glow), transparent);
+}
+
+/* A short stitch of the hue marks the lit line. */
+.tw-margin-line.is-lit::before,
+.tw-margin-part.is-lit::before {
+  position: absolute;
+  top: 17px;
+  left: -1px;
+  width: 2px;
+  height: 22px;
+  border-radius: 2px;
+  background: var(--hue);
+  content: "";
+}
+
+.tw-margin-bf {
+  padding-right: 4px;
+  color: var(--tw-ink-3);
+  font: 10px var(--tw-mono);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tw-margin-mk {
+  display: grid;
+  place-items: center;
+  color: var(--tw-ink-3);
+  transition: color 300ms var(--tw-curve);
+}
+
+.tw-margin-line.is-lit .tw-margin-mk,
+.tw-margin-part.is-lit .tw-margin-mk {
+  color: var(--tw-hue-text);
+}
+
+.tw-margin-t {
+  margin: 0;
+  overflow: hidden;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-margin-t span {
+  margin-left: 8px;
+  color: var(--tw-ink-2);
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.tw-margin-sub {
+  grid-column: 3 / span 2;
+  margin-top: 7px;
+}
+
+.tw-margin-sub .tw-keys {
+  gap: 4px 16px;
+  color: var(--tw-ink-3);
+  font-size: 12px;
+}
+
+.tw-margin-sub .tw-kbd {
+  height: 17px;
+  min-width: 17px;
+  font-size: 10px;
+}
+
+/* The quiet Open of an entry, with its key. */
+.tw-margin-line .tw-home-open,
+.tw-margin-part .tw-home-open {
+  gap: 8px;
+  height: 30px;
+  padding: 0 7px 0 13px;
+  color: var(--tw-ink-2);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.tw-margin-part .tw-home-open {
+  height: 26px;
+  padding: 0 6px 0 10px;
+  font-size: 12px;
+}
+
+.tw-home-open.has-key .tw-kbd {
+  height: 18px;
+  border-bottom-width: 1px;
+  background: transparent;
+}
+
+.tw-margin-line.is-lit .tw-home-open,
+.tw-margin-part.is-lit .tw-home-open {
+  border-color: color-mix(in srgb, var(--hue) 50%, var(--tw-line-2));
+  color: var(--tw-ink);
+}
+
+.tw-home-end.is-left {
+  top: 50%;
+  left: -1px;
+}
+
+/* The parts in other languages: quiet entries in one row. */
+.tw-margin-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 40px;
+  margin-top: 10px;
+}
+
+.tw-margin-part {
+  column-gap: 10px;
+  margin: 0 -14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+
+.tw-margin-part.is-lit {
+  border-color: var(--mg-edge);
+  background: var(--mg-layer);
+  box-shadow:
+    var(--mg-shadow),
+    0 18px 40px -20px color-mix(in srgb, var(--hue) var(--mg-glow), transparent);
+}
+
+.tw-margin-part.is-lit::before {
+  top: 13px;
+  height: 18px;
+}
+
+.tw-margin-pn {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.tw-margin-pf {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tw-ink-2);
+  font: 12px var(--tw-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-margin-pf small {
+  margin-left: 6px;
+  color: var(--tw-ink-3);
+  font-family: var(--r-font-ui, system-ui);
+  font-size: 11px;
+}
+
+/* The IDEs that are left: one quiet line, each one opens its IDE. */
+.tw-margin-others {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 14px 0 0;
+  color: var(--tw-ink-3);
+  font-size: 12.5px;
+}
+
+.tw-margin-other {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 -6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tw-ink-3);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 250ms var(--tw-curve),
+    color 250ms var(--tw-curve);
+}
+
+.tw-margin-other b {
+  color: var(--tw-ink-2);
+  font-weight: 550;
+}
+
+.tw-margin-other i {
+  font-style: normal;
+}
+
+.tw-margin-other:hover {
+  background: color-mix(in srgb, var(--tw-panel-2) 70%, transparent);
+  color: var(--tw-ink-2);
+}
+
+.tw-margin-other:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 1px;
+}
+
+.tw-margin-dot {
+  color: var(--tw-line-2);
+  font-style: normal;
+}
+
+/* The facts, set as one line. */
+.tw-margin-factsl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 30px;
+  margin: 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.tw-margin-fl {
+  margin-right: 9px;
+  color: var(--tw-ink-3);
+  font: 10px var(--tw-mono);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.tw-margin-fv {
+  color: var(--tw-ink);
+  font-weight: 520;
+}
+
+.tw-margin-fv.is-mono {
+  font-family: var(--tw-mono);
+}
+
+/* The project, as a calm list. */
+.tw-margin-listhead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.tw-margin-list {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tw-margin-row {
+  display: grid;
+  grid-column: 1;
+  grid-template-columns: 26px 200px minmax(0, 1fr) 76px 84px 118px;
+  align-items: center;
+  height: var(--mg-row);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tw-ink-2);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 250ms var(--tw-curve);
+}
+
+.tw-margin-row:hover {
+  background: color-mix(in srgb, var(--tw-panel-2) 55%, transparent);
+}
+
+.tw-margin-row:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: -1px;
+}
+
+.tw-margin-slot {
+  display: grid;
+  place-items: center;
+}
+
+.tw-margin-dotmark {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--tw-line-2);
+}
+
+.tw-margin-nm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--tw-ink);
+  font-weight: 520;
+}
+
+.tw-margin-nm svg {
+  flex: none;
+  color: var(--tw-ink-3);
+}
+
+.tw-margin-nmtext,
+.tw-margin-k {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-margin-k {
+  color: var(--tw-ink-3);
+}
+
+.tw-margin-n {
+  overflow: hidden;
+  color: var(--tw-ink-3);
+  font: 11.5px var(--tw-mono);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tw-home .tw-margin-row .tw-pick {
+  width: 19px;
+  height: 19px;
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+  font: 700 9.5px var(--tw-mono);
+}
+
+.tw-margin-row.is-skipped {
+  margin-top: 4px;
+  border-radius: 7px;
+  cursor: default;
+}
+
+.tw-margin-row.is-skipped:hover {
+  background-color: transparent;
+}
+
+.tw-margin-row.is-skipped .tw-margin-nm {
+  color: var(--tw-ink-3);
+  font-weight: 450;
+}
+
+.tw-margin-grow {
+  display: flex;
+  grid-column: 1;
+  align-items: flex-end;
+  gap: 7px;
+  height: 31px;
+  margin: 0;
+  padding: 0 0 6px 26px;
+  color: var(--tw-ink-3);
+  font: 9.5px var(--tw-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tw-margin-grow.is-on {
+  visibility: hidden;
+}
+
+.tw-margin-why {
+  margin: 14px 0 0;
+  padding-left: 26px;
+  color: var(--tw-ink-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.tw-margin-why b {
+  color: var(--tw-ink-2);
+  font-weight: 550;
+}
+
+/* The outline and its tag: fine, in the hue. Its top edge runs just above the first row. */
+.tw-home-env.is-fine {
+  grid-column: 1;
+  margin: 22px -6px -6px;
+  border-width: 1px;
+  border-radius: 11px;
+  box-shadow: 0 0 0 3px var(--hue-soft);
+}
+
+.tw-home-env.is-fine .tw-home-env-tag {
+  left: 12px;
+  height: 19px;
+  padding: 0 8px 0 6px;
+  border-radius: 6px;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+}
+
+.tw-home-knob.is-left-low {
+  bottom: 13px;
+  left: -1px;
+}
+
+/* The tools: one quiet line; what else is on this computer. */
+.tw-margin-toolsl,
+.tw-margin-linksl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  color: var(--tw-ink-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.tw-margin-toolsl {
+  gap: 6px 18px;
+}
+
+.tw-margin-linksl {
+  gap: 6px 22px;
+  margin-top: 14px;
+}
+
+.tw-margin-ti {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  transition: color 300ms var(--tw-curve);
+}
+
+.tw-margin-ti.is-dim {
+  color: var(--tw-ink-3);
+}
+
+.tw-margin-tool,
+.tw-margin-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tw-margin-tool:hover,
+.tw-margin-link:hover {
+  color: var(--tw-ink);
+}
+
+.tw-margin-tool:focus-visible,
+.tw-margin-link:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 2px;
+}
+
+.tw-margin-link svg {
+  color: var(--tw-ink-3);
+}
+
+.tw-margin-info.tw-info {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---- The tools of Moss, your VS Code and the env doctor ------------------------------------------------------- */
+
+.tw-home-toolcell {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+/*
+ * The tools stand in one row of equal tiles, whatever their number: a tile never wraps
+ * into a second row (under the status line). Each tile fills the height of the row.
+ */
 .tw-home-tools {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-template-rows: minmax(0, 1fr);
   gap: 10px;
-  height: 100%;
+  min-width: 0;
+  min-height: 0;
 }
 
 .tw-tool {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 4px 6px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 2px;
   min-width: 0;
+  min-height: 0;
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--tw-line);
@@ -790,7 +2725,6 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  container-type: inline-size;
   transition: border-color 250ms var(--tw-curve);
 }
 
@@ -804,14 +2738,14 @@
 }
 
 .tw-tool-art {
-  grid-row: 1;
-  grid-column: 1 / span 2;
   align-self: start;
   width: 64px;
   max-width: 100%;
   height: auto;
   color: var(--tw-ink-2);
-  transition: color 250ms var(--tw-curve);
+  transition:
+    color 250ms var(--tw-curve),
+    opacity 300ms var(--tw-curve);
 }
 
 .tw-tool:hover .tw-tool-art {
@@ -830,43 +2764,103 @@
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: opacity 300ms var(--tw-curve);
 }
 
+/* The IDEs that have the tool, in words. */
 .tw-tool-ides {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tw-ink-3);
+  font: 10px var(--tw-mono);
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* The tools of the other IDEs step back while an IDE is lit. */
+.tw-tool-wrap.is-dim .tw-tool-art,
+.tw-tool-wrap.is-dim .tw-tool-name {
+  opacity: 0.5;
+}
+
+.tw-tool-wrap.is-dim .tw-tool:hover .tw-tool-art,
+.tw-tool-wrap.is-dim .tw-tool:hover .tw-tool-name {
+  opacity: 1;
+}
+
+.tw-home-also {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 8px;
+  min-height: 0;
+}
+
+.tw-also {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--tw-line);
+  border-radius: 13px;
+  background: var(--tw-panel);
+  color: var(--tw-ink-3);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 250ms var(--tw-curve),
+    color 250ms var(--tw-curve);
+}
+
+.tw-also:hover {
+  border-color: var(--tw-line-2);
+  color: var(--tw-ink-2);
+}
+
+.tw-also:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 2px;
+}
+
+.tw-also-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--tw-line);
+  border-radius: 9px;
+  background: var(--tw-panel-2);
+  color: var(--tw-ink-2);
+}
+
+.tw-also-text {
   display: flex;
-  align-self: end;
-  gap: 4px;
-  padding-bottom: 4px;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.tw-tool-dot {
-  display: block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--hue);
+.tw-also-title {
+  color: var(--tw-ink);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
-/* A narrow tool: the dots of the IDEs stand at the top right, the name takes the whole width. */
-@container (max-width: 99px) {
-  .tw-tool-art {
-    grid-column: 1;
-  }
-
-  .tw-tool-ides {
-    flex-direction: column;
-    grid-row: 1;
-    grid-column: 2;
-    align-self: start;
-    padding: 0;
-  }
-
-  .tw-tool-name {
-    grid-column: 1 / span 2;
-  }
+.tw-also-note {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--tw-ink-3);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* ---- The status line: the setting of the fit and the key of the compass ----------------------------- */
+/* ---- The status line: the layout, the setting of the fit and the key of the switcher -------------------------- */
 
 .tw-home-branch {
   display: inline-flex;
@@ -875,7 +2869,8 @@
 }
 
 .tw-home-fitswitch,
-.tw-home-switch {
+.tw-home-switch,
+.tw-home-layout-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -891,86 +2886,484 @@
 }
 
 .tw-home-fitswitch:hover,
-.tw-home-switch:hover {
+.tw-home-switch:hover,
+.tw-home-layout-btn:hover,
+.tw-home-layout-btn[aria-expanded="true"] {
   color: var(--tw-ink);
 }
 
 .tw-home-fitswitch:focus-visible,
-.tw-home-switch:focus-visible {
+.tw-home-switch:focus-visible,
+.tw-home-layout-btn:focus-visible {
   outline: 2px solid var(--hue);
   outline-offset: 1px;
 }
 
-/* ---- A window of less than 900 px of height: compact plates and tools ------------------------------- */
+.tw-home-layout {
+  position: relative;
+  display: inline-flex;
+}
 
-@media (max-height: 899px) {
+.tw-home-layout-btn {
+  gap: 6px;
+}
+
+.tw-home-layout-btn b {
+  color: var(--tw-ink-2);
+  font-weight: 500;
+}
+
+.tw-home-layout-thumb {
+  display: grid;
+  place-items: center;
+}
+
+.tw-layout-thumb {
+  display: block;
+}
+
+.tw-home-layout-thumb .tw-layout-thumb {
+  width: 18px;
+  height: 12px;
+}
+
+.tw-layout-thumb .is-fill {
+  fill: color-mix(in srgb, var(--hue) 45%, transparent);
+}
+
+.tw-layout-thumb .is-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+  opacity: 0.55;
+}
+
+.tw-layout-thumb .is-bars {
+  fill: none;
+  stroke: var(--hue);
+  stroke-linecap: round;
+  stroke-width: 1.6;
+}
+
+/* The menu of the layouts: a small sheet above the status line. */
+.tw-home-layout-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 60;
+  display: grid;
+  gap: 2px;
+  width: 320px;
+  padding: 10px 6px 6px;
+  border: 1px solid var(--tw-line-2);
+  border-radius: 14px;
+  background: var(--tw-panel);
+  box-shadow: var(--moss-shadow);
+  color: var(--tw-ink);
+  font: 12.5px var(--r-font-ui, inherit);
+  white-space: normal;
+  transform-origin: bottom right;
+  animation: tw-home-menu-in 220ms var(--tw-spring) both;
+}
+
+.tw-home-layout-menu > .tw-cap {
+  margin: 0 0 6px;
+  padding: 0 10px;
+}
+
+@keyframes tw-home-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+.tw-home-layout-item {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 7px 10px 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tw-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tw-home-layout-item:hover,
+.tw-home-layout-item:focus-visible {
+  outline: none;
+  background: var(--tw-panel-2);
+}
+
+.tw-home-layout-item[aria-checked="true"] {
+  background: var(--hue-soft);
+}
+
+.tw-home-layout-pic {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 30px;
+  border: 1px solid var(--tw-line);
+  border-radius: 7px;
+  background: var(--tw-sunk);
+  color: var(--tw-ink-2);
+}
+
+.tw-home-layout-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tw-home-layout-text b {
+  font-weight: 600;
+}
+
+.tw-home-layout-text small {
+  margin-top: 1px;
+  color: var(--tw-ink-3);
+  font-size: 11.5px;
+}
+
+.tw-home-layout-check {
+  display: grid;
+  place-items: center;
+  color: var(--tw-hue-text);
+}
+
+/* ---- States: lit cards, picked rows, the parts of a stage with parts. After the parts they change. ---- */
+
+.tw-stage-card.is-lit .tw-kbd,
+.tw-weave-hero.is-lit .tw-kbd,
+.tw-stage-part.is-lit .tw-kbd,
+.tw-weave-part.is-lit .tw-kbd {
+  border-color: color-mix(in srgb, var(--hue-ink) 25%, transparent);
+  background: color-mix(in srgb, var(--hue-ink) 8%, transparent);
+  color: var(--hue-ink);
+}
+
+.tw-stage-row.is-picked .tw-stage-nm,
+.tw-stage-row.is-picked .tw-stage-nm svg {
+  color: var(--hue-ink);
+}
+
+.tw-weave-part.is-lit .tw-keys {
+  color: color-mix(in srgb, var(--hue-ink) 75%, transparent);
+}
+
+.tw-home-open.is-primary .tw-kbd {
+  border-color: color-mix(in srgb, currentColor 38%, transparent);
+  background: transparent;
+  color: inherit;
+}
+
+.tw-stage-card.is-lit .tw-keys,
+.tw-weave-hero.is-lit .tw-keys {
+  color: color-mix(in srgb, var(--hue-ink) 75%, transparent);
+}
+
+.tw-stage-part.is-lit .tw-stage-partname svg {
+  color: var(--hue-ink);
+}
+
+.tw-stage-row.is-picked .tw-home-bars i {
+  background: var(--hue-ink);
+  opacity: 0.5;
+  transition-delay: calc(var(--n, 0) * 70ms);
+}
+
+.tw-stage-card.is-split .tw-keys {
+  margin-top: 12px;
+}
+
+.tw-stage-card.is-lit .tw-stage-cap,
+.tw-weave-hero.is-lit .tw-weave-cap {
+  color: color-mix(in srgb, var(--hue-ink) 62%, transparent);
+}
+
+.tw-stage-card.is-lit .tw-stage-name svg,
+.tw-weave-hero.is-lit .tw-weave-name svg {
+  color: var(--hue-ink);
+}
+
+.tw-stage-card.is-lit .tw-stage-way,
+.tw-weave-hero.is-lit .tw-weave-way {
+  color: color-mix(in srgb, var(--hue-ink) 58%, transparent);
+}
+
+.tw-stage-card.is-lit .tw-home-open.is-primary,
+.tw-weave-hero.is-lit .tw-home-open.is-primary {
+  background: var(--hue-ink);
+  color: var(--hue-fill);
+}
+
+/* The key on a main Open keeps the color of its button. */
+.tw-stage-card.is-lit .tw-home-open.is-primary .tw-kbd,
+.tw-weave-hero.is-lit .tw-home-open.is-primary .tw-kbd {
+  border-color: color-mix(in srgb, currentColor 38%, transparent);
+  background: transparent;
+  color: inherit;
+}
+
+.tw-stage-part.is-lit .tw-home-open,
+.tw-weave-part.is-lit .tw-home-open {
+  border-color: color-mix(in srgb, var(--hue-ink) 30%, transparent);
+  color: var(--hue-ink);
+}
+
+.tw-stage-row.is-head .tw-stage-n {
+  font: inherit;
+}
+
+.tw-weave-part.is-lit .tw-weave-partname svg {
+  color: var(--hue-ink);
+}
+
+.rumi-moss.is-dark .tw-stage-row.is-picked .tw-stage-nm,
+.rumi-moss.is-dark .tw-stage-row.is-picked .tw-stage-nm svg {
+  color: var(--tw-ink);
+}
+
+.rumi-moss.is-dark .tw-stage-row.is-picked .tw-home-bars i {
+  background: var(--hue);
+  opacity: 0.85;
+}
+
+.rumi-moss.is-dark .tw-stage-row.is-picked .tw-pick,
+.rumi-moss.is-dark .tw-weave-head.is-picked .tw-pick {
+  background: var(--hue-fill);
+  color: var(--hue-ink);
+}
+
+.tw-weave-hero.is-lit .tw-weave-feats li {
+  background: color-mix(in srgb, var(--hue-ink) 8%, transparent);
+  color: var(--hue-ink);
+}
+
+.tw-weave-hero.is-lit .tw-weave-other,
+.tw-weave-hero.is-lit .tw-weave-other b {
+  color: color-mix(in srgb, var(--hue-ink) 75%, transparent);
+}
+
+.tw-weave-part.is-lit > .tw-cap {
+  color: color-mix(in srgb, var(--hue-ink) 62%, transparent);
+}
+
+.tw-weave-head:hover .tw-weave-nm {
+  text-decoration: underline;
+  text-decoration-color: var(--tw-line-2);
+  text-underline-offset: 3px;
+}
+
+/* ---- A narrower window ----------------------------------------------------------------------------------------- */
+
+@media (max-width: 1499px) {
   .tw-home {
-    --tw-tile-h: 148px;
-    --tw-tools-h: 96px;
+    --tw-beam-side: 440px;
+    --tw-part-w: 330px;
+    --tw-glance-w: 290px;
+    --tw-weave-min: 52px;
+    --tw-ledger-cols: 30px minmax(0, 1.2fr) minmax(0, 1fr) 40px 64px 120px 112px;
   }
 
-  .tw-plate {
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 120px;
-    padding: 10px 12px;
+  .tw-stage-fact {
+    padding: 12px 14px;
   }
 
-  .tw-plate-plan {
+  .tw-stage-v {
+    font-size: 20px;
+  }
+
+  /* Room for the whole note of Your VS Code and the env doctor ("Runs in a frame of its own"). */
+  .tw-home-toolcell {
+    grid-template-columns: minmax(0, 1fr) 220px;
+  }
+
+  .tw-stage-part {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+
+  .tw-weave-hero {
+    gap: 18px;
+  }
+}
+
+@media (max-width: 1299px) {
+  .tw-home {
+    --tw-weave-label: 70px;
+    --tw-weave-min: 42px;
+    --tw-weave-gap: 12px;
+    --tw-weave-all: 34px;
+    --tw-glance-w: 260px;
+  }
+
+  .tw-weave-nm {
+    font-size: 11.5px;
+  }
+
+  .tw-home-layout-word {
     display: none;
   }
 
-  .tw-plate-who {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto auto minmax(0, 1fr);
-    grid-template-areas:
-      "name score"
-      "way score"
-      "keys keys"
-      "feats open";
-    column-gap: 10px;
+  .tw-stage-ledger > .tw-panel-head .tw-panel-tools {
+    display: none;
   }
 
-  .tw-plate-name {
-    font-size: 17px;
-    line-height: 22px;
+  .tw-stage-facts {
+    grid-template-columns: 1.4fr 0.75fr 1fr 1.3fr 0.8fr;
   }
 
-  .tw-plate .tw-keys {
-    margin-top: 8px;
+  .tw-weave-feats {
+    display: none;
   }
+}
 
-  .tw-plate-feats {
-    flex-wrap: nowrap;
-    align-self: end;
-    gap: 5px;
-    margin-top: 8px;
-    overflow: hidden;
-  }
-
-  .tw-plate-feats li {
-    flex: none;
-    width: 26px;
-    height: 26px;
-    border-radius: 8px;
-  }
-
-  .tw-plate-foot {
-    display: contents;
-  }
-
-  .tw-plate-score {
-    align-self: start;
+/* Under 1200 px the nine tiles of the tools are narrow: closer, so that each name fits. */
+@media (max-width: 1199px) {
+  .tw-home-tools {
     gap: 8px;
   }
 
-  .tw-plate-score .tw-ring {
-    zoom: 0.84;
+  .tw-home-tools .tw-tool {
+    padding-inline: 8px;
+  }
+}
+
+/* ---- A window of less than 820 px of height: compact parts ---------------------------------------------------- */
+
+@media (max-height: 819px) {
+  .tw-home-body.is-margin {
+    padding-block: 18px 22px;
   }
 
-  .tw-plate-open {
-    align-self: end;
-    height: 28px;
+  .tw-margin-sec + .tw-margin-sec {
+    margin-top: 18px;
+    padding-top: 18px;
+  }
+
+  .tw-home.is-margin {
+    --mg-row: 25px;
+  }
+
+  .tw-home {
+    --tw-tools-h: 88px;
+    --tw-beam-h: 168px;
+    --tw-weave-heads: 76px;
+    --tw-weave-week: 12px;
+    --tw-weave-hem: 26px;
+  }
+
+  .tw-stage-card {
+    padding: 14px var(--pad-r) 16px 18px;
+  }
+
+  .tw-stage-cap {
+    margin-top: 12px;
+  }
+
+  .tw-stage-name {
+    font-size: 32px;
+  }
+
+  .tw-stage-card.is-split .tw-stage-name {
+    font-size: 28px;
+  }
+
+  .tw-stage-reason,
+  .tw-stage-card.is-split .tw-stage-reason {
+    margin-top: 8px;
+    font-size: 16px;
+  }
+
+  .tw-stage-card .tw-keys {
+    margin-top: 10px;
+  }
+
+  .tw-stage-go {
+    margin-top: 12px;
+  }
+
+  .tw-home-open.is-primary {
+    height: 38px;
+  }
+
+  .tw-home-quietrow {
+    min-height: 46px;
+    padding-block: 5px;
+  }
+
+  .tw-stage-part {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px 10px;
+  }
+
+  .tw-stage-mini {
+    display: none;
+  }
+
+  .tw-stage-fact {
+    padding: 10px 14px;
+  }
+
+  .tw-stage-v {
+    margin-top: 4px;
+    font-size: 19px;
+  }
+
+  .tw-stage-row {
+    height: 38px;
+  }
+
+  .tw-home-why {
+    padding: 8px 20px 10px;
+    font-size: 12px;
+  }
+
+  .tw-weave-hero {
+    padding: 12px 16px 12px 12px;
+  }
+
+  .tw-weave-name,
+  .tw-weave-hero.is-split .tw-weave-name {
+    font-size: 26px;
+  }
+
+  .tw-weave-reason,
+  .tw-weave-hero.is-split .tw-weave-reason {
+    margin-top: 8px;
+    font-size: 16px;
+  }
+
+  .tw-weave-feats {
+    display: none;
+  }
+
+  .tw-weave-part {
+    padding: 11px 14px 10px;
+  }
+
+  .tw-weave-partname {
+    margin-top: 5px;
+    font-size: 19px;
+  }
+
+  .tw-weave-folders {
+    margin-top: 6px;
+  }
+
+  .tw-weave-fact {
+    padding: 9px 14px;
+  }
+
+  .tw-weave-v {
+    font-size: 19px;
   }
 
   .tw-tool {
@@ -982,453 +3375,247 @@
   }
 }
 
-/* ---- A window of less than 680 px of height: the plates keep their name, their parts and Open ---- */
+/* ---- A window of less than 680 px of height: only what matters ---------------------------------------------- */
 
 @media (max-height: 679px) {
-  .tw-home {
-    --tw-tools-h: 84px;
-  }
-
-  .tw-plate {
-    min-height: 92px;
-    padding: 8px 12px;
-  }
-
-  .tw-plate-who {
-    grid-template-rows: auto auto minmax(0, 1fr);
-    grid-template-areas:
-      "name score"
-      "way score"
-      "feats open";
-  }
-
-  .tw-plate .tw-keys {
+  .tw-weave-way,
+  .tw-weave-who .tw-keys {
     display: none;
   }
 
-  .tw-plate-feats {
+  .tw-margin-sec + .tw-margin-sec {
+    margin-top: 14px;
+    padding-top: 14px;
+  }
+
+  .tw-home.is-margin {
+    --mg-row: 23px;
+  }
+
+  .tw-margin-line {
+    padding-block: 11px 10px;
+  }
+
+  .tw-home {
+    --tw-tools-h: 70px;
+    --tw-beam-h: 128px;
+    --tw-weave-cap: 20px;
+    --tw-weave-heads: 64px;
+    --tw-weave-week: 10px;
+    --tw-weave-hem: 24px;
+  }
+
+  .tw-stage-set,
+  .tw-weave-plan {
+    display: none;
+  }
+
+  .tw-stage-card {
+    justify-content: flex-end;
+    padding: 12px var(--pad-r) 14px 16px;
+  }
+
+  .tw-stage-cap {
+    margin-top: 0;
+  }
+
+  .tw-stage-name,
+  .tw-stage-card.is-split .tw-stage-name {
     margin-top: 6px;
+    font-size: 26px;
+  }
+
+  .tw-stage-reason,
+  .tw-stage-card.is-split .tw-stage-reason {
+    font-size: 14.5px;
+  }
+
+  .tw-stage-way {
+    margin-top: 5px;
+  }
+
+  .tw-stage-card .tw-keys,
+  .tw-stage-card.is-split .tw-keys {
+    margin-top: 8px;
+    font-size: 11.5px;
+  }
+
+  .tw-stage-go,
+  .tw-stage-foot {
+    margin-top: 10px;
+  }
+
+  .tw-home-open.is-primary {
+    height: 34px;
+    font-size: 13px;
+  }
+
+  .tw-home-quietrow {
+    min-height: 40px;
+    padding-block: 3px;
+  }
+
+  .tw-home-quietmark {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .tw-home-quietnote {
+    display: none;
+  }
+
+  .tw-stage-partwords {
+    display: none;
+  }
+
+  .tw-stage-facts .tw-stage-d {
+    display: none;
+  }
+
+  .tw-stage-fact {
+    padding: 8px 14px 9px;
+  }
+
+  .tw-stage-v {
+    font-size: 17px;
+  }
+
+  .tw-stage-row {
+    height: 34px;
+  }
+
+  .tw-home-why {
+    display: none;
+  }
+
+  .tw-weave-hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .tw-weave-name,
+  .tw-weave-hero.is-split .tw-weave-name {
+    margin-top: 5px;
+    font-size: 22px;
+  }
+
+  .tw-weave-reason,
+  .tw-weave-hero.is-split .tw-weave-reason {
+    margin-top: 5px;
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tw-weave-other {
+    margin-top: 4px;
+  }
+
+  .tw-weave-partwords {
+    display: none;
+  }
+
+  .tw-weave-part {
+    padding: 9px 12px 8px;
+  }
+
+  .tw-weave-partname {
+    font-size: 17px;
+  }
+
+  .tw-weave-glance .tw-weave-why,
+  .tw-weave-glance .tw-weave-d {
+    display: none;
+  }
+
+  .tw-weave-fact {
+    padding: 7px 12px;
+  }
+
+  .tw-weave-v {
+    font-size: 17px;
+  }
+
+  .tw-weave-kd + .tw-weave-kd {
+    display: none;
   }
 
   .tw-tool {
-    padding: 7px 10px;
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding: 6px 10px;
   }
 
   .tw-tool-art {
-    width: 44px;
+    width: 40px;
+  }
+
+  .tw-tool-ides {
+    display: none;
+  }
+
+  .tw-also-note {
+    display: none;
   }
 }
 
-/* ---- The lit plate: the pastel fill of its hue with dark ink ----------------------------------------- */
-
-.tw-plate.is-lit {
-  border-color: transparent;
-  background: var(--hue-fill);
-  color: var(--hue-ink);
-}
-
-.tw-plate.is-lit .tw-plate-plan {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--hue-ink) 7%, transparent);
-}
-
-.tw-plate.is-lit .tw-plan-art .q {
-  stroke: color-mix(in srgb, var(--hue-ink) 22%, transparent);
-}
-
-.tw-plate.is-lit .tw-plan-art .l {
-  stroke: var(--hue-ink);
-  opacity: 0.4;
-}
-
-.tw-plate.is-lit .tw-plan-art .p {
-  fill: color-mix(in srgb, var(--hue-ink) 10%, transparent);
-  stroke: var(--hue-ink);
-}
-
-.tw-plate.is-lit .tw-plan-art .h {
-  stroke: var(--hue-ink);
-}
-
-.tw-plate.is-lit .tw-plate-name svg {
-  color: color-mix(in srgb, var(--hue) 45%, var(--hue-ink));
-}
-
-.tw-plate.is-lit .tw-plate-way,
-.tw-plate.is-lit .tw-plate-fit,
-.tw-plate.is-lit .tw-keys {
-  color: color-mix(in srgb, var(--hue-ink) 75%, transparent);
-}
-
-.tw-plate.is-lit .tw-kbd {
-  border-color: color-mix(in srgb, var(--hue-ink) 25%, transparent);
-  background: color-mix(in srgb, var(--hue-ink) 8%, transparent);
-  color: var(--hue-ink);
-}
-
-.tw-plate.is-lit .tw-plate-feats li {
-  background: color-mix(in srgb, var(--hue-ink) 9%, transparent);
-  color: var(--hue-ink);
-}
-
-.tw-plate.is-lit .tw-ring,
-.tw-plate.is-lit .tw-ring b {
-  color: var(--hue-ink);
-}
-
-.tw-plate.is-lit .tw-plate-open {
-  border-color: color-mix(in srgb, var(--hue-ink) 30%, transparent);
-  color: var(--hue-ink);
-}
-
-.tw-plate.is-lit .tw-plate-open:focus-visible {
-  outline-color: var(--hue-ink);
-}
-
-.tw-plate.is-lit .tw-plate-open.is-primary {
-  border-color: transparent;
-  background: var(--hue-ink);
-  color: var(--hue-fill);
-}
-
-/* ---- The compass (⌃⌘M) ------------------------------------------------------------------------------- */
-
-.tw-compass {
-  --tw-panel: var(--moss-raised);
-  --tw-panel-2: var(--moss-raised2);
-  --tw-line: var(--moss-line);
-  --tw-line-2: var(--moss-line2);
-  --tw-ink: var(--moss-ink);
-  --tw-ink-2: var(--moss-ink2);
-  --tw-ink-3: var(--moss-ink3);
-  --tw-bg: var(--moss-bedrock);
-  --tw-curve: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --tw-spring: cubic-bezier(0.34, 1.36, 0.5, 1);
-  --tw-mono: var(--r-font-mono, "Geist Mono", ui-monospace, monospace);
-  position: absolute;
-  z-index: 90;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgba(4, 5, 9, 0.62);
-  opacity: 0;
-  transition: opacity 240ms var(--tw-curve);
-}
-
-.tw-compass.is-open {
-  opacity: 1;
-}
-
-/* While it fades out, the compass takes no click: the room under it has the pointer again. */
-.tw-compass:not(.is-open) {
-  pointer-events: none;
-}
-
-.tw-compass-body {
-  position: relative;
-  width: 520px;
-  height: 520px;
-  opacity: 0;
-  transform: scale(0.86);
-  transition:
-    opacity 220ms var(--tw-curve),
-    transform 420ms var(--tw-spring);
-}
-
-.tw-compass.is-open .tw-compass-body {
-  opacity: 1;
-  transform: none;
-}
-
-.tw-compass-disc {
-  position: absolute;
-  inset: 70px;
-  border: 1px solid var(--tw-line-2);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--tw-panel) 90%, transparent);
-  box-shadow: 0 40px 90px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(14px) saturate(1.2);
-}
-
-.tw-compass-ticks {
-  position: absolute;
-  inset: 70px;
-}
-
-.tw-compass-ticks line {
-  stroke: var(--tw-line-2);
-  stroke-width: 1;
-}
-
-.tw-compass-ticks line.is-long {
-  stroke-width: 2;
-}
-
-/* The needle: from the middle to the target, in the hue of the target. */
-.tw-compass-needle {
-  position: absolute;
-  z-index: 2;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-}
-
-.tw-compass-arm {
-  position: absolute;
-  top: -168px;
-  left: -11px;
-  width: 22px;
-  height: 168px;
-  transform-origin: 11px 168px;
-  transition: transform 420ms var(--tw-spring);
-}
-
-.tw-compass-arm::before {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, transparent 20%, var(--hue) 100%);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-  content: "";
-  opacity: 0.9;
-}
-
-/* An IDE on the dial. */
-.tw-compass-pt {
-  position: absolute;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 104px;
-  height: 104px;
-  margin: -52px 0 0 -52px;
-  padding: 0;
-  border: 1px solid var(--tw-line-2);
-  border-radius: 50%;
-  background: var(--tw-panel);
-  color: var(--tw-ink);
-  font: 600 13px var(--r-font-ui, inherit);
-  cursor: pointer;
-  transition:
-    background-color 260ms var(--tw-curve),
-    color 260ms var(--tw-curve),
-    box-shadow 260ms var(--tw-curve);
-}
-
-.tw-compass-pt:focus-visible {
-  outline: 2px solid var(--hue);
-  outline-offset: 4px;
-}
-
-.tw-compass-mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  background: var(--hue-soft);
-  color: var(--hue);
-  transition:
-    background-color 260ms var(--tw-curve),
-    color 260ms var(--tw-curve);
-}
-
-/* The room in front: a small dot under its name. */
-.tw-compass-pt.is-here::after {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  width: 5px;
-  height: 5px;
-  margin-left: -2.5px;
-  border-radius: 50%;
-  background: var(--tw-ink-3);
-  content: "";
-}
-
-/* The target: the fill of its hue and a soft ring. */
-.tw-compass-pt.is-target {
-  border-color: transparent;
-  background: var(--hue-fill);
-  color: var(--hue-ink);
-  box-shadow:
-    0 0 0 6px var(--hue-soft),
-    0 20px 50px var(--hue-soft);
-}
-
-.tw-compass-pt.is-target .tw-compass-mark {
-  background: var(--hue-ink);
-  color: var(--hue-fill);
-}
-
-.tw-compass-pt.is-target.is-here::after {
-  background: color-mix(in srgb, var(--hue-ink) 60%, transparent);
-}
-
-/* What comes with you: the file in front and the counts. */
-.tw-compass-core {
-  position: absolute;
-  z-index: 3;
-  top: 50%;
-  left: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  box-sizing: border-box;
-  width: 170px;
-  height: 170px;
-  margin: -85px 0 0 -85px;
-  padding: 0 14px;
-  border: 1px solid var(--tw-line-2);
-  border-radius: 50%;
-  background: var(--tw-panel-2);
-  text-align: center;
-}
-
-.tw-compass-file {
-  max-width: 142px;
-  overflow: hidden;
-  color: var(--tw-ink);
-  font: 600 15px var(--tw-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tw-compass-file.is-none {
-  color: var(--tw-ink-3);
-  font: 500 12.5px var(--r-font-ui, inherit);
-}
-
-.tw-compass-counts {
-  display: flex;
-  gap: 6px;
-  min-height: 20px;
-}
-
-.tw-compass-counts > span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 20px;
-  padding: 0 7px;
-  border: 1px solid var(--tw-line);
-  border-radius: 6px;
-  background: var(--tw-panel);
-  color: var(--tw-ink-2);
-  font: 10.5px var(--tw-mono);
-}
-
-.tw-compass-hint {
-  position: absolute;
-  bottom: -26px;
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 32px;
-  margin: 0;
-  padding: 0 12px;
-  border: 1px solid var(--tw-line-2);
-  border-radius: 10px;
-  background: var(--tw-panel);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
-  color: var(--tw-ink-2);
-  font-size: 12px;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-
-/* A short window: the compass is smaller. */
-@media (max-height: 640px) {
-  .tw-compass-body {
-    transform: scale(0.7);
-  }
-
-  .tw-compass.is-open .tw-compass-body {
-    transform: scale(0.8);
-  }
-}
-
-/* ---- Paper: the Pastel finish ---------------------------------------------------------------------- */
-
-.rumi-moss.is-light .tw-home {
-  --tw-dot-other: rgba(27, 25, 40, 0.2);
-}
-
-.rumi-moss.is-light .tw-tile-dots .tw-dots i {
-  opacity: 0.66;
-}
-
-.rumi-moss.is-light .tw-tile.is-picked .tw-dots i {
-  opacity: 1;
-  filter: saturate(0.8) brightness(0.82);
-}
+/* ---- Paper: the Pastel finish ----------------------------------------------------------------------------------- */
 
 /* A tag or a main button in a hue: a deeper hue with white text (4.5:1 or more). */
 .rumi-moss.is-light .tw-home-env-tag,
-.rumi-moss.is-light .tw-plate-open.is-primary {
+.rumi-moss.is-light .tw-home-open.is-primary {
   background: color-mix(in srgb, var(--hue) 82%, var(--hue-ink));
   color: #ffffff;
 }
 
-.rumi-moss.is-light .tw-plate.is-lit .tw-plate-open.is-primary {
+.rumi-moss.is-light .tw-stage-card.is-lit .tw-home-open.is-primary,
+.rumi-moss.is-light .tw-weave-hero.is-lit .tw-home-open.is-primary {
   background: var(--hue-ink);
   color: var(--hue-fill);
 }
 
-.rumi-moss.is-light .tw-compass {
-  background: rgba(52, 44, 88, 0.16);
+.rumi-moss.is-light .tw-stage-card.is-lit .tw-stage-set::before {
+  background: radial-gradient(60% 90% at 50% -10%, rgba(255, 255, 255, 0.45), transparent 70%);
 }
 
-.rumi-moss.is-light .tw-compass-disc {
-  background: color-mix(in srgb, var(--moss-surface) 88%, transparent);
-  box-shadow: 0 40px 90px rgba(52, 44, 88, 0.22);
-}
-
-.rumi-moss.is-light .tw-compass-pt {
-  background: var(--moss-surface);
-}
-
-.rumi-moss.is-light .tw-compass-pt.is-target {
-  background: var(--hue-fill);
-}
-
-.rumi-moss.is-light .tw-compass-core {
-  background: color-mix(in srgb, var(--moss-raised) 70%, var(--moss-surface));
-}
-
-.rumi-moss.is-light .tw-compass-counts > span {
-  background: var(--moss-surface);
-}
-
-.rumi-moss.is-light .tw-compass-hint {
-  background: var(--moss-surface);
-  box-shadow: 0 10px 30px rgba(52, 44, 88, 0.14);
+.rumi-moss.is-light .tw-stage-card.is-lit .tw-set-pane {
+  fill: rgba(255, 255, 255, 0.5);
 }
 
 /* ---- Reduce motion: each change is a short fade --------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .tw-tile,
-  .tw-tile.is-picked,
-  .tw-plate,
-  .tw-plate-plan,
-  .tw-plate-open,
+  .tw-stage-card,
+  .tw-stage-part,
+  .tw-stage-row,
+  .tw-stage-row.is-picked,
+  .tw-stage-set,
+  .tw-weave-hero,
+  .tw-weave-part,
+  .tw-weave-plan,
+  .tw-margin-line,
+  .tw-margin-part,
+  .tw-margin-mk,
+  .tw-margin-row,
+  .tw-margin-other,
+  .tw-margin-ti,
+  .tw-weave-warp,
+  .tw-weave-stitch,
+  .tw-home-bars i,
+  .tw-woven-warp,
+  .tw-woven-stitch,
+  .tw-home-open,
+  .tw-home-quietrow,
   .tw-also,
   .tw-tool,
-  .tw-compass-pt,
-  .tw-compass-mark {
+  .tw-tool-art,
+  .tw-tool-name {
     transition-duration: 1ms;
     transition-delay: 0s;
   }
 
-  .tw-tile .tw-pick,
+  .tw-home .tw-pick,
   .tw-home-env,
+  .tw-home-layout-menu,
   .tw-home-thread .tw-thread-node,
   .tw-home-thread .tw-thread-dot {
     animation: tw-fade 160ms ease both;
@@ -1437,20 +3624,5 @@
 
   .tw-home-thread .tw-thread-path {
     animation-delay: 0s;
-  }
-
-  .tw-compass,
-  .tw-compass-body {
-    transition: opacity 160ms ease;
-  }
-
-  .tw-compass-body,
-  .tw-compass.is-open .tw-compass-body {
-    transform: none;
-  }
-
-  .tw-compass-arm {
-    transition: none;
-    animation: tw-fade 160ms ease both;
   }
 }

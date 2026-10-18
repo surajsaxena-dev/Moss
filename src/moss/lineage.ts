@@ -4,7 +4,7 @@
  * "a = f(b, c)" makes links from b and c to a, and a path of a data file in
  * the code ("data/orders.csv") is a source of a.
  *
- * The result is a small sky of names for the Variable Explorer. It is a
+ * The result is a small sky of names for Values. It is a
  * help to read the code, not a proof: a value can also change in a way that
  * an assignment does not show (for example in a function).
  */

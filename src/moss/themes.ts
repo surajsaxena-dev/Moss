@@ -90,8 +90,11 @@ export interface IdeThemeDef {
   terminal: ITheme;
 }
 
-/** The hues of Threadwork: one for each IDE, and one for Moss Home. */
-export const THREAD_HUES = ['soul', 'atman', 'zeal', 'gusto', 'home'] as const;
+/**
+ * The hues of Threadwork: one for each IDE, one for Moss Home, and the sky
+ * of Pulse (the room of web requests).
+ */
+export const THREAD_HUES = ['soul', 'atman', 'zeal', 'gusto', 'home', 'pulse'] as const;
 export type ThreadHue = (typeof THREAD_HUES)[number];
 export type ThreadMode = 'dark' | 'pastel';
 
@@ -107,6 +110,8 @@ export const THREAD_THEME_IDS = [
   'gusto-pastel',
   'home-dark',
   'home-pastel',
+  'pulse-dark',
+  'pulse-pastel',
 ] as const;
 
 /** The eight named themes, the extras of every IDE. */
@@ -206,6 +211,12 @@ const HUES: Record<
     name: 'Moss',
     dark: { hue: '#9FB4FF', fill: '#DBE3FF', ink: '#18224A', wash: '#0D0F15' },
     pastel: { hue: '#4F63D8', fill: '#E2E7FF', ink: '#18224A', wash: '#F2F1F9' },
+  },
+  // Pulse: a sky thread, apart from the four IDEs and Home.
+  pulse: {
+    name: 'Pulse',
+    dark: { hue: '#6CC9E6', fill: '#CDEEF8', ink: '#06313E', wash: '#0B0F13' },
+    pastel: { hue: '#1A85A8', fill: '#D4F0F8', ink: '#06323F', wash: '#F1F4F9' },
   },
 };
 

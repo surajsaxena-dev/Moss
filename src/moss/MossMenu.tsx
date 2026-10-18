@@ -8,6 +8,9 @@ import { AppLogo } from '../ui/AppLogo.tsx';
 import { Glyph } from '../ui/icons.tsx';
 import { IDES, ideDef, isIde } from './ides.ts';
 import { openRoom, type Room, useMoss } from './moss.ts';
+// Settings: every choice of Moss on one sheet (settings/).
+import { closeSettings, openSettings } from './settings/state.ts';
+import { openStart } from './start/actions.ts';
 
 export function MossMenu({ compact = false }: { compact?: boolean }) {
   const room = useMoss((s) => s.room);
@@ -29,6 +32,7 @@ export function MossMenu({ compact = false }: { compact?: boolean }) {
 
   const go = (r: Room) => {
     setOpen(false);
+    closeSettings();
     openRoom(r);
   };
 
@@ -78,6 +82,32 @@ export function MossMenu({ compact = false }: { compact?: boolean }) {
           >
             <Glyph name="index" size={13} />
             <span className="flex-1">Moss Home</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              openStart();
+            }}
+            data-testid="moss-menu-start"
+          >
+            <Glyph name="folder" size={13} />
+            <span className="flex-1">Open another project…</span>
+          </button>
+          {/* Settings: every choice of Moss on one sheet. */}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              openSettings();
+            }}
+            data-testid="moss-menu-settings"
+          >
+            <Glyph name="settings" size={13} />
+            <span className="flex-1">Settings…</span>
+            <kbd className="rumi-moss-kbd">⌘,</kbd>
           </button>
           <hr className="rumi-moss-menu-sep" />
           {IDES.map((d) => (

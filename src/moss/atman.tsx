@@ -1289,7 +1289,7 @@ export function useAtman(def: IdeDef, repoId: string, access: RepoAccess | undef
       label: 'View',
       items: [
         ...TOP_PANES.map((p) => ({
-          label: p.id === 'variables' ? 'Variable Explorer' : p.title,
+          label: p.id === 'variables' ? 'Values' : p.title,
           run: () => setTop(p.id),
           checked: top === p.id,
         })),
@@ -1483,7 +1483,7 @@ export function TopPaneBody({
   pane: TopPane;
   model: AtmanModel;
   repoId: string;
-  /** The Variable Explorer of the look (a list, cards, or a snapshot of a run). */
+  /** Values of the look (a list, cards, or a snapshot of a run). */
   variables: React.ReactNode;
 }) {
   const { session, tab, writable } = model;
@@ -1557,7 +1557,7 @@ function TerminalPane({
   return <PanelTerminal repoId={repoId} access={access} colors={model.colors} />;
 }
 
-/** The variables of a session as a list (the Variable Explorer of Spyder). */
+/** The variables of a session as a list (Values). */
 export function VariableList({
   session,
   onOpen,
@@ -1575,11 +1575,7 @@ export function VariableList({
     return () => watchVariables(session.id, false);
   }, [session.id]);
   if (!session.variables) {
-    return (
-      <p className="rumi-moss-note">
-        The Variable Explorer needs a Python kernel (Python with ipykernel).
-      </p>
-    );
+    return <p className="rumi-moss-note">Values need a Python kernel (Python with ipykernel).</p>;
   }
   return (
     <div className="min-h-0 flex-1 overflow-auto">

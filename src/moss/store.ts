@@ -80,8 +80,8 @@ interface CodeStore extends IdeView {
   panel: boolean;
   panelTab: PanelTab;
   /**
-   * The command palette ("commands"), Go to File ("files"), the color themes
-   * ("themes"), or Search Everywhere of Gusto ("everywhere": classes, files,
+   * The list of commands ("commands"), Go to File ("files"), the color themes
+   * ("themes"), or Find Anything of Gusto ("everywhere": classes, files,
    * symbols and actions in one field).
    */
   palette: 'commands' | 'files' | 'themes' | 'everywhere' | null;

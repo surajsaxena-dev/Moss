@@ -32,6 +32,8 @@ import { useLsp } from './lsp.ts';
 import { lookOf, setLook, themeOf, togglePref, useMoss, usePrefs } from './moss.ts';
 import { ProblemsPanel, SearchPanel } from './Panels.tsx';
 import { Paper } from './Paper.tsx';
+// Pulse: the place of a request page in the status line.
+import { RequestStatus } from './pulse/Status.tsx';
 import { toggleScrub, useScrub } from './Scrubber.tsx';
 import { type CodeTab, moveTab, type PanelTab, type SoulSide, unsplit, useCode } from './store.ts';
 import { TestLanes } from './TestLanes.tsx';
@@ -683,7 +685,7 @@ export function ManageMenu({
             role="menuitem"
             onClick={pick(() => useCode.setState({ palette: 'commands' }))}
           >
-            <span className="flex-1">Command Palette…</span>
+            <span className="flex-1">Commands…</span>
             <kbd className="rumi-moss-kbd">⇧⌘P</kbd>
           </button>
           <button
@@ -768,6 +770,7 @@ export function ManageMenu({
             <span className="flex-1">Git: Blame</span>
             {check(blame)}
           </button>
+          {/* Pulse on the rail: its home is Settings now ("Moving between rooms"). */}
         </div>
       ) : null}
     </div>
@@ -857,6 +860,8 @@ export function StatusItems({
         <span className="rumi-status-item">Read only: larger than 8 MB</span>
       ) : null}
       {main && tab ? <LspChip repoId={repoId} tab={tab} /> : null}
+      {/* Pulse: a request page tells its place. */}
+      {main && tab ? <RequestStatus repoId={repoId} path={tab.path} /> : null}
       {more && tab ? (
         <>
           <span className="rumi-status-item" data-testid="code-cursor">

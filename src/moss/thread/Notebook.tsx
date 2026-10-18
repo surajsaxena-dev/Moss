@@ -55,6 +55,8 @@ import {
 } from '../notebook/docs.ts';
 import { type NbCell, nbLanguage } from '../notebook/model.ts';
 import { type Threads, threadsOf } from '../notebook/threads.ts';
+// Pulse: a request in front shows its request page in Zeal too.
+import { useZealRequest, ZealRequestPage } from '../pulse/index.ts';
 import { useBranch } from '../soul.tsx';
 import { useCode } from '../store.ts';
 import {
@@ -66,6 +68,7 @@ import {
   useFrontDoc,
 } from '../Zeal.tsx';
 import { Icon } from './art.tsx';
+import { InfoButton } from './Info.tsx';
 import { KernelChip, kernelStatus } from './Kernel.tsx';
 import {
   type Arc,
@@ -211,6 +214,7 @@ function Loom({ doc, values }: { doc: NbDoc | null; values: readonly LoomValue[]
       meta="values"
       label="Loom: the values of the cells"
       className="tw-nb-loom"
+      actions={<InfoButton tool="loom" />}
     >
       {values.length === 0 ? (
         <p className="tw-empty">
@@ -486,8 +490,10 @@ export function ThreadworkNotebook({ def, repoId, access }: LayoutProps) {
   );
   const ready = doc && !doc.loading && !doc.error && doc.nb;
 
+  const request = useZealRequest(repoId);
   let page: ReactNode;
-  if (!doc) page = <NoNotebook repoId={repoId} />;
+  if (request) page = <ZealRequestPage tab={request} />;
+  else if (!doc) page = <NoNotebook repoId={repoId} />;
   else if (doc.loading) page = <p className="tw-empty">Opening {doc.path}…</p>;
   else if (doc.error || !doc.nb)
     page = <p className="tw-empty is-error">{doc.error ?? 'This notebook did not open.'}</p>;

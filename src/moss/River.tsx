@@ -2,7 +2,7 @@
  * The run river of Atman and Zeal: each run of the console on a line of
  * time, in the color of its cell. A larger drop ran longer; red is an error.
  *
- * - Click a run: the Variable Explorer shows the values after that run, and
+ * - Click a run: Values shows the values after that run, and
  *   the change since the run before (VarSnapshot).
  * - Option-click a second run: compare the two runs, value by value.
  * - "Made from": where a value came from, read from the code of the runs

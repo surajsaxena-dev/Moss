@@ -1,7 +1,7 @@
 /**
  * The views of Atman that all looks share:
  *
- * - The Variable Explorer as a list, or as cards with a small preview of
+ * - Values as a list, or as cards with a small preview of
  *   each value (a line, bars, a small table, a date). A dot marks a value
  *   that the last run changed. Space, Enter or a double-click opens a value
  *   as a large view.
@@ -274,7 +274,7 @@ export function VarLarge({
   );
 }
 
-/** The Variable Explorer of a look: a list or cards; a picked run shows its values. */
+/** Values of a look: a list or cards; a picked run shows its values. */
 export function VariablesPane({
   session,
   view,

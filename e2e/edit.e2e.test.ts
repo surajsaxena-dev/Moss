@@ -7,7 +7,7 @@
  *   file on disk stops and asks.
  * - Ask (the Ask app of Rumi): Claude (the mocked driver) suggests a change.
  *   "Open in Moss" puts it in Soul as an unsaved edit, and a save writes it.
- * - Soul: the command palette, Go to File, a split and a panel with a
+ * - Soul: the list of commands, Go to File, a split and a panel with a
  *   terminal.
  * - No CSP violation and no console error.
  */
@@ -162,7 +162,7 @@ describe('Soul in a window of Rumi', () => {
       .poll(() => readFileSync(join(root, 'api', 'orders.ts'), 'utf8'))
       .toContain('slice(0, limit)');
 
-    // The command palette splits the editor, Go to File opens a file on the left, the panel has a terminal.
+    // The list of commands splits the editor, Go to File opens a file on the left, the panel has a terminal.
     await moss.getByTestId('code-editor').locator('.cm-content').click();
     await page.keyboard.press('Meta+Shift+p');
     await moss.getByTestId('code-palette-input').fill('>split');

@@ -36,13 +36,19 @@ import { useDev } from '../devtools.ts';
 import { SymbolButton } from '../Editor.tsx';
 import { groupsOf, type IdeDef } from '../ides.ts';
 import { Orbit } from '../Orbit.tsx';
+// Pulse: the place and Send of a request page in the tab bar, its history in the panel of the tools.
+import { isRequestPath } from '../pulse/format.ts';
+import { HistoryPanel, PulseTools } from '../pulse/index.ts';
+import { useSyntaxVars } from '../pulse/Page.tsx';
 import { RunCapsule } from '../RunCapsule.tsx';
 import { useReachFocus } from '../reach.ts';
+import { useScrub } from '../Scrubber.tsx';
 import { SideBody, StatusItems, toggleSplit, useFrontTab, useIdeTerminal } from '../soul.tsx';
 import { type CodeTab, type PanelTab, useCode } from '../store.ts';
 import { ActivityRail } from './Activity.tsx';
 import { BlueprintCard, BlueprintList } from './Blueprint.tsx';
 import { crumbOf, sideCaption, sideKey } from './codemodel.ts';
+import { InfoButton } from './Info.tsx';
 import { BottomPanel } from './Panel.tsx';
 import { Panel } from './parts.tsx';
 import { LensAnchor, ReachBody, type ReachView, useReachView } from './Reach.tsx';
@@ -168,9 +174,12 @@ function OrbitSection({ repoId, path }: { repoId: string; path: string | null })
   const name = path?.split('/').pop() ?? null;
   return (
     <div className="tw-orbit" ref={box}>
-      <p className="tw-cap">
-        <b>Orbit</b>
-        {name ? <span className="tw-cap-meta"> · {name}</span> : null}
+      <p className="tw-cap tw-cap-row">
+        <span>
+          <b>Orbit</b>
+          {name ? <span className="tw-cap-meta"> · {name}</span> : null}
+        </span>
+        <InfoButton tool="orbit" />
       </p>
       {size.width > 0 ? (
         <Orbit
@@ -209,6 +218,11 @@ function EditorPanel({ def, repoId }: { def: IdeDef; repoId: string }) {
     <div ref={box} className="tw-panel tw-editor">
       <EditorArea def={def} repoId={repoId} tabs="bar" />
       <div ref={tools} className="tw-editor-tools">
+        {ready && isRequestPath(tab.path) ? (
+          <span className="pl-scope pl-tools-slot">
+            <PulseTools repoId={tab.repoId} path={tab.path} />
+          </span>
+        ) : null}
         {ready ? <SymbolButton tab={tab} group={focus} /> : null}
         {groupsOf(def.id) === 2 ? (
           <button
@@ -264,12 +278,21 @@ function ToolsPanel({
   const name = view.state === 'ready' ? view.member.name : null;
   if (java)
     return (
-      <Panel k="7" title="Blueprint" className="tw-tools is-java" label="Blueprint and Reach">
+      <Panel
+        k="7"
+        title="Blueprint"
+        className="tw-tools is-java"
+        label="Blueprint and Reach"
+        actions={<InfoButton tool="blueprint" />}
+      >
         <BlueprintCard repoId={repoId} model={model} focus={focus} />
         <section className="tw-tools-reach" aria-label="Reach">
-          <p className="tw-cap">
-            <b>Reach</b>
-            {name ? <span className="tw-cap-meta"> · {name}</span> : null}
+          <p className="tw-cap tw-cap-row">
+            <span>
+              <b>Reach</b>
+              {name ? <span className="tw-cap-meta"> · {name}</span> : null}
+            </span>
+            <InfoButton tool="reach" />
           </p>
           <ReachBody repoId={repoId} view={view} head={false} />
         </section>
@@ -282,6 +305,7 @@ function ToolsPanel({
       meta={name ?? undefined}
       className="tw-tools"
       label="Reach and Blueprint"
+      actions={<InfoButton tool="reach" />}
     >
       <div className="tw-tools-reach">
         <ReachBody repoId={repoId} view={view} />
@@ -415,7 +439,12 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
   const tab = useFrontTab(repoId);
   const colors = useIdeTerminal(def.id);
   const repoName = useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name ?? 'repo');
-  const tools = useToolsOpen(def.id);
+  const toolsOpen = useToolsOpen(def.id);
+  // Pulse: the history of a request page takes the place of the panel of the tools.
+  const scrubbed = useScrub((s) => s.tabId);
+  const pulseHistory = tab !== null && scrubbed === tab.id && isRequestPath(tab.path);
+  const pulseVars = useSyntaxVars();
+  const tools = toolsOpen || pulseHistory;
   const writable = access?.write === true;
   const status = useStatusLine(def, repoId, writable);
   useBlueprintPlace(def);
@@ -466,7 +495,13 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
           <EditorPanel def={def} repoId={repoId} />
           {panel ? <BottomPanel def={def} repoId={repoId} access={access} colors={colors} /> : null}
         </div>
-        {tools ? (
+        {pulseHistory && tab ? (
+          <div className="tw-code-tools" style={step()}>
+            <section className="tw-panel pl-scope" style={pulseVars}>
+              <HistoryPanel tab={tab} panel />
+            </section>
+          </div>
+        ) : tools ? (
           <ToolsLayer
             def={def}
             repoId={repoId}

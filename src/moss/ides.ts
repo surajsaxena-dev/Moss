@@ -14,7 +14,7 @@
  * and the functions that it has.
  *
  * - "workbench": a side bar of views, editor groups, a panel, a status and
- *   the command palette. Gusto adds the tools for Java ("java" flavor).
+ *   the list of commands. Gusto adds the tools for Java ("java" flavor).
  * - "science": the editor, a console of a kernel, the Variable
  *   Explorer, the plots, the help, the outline and the history.
  * - "notebook": the cells of a notebook file (.ipynb) with their outputs.
@@ -40,7 +40,7 @@ export interface IdeDef {
   name: string;
   /**
    * Its way of work in a few words, for the plates, the menu and the
-   * compass: "Code in any language". Moss names no other product.
+   * switcher: "Code in any language". Moss names no other product.
    */
   way: string;
   engine: IdeEngine;
@@ -78,7 +78,7 @@ export const IDES: readonly IdeDef[] = [
       'Files, search, source control and problems in the side bar',
       'Two editor groups side by side',
       'A panel with terminals, problems and output',
-      'The command palette and Go to File',
+      'Commands and Go to File',
       'Language servers, format on save and blame',
     ],
     keys: [
@@ -103,7 +103,7 @@ export const IDES: readonly IdeDef[] = [
       'Run a line and see the result at once: the values, the plots and the help next to the code.',
     features: [
       'A Python console with any kernel of this computer',
-      'The Variable Explorer, the plots and the help',
+      'The values, the plots and the help',
       'Run a file, a cell, a selection or a line',
       'Cells with "# %%", an outline, find and the history',
     ],
@@ -161,10 +161,10 @@ export const IDES: readonly IdeDef[] = [
       'Blueprint: the members, the uses and the tests of a class',
       'Reach: what a change of a method reaches',
       'Test lanes: each test over the last runs',
-      'Quick fixes with a preview, and Search Everywhere',
+      'Quick fixes with a preview, and Find Anything',
     ],
     keys: [
-      ['⇧⇧', 'Search Everywhere'],
+      ['⇧⇧', 'Find Anything'],
       ['⌃R', 'Run'],
       ['⌘O', 'Go to Class'],
       ['⌥↩', 'Quick fix'],

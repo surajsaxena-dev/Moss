@@ -52,6 +52,14 @@ const MARKS: Record<string, ReactNode> = {
       <circle cx="8" cy="8" r="1.4" fill="currentColor" />
     </>
   ),
+  // Pulse: a thread that goes out and comes back, as a request and its answer.
+  pulse: (
+    <>
+      <circle cx="3.3" cy="4.8" r="1.6" />
+      <path d="M4.9 4.8h6.3a3.2 3.2 0 0 1 0 6.4H4.6" />
+      <circle cx="3.4" cy="11.2" r="1.6" fill="currentColor" stroke="none" />
+    </>
+  ),
 };
 
 export function Mark({ id, size = 16 }: { id: string; size?: number }) {
@@ -129,6 +137,9 @@ const ICONS: Record<string, ReactNode> = {
       <ellipse cx="8" cy="8" rx="6" ry="3.2" />
     </>
   ),
+  folder: (
+    <path d="M2.5 4.5a1 1 0 0 1 1-1h3l1.5 1.5h4.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z" />
+  ),
   chev: <path d="m6 4 4 4-4 4" />,
   down: <path d="m4 6 4 4 4-4" />,
   spark: <path d="M2 11l3-4 3 2 3-5 3 3" />,
@@ -178,7 +189,7 @@ export const FEATURES: Record<string, ReadonlyArray<readonly [string, string]>> 
     ['term', 'Terminals'],
   ],
   atman: [
-    ['table', 'Variable Explorer'],
+    ['table', 'Values'],
     ['spark', 'Plots'],
     ['term', 'Python console'],
     ['play', 'Run a cell'],
@@ -198,7 +209,7 @@ export const FEATURES: Record<string, ReadonlyArray<readonly [string, string]>> 
     ['blueprint', 'Blueprint'],
     ['lanes', 'Test lanes'],
     ['bug', 'Debugger'],
-    ['search', 'Search Everywhere'],
+    ['search', 'Find Anything'],
     ['branch', 'Source control'],
   ],
 };
@@ -478,6 +489,23 @@ export const TOOLS: readonly ToolDef[] = [
         />
         <path d="m32 30 9-12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         {dot(32, 30, 3)}
+      </>
+    ),
+  },
+  // Pulse: the runner of web requests, in each IDE (and in its own room).
+  {
+    id: 'pulse',
+    name: 'Pulse',
+    ides: ['soul', 'atman', 'zeal', 'gusto'],
+    art: (
+      <>
+        <circle cx="8" cy="12" r="3.5" fill="none" stroke="currentColor" />
+        <path d="M11.5 12h18M29.5 12h14M43.5 12h3" stroke="currentColor" />
+        {dot(29.5, 12, 2.5, 0.7)}
+        {dot(43.5, 12, 2.5, 0.7)}
+        <path d="M46.5 12a8 8 0 0 1 0 16H9" fill="none" stroke="currentColor" />
+        {dot(9, 28, 3.5)}
+        <rect x="52" y="17" width="9" height="6" rx="2" fill="currentColor" opacity=".3" />
       </>
     ),
   },

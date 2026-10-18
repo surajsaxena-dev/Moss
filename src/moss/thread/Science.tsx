@@ -56,6 +56,7 @@ import { type CodeTab, groupIn, showTab, useCode } from '../store.ts';
 import { TestLanes } from '../TestLanes.tsx';
 import { AtmanDialogs } from '../Tide.tsx';
 import { CodeTree } from '../Tree.tsx';
+import { InfoButton } from './Info.tsx';
 import { KernelChip, kernelStatus } from './Kernel.tsx';
 import { Key, onTabKeys, Panel } from './parts.tsx';
 import {
@@ -394,6 +395,7 @@ function ValuesPane({ session, changed }: { session: Session; changed: ReadonlyS
       {/* A picked value shows what it was made from: its sources, and the cells that made it. */}
       {selected ? (
         <div className="tw-sci-made">
+          <InfoButton tool="made-from" className="tw-sci-made-info" />
           <MadeFrom session={session} name={selected} />
         </div>
       ) : null}
@@ -517,6 +519,7 @@ function RiverDots({ session }: { session: Session }) {
         );
       })}
       <span className="tw-river-text">River · {runsText(runs.length)}</span>
+      <InfoButton tool="river" />
       {picked ? (
         <button type="button" className="tw-link" onClick={() => pickRun(session.id, null)}>
           Back to now
@@ -599,6 +602,7 @@ function LowPanel({
         </div>
         {live ? <RiverDots session={live} /> : null}
         <span className="tw-panel-tools">
+          {pane === 'tests' ? <InfoButton tool="lanes" /> : null}
           <button
             type="button"
             className="tw-icon-btn"

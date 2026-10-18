@@ -74,6 +74,8 @@ import { languageOf } from './languages.ts';
 import { type Diagnostic, isOpenInServer, lspChange, lspClose, lspOpen, useLsp } from './lsp.ts';
 import { themeOf, useMoss } from './moss.ts';
 import { currentCell, foldMarker, indentGuides } from './polish.ts';
+// Pulse: a request file (.http) shows its request page in the editor.
+import { pulseMarks } from './pulse/marks.ts';
 import { quickFixKeys } from './quickfix.tsx';
 import { reachLens } from './reach.ts';
 import { riskMarks } from './riskmarks.ts';
@@ -271,6 +273,8 @@ function extensions(tab: CodeTab): Extension[] {
     ...reachLens(tab),
     ...riskMarks(tab),
     ...quickFixKeys(tab),
+    // Pulse: the request page of a .http file (its decorations, the answer, ⌘↩).
+    ...pulseMarks(tab),
     indentGuides,
     currentCell(() => (runHandler ? (_view, kind) => void runHandler?.(id, kind) : null)),
     EditorView.domEventHandlers({

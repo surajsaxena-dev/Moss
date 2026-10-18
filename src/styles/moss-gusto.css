@@ -1,7 +1,7 @@
 /*
  * Moss: the tools of Gusto (and Blueprint and Reach in Soul too): the run
  * capsule in the top bar, the Blueprint side view, the quick fixes with a
- * preview, and Search Everywhere. The lens of Reach is in the editor (a
+ * preview, and Find Anything. The lens of Reach is in the editor (a
  * shadow root): its look is in apps/moss/reach.ts.
  *
  * The colors come from the --moss-* tokens of the theme. Motion only shows a
@@ -958,7 +958,7 @@ button.gusto-chip:hover {
   font-size: 11.5px;
 }
 
-/* ---- Search Everywhere ---------------------------------------------------------------- */
+/* ---- Find Anything ---------------------------------------------------------------- */
 
 .rumi-moss .rumi-palette.gusto-ew {
   width: min(700px, 94%);

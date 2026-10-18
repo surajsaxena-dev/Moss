@@ -66,6 +66,8 @@ import { commandKey, KEY_HELP } from './notebook/keys.ts';
 import { type NbCell, nbLanguage } from './notebook/model.ts';
 import { cellIo, threadsOf } from './notebook/threads.ts';
 import { filesOf } from './Palette.tsx';
+// Pulse: a request in front shows its request page in Zeal too.
+import { HostsChip, useZealRequest, ZealRequestPage } from './pulse/index.ts';
 import { useCode } from './store.ts';
 import { themeDef } from './themes.ts';
 
@@ -156,6 +158,8 @@ function ZealTop({ doc, repoName }: { doc: NbDoc | null; repoName: string }) {
         ) : null}
       </nav>
       <span className="flex-1" />
+      {/* Pulse: the hosts that you allowed, next to the consent of the repo. */}
+      <HostsChip />
       {doc && access && !access.write ? (
         <ConsentBar repoId={doc.repoId} scope="write" variant="chip" />
       ) : null}
@@ -1157,8 +1161,10 @@ export function ZealLayout({ def, repoId, access, look }: LayoutProps & { look: 
   // The kernel of the notebook needs the consent for terminals; the save needs the consent for changes.
   const shell = access?.shell === true;
 
+  const request = useZealRequest(repoId);
   let body: ReactNode;
-  if (!doc) body = <NoNotebook repoId={repoId} />;
+  if (request) body = <ZealRequestPage tab={request} />;
+  else if (!doc) body = <NoNotebook repoId={repoId} />;
   else if (doc.loading) body = <p className="rumi-group-note">Opening {doc.path}…</p>;
   else if (doc.error || !doc.nb)
     body = <p className="rumi-group-note is-error">{doc.error ?? 'This notebook did not open.'}</p>;

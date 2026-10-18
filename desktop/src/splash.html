@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- The start screen of Moss: the icon in the middle, on the background of the theme. No script. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"
+    />
+    <meta name="color-scheme" content="dark light" />
+    <title>Moss</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: grid;
+        place-items: center;
+        background: #0b0a10;
+        -webkit-user-select: none;
+        user-select: none;
+        cursor: default;
+      }
+      @media (prefers-color-scheme: light) {
+        body {
+          background: #f6eef5;
+        }
+      }
+      img {
+        display: block;
+        width: 52px;
+        height: 52px;
+      }
+    </style>
+  </head>
+  <body>
+    <img src="moss-icon.svg" alt="" draggable="false" />
+  </body>
+</html>

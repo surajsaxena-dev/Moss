@@ -21,6 +21,7 @@ import { configsOf, runConfig, useRunCapsule } from '../RunCapsule.tsx';
 import { PANEL_TABS, PanelBody, useProblemCount } from '../soul.tsx';
 import { type PanelTab, useCode } from '../store.ts';
 import { gustoPanelCaption, programName } from './codemodel.ts';
+import { InfoButton } from './Info.tsx';
 import { Key, onTabKeys } from './parts.tsx';
 
 /** The order of the views in Gusto: the run first. */
@@ -170,6 +171,7 @@ export function BottomPanel({
             <span className="tw-panel-tools">
               <ViewSwitch java />
               {tab === 'debug' ? <RunTools repoId={repoId} /> : null}
+              {tab === 'tests' ? <InfoButton tool="lanes" /> : null}
               <HideButton java />
             </span>
           </>
@@ -178,6 +180,7 @@ export function BottomPanel({
             <Key>J</Key>
             <ViewSwitch java={false} />
             <span className="tw-panel-tools">
+              {tab === 'tests' ? <InfoButton tool="lanes" /> : null}
               <HideButton java={false} />
             </span>
           </>

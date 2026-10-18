@@ -1,36 +1,44 @@
 /**
- * The switcher of the IDEs: the compass. Hold Control and Command, and press
- * M to move the needle to the next IDE (Shift and M go back); let go to
- * change to the IDE at the needle. Control, Command and a number (1 to 4) go
- * to an IDE at once. Escape closes the compass.
+ * The switcher of the IDEs (⌃⌘M). Hold Control and Command and press M: the
+ * switcher shows and the target moves to the next IDE (Shift and M go
+ * back); let go of Control or Command and Moss changes to the target.
+ * Control, Command and a number (1 to 4) go to an IDE at once. Escape
+ * closes it, and nothing changes.
  *
- * The file in front comes with you. Each IDE keeps its theme and its look;
- * the terminals, the kernels and the consents of the repo stay as they are.
- * The compass itself is thread/Compass.tsx; it works in every look.
+ * - The pointer: pointing at an IDE moves the target, a click changes to
+ *   it. Opened with the pointer (Moss Home, the palette), it waits for a
+ *   click; the arrows and Tab move the target, and Return changes.
+ * - The file in front comes with you when the target can show it; a
+ *   notebook opens only in Zeal. The terminals, the kernels and the consents
+ *   of the repo stay as they are. Over Moss Home, no file is in front.
+ * - A screen reader hears a dialog, "Change the IDE", and the target.
+ * - Its style is a setting of Moss (moss.ts switcherStyleOf): Bead pull (the
+ *   first), Shuttle or Rail breath (switcher/). Each one works over every
+ *   room, in every look, in Dark and Pastel. With "reduce motion" it fades.
+ *
+ * The switcher is for the IDEs only: another room of Moss is not in it.
  */
-import { useEffect, useState } from 'react';
-import { create } from 'zustand';
-import { IDES, type IdeId, isIde } from './ides.ts';
-import { switchTo, useMoss } from './moss.ts';
-import { Compass } from './thread/Compass.tsx';
-import { stepIndex } from './thread/compassModel.ts';
-
-interface SwitcherState {
-  open: boolean;
-  /** The index of the IDE at the needle. */
-  index: number;
-  /** The way of the last move: 1 with M, -1 with Shift and M, 0 with the pointer. */
-  dir: -1 | 0 | 1;
-  /** "keys": the IDE changes when the keys go up; "pointer": a click changes it. */
-  via: 'keys' | 'pointer';
-}
-
-const useSwitcher = create<SwitcherState>(() => ({
-  open: false,
-  index: 0,
-  dir: 0,
-  via: 'keys',
-}));
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { IDES, type IdeId } from './ides.ts';
+import { type SwitcherStyleId, switcherStyleOf, useMoss } from './moss.ts';
+import { BeadPull } from './switcher/BeadPull.tsx';
+import { keyMove, pointerStart, releases, spokenText, stepIndex } from './switcher/model.ts';
+import { type StyleProps, useCalm, useFinish, useLoads } from './switcher/parts.tsx';
+import { RailBreath } from './switcher/RailBreath.tsx';
+import { Shuttle } from './switcher/Shuttle.tsx';
+import {
+  cancelSwitch,
+  changeTo,
+  commitSwitch,
+  ideIndex,
+  LEAVE_MS,
+  moveTo,
+  noteKeys,
+  noteTap,
+  openAt,
+  useSwitcher,
+} from './switcher/state.ts';
 
 /**
  * True when Moss has the focus, so its keys belong to it. Moss runs in its
@@ -44,98 +52,126 @@ function mossInFront(): boolean {
 export function useSwitcherKeys(): void {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || !e.metaKey || e.altKey || !mossInFront()) return;
-      const room = useMoss.getState().room;
-      const at = IDES.findIndex((d) => d.id === room);
-      if (e.key.toLowerCase() === 'm' || e.code === 'KeyM') {
-        e.preventDefault();
-        e.stopPropagation();
-        const s = useSwitcher.getState();
-        const step = e.shiftKey ? -1 : 1;
-        const index = stepIndex(s.open ? s.index : at, step, IDES.length);
-        useSwitcher.setState({ open: true, index, dir: step, via: 'keys' });
-        return;
-      }
-      const n = Number(e.key);
-      if (Number.isInteger(n) && n >= 1 && n <= IDES.length) {
-        e.preventDefault();
-        e.stopPropagation();
-        useSwitcher.setState({ open: false });
-        switchTo((IDES[n - 1] as (typeof IDES)[number]).id);
-      }
+      const s = useSwitcher.getState();
+      if (s.open) noteKeys(e);
+      const move = keyMove(e, s.open, IDES.length);
+      if (!move) return;
+      if ((move.do === 'step' || move.do === 'jump') && !mossInFront()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (move.do === 'step') {
+        const index = stepIndex(
+          s.open ? s.index : ideIndex(useMoss.getState().room),
+          move.step,
+          IDES.length,
+        );
+        if (s.open) {
+          moveTo(index, move.step);
+          // Opened with the pointer, M takes the switch to the keys: it changes when they go up.
+          if (s.via !== 'keys') useSwitcher.setState({ via: 'keys' });
+        } else openAt(index, move.step, 'keys');
+        noteKeys(e);
+        noteTap(move.step > 0 ? 'm' : 'mb');
+      } else if (move.do === 'jump') {
+        if (s.open) commitSwitch(move.index);
+        else changeTo(IDES[move.index]?.id ?? '');
+      } else if (move.do === 'move')
+        moveTo((s.index + move.step + IDES.length) % IDES.length, move.step);
+      else if (move.do === 'commit') commitSwitch();
+      else cancelSwitch();
     };
     const up = (e: KeyboardEvent) => {
       const s = useSwitcher.getState();
-      if (!s.open || s.via !== 'keys') return;
-      // Let go of Control or Command: change to the IDE at the needle.
-      if (e.key === 'Control' || e.key === 'Meta' || !(e.ctrlKey && e.metaKey)) {
-        useSwitcher.setState({ open: false });
-        const target = IDES[s.index]?.id;
-        if (target && target !== useMoss.getState().room) switchTo(target);
-      }
+      if (!s.open) return;
+      noteKeys(e);
+      // Let go of Control or Command: Moss changes to the target.
+      if (s.via === 'keys' && releases(e)) commitSwitch();
     };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && useSwitcher.getState().open) {
-        e.preventDefault();
-        e.stopPropagation();
-        useSwitcher.setState({ open: false });
-      }
-    };
-    const blur = () => useSwitcher.setState({ open: false });
+    const blur = () => cancelSwitch();
     window.addEventListener('keydown', down, true);
-    window.addEventListener('keydown', esc, true);
     window.addEventListener('keyup', up, true);
     window.addEventListener('blur', blur);
     return () => {
       window.removeEventListener('keydown', down, true);
-      window.removeEventListener('keydown', esc, true);
       window.removeEventListener('keyup', up, true);
       window.removeEventListener('blur', blur);
     };
   }, []);
 }
 
-/** Open the switcher with the mouse (from the Moss menu or Moss Home): a click on an IDE changes to it. */
+/** Open the switcher with the pointer (Moss Home, the palette): it waits for a click. */
 export function openSwitcher(): void {
-  const room = useMoss.getState().room;
-  const at = IDES.findIndex((d) => d.id === room);
-  useSwitcher.setState({ open: true, index: Math.max(0, at), dir: 0, via: 'pointer' });
+  openAt(pointerStart(ideIndex(useMoss.getState().room)), 0, 'pointer');
 }
 
-/** Change to the IDE number `i`, and close the compass. */
-function pick(i: number): void {
-  useSwitcher.setState({ open: false });
-  const id = IDES[i]?.id;
-  if (id && isIde(id) && id !== useMoss.getState().room) switchTo(id);
-}
+const STYLES: Record<SwitcherStyleId, (p: StyleProps) => ReactNode> = {
+  'bead-pull': BeadPull,
+  shuttle: Shuttle,
+  'rail-breath': RailBreath,
+};
 
-/** The compass of the switcher, while it is open and while it fades out. */
+/** The switcher in its style, while it is open and while it goes away; and what a screen reader hears. */
 export function SwitcherHud({ fits }: { fits: IdeId | null }) {
-  const open = useSwitcher((s) => s.open);
-  const index = useSwitcher((s) => s.index);
-  const dir = useSwitcher((s) => s.dir);
-  const via = useSwitcher((s) => s.via);
-  const [shown, setShown] = useState(open);
+  const s = useSwitcher(
+    useShallow((x) => ({
+      open: x.open,
+      index: x.index,
+      via: x.via,
+      from: x.from,
+      ended: x.ended,
+      show: x.show,
+    })),
+  );
+  const chosen = useMoss((m) => switcherStyleOf(m));
+  const finish = useFinish();
+  const calm = useCalm();
+  const live = useLoads(s.from);
+  // The style, the finish and the tags of this show. While the switcher goes away, the room
+  // changes under it: it keeps what it showed.
+  const kept = useRef({ show: -1, style: chosen, mode: finish, loads: live });
+  if (s.open) {
+    const same = kept.current.show === s.show;
+    kept.current = {
+      show: s.show,
+      style: same ? kept.current.style : chosen,
+      mode: same ? kept.current.mode : finish,
+      loads: live,
+    };
+  }
+  const [shown, setShown] = useState(false);
   useEffect(() => {
-    if (open) {
+    if (s.open) {
       setShown(true);
       return;
     }
-    // It fades out, then leaves the page.
-    const t = window.setTimeout(() => setShown(false), 240);
+    const t = window.setTimeout(() => setShown(false), LEAVE_MS);
     return () => window.clearTimeout(t);
-  }, [open]);
-  if (!open && !shown) return null;
+  }, [s.open]);
+
+  const { style, mode, loads } = kept.current;
+  const target = IDES[s.index];
+  const load = loads[s.index];
+  const say = s.open && target && load ? spokenText(target, s.index, load.fate) : '';
+  const Style = STYLES[style];
   return (
-    <Compass
-      open={open && shown}
-      index={index}
-      dir={dir}
-      pointer={via === 'pointer'}
-      fits={fits}
-      onPoint={(i) => useSwitcher.setState({ index: i, dir: 0 })}
-      onPick={pick}
-      onClose={() => useSwitcher.setState({ open: false })}
-    />
+    <>
+      <p className="tw-sw-say" aria-live="polite">
+        {say}
+      </p>
+      {s.open || shown ? (
+        <Style
+          open={s.open}
+          index={s.index}
+          via={s.via}
+          here={ideIndex(s.from)}
+          ended={s.ended}
+          show={s.show}
+          loads={loads}
+          mode={mode}
+          calm={calm}
+          fits={fits}
+        />
+      ) : null}
+    </>
   );
 }

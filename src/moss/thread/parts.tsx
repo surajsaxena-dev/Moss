@@ -9,7 +9,7 @@ import { IDE_THEMES, type ThreadMode, threadTheme } from '../themes.ts';
 
 /**
  * The colors of the hue of an IDE (or of Moss Home) in a finish, as custom
- * properties for an element: a plate of Moss Home, a point of the compass.
+ * properties for an element: a plate of Moss Home, a bead of the switcher.
  */
 export function hueVars(ide: string, mode: ThreadMode): CSSProperties {
   const c = IDE_THEMES[threadTheme(ide, mode)].chrome;
@@ -158,7 +158,7 @@ export function FileDots({ colors, label }: { colors: readonly string[]; label: 
   );
 }
 
-/** A sparkline of values, for example a series of the Variable Explorer. */
+/** A sparkline of values, for example a series of Values. */
 export function Spark({
   values,
   width = 90,

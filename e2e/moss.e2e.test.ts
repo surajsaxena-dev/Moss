@@ -1,8 +1,10 @@
 /**
- * End to end: Moss Home, Soul and Atman in a window of Rumi.
+ * End to end: the start screen, Moss Home, Soul and Atman in a window of Rumi.
  *
  * - Moss installs from its installer and opens from the Dock, in a frame on
- *   its own origin.
+ *   its own origin, at its start screen: the most recent project is lit, and
+ *   ↩ opens its Home. The chooser of Moss Home opens the start screen again;
+ *   Esc goes back. "At start: Open the last project" opens its Home at once.
  * - Moss Home opens Soul (code in any language) and Atman (run a line, see
  *   the result). Each IDE has its own open files and its own hue: its Dark or
  *   its Pastel, as the desktop is, until you choose a theme for it. The
@@ -75,7 +77,8 @@ describe('Moss in a window of Rumi', () => {
     const page = await context.newPage();
     const problems = await openDesktop(rumi, page, 'pastel');
 
-    // The window of Moss is a frame on its own origin.
+    // The window of Moss is a frame on its own origin. Moss opens at its start screen (openMoss
+    // opens the most recent project with ↩).
     const moss = await openMoss(page, 'home');
     const src = new URL((await page.getByTestId('appframe-frame-moss').getAttribute('src')) ?? '');
     expect(src.hostname).toBe('moss.localhost');
@@ -161,15 +164,40 @@ describe('Moss in a window of Rumi', () => {
     const again = await openMoss(page, 'soul');
     await expect.poll(() => mossVar(again, '--moss-bg')).toBe('rgb(251, 252, 250)');
 
-    // Moss continues the IDE that you used last, also after Moss Home.
+    // The chooser of Moss Home opens the start screen ("Open another project…"); Esc goes back.
     await again.getByTestId('moss-menu').first().click();
     await again.getByTestId('moss-menu-home').click();
     await again.getByTestId('moss-home').waitFor();
+    await again.getByTestId('moss-home-repo').selectOption({ label: 'Open another project…' });
+    await again.getByTestId('moss-start').waitFor();
+    await again.getByText('shop is open').waitFor();
+    await shot(page, 'moss-start-over-home');
+    await again.getByTestId('moss-start').press('Escape');
+    await again.getByTestId('moss-home').waitFor();
+
+    // Moss opens at its start screen again: the project is lit, and ↩ opens its Home.
     await page.getByRole('button', { name: 'Close Moss' }).click();
     await page.getByTestId('appframe-moss').waitFor({ state: 'detached' });
     await page.getByTestId('dock-app-moss').click();
-    await again.getByTestId('moss-soul').waitFor({ timeout: 30_000 });
+    await again.getByTestId('moss-start').waitFor({ timeout: 30_000 });
+    await again.getByText('Rumi knows 1 project').waitFor();
+    await again.getByTestId('moss-start-row-0').filter({ hasText: 'shop' }).waitFor();
+    await shot(page, 'moss-start');
+    await again.getByTestId('moss-start').press('Enter');
+    await again.getByTestId('moss-home').waitFor();
 
+    await noProblems(page, problems);
+    await context.close();
+  });
+
+  it('opens the last project in its Home at once with "At start: Open the last project"', async () => {
+    const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    const problems = await openDesktop(rumi, page, 'midnight', { 'rumi.moss.start.at': 'last' });
+    await page.getByTestId('dock-app-moss').click();
+    const moss = page.frameLocator('[data-testid="appframe-frame-moss"]');
+    await moss.getByTestId('moss-home').waitFor({ timeout: 30_000 });
+    expect(await moss.getByTestId('moss-start').count()).toBe(0);
     await noProblems(page, problems);
     await context.close();
   });

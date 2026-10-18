@@ -3,7 +3,7 @@
  * in the desktop.
  *
  * - The installer opens in Files as an install view: the checks, the
- *   publisher key and the five capability groups. Install, then Open.
+ *   publisher key and the seven capability groups. Install, then Open.
  * - The Halo shows the page of Moss: its groups and its publisher key.
  * - A web page that Moss opens needs your click first.
  * - The menu of the Dock icon removes Moss: its window closes.
@@ -29,7 +29,7 @@ beforeAll(async () => {
   const repo = join(rumi.base, 'tools');
   mkdirSync(repo, { recursive: true });
   writeFileSync(join(repo, 'README.md'), '# Tools\n');
-  copyFileSync(inject('mossPackage'), join(repo, 'Moss-0.2.0.rumiapp'));
+  copyFileSync(inject('mossPackage'), join(repo, 'Moss-0.3.0.rumiapp'));
   await rumi.cli.call('repo.mount', { path: repo });
 });
 
@@ -51,7 +51,7 @@ describe('the install of Moss', () => {
     await page.getByTestId('repo-view').waitFor();
     await page
       .getByTestId('repo-view')
-      .getByRole('button', { name: 'File Moss-0.2.0.rumiapp', exact: true })
+      .getByRole('button', { name: 'File Moss-0.3.0.rumiapp', exact: true })
       .press('Enter');
     const view = page.getByTestId('install-view');
     await view.getByText('Signed').waitFor();
@@ -61,6 +61,8 @@ describe('the install of Moss', () => {
       'Run code',
       'Language servers',
       'Ask for consents',
+      'Open, get and make projects',
+      'Send web requests',
     ])
       await view.getByText(group).waitFor();
     await shot(page, 'install-view');
@@ -68,17 +70,17 @@ describe('the install of Moss', () => {
     await page.getByTestId('install-open').waitFor({ timeout: 30_000 });
     await page.getByTestId('install-open').click();
 
-    // Moss opens in its window, on its own origin, and connects.
+    // Moss opens in its window, on its own origin, and connects: its start screen shows.
     await page.getByTestId('appframe-frame-moss').waitFor();
     await windowSettled(page);
     const moss = mossFrame(page);
-    await moss.getByTestId('moss-home').waitFor({ timeout: 30_000 });
-    await shot(page, 'install-moss-home');
+    await moss.getByTestId('moss-start').waitFor({ timeout: 30_000 });
+    await shot(page, 'install-moss-start');
 
     // The Halo: the page of the window in front is the page of Moss.
     await page.getByTestId('halo-state').hover();
     const halo = page.getByTestId('halo-activity');
-    await halo.getByText('Moss 0.2.0').waitFor();
+    await halo.getByText('Moss 0.3.0').waitFor();
     await halo.getByText('Run code').waitFor();
     await shot(page, 'install-halo');
     // The panel of the Halo closes when the pointer goes from it into Moss. (Moss tells the

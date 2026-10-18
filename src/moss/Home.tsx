@@ -1,19 +1,24 @@
 /**
  * Moss Home: the first page of Moss, in the look Threadwork.
  *
- * - The map of the repo: a tile for each top folder, in the hue of the IDE
- *   that fits it, with its files, its commits of the last weeks and its size.
- * - A plate for each IDE: the IDE that fits best has the outline of its hue.
- *   The pointer on a plate lights it and picks its folders on the map; a
- *   thread ties them to the plate. Open opens the IDE, with its own open
- *   files, its own look and its own theme.
- * - The tools of Moss, Your VS Code and the env doctor.
- * - The status line: the branch, the files, the IDEs, the setting "Open each
- *   file in the IDE that fits it", and ⌃⌘M (the compass, Switcher.tsx).
+ * - One IDE for the whole project: the IDE that fits it best, with the
+ *   reason in one line, its way of work, three keys and Open. The other IDEs
+ *   are quiet rows with a short honest note. A repo that really mixes
+ *   languages (another language with a large share, in its own folders)
+ *   gets parts: each part names its folders, its language, its share of the
+ *   code and its IDE (thread/homeModel.ts).
+ * - The facts of the repo (languages, files, size, the commits of the last
+ *   12 weeks, the branch) and its rows: each top folder (and, in a small
+ *   repo, each file at the root) with what is in it, its files, its size
+ *   and its weeks (thread/homeData.ts reads them).
+ * - A layout of your choice shows them (thread/homeLayouts.tsx): Stage,
+ *   Stage + woven activity or Weave. The menu in the status line and the
+ *   palette change it.
+ * - The tools of Moss, Your VS Code and the env doctor; the status line: the
+ *   branch, the files, the IDEs, the layout, the setting "Open each file in
+ *   the IDE that fits it", and ⌃⌘M (the switcher, Switcher.tsx).
  */
-import { kernel } from '@rumi/app-sdk';
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
-import { listDir } from '../files/access.ts';
+import { useMemo, useState } from 'react';
 import { useAccess } from '../kernel/access.ts';
 import { useWorld } from '../kernel/world.ts';
 import { useAtmanUi } from './atman.tsx';
@@ -21,108 +26,55 @@ import { openFile } from './docs.ts';
 import { EnvSheet } from './EnvDoctor.tsx';
 import { type RepoFit, repoFit } from './fit.ts';
 import { IDES, type IdeId } from './ides.ts';
-import { openRoom, useMoss } from './moss.ts';
-import { filesOf } from './Palette.tsx';
+import { homeLayoutOf, openRoom, setHomeLayout, useMoss } from './moss.ts';
 import { openSwitcher } from './Switcher.tsx';
 import { useBranch } from './soul.tsx';
 import { useCode } from './store.ts';
 import { Icon } from './thread/art.tsx';
-import { MapPanel, type MapState } from './thread/HomeMap.tsx';
+import { FitSwitch, LayoutMenu, RepoCrumb } from './thread/HomeParts.tsx';
 import {
-  AlsoTiles,
-  FitSwitch,
-  PickThread,
-  Plates,
-  RepoCrumb,
-  ToolsRow,
-} from './thread/HomeParts.tsx';
-import { type Activity, buildTiles, sizeText, type Tile } from './thread/homeModel.ts';
+  useActivity,
+  useHistory,
+  useLargest,
+  usePaths,
+  useRoot,
+  useRootLogs,
+} from './thread/homeData.ts';
+import { HOME_LAYOUTS, homeLayoutDef } from './thread/homeLayouts.tsx';
+import {
+  agoText,
+  buildRows,
+  commitFacts,
+  languageFact,
+  largestText,
+  quietNote,
+  type Row,
+  reasonOf,
+  rootWeeksOf,
+  shapeOf,
+  sizeText,
+  weekLabels,
+  whyOf,
+} from './thread/homeModel.ts';
+import type { HomeData, HomeState } from './thread/homeView.ts';
 import { ConsentSwitch, TwFrame } from './thread/Window.tsx';
 
-/** The names of the files of the repo (no content), or null while they load. */
-function usePaths(repoId: string): { paths: string[] | null; failed: boolean } {
-  const [state, setState] = useState<{ id: string; paths: string[] | null; failed: boolean }>({
-    id: repoId,
-    paths: null,
-    failed: false,
-  });
-  useEffect(() => {
-    let live = true;
-    filesOf(repoId).then(
-      (paths) => live && setState({ id: repoId, paths, failed: false }),
-      () => live && setState({ id: repoId, paths: null, failed: true }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [repoId]);
-  return state.id === repoId ? state : { paths: null, failed: false };
-}
-
-/** The commits of each top folder in the last 12 weeks (git.activity), or null when Moss does not know them. */
-function useActivity(repoId: string): Activity | null {
-  const [state, setState] = useState<{ id: string; activity: Activity | null }>({
-    id: repoId,
-    activity: null,
-  });
-  useEffect(() => {
-    let live = true;
-    let timer = 0;
-    const load = () =>
-      kernel.call<Activity>('git.activity', { repoId }, 30_000).then(
-        (activity) => live && setState({ id: repoId, activity }),
-        () => live && setState({ id: repoId, activity: null }),
-      );
-    void load();
-    // A commit changes the bars: read them again, once for a burst of events.
-    const off = kernel.onEvent((e) => {
-      if (e.event !== 'git.changed' || (e.data as { repoId?: string }).repoId !== repoId) return;
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => void load(), 600);
-    });
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-      off();
-    };
-  }, [repoId]);
-  return state.id === repoId ? state.activity : null;
-}
-
-/** The names of the folders at the root of the repo (fs.list), or null while they load. */
-function useRootDirs(repoId: string, scannedAt: string | null): string[] | null {
-  const [state, setState] = useState<{ id: string; dirs: string[] | null }>({
-    id: repoId,
-    dirs: null,
-  });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new scan lists the root again
-  useEffect(() => {
-    let live = true;
-    listDir(repoId, '').then(
-      (l) =>
-        live &&
-        setState({
-          id: repoId,
-          dirs: l.entries.filter((e) => e.type === 'dir').map((e) => e.name),
-        }),
-      () => live && setState({ id: repoId, dirs: [] }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [repoId, scannedAt]);
-  return state.id === repoId ? state.dirs : null;
-}
+/** The number of weeks of Home. */
+const WEEKS = 12;
 
 /**
- * Open a folder of the map in the IDE that fits it, with the folder in
- * front: open in the files of the workbench or of Atman, or its first
- * notebook in Zeal (Zeal has no tree of files).
+ * Open a row of Home in an IDE, with it in front: a folder opens in the
+ * files of the workbench or of Atman, or its first notebook in Zeal (Zeal
+ * has no tree of files); a file opens in the IDE.
  */
-function openTile(repoId: string, tile: Tile, paths: readonly string[] | null): void {
-  if (!tile.ide) return;
-  if (tile.ide === 'zeal') {
-    const prefix = tile.folder === '' ? '' : `${tile.folder}/`;
+function openRow(repoId: string, row: Row, ide: IdeId, paths: readonly string[] | null): void {
+  if (row.kind === 'file') {
+    openRoom(ide);
+    void openFile(repoId, row.path);
+    return;
+  }
+  if (ide === 'zeal') {
+    const prefix = row.path === '' ? '' : `${row.path}/`;
     const first =
       paths?.find(
         (p) =>
@@ -134,18 +86,18 @@ function openTile(repoId: string, tile: Tile, paths: readonly string[] | null): 
     if (first) void openFile(repoId, first);
     return;
   }
-  if (tile.folder !== '') {
-    const key = `${repoId}:${tile.folder}`;
+  if (row.kind === 'dir') {
+    const key = `${repoId}:${row.path}`;
     useCode.setState((s) => ({
-      selected: tile.folder,
+      selected: row.path,
       expanded: { ...s.expanded, [key]: true },
       sidebar: true,
       side: 'files',
     }));
     // Atman shows its files in the right column.
-    if (tile.ide === 'atman') useAtmanUi.setState({ top: 'files' });
+    if (ide === 'atman') useAtmanUi.setState({ top: 'files' });
   }
-  openRoom(tile.ide);
+  openRoom(ide);
 }
 
 export function MossHome({
@@ -160,42 +112,120 @@ export function MossHome({
   const island = useWorld((s) => s.islands.find((i) => i.repoId === repoId) ?? null);
   const access = useAccess((s) => s.repos[repoId]);
   const mode = useMoss((s) => s.desktop);
+  const layout = homeLayoutDef(useMoss(homeLayoutOf));
   const branch = useBranch(repoId);
   const { paths, failed } = usePaths(repoId);
   const activity = useActivity(repoId);
-  const rootDirs = useRootDirs(repoId, island?.scannedAt ?? null);
-  const [hover, setHover] = useState<IdeId | null>(null);
+  const scanned = island?.scannedAt ?? null;
+  const root = useRoot(repoId, scanned);
+  const history = useHistory(repoId);
+  const districts = scanned ? (island?.districts ?? null) : null;
+  const largest = useLargest(repoId, districts, root?.files ?? null);
+  const rootNames = useMemo(
+    () => (root && root.files.length <= 12 ? root.files.map((f) => f.name) : null),
+    [root],
+  );
+  const rootLogs = useRootLogs(repoId, rootNames, history?.short === true);
+  const [pointed, setPointed] = useState<{ repo: string; id: IdeId } | null>(null);
+  const [opened] = useState(() => Date.now());
   const repoName = island?.name ?? islands.find((i) => i.repoId === repoId)?.name ?? 'repo';
-  // The fit of the repo in front, from the same names as the map (the fit of the app can still
+
+  // The fit of the repo in front, from the same names as the rows (the fit of the app can still
   // be the fit of the repo before, for a moment after a change of the repo).
   const fitNow = useMemo(
     () => (paths ? repoFit(paths) : failed ? fit : null),
     [paths, failed, fit],
   );
   const best = fitNow?.best ?? null;
-  // At rest the IDE that fits best is lit; the pointer or the focus on a plate lights another one.
-  const lit = hover ?? best;
 
-  const map = useMemo<MapState>(() => {
-    if (!island) return { kind: 'reading' };
-    if (island.state === 'missing') return { kind: 'missing' };
-    if (island.scannedAt === null || (paths === null && !failed)) return { kind: 'reading' };
-    if (island.districts.length === 0) return { kind: 'empty' };
-    const { groups, skipped } = buildTiles({
-      districts: island.districts,
-      paths,
-      activity,
-      rootDirs,
-    });
-    return { kind: 'ready', groups, skipped };
-  }, [island, paths, failed, activity, rootDirs]);
+  const data = useMemo<HomeData>(() => {
+    const state: HomeState = !island
+      ? 'reading'
+      : island.state === 'missing'
+        ? 'missing'
+        : island.scannedAt === null || (paths === null && !failed)
+          ? 'reading'
+          : island.districts.length === 0
+            ? 'empty'
+            : 'ready';
+    // A folder with no git history has no weeks: Moss shows "–", not "not in 12 weeks".
+    const weeks = history?.none ? null : activity;
+    const n = weeks?.weeks ?? WEEKS;
+    const end = weeks?.end ? Date.parse(weeks.end) : opened;
+    const shape = paths && best ? shapeOf(paths, best) : null;
+    const rootWeeks = rootLogs && rootNames ? rootWeeksOf(rootLogs, rootNames, end, n) : null;
+    const built =
+      state === 'ready' && best
+        ? buildRows({
+            districts: island?.districts ?? [],
+            paths,
+            rootFiles: root?.files ?? null,
+            rootDirs: root?.dirs ?? null,
+            activity: weeks,
+            rootWeeks,
+            best,
+            parts: shape?.parts ?? [],
+          })
+        : null;
+    const commits =
+      history && !history.none ? commitFacts(history.dates, history.full, end, n) : null;
+    const calm =
+      state === 'missing'
+        ? `The folder of ${repoName} is not on this computer now.`
+        : state === 'empty'
+          ? `${repoName} has no files that Moss can read.`
+          : `Moss reads the folders of ${repoName}. Home shows them when the scan ends.`;
+    return {
+      state,
+      repoName,
+      best,
+      shape,
+      groups: built?.groups ?? [],
+      skipped: built?.skipped ?? [],
+      reason: shape && paths ? reasonOf(shape, paths) : '',
+      why: shape && paths && best ? whyOf(shape, paths, best) : null,
+      notes: Object.fromEntries(IDES.map((d) => [d.id, shape ? quietNote(d.id, shape) : ''])),
+      facts: {
+        language: shape ? languageFact(shape) : null,
+        langs: shape?.langs ?? [],
+        files: scanned ? (island?.files ?? null) : null,
+        notRead: built?.skipped.length ?? 0,
+        bytes: scanned ? (island?.bytes ?? null) : null,
+        largest:
+          largest === null ? null : largest === 'none' ? largestText(null) : largestText(largest),
+        commits: commits
+          ? {
+              total: `${commits.total}${commits.more ? '+' : ''}`,
+              weeks: commits.weeks,
+              last: commits.last ? `The last one ${agoText(commits.last, Date.now())}` : null,
+            }
+          : null,
+        branch,
+      },
+      weekLabels: weekLabels(end, n),
+      calm,
+    };
+  }, [
+    island,
+    paths,
+    failed,
+    best,
+    activity,
+    root,
+    history,
+    largest,
+    rootLogs,
+    rootNames,
+    branch,
+    scanned,
+    repoName,
+    opened,
+  ]);
 
-  const picked =
-    map.kind === 'ready'
-      ? (map.groups.find((g) => g.ide !== null && g.ide === lit)?.tiles ?? [])
-      : [];
-  const layout = `${map.kind}|${lit}|${picked.map((t) => t.folder).join(',')}`;
-  const order = (i: number) => ({ '--i': i }) as CSSProperties;
+  // At rest the IDE that fits best is lit; the pointer or the focus on a card lights another one.
+  const point = pointed?.repo === repoId ? pointed.id : null;
+  const lit = point ?? best;
+  const View = layout.View;
 
   return (
     <>
@@ -239,6 +269,7 @@ export function MossHome({
         }
         statusEnd={
           <>
+            <LayoutMenu layouts={HOME_LAYOUTS} current={layout.id} onChoose={setHomeLayout} />
             <FitSwitch />
             <button
               type="button"
@@ -252,36 +283,16 @@ export function MossHome({
           </>
         }
         testId="moss-home"
-        className="tw-home"
-        bodyClassName="tw-home-body tw-cascade"
+        className={`tw-home is-${layout.id}`}
+        bodyClassName={`tw-home-body tw-home-scroll tw-cascade is-${layout.id}`}
       >
-        <div className="tw-home-mapcell" style={order(0)}>
-          <MapPanel
-            repoName={repoName}
-            state={map}
-            lit={lit}
-            mode={mode}
-            onOpen={(t) => openTile(repoId, t, paths)}
-          />
-        </div>
-        <div className="tw-home-side" style={order(1)}>
-          <Plates
-            fits={fitNow?.ides ?? null}
-            best={best}
-            lit={lit}
-            mode={mode}
-            onLight={setHover}
-          />
-          <AlsoTiles repoName={repoName} />
-        </div>
-        <div className="tw-home-toolcell" style={order(2)}>
-          <ToolsRow mode={mode} />
-        </div>
-        <PickThread
-          lit={picked.length > 0 ? lit : null}
-          count={picked.length}
+        <View
+          data={data}
           mode={mode}
-          layout={layout}
+          lit={lit}
+          picking={point !== null}
+          onPoint={(id) => setPointed(id ? { repo: repoId, id } : null)}
+          onOpenRow={(row, ide) => openRow(repoId, row, ide, paths)}
         />
       </TwFrame>
       <EnvSheet repoId={repoId} />

@@ -19,6 +19,7 @@ import { openFile } from '../docs.ts';
 import type { Member, TestMark } from '../gustomodel.ts';
 import { methodTests, senseUses } from '../reach.ts';
 import { barWeights, memberMark } from './codemodel.ts';
+import { InfoButton } from './Info.tsx';
 import { Calm, WeightBar } from './Reach.tsx';
 
 type Model = ReturnType<typeof useBlueprintModel>;
@@ -179,9 +180,12 @@ export function BlueprintList({
   const front = frontOf(v, focus);
   return (
     <section className="tw-bp-list" aria-label="Blueprint" data-testid="blueprint">
-      <p className="tw-cap">
-        <b>Blueprint</b>
-        <span className="tw-cap-meta"> · {v.name}</span>
+      <p className="tw-cap tw-cap-row">
+        <span>
+          <b>Blueprint</b>
+          <span className="tw-cap-meta"> · {v.name}</span>
+        </span>
+        <InfoButton tool="blueprint" />
       </p>
       <ul>
         {v.members.map((m, i) => {

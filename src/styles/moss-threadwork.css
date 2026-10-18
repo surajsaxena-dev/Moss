@@ -12,7 +12,7 @@
  * (thread/parts.tsx hueVars).
  *
  * Motion only on a change: picks 70 ms apart, a thread draws itself in
- * 520 ms, panels come in 40 ms apart, the needle of the compass turns in
+ * 520 ms, panels come in 40 ms apart, the pill of the rail slides in
  * 420 ms. With "reduce motion", each change is a short fade.
  */
 

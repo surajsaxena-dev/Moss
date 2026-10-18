@@ -52,23 +52,68 @@ import { isTestFile } from './gustomodel.ts';
 import { MossHome } from './Home.tsx';
 import { fitOfPath, fitOfText, IDES, type IdeDef, type IdeEngine, ideDef, isIde } from './ides.ts';
 import { attachSessions } from './jupyter.ts';
+import { RoomLight } from './Light.tsx';
+import { LIGHT_COLOR_NAMES, LIGHT_STYLE_NAMES } from './light.ts';
 import { type LookId, looksOf } from './looks.ts';
 import { loadLspStatus } from './lsp.ts';
-import { lookOf, openRoom, prefsOf, setFit, setLook, switchTo, themeOf, useMoss } from './moss.ts';
+import {
+  AT_START_IDS,
+  AT_START_NAMES,
+  atStartOf,
+  LIGHT_COLOR_IDS,
+  LIGHT_STYLE_IDS,
+  lookOf,
+  openRoom,
+  prefsOf,
+  START_STYLE_IDS,
+  START_STYLE_NAMES,
+  setAtStart,
+  setFit,
+  setHomeLayout,
+  setLightColors,
+  setLightStyle,
+  setLook,
+  setStartStyle,
+  setSwitcherStyle,
+  switchTo,
+  themeOf,
+  useMoss,
+} from './moss.ts';
 import { type Command, doubleShift, filesOf, openEverywhere, Palette } from './Palette.tsx';
+// Pulse: the runner of web requests (its room, its sheet, its keys and commands).
+import { PulseRoom, PulseSheet, pulseCommands, usePulseApp } from './pulse/index.ts';
 import { openQuickFix, QuickFixLayer } from './quickfix.tsx';
 import { restoreDrafts } from './restore.ts';
 import { toggleScrub } from './Scrubber.tsx';
 import { StrataScience, StrataWorkbench } from './Strata.tsx';
 import { openSwitcher, SwitcherHud, useSwitcherKeys } from './Switcher.tsx';
+// Settings: every choice of Moss on one sheet (settings/).
+import {
+  openSettings,
+  SettingsPage,
+  settingsShow,
+  useSettings,
+  useSettingsKeys,
+} from './settings/index.ts';
+import {
+  leaveStart,
+  openFolder,
+  openLastProject,
+  openProject,
+  openStart,
+  startAtLaunch,
+} from './start/actions.ts';
+import { StartScreen } from './start/Start.tsx';
+import { useStart } from './start/store.ts';
 import { focusGroup, moveTab, recentTabs, showTab, unsplit, useCode } from './store.ts';
+import { SWITCHER_STYLES } from './switcher/model.ts';
 import { TideScience, TideWorkbench } from './Tide.tsx';
 import { testCommands, testKey } from './testcommands.ts';
-import { chromeVars, homeChrome, themeDef } from './themes.ts';
+import { chromeVars, homeChrome, IDE_THEMES, themeDef } from './themes.ts';
 import { ThreadworkWorkbench } from './thread/Code.tsx';
+import { HOME_LAYOUTS } from './thread/homeLayouts.tsx';
 import { ThreadworkNotebook } from './thread/Notebook.tsx';
 import { ThreadworkScience } from './thread/Science.tsx';
-import { Sheen } from './thread/Sheen.tsx';
 import { VsCodeRoom } from './VsCode.tsx';
 import { ZealLayout } from './Zeal.tsx';
 
@@ -197,6 +242,8 @@ function useFitFiles(): void {
 function useCommands(def: IdeDef | null, repoId: string | null, write: boolean): Command[] {
   const activeId = useCode((s) => s.active);
   const fit = useMoss((s) => s.fit);
+  // Pulse: the words of "Show on the rail / Hide from the rail" follow the choice.
+  const pulseRail = useMoss((s) => s.pulseOnRail);
   return useMemo<Command[]>(() => {
     if (!def) return [];
     const list: Command[] = [
@@ -311,7 +358,39 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
         run: () => setLook(def.id, l.id),
       })),
       { id: 'moss-switch', title: 'Moss: Change the IDE…', keys: '⌃⌘M', run: () => openSwitcher() },
+      // Settings: every choice of Moss on one sheet.
+      { id: 'moss-settings', title: 'Moss: Settings', keys: '⌘,', run: () => openSettings() },
       { id: 'moss-home', title: 'Moss: Go to Moss Home', run: () => openRoom('home') },
+      ...HOME_LAYOUTS.map((l) => ({
+        id: `moss-home-layout-${l.id}`,
+        title: `Moss: Home layout: ${l.name}`,
+        run: () => {
+          setHomeLayout(l.id);
+          openRoom('home');
+        },
+      })),
+      // The light of a change of room and its colors: the choice plays the light once, so you see it.
+      ...LIGHT_STYLE_IDS.map((id) => ({
+        id: `moss-light-${id}`,
+        title: `Moss: Light: ${LIGHT_STYLE_NAMES[id]}`,
+        run: () => setLightStyle(id),
+      })),
+      ...LIGHT_COLOR_IDS.map((id) => ({
+        id: `moss-light-colors-${id}`,
+        title: `Moss: Light colors: ${LIGHT_COLOR_NAMES[id]}`,
+        run: () => setLightColors(id),
+      })),
+      // The style of the switcher (⌃⌘M): a setting of Moss (moss.ts setSwitcherStyle).
+      ...SWITCHER_STYLES.map((st) => ({
+        id: `moss-switcher-${st.id}`,
+        title: `Moss: Switcher: ${st.name}`,
+        run: () => {
+          setSwitcherStyle(st.id);
+          toast(`The switcher is now ${st.name}. Hold ⌃⌘ and press M.`, {
+            action: { label: 'Show', run: () => openSwitcher() },
+          });
+        },
+      })),
       ...IDES.map((d, i) => ({
         id: `moss-${d.id}`,
         title: `Moss: Open ${d.name} (${d.way.toLowerCase()})`,
@@ -319,6 +398,34 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
         run: () => switchTo(d.id),
       })),
       { id: 'moss-vscode', title: 'Moss: Open Your VS Code', run: () => openRoom('vscode') },
+      { id: 'moss-start', title: 'Moss: Start screen', run: () => openStart() },
+      {
+        id: 'moss-start-open',
+        title: 'Moss: Open a folder…',
+        run: () => {
+          openStart();
+          void openFolder();
+        },
+      },
+      {
+        id: 'moss-start-get',
+        title: 'Moss: Get a project from an address…',
+        run: () => openStart('clone'),
+      },
+      { id: 'moss-start-new', title: 'Moss: New project…', run: () => openStart('new') },
+      ...START_STYLE_IDS.map((id) => ({
+        id: `moss-start-style-${id}`,
+        title: `Moss: Start screen: ${START_STYLE_NAMES[id]}`,
+        run: () => {
+          setStartStyle(id);
+          openStart();
+        },
+      })),
+      ...AT_START_IDS.map((id) => ({
+        id: `moss-at-start-${id}`,
+        title: `Moss: At start: ${AT_START_NAMES[id]}`,
+        run: () => setAtStart(id),
+      })),
       {
         id: 'moss-fit',
         title: fit
@@ -347,6 +454,8 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
       },
     );
     list.push(...debugCommands(def, repoId), ...testCommands(def, repoId));
+    // Pulse: send, run the set, the sheet, a new request, its room and the rail.
+    list.push(...pulseCommands(repoId, pulseRail));
     if (def.flavor === 'java') list.push(...gustoCommands(def, repoId));
     if (repoId && write) {
       list.push({
@@ -356,7 +465,7 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
       });
     }
     return list;
-  }, [def, activeId, repoId, write, fit]);
+  }, [def, activeId, repoId, write, fit, pulseRail]);
 }
 
 /** Go back to the file before (Control-Tab): the second file of the tray. */
@@ -377,6 +486,10 @@ function useIdeKeys(root: React.RefObject<HTMLDivElement | null>): void {
     const onKey = (e: KeyboardEvent) => {
       // The editor used the key already (its own keys and the keys of the debugger in it).
       if (e.defaultPrevented) return;
+      // The start screen has its own keys (start/Start.tsx).
+      if (useStart.getState().open) return;
+      // Settings: the keys of the room behind it wait until it closes.
+      if (settingsShow()) return;
       const r = useMoss.getState().room;
       if (!isIde(r)) return;
       const def = ideDef(r);
@@ -400,7 +513,7 @@ function useIdeKeys(root: React.RefObject<HTMLDivElement | null>): void {
       else if (def.engine !== 'workbench') handled = false;
       else if (def.keymap === 'intellij')
         handled = intellijKey(e, () => {
-          // Shift, Shift: Search Everywhere.
+          // Shift, Shift: Find Anything.
           const now = Date.now();
           const twice = now - lastShift < 400;
           lastShift = now;
@@ -441,8 +554,8 @@ function useIdeKeys(root: React.RefObject<HTMLDivElement | null>): void {
  * the key was one of them. The keys of the debugger and of the tests (⌃R,
  * ⌃D, ⌃⇧R, ⌘4) come before these (debugkeys.ts, testcommands.ts).
  *
- * - Shift, Shift: Search Everywhere; ⌘O classes, ⇧⌘O files, ⌥⌘O symbols,
- *   ⇧⌘A actions (a tab of Search Everywhere each).
+ * - Shift, Shift: Find Anything; ⌘O classes, ⇧⌘O files, ⌥⌘O symbols,
+ *   ⇧⌘A actions (a tab of Find Anything each).
  * - ⌘B goes to the definition, ⌥↩ shows the quick fixes, ⌘7 Blueprint.
  * - ⇧⌘F10 runs the tests of the test file in front.
  */
@@ -507,21 +620,69 @@ export function MossApp({ params }: { params: Record<string, string> }) {
   const root = useRef<HTMLDivElement | null>(null);
   const def = isIde(room) ? ideDef(room) : null;
   const fit = useRepoFit(repoId);
-  const commands = useCommands(def, repoId, access?.write === true);
+  // Pulse: its room has the palette of commands of the IDE that you used last.
+  const ide = useCode((s) => s.ide);
+  const paletteDef = def ?? (room === 'pulse' ? ideDef(ide) : null);
+  const commands = useCommands(paletteDef, repoId, access?.write === true);
+  usePulseApp();
   useSwitcherKeys();
+  // Settings: ⌘, opens it; Esc and ⌘Z while it shows.
+  useSettingsKeys();
+  const settings = useSettings((s) => s.open);
   useFitFiles();
   useFitSuggestions();
   useIdeKeys(root);
 
-  // After a lock, the unsaved changes come back from their drafts.
-  useEffect(() => {
-    void restoreDrafts();
-  }, []);
-
-  // At the start, Moss continues the IDE that you used last, or opens the IDE that fits the repo.
+  // Moss starts with its start screen, unless the shell opened it for a project, a file or a room,
+  // or you chose "At start: Open the last project". With no project at all, the start screen is the
+  // only thing to show.
+  const startOpen = useStart((s) => s.open);
+  const launchTarget = Boolean(params.repoId || params.path || params.ide || params.room);
+  const [atLaunch] = useState(() => !launchTarget && atStartOf() === 'start');
+  const worldLoaded = useWorld((s) => s.loaded);
+  const showStart = (startOpen ?? atLaunch) || (worldLoaded && !repoId);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only at the start of the app
   useEffect(() => {
-    if (params.ide || params.room) return;
+    startAtLaunch(atLaunch);
+    if (!launchTarget && !atLaunch) void openLastProject();
+  }, []);
+
+  // A change of the room while the start screen shows (the switcher, ⌃⌘1 to ⌃⌘4): the project
+  // behind it shows in that room, or else the lit project opens there.
+  useEffect(
+    () =>
+      useMoss.subscribe((s, before) => {
+        if (s.room === before.room) return;
+        const st = useStart.getState();
+        if (!st.open) return;
+        if (st.behind) leaveStart();
+        else if (st.litId) openProject(st.litId, s.room);
+      }),
+    [],
+  );
+
+  // A project opens from the start screen: its room fades in (240 ms).
+  const arrive = useStart((s) => s.arrive);
+  const [arriving, setArriving] = useState(false);
+  useEffect(() => {
+    if (!arrive) return;
+    setArriving(true);
+    const t = window.setTimeout(() => setArriving(false), 400);
+    return () => window.clearTimeout(t);
+  }, [arrive]);
+
+  // After a lock, the unsaved changes come back from their drafts: then their project is open.
+  useEffect(() => {
+    void restoreDrafts().then((n) => {
+      if (n > 0) leaveStart();
+    });
+  }, []);
+
+  // When the shell opens Moss for a repo, Moss continues the IDE that you used last. (With no
+  // project in the launch context, the start screen or the last project in its Home comes first.)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only at the start of the app
+  useEffect(() => {
+    if (params.ide || params.room || !params.repoId) return;
     const { room: now, last } = useMoss.getState();
     if (now === 'home' && last) openRoom(last);
   }, []);
@@ -529,12 +690,19 @@ export function MossApp({ params }: { params: Record<string, string> }) {
   // An IDE or a room of the params.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new "n" opens the IDE again
   useEffect(() => {
-    if (params.ide && isIde(params.ide)) openRoom(params.ide);
-    else if (params.room === 'home' || params.room === 'vscode') openRoom(params.room);
+    if (params.ide && isIde(params.ide)) {
+      leaveStart();
+      openRoom(params.ide);
+    } else if (params.room === 'home' || params.room === 'vscode') {
+      leaveStart();
+      openRoom(params.room);
+    }
   }, [params.ide, params.room, params.n]);
 
   // A file to open, for example from a terminal or a map. It opens in the IDE that fits it.
   useEffect(() => {
+    // The shell opened Moss for a project or a file: the start screen gives it its place.
+    if (params.path || params.repoId) leaveStart();
     if (params.path) {
       const m = useMoss.getState();
       const fits = m.fit ? fitOfPath(params.path) : null;
@@ -567,20 +735,28 @@ export function MossApp({ params }: { params: Record<string, string> }) {
     if (tab && !tab.loading && !tab.binary) void showBlame(tab.id, blame);
   }, [tab?.id, tab?.loading, tab?.binary, blame, tab]);
 
-  // Moss Home and the room of your VS Code take the periwinkle of Moss, in the finish of the desktop.
+  // Moss Home, the start screen and the room of your VS Code take the periwinkle of Moss, in the
+  // finish of the desktop.
   const desktop = useMoss((s) => s.desktop);
-  const th = theme ? themeDef(theme) : null;
-  const vars = chromeVars(th ? th.chrome : homeChrome(desktop)) as React.CSSProperties;
+  // Settings: the periwinkle of Moss too, in the finish of Moss.
+  const th = theme && !showStart && !settings ? themeDef(theme) : null;
+  // Pulse: its room has the sky hue, in the finish of the desktop.
+  const roomChrome =
+    room === 'pulse' && !showStart && !settings
+      ? IDE_THEMES[`pulse-${desktop}`].chrome
+      : homeChrome(desktop);
+  const vars = chromeVars(th ? th.chrome : roomChrome) as React.CSSProperties;
   const dark = th ? th.dark : desktop === 'dark';
 
   let body: ReactNode;
-  if (!repoId) {
-    // The whole calm page moves the window: it has no top bar of its own.
-    body = (
-      <div className="rumi-moss-empty-page" data-window-drag>
-        <p className="rumi-moss-empty">Mount a repo first: Moss opens the files of a repo.</p>
-      </div>
-    );
+  if (settings) {
+    // Settings: over the room in front (or the start screen); Esc goes back to it.
+    body = <SettingsPage repoId={repoId} islands={islands} room={room} start={showStart} />;
+  } else if (showStart) {
+    body = <StartScreen repoId={repoId} islands={islands} />;
+  } else if (!repoId) {
+    // Moss reads the projects of Rumi: a calm page for a moment. The whole page moves the window.
+    body = <div className="rumi-moss-empty-page" data-window-drag />;
   } else if (def && look) {
     // Each IDE has its own copy of its layout: two IDEs of one engine share no state.
     body = (
@@ -590,6 +766,8 @@ export function MossApp({ params }: { params: Record<string, string> }) {
     );
   } else if (room === 'vscode') {
     body = <VsCodeRoom repoId={repoId} islands={islands} />;
+  } else if (room === 'pulse') {
+    body = <PulseRoom repoId={repoId} islands={islands} />;
   } else {
     body = <MossHome repoId={repoId} islands={islands} fit={fit} />;
   }
@@ -597,34 +775,34 @@ export function MossApp({ params }: { params: Record<string, string> }) {
   return (
     <div
       ref={root}
-      className={`rumi-dev rumi-moss flex h-full min-h-0 ${dark ? 'is-dark' : 'is-light'}`}
+      className={`rumi-dev rumi-moss flex h-full min-h-0 ${dark ? 'is-dark' : 'is-light'} ${arriving ? 'mst-arriving' : ''}`}
       style={vars}
       data-testid="moss-app"
-      data-room={room}
+      data-room={settings ? 'settings' : showStart ? 'start' : room}
       data-engine={def?.engine ?? 'none'}
       data-look={look ?? 'none'}
       data-theme-id={theme ?? 'moss'}
       tabIndex={-1}
     >
       {body}
-      {repoId && def ? (
+      {repoId && paletteDef && !showStart && !settings ? (
         <Palette
           repoId={repoId}
-          ide={def.id}
+          ide={paletteDef.id}
           commands={
-            def.engine === 'workbench'
+            def?.engine === 'workbench'
               ? commands
               : commands.filter(
                   (c) =>
                     c.id.startsWith('moss') ||
+                    c.id.startsWith('pulse') ||
                     c.id.startsWith('look') ||
                     // The debugger and the tests work in Atman too (their ids start with "debug-" and "tests-").
-                    (def.engine === 'science' &&
+                    (def?.engine === 'science' &&
                       (c.id.startsWith('debug-') ||
                         c.id.startsWith('tests-') ||
                         c.id.startsWith('gauge-'))) ||
-                    c.id === 'goto' ||
-                    c.id === 'theme',
+                    (def !== null && (c.id === 'goto' || c.id === 'theme')),
                 )
           }
           root={root}
@@ -641,7 +819,7 @@ export function MossApp({ params }: { params: Record<string, string> }) {
           }}
         />
       ) : null}
-      {repoId && def && def.engine !== 'notebook' ? (
+      {repoId && def && def.engine !== 'notebook' && !showStart && !settings ? (
         <>
           <GaugeLayer repoId={repoId} def={def} />
           <EnvSheet repoId={repoId} />
@@ -649,8 +827,10 @@ export function MossApp({ params }: { params: Record<string, string> }) {
           <QuickFixLayer repoId={repoId} />
         </>
       ) : null}
+      {/* Pulse: the quick sheet (⌃⌘R) over any room. */}
+      {repoId ? <PulseSheet repoId={repoId} /> : null}
       <SwitcherHud fits={fit?.best ?? null} />
-      <Sheen room={room} />
+      <RoomLight room={room} root={root} />
     </div>
   );
 }

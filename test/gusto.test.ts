@@ -537,7 +537,7 @@ describe('reach', () => {
   });
 });
 
-describe('Search Everywhere', () => {
+describe('Find Anything', () => {
   const sym = (name: string, kind: number, path = 'src/a.java'): WorkspaceSymbolItem => ({
     name,
     kind,

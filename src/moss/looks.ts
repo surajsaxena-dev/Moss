@@ -118,13 +118,13 @@ export function lookDef(id: LookId): LookDef {
 
 /** The settings of a look in an IDE. */
 export interface MossPrefs {
-  /** The command palette and Go to File open at the caret, not in the middle. */
+  /** The list of commands and Go to File open at the caret, not in the middle. */
   paletteAtCaret: boolean;
   /** A small tag at the caret shows the line and the column. */
   caretTag: boolean;
   /** Tide: the controls stay in view while you type. */
   keepControls: boolean;
-  /** The Variable Explorer shows a list or cards with small previews. */
+  /** Values shows a list or cards with small previews. */
   varView: 'list' | 'cards';
   /** The console shows its log, or its runs as a stack of cards. */
   consoleView: 'log' | 'stack';

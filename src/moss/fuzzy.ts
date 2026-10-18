@@ -1,5 +1,5 @@
 /**
- * A fuzzy match for "Go to file" and the command palette: the letters of the
+ * A fuzzy match for "Go to file" and the list of commands: the letters of the
  * query must come in order. A match scores more when its letters stand
  * together, start a word, or all fall in the file name. The function is pure.
  */

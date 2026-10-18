@@ -7,13 +7,127 @@ Moss is one app with four IDEs. It installs into Rumi as a web app.
 - **Zeal**: code, notes and charts on one page. Each cell keeps its output.
 - **Gusto**: the shape of a large codebase. See what a change reaches and how its tests run.
 
-Moss Home shows a map of the repo and the IDE that fits it best.
+Moss Home shows one IDE for the whole project, with its reason in plain words.
+A repo with more than one language gets parts. Each part names its folders, its language and its IDE.
+Home also shows the facts and the folders of the repo.
+You choose its layout: Stage, Stage + woven activity, Weave or Margin.
+
 Each IDE keeps its own open files, its own look and its own hue.
 The first look is Threadwork: numbered picks and thin threads link the parts that belong together.
 Each IDE follows the desktop: Dark or Pastel. You can also choose a theme for each IDE.
-Moss opens a file in the IDE that fits it. A setting turns this off.
+When you go to an IDE, a soft light comes from a corner of the window.
+You choose the light (Bevel, Lamp or Corners) and its colors in Settings.
+
+Moss opens a file in the IDE that fits it. A setting stops this.
+Hold ⌃⌘ and press M to change the IDE. The file in front comes with you.
+The switcher has three styles: Bead pull (the first), Shuttle and Rail breath.
+
 All IDEs share a debugger, test lanes, Gauge and the language servers of your computer.
 Moss can also open the VS Code that you installed, in a frame.
+
+## Settings
+
+Settings shows every choice of Moss on one sheet.
+It has what Moss shows when it opens, the start screen and the layout of Home.
+It also has the switcher, the light, its colors, Pulse on the rail and the IDE that fits.
+Then it has the finish (Dark, Pastel, or as the system is), and the look and the colors of each IDE.
+
+Each option shows as a small picture.
+Point at an option: a larger picture shows in the margin.
+A click applies the option at once. While Settings shows, ⌘Z takes the change back.
+A click on an IDE shows all its looks and colors, a sample of code in the colors, and the settings of its look.
+"Back to the defaults" sets all the choices to their first values.
+
+To open Settings, use the Moss menu ("Settings… ⌘,"), ⌘, or the palette ("Moss: Settings").
+Esc goes back to the room before.
+
+## Pulse: web requests in the repo
+
+Pulse sends web requests that are plain-text files of the repo.
+So git keeps their versions, and a change is an easy diff.
+There are three ways in:
+
+- **The request page.** Open a `.http` file in any IDE. The file stays the editor, with its line
+  numbers. The answer opens between the request and its checks. Moss never writes it to the file.
+- **The sheet.** ⌃⌘R brings a sheet down over any room. Type a few words of the title of a request.
+  Then ⌘↩ sends it.
+- **The room.** "Pulse" on the rail (⌃⌘5) shows the sets of the repo as calm pages, and "Where the
+  values come from". A setting hides the room from the rail. ⌃⌘5 and the palette still open it.
+
+⌘↩ sends the request in front, and ⇧⌘↩ runs its set.
+The palette has these commands of Pulse: "Send", "Run the set", "Open the sheet" and "New request".
+It also has "Forget the answers of this repo" and "Show on the rail" (or "Hide from the rail").
+
+### The plan of a set
+
+Before a set runs, Pulse shows its plan and sends nothing.
+The plan shows each request in order, with its method and its host (the address after the values).
+For each secret that a request names, the plan shows where the secret goes: a header, the query, the path or the body.
+"Send N requests" (↩) runs the set. Cancel (Esc) closes the plan.
+
+- The place of a set stays the same from its start to its end. The switch of the places rests while the set runs.
+- The set stops at the first "no" in a dialog of Rumi, and at the first failure of a request that
+  names a secret. The requests after it send nothing.
+- A request that changed after the plan (another host, other secrets) sends nothing.
+
+### The format of a request
+
+A request is one file that ends with `.http`. A folder of request files is a set. A set runs in the
+order of the names of its files.
+
+```
+# Get one order
+GET {{base}}/orders/{{id}}
+Accept: application/json
+Authorization: Bearer {{secret:shop.token}}
+
+{"optional": "body after one empty line"}
+
+> status == 200
+> body.id == {{id}}
+> time < 500 ms
+```
+
+- The first line that starts with `#` is the title.
+- Then the method and the address, then the headers (`Name: value`), then an empty line and the
+  body. A request with no body has no body lines.
+- Each line that starts with `>` is a check. Pulse knows these checks, and only these:
+  `status == 200`, `status in 200..299`, `body.<path> == <value>`, `body.<path> exists`,
+  `header.<name> == <value>` and `time < 500 ms`. A path is a key or an index, for example
+  `body.items[0].sku`; `body.items.length` is the number of items. A value is a number, a "text",
+  `true`, `false`, `null`, or `{{name}}`.
+
+### Places and secrets
+
+- A place is a file `<place>.values` with `name = value` lines and `#` comments, for example
+  `requests/local.values` and `requests/staging.values`. The switch of the places chooses the file.
+  Moss keeps the choice for each repo. With no `local` place, Pulse picks no place: you pick one.
+- Pulse reads the file of the place in the folder of the request and in each folder above it.
+  A value in a nearer file wins.
+- `{{name}}` takes its value from the place. A send with no value for a name stops with a clear
+  line, for example "No value for id in local.values". A value cannot hold `{{ … }}`: write
+  `{{secret:name}}` in the request itself.
+- An address has no user part (put the user in an Authorization header) and no hidden characters
+  (controls, zero-width or bidi marks). The page shows the host of each address as its own part.
+- `{{secret:<name>}}` stays as it is in what Moss sends. Rumi adds the value from its vault, only
+  for a host that you allowed with that secret, and masks it in the answer. Moss never sees a secret
+  value. A check cannot read a secret.
+
+### Hosts and answers
+
+- Rumi sends each request only to a host that you allowed for Moss in this repo.
+  A consent is for one repo: a host that you allowed for one repo does not open another.
+- The first send to a new host asks you in a dialog of Rumi. The dialog names the repo.
+- The hosts of the repo show under each request page, in the sheet, in the room and as a chip in the top bar.
+  Each host has End. Rumi asks first, and End stops the consent of this repo only.
+- Rumi adds the values of secrets and masks them in the answers. The host gets the values.
+- The answers stay on this computer, never in git. Moss keeps the last five answers of each request
+  and place in the storage of the app. With them, it shows what changed since the last run (new, changed, gone).
+- Moss never keeps a cookie that a host sets, and it forgets an answer after 30 days.
+  Moss does not compare two answers larger than 512 KB (or 20,000 values) part by part.
+  An image larger than 8 MB does not show.
+- The history of a request (History in the status line) shows its versions in git.
+  It also shows the lines that each version changed, and the change that is not in a commit yet.
 
 ## Install Moss into Rumi
 
@@ -40,15 +154,119 @@ Moss can also open the VS Code that you installed, in a frame.
    pnpm pack:app
    ```
 
-   The installer is `release/Moss-0.2.0.rumiapp`.
+   The installer is `release/Moss-0.3.0.rumiapp`.
 
 4. Install it in Rumi. Use one of these two ways:
 
-   - Open `release/Moss-0.2.0.rumiapp` in the Files app of Rumi.
-   - Run `rumi app install release/Moss-0.2.0.rumiapp`.
+   - Open `release/Moss-0.3.0.rumiapp` in the Files app of Rumi.
+   - Run `rumi app install release/Moss-0.3.0.rumiapp`.
 
 Rumi shows the publisher, the fingerprint of the key and the capabilities.
 You approve the install. Then Moss opens from the Dock of Rumi.
+
+## Moss Desktop for the Mac
+
+Moss Desktop is Moss in its own Mac app.
+It has its own Rumi kernel inside, so it does not need your Rumi.
+Moss fills the window, and the window buttons of your Mac sit at the start of its top bar.
+
+### Build the app
+
+You need these things:
+
+- A Mac with Apple silicon.
+- Node 24.7 or later, npm and pnpm 11.
+- A checkout of Rumi at `../Rumi`, with its packages (`pnpm install` in it). Set `RUMI_DIR` to use another checkout.
+- The installer of Moss in `release/` (`pnpm pack:app`).
+
+Run these commands:
+
+```sh
+cd desktop
+npm install
+npm run build:mac
+```
+
+The build gets the official Node.js from nodejs.org and checks it against `SHASUMS256.txt`.
+Then it builds the Rumi desktop of the checkout and copies the Rumi runtime into the app.
+The app has no Developer ID signature, and Apple did not notarize it.
+The disk image is `release/desktop/Moss-0.3.0-arm64.dmg`.
+
+### Build the protected app
+
+The protected build makes the app hard to change and hard to read:
+
+- The app checks each of its files at each start. The publisher keys of Moss sign the list of the files, with Ed25519 and with ML-DSA-65. A changed file stops the app.
+- AES-256-GCM encrypts the code of Rumi in the app. The kernel opens it in memory only.
+- The main code of the app is V8 bytecode. Electron cannot run it as Node.js or with a debugger.
+- The Node.js of the app has a new signature with the hardened runtime. A debugger cannot attach to it, and it takes no DYLD variables.
+- At each start, the app makes a new secret for this start. The kernel gets it from the app, not from a file. The servers of the kernel answer only the requests with this secret, and only the app adds it. Another program of your Mac gets the answer 403.
+- The disk image has a password.
+
+These things stay open:
+
+- The check runs inside the app. The ad-hoc signature has no Developer ID, so a person who changes the app can sign it again and remove the check.
+- The check covers all of `Contents`, also the files of Electron in `Contents/MacOS` and `Contents/Frameworks`. But these files run before the check, and the library check of macOS stays off until the app has a Developer ID.
+- The key of the code is in the bytecode of the app. A person with much time can read bytecode.
+- The kernel, its terminals and your shells run as you. A program with your rights can read the files that the kernel writes in its home, and it can stop the app.
+- The bootstrap files stay readable: the import hook of Rumi, the loader of the bytecode, and the preload of the window. They hold no key.
+- Some servers of the kernel have no secret: the local ports of the Jupyter kernels and of the debuggers. The Unix socket of the rumi command needs the secret of the launch, and only your user can use it.
+
+The password of the disk image comes from your Keychain.
+Make its Keychain item one time:
+
+```sh
+security add-generic-password -a "$USER" -s moss.dmg.password -w
+```
+
+The command asks for the password two times. Then run these commands:
+
+```sh
+cd desktop
+npm run build:mac:protected
+```
+
+The build never shows the password.
+It reads the publisher keys of Moss from `~/.config/moss/publisher.key` to sign the list of the files.
+The app itself does not use your Keychain. Only its Rumi kernel keeps its keys there, in an item of its own.
+
+### Install it and start it the first time
+
+1. Open the disk image.
+2. Drag Moss to Applications.
+3. In Applications, Control-click Moss.
+4. Choose Open.
+5. Click Open in the dialog.
+
+On macOS 15 and later, the dialog can have no Open button.
+Then open System Settings › Privacy & Security.
+Click Open Anyway for Moss.
+You do this one time only.
+
+At the first start, Moss starts its kernel and installs Moss into it.
+The data of Moss is in `~/Library/Application Support/Moss`. The kernel uses the `rumi` folder in it.
+Moss never uses your own Rumi in `~/.rumi`, and it uses its own ports: 7437, 7457 and 7477.
+
+### Use the app
+
+- To open a repo, choose File › Open Folder… (⌘O), or drop a folder on the window or on the Dock icon.
+- File › Open Recent shows the folders that you opened last.
+- Each repo starts read-only. For each change of a consent, Moss shows a dialog of your Mac.
+- Close Window keeps Moss open. Click the Dock icon to show the window again.
+- Quit stops the kernel. The next start keeps your repos.
+- Help › Show the Logs in Finder shows the logs of the app.
+
+### Work on the app
+
+| Command | What it does |
+| --- | --- |
+| `npm run stage` | Puts Node.js, the Rumi runtime and Moss into `desktop/dist/stage`. |
+| `npm start` | Starts the app from its source, with the runtime in `desktop/dist/stage`. |
+| `npm test` | Runs the unit tests of the app. |
+| `npm run build:mac` | Builds the app and the disk image. |
+| `npm run build:mac:protected` | Builds the protected app and the disk image with a password. |
+
+`desktop/` has its own `package.json` and its own lockfile.
 
 ## Development
 
@@ -100,6 +318,7 @@ The tests use the mock driver of Rumi, not your Claude account.
 ### Layout
 
 - `src/moss/` holds the IDEs. It is the Moss app of the Rumi shell.
+- `src/moss/pulse/` holds Pulse, the runner of web requests (its files, its runs, its page, sheet and room).
 - `src/ui/`, `src/kernel/`, `src/terminal/` and `src/viewers/` hold the parts of the shell that Moss uses.
 - `src/styles/` holds the stylesheets.
 - `src/main.tsx` starts the link to Rumi. `src/App.tsx` shows the IDEs or a calm state.
@@ -113,7 +332,8 @@ The tests use the mock driver of Rumi, not your Claude account.
 - **Trusted Types.** Only the policies `app` and `dompurify` exist. DOMPurify cleans all outside HTML.
 - **Ticket.** The desktop gets a ticket from the kernel. It gives the ticket only to the origin of Moss.
 - **One use.** A ticket works one time, for 60 seconds. Moss asks for a new ticket after a drop.
-- **Capabilities.** Moss asks for the groups `read`, `write`, `run`, `code` and `consent`. It gets nothing more.
+- **Capabilities.** Moss asks for the groups `read`, `write`, `run`, `code`, `consent`, `projects` and `net`. It gets nothing more.
+- **Web requests.** Pulse sends a request only when you send it, or when you run a set after its plan. Rumi sends it, and only to a host that you allowed for the repo. Secrets stay in the vault of Rumi; the host gets their values. The answers stay on this computer for 30 days.
 - **Consents.** Each repo still asks you first. "Write" allows changes. "Shell" allows terminals, kernels, debug and test runs.
 - **Dialogs.** Rumi shows its own dialog for each consent. Moss cannot answer the dialog.
 - **Lock.** When Rumi locks, the kernel stops the calls of Moss, and the desktop removes its window. When Moss sees the lock first, it starts its page again. No file text, output or value stays in its memory.

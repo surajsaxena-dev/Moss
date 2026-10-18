@@ -89,7 +89,7 @@ export interface Plot {
   msgId?: string;
 }
 
-/** A small preview of a value, for the cards of the Variable Explorer. */
+/** A small preview of a value, for the cards of Values. */
 export type VarPreview =
   | { kind: 'nums'; values: number[] }
   | { kind: 'table'; columns: string[]; rows: string[][] }
@@ -114,9 +114,9 @@ interface JupyterStore {
   input: Record<string, { prompt: string; password: boolean } | null>;
   plots: Record<string, Plot[]>;
   variables: Record<string, VarRow[] | null>;
-  /** True while the page has the Variable Explorer in view: it reads the variables after each run. */
+  /** True while the page has Values in view: it reads the variables after each run. */
   watching: Record<string, boolean>;
-  /** True while the cards of the Variable Explorer show: the variables come with small previews. */
+  /** True while the cards of Values show: the variables come with small previews. */
   previews: Record<string, boolean>;
 }
 
@@ -528,7 +528,7 @@ export function watchVariables(id: string, on: boolean): void {
   if (on) void loadVariables(id);
 }
 
-/** The cards of the Variable Explorer show: read the variables with their previews. */
+/** The cards of Values show: read the variables with their previews. */
 export function watchPreviews(id: string, on: boolean): void {
   const was = useJupyter.getState().previews[id] === true;
   useJupyter.setState((s) => ({ previews: { ...s.previews, [id]: on } }));

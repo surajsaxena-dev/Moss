@@ -1,6 +1,6 @@
 /**
  * The commands of the palette for Gusto: the run configurations (Run and
- * Debug of each main class), Blueprint, Search Everywhere, Go to Class and
+ * Debug of each main class), Blueprint, Find Anything, Go to Class and
  * quick fixes. The keys are the keys of IntelliJ IDEA.
  */
 import type { IdeDef } from './ides.ts';
@@ -63,7 +63,7 @@ export function gustoCommands(def: IdeDef, repoId: string | null): Command[] {
     },
     {
       id: 'gusto-everywhere',
-      title: 'Navigate: Search Everywhere',
+      title: 'Navigate: Find Anything',
       keys: '⇧⇧',
       run: () => openEverywhere('all'),
     },

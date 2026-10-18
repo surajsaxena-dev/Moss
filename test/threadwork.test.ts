@@ -1,22 +1,45 @@
 /**
  * The shared parts of Threadwork, the first look of Moss.
  *
- * - The sheen sweeps only when you go to an IDE from another room: never at
- *   the start, never for Moss Home or the room of your VS Code.
+ * - Each tool has an info card: what it does, where it is, how to use it,
+ *   its keys. The card stands below its button, or above it near the end
+ *   of the window, and always inside the window.
  */
 import { describe, expect, it } from 'vitest';
-import { sweepsTo } from '../src/moss/thread/Sheen.tsx';
+import { TOOLS } from '../src/moss/thread/art.tsx';
+import { cardPlace } from '../src/moss/thread/Info.tsx';
+import { TOOL_INFO } from '../src/moss/thread/toolInfo.ts';
 
-describe('the sheen of Threadwork', () => {
-  it('sweeps when the room changes to an IDE, and only then', () => {
-    expect(sweepsTo('home', 'soul')).toBe(true);
-    expect(sweepsTo('soul', 'atman')).toBe(true);
-    expect(sweepsTo('vscode', 'gusto')).toBe(true);
-    // At the start of Moss, the room in front shows with no sweep.
-    expect(sweepsTo(null, 'soul')).toBe(false);
-    // The same room, Moss Home and the room of your VS Code: no sweep.
-    expect(sweepsTo('zeal', 'zeal')).toBe(false);
-    expect(sweepsTo('soul', 'home')).toBe(false);
-    expect(sweepsTo('soul', 'vscode')).toBe(false);
+describe('the info cards of the tools', () => {
+  it('has a card for each tool, in plain words, with no other product name', () => {
+    for (const t of TOOLS) {
+      const info = TOOL_INFO[t.id];
+      expect(info, t.id).toBeDefined();
+      if (!info) continue;
+      expect(info.what.length).toBeGreaterThan(20);
+      expect(info.where.length).toBeGreaterThan(5);
+      expect(info.how.length).toBeGreaterThanOrEqual(2);
+      expect(info.how.length).toBeLessThanOrEqual(3);
+      const text = [info.what, info.where, ...info.how, ...info.keys.flat()].join(' ');
+      expect(text).not.toMatch(/VS Code|Spyder|Jupyter|IntelliJ|PyCharm|JetBrains|Eclipse/);
+    }
+    expect(Object.keys(TOOL_INFO).sort()).toEqual(TOOLS.map((t) => t.id).sort());
+  });
+
+  it('puts the card below its button, above it near the end of the window, inside the window', () => {
+    const view = { width: 1200, height: 800 };
+    const card = { width: 300, height: 240 };
+    // Room below: the card is under the button, centered on it.
+    const below = cardPlace({ left: 500, top: 100, right: 522, bottom: 122 }, card, view);
+    expect(below).toEqual({ left: 361, top: 130, above: false });
+    // No room below: the card is above the button.
+    const above = cardPlace({ left: 500, top: 700, right: 522, bottom: 722 }, card, view);
+    expect(above.above).toBe(true);
+    expect(above.top).toBe(700 - 8 - 240);
+    // Near the edges: the card stays inside the window.
+    expect(cardPlace({ left: 2, top: 100, right: 24, bottom: 122 }, card, view).left).toBe(8);
+    expect(cardPlace({ left: 1180, top: 100, right: 1198, bottom: 122 }, card, view).left).toBe(
+      1200 - 300 - 8,
+    );
   });
 });
