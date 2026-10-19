@@ -15,6 +15,7 @@
  *   files. With no data (no language server, a file with no function), one
  *   calm line says why.
  */
+
 import { kernel } from '@rumi/app-sdk';
 import { type CSSProperties, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { allowAccess, useAccess } from '../../kernel/access.ts';
@@ -22,6 +23,7 @@ import { useDev } from '../devtools.ts';
 import { openFile, stateOf } from '../docs.ts';
 import { useCaret } from '../Editor.tsx';
 import { laneIndex, lensTargets, type Member, type Reach } from '../gustomodel.ts';
+import { GetButtons, type GetOffer } from '../languages/Get.tsx';
 import {
   type RefPlace,
   senseReach,
@@ -50,6 +52,8 @@ import { Pick } from './parts.tsx';
 export interface CalmNote {
   text: string;
   consent: 'write' | 'shell' | null;
+  /** A server that Rumi can get for this note (the Get it button). */
+  get?: GetOffer;
 }
 
 /** What the Reach panel shows. */
@@ -76,6 +80,7 @@ export type ReachView =
 function reachNote(note: CalmNote): CalmNote {
   return {
     consent: note.consent,
+    ...(note.get ? { get: note.get } : {}),
     text: note.text
       .replace(
         /^Blueprint shows the classes and the functions of a file of code\./,
@@ -296,6 +301,7 @@ export function Calm({ repoId, note }: { repoId: string; note: CalmNote }) {
           {note.consent === 'write' ? 'Allow changes' : 'Allow terminals'}
         </button>
       ) : null}
+      {note.get ? <GetButtons offer={note.get} /> : null}
     </div>
   );
 }

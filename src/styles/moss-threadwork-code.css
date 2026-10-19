@@ -55,9 +55,18 @@
 
 .tw-code-grid {
   --tw-rail-w: 52px;
-  --tw-side-w: clamp(208px, 19vw, 262px);
-  --tw-tools-w: clamp(264px, 24vw, 330px);
-  --tw-panel-h: clamp(150px, 26vh, 232px);
+  /*
+   * A size that you set by a drag (--moss-size-*, moss/layout) takes the place of the first size.
+   * The side view and the tools may get narrower than their size when the window is small, but
+   * not narrower than their smallest size: the editor keeps its room first (a track "minmax").
+   */
+  --tw-side-w: var(--moss-size-side, clamp(208px, 19vw, 262px));
+  --tw-tools-w: var(--moss-size-tools, clamp(264px, 24vw, 330px));
+  --tw-panel-h: var(--moss-size-panel, clamp(150px, 26vh, 232px));
+  --tw-side-min: 170px;
+  --tw-tools-min: 220px;
+  --tw-panel-min: 110px;
+  --tw-center-min: 320px;
   position: relative;
   display: grid;
   flex: 1;
@@ -70,27 +79,34 @@
 
 .tw-code.is-java .tw-code-grid {
   --tw-rail-w: 40px;
-  --tw-side-w: clamp(200px, 18vw, 250px);
-  --tw-tools-w: clamp(264px, 23vw, 320px);
-  --tw-panel-h: clamp(150px, 24vh, 210px);
+  --tw-side-w: var(--moss-size-side, clamp(200px, 18vw, 250px));
+  --tw-tools-w: var(--moss-size-tools, clamp(264px, 23vw, 320px));
+  --tw-panel-h: var(--moss-size-panel, clamp(150px, 24vh, 210px));
 }
 
 .tw-code-grid.has-side {
-  grid-template-columns: var(--tw-rail-w) var(--tw-side-w) minmax(0, 1fr);
+  grid-template-columns:
+    var(--tw-rail-w) minmax(var(--tw-side-min), var(--tw-side-w))
+    minmax(var(--tw-center-min), 1fr);
 }
 
 .tw-code-grid.has-tools {
-  grid-template-columns: var(--tw-rail-w) minmax(0, 1fr) var(--tw-tools-w);
+  grid-template-columns:
+    var(--tw-rail-w) minmax(var(--tw-center-min), 1fr)
+    minmax(var(--tw-tools-min), var(--tw-tools-w));
 }
 
 .tw-code-grid.has-side.has-tools {
-  grid-template-columns: var(--tw-rail-w) var(--tw-side-w) minmax(0, 1fr) var(--tw-tools-w);
+  grid-template-columns:
+    var(--tw-rail-w) minmax(var(--tw-side-min), var(--tw-side-w))
+    minmax(var(--tw-center-min), 1fr) minmax(var(--tw-tools-min), var(--tw-tools-w));
 }
 
 .tw-code-rail,
 .tw-code-side,
 .tw-code-center,
 .tw-code-tools {
+  position: relative;
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -104,6 +120,11 @@
 
 .tw-code-center {
   gap: 10px;
+}
+
+/* The place of the border of the panel: in the gap of 10 px above it, with no room of its own. */
+.tw-code-center > .rumi-edge-slot {
+  margin-top: -10px;
 }
 
 /* The anchor of the thread from the lens in the code: it takes the place of the lens. */
@@ -459,6 +480,7 @@
 
 .tw-editor {
   flex: 1;
+  min-height: 150px;
 }
 
 .tw-code .tw-editor .rumi-groups {
@@ -1293,14 +1315,15 @@ button.tw-pill:hover {
 /* ---- The panel at the foot ----------------------------------------------------------------------- */
 
 .tw-bottom {
-  flex: none;
-  height: var(--tw-panel-h);
+  /* The panel gets lower when the window is low, down to its smallest size; the editor keeps its room first. */
+  flex: 0 1 var(--tw-panel-h);
+  min-height: var(--tw-panel-min);
   container: tw-bottom / inline-size;
 }
 
 /* The pauses of a run and its output, or a flame view, need more room than a list. */
 .tw-bottom.is-tall {
-  height: clamp(190px, 34vh, 300px);
+  flex-basis: var(--moss-size-panel, clamp(190px, 34vh, 300px));
 }
 
 .tw-bottom > .tw-panel-head {

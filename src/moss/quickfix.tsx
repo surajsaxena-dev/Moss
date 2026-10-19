@@ -16,14 +16,15 @@
  *   open the list again.
  */
 import { type Extension, Prec, type Text } from '@codemirror/state';
-import { type EditorView, keymap } from '@codemirror/view';
+import { keymap } from '@codemirror/view';
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useAccess } from '../kernel/access.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
-import { changesOf, positionOf } from './convert.ts';
-import { flushChange, openFile, stateOf, viewOf } from './docs.ts';
+import { applyEditParts } from './applyedit.ts';
+import { positionOf } from './convert.ts';
+import { flushChange, viewOf } from './docs.ts';
 import {
   type EditParts,
   editParts,
@@ -37,7 +38,7 @@ import {
 } from './gustomodel.ts';
 import { ideDef, type Keymap } from './ides.ts';
 import { isOpenInServer, lspRequest, useLsp } from './lsp.ts';
-import { type CodeTab, getTab, showTab, tabId, useCode } from './store.ts';
+import { type CodeTab, getTab, showTab, useCode } from './store.ts';
 
 interface FixStore {
   open: boolean;
@@ -173,16 +174,6 @@ function editOf(s: FixStore, index: number): WorkspaceEdit | null {
   return a.edit ?? s.resolved[index] ?? null;
 }
 
-/** Wait until a file shows in an editor view (a few frames at most). */
-async function viewFor(id: string): Promise<EditorView | null> {
-  for (let i = 0; i < 40; i++) {
-    const v = viewOf(id);
-    if (v) return v;
-    await new Promise((r) => window.setTimeout(r, 25));
-  }
-  return null;
-}
-
 /** Apply the action under the cursor. */
 export async function applyQuickFix(index = useQuickFix.getState().index): Promise<void> {
   const s = useQuickFix.getState();
@@ -235,37 +226,15 @@ export async function applyQuickFix(index = useQuickFix.getState().index): Promi
     return;
   }
   useQuickFix.setState({ applying: true });
-  if (parts.front.length > 0)
-    view.dispatch({
-      changes: changesOf(view.state.doc, parts.front),
-      userEvent: 'input.quickfix',
-      scrollIntoView: true,
-    });
-  let changed = 0;
-  let missed = 0;
-  for (const o of parts.others) {
-    const id = tabId(tab.repoId, o.path);
-    await openFile(tab.repoId, o.path);
-    const v = await viewFor(id);
-    const st = stateOf(id);
-    const other = getTab(id);
-    // A file that shows only in part (very large) or that did not load gets no edit.
-    if (!v || !st || !other || other.error || other.binary || other.truncated || other.loading) {
-      missed++;
-      continue;
-    }
-    v.dispatch({ changes: changesOf(v.state.doc, o.edits), userEvent: 'input.quickfix' });
-    changed++;
-  }
+  const done = await applyEditParts(tab, view, parts, 'input.quickfix');
   if (parts.others.length > 0) {
     showTab(tab.id);
-    const files = changed + (parts.front.length > 0 ? 1 : 0);
-    const words = `${files} ${files === 1 ? 'file' : 'files'}`;
+    const words = `${done.files} ${done.files === 1 ? 'file' : 'files'}`;
     toast(
-      missed > 0
-        ? `The fix changed ${words}. Rumi could not open ${missed} more: their changes did not apply.`
+      done.missed > 0
+        ? `The fix changed ${words}. Rumi could not open ${done.missed} more: their changes did not apply.`
         : `The fix changed ${words}. Save them to keep the change.`,
-      missed > 0 ? { tone: 'error' } : {},
+      done.missed > 0 ? { tone: 'error' } : {},
     );
   }
   closeQuickFix(true);
@@ -502,14 +471,23 @@ export function QuickFixLayer(_props: { repoId: string }) {
   );
 }
 
-function PreviewView({
+/**
+ * The preview of an edit: the lines of the file in front, and the other files with their number of lines.
+ * `noun` is what the edit is called in the words ("fix", "rename"). With `renames`, the renames of files
+ * are a part of the edit, so they show as that and not as something that Rumi leaves out.
+ */
+export function PreviewView({
   path,
   front,
   parts,
+  noun = 'fix',
+  renames = false,
 }: {
   path: string;
   front: Preview | null;
   parts: EditParts;
+  noun?: string;
+  renames?: boolean;
 }) {
   return (
     <>
@@ -546,8 +524,8 @@ function PreviewView({
         <div className="gusto-fix-others">
           <p className="gusto-fix-sub">
             {parts.others.length === 1
-              ? 'This fix changes 1 other file. Rumi opens it and applies the change.'
-              : `This fix changes ${parts.others.length} other files. Rumi opens them and applies the change.`}
+              ? `This ${noun} changes 1 other file. Rumi opens it and applies the change.`
+              : `This ${noun} changes ${parts.others.length} other files. Rumi opens them and applies the change.`}
           </p>
           <ul>
             {parts.others.map((o) => {
@@ -564,10 +542,29 @@ function PreviewView({
           </ul>
         </div>
       ) : null}
-      {parts.outside + parts.fileOps > 0 ? (
+      {renames && parts.renames.length > 0 ? (
+        <div className="gusto-fix-others">
+          <p className="gusto-fix-sub">
+            {parts.renames.length === 1
+              ? `This ${noun} also renames a file. Rumi saves the files first.`
+              : `This ${noun} also renames ${parts.renames.length} files. Rumi saves the files first.`}
+          </p>
+          <ul>
+            {parts.renames.map((r) => (
+              <li key={`${r.from}>${r.to}`} title={`${r.from} → ${r.to}`}>
+                <span className="gusto-fix-other-name">
+                  {fileName(r.from)} → {fileName(r.to)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {parts.outside + parts.fileOps - (renames ? parts.renames.length : 0) > 0 ? (
         <p className="gusto-fix-note is-warn">
-          Rumi does not apply the parts of this fix that make, rename or delete files, or that
-          change files outside the repo.
+          Rumi does not apply the parts of this {noun} that{' '}
+          {renames ? 'make or delete files' : 'make, rename or delete files'}, or that change files
+          outside the repo.
         </p>
       ) : null}
     </>

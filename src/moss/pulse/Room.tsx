@@ -16,7 +16,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useAccess } from '../../kernel/access.ts';
 import { useWorld } from '../../kernel/world.ts';
 import { openFile } from '../docs.ts';
-import { openRoom } from '../moss.ts';
+import { openRoom, useMoss } from '../moss.ts';
 import { useBranch, useGitStatus } from '../soul.tsx';
 import { useCode } from '../store.ts';
 import { Icon } from '../thread/art.tsx';
@@ -33,12 +33,13 @@ import {
   useFolds,
 } from './Answer.tsx';
 import { lineOfCheck } from './checks.ts';
+import { versionOf } from './collections.ts';
 import { forgetRepoAnswers } from './commands.ts';
 import { baseOf, dirOf, parseValues, partsOf, placeFilesFor, type ValuesFile } from './format.ts';
 import { usePulseUi } from './front.ts';
 import { RISE, reducedMotion, Timeline } from './motion.ts';
 import { endHost, endingKey, sinceText, useHosts, useHostsOf, WORDS } from './net.ts';
-import { runSetFrom, SetSum, Stopped, sendFrom, useSyntaxVars } from './Page.tsx';
+import { SetSum, Stopped, sendFrom, useSyntaxVars } from './Page.tsx';
 import { PlanCard, usePlanFor } from './Plan.tsx';
 import {
   Address,
@@ -54,16 +55,25 @@ import {
   StatusWord,
 } from './parts.tsx';
 import { type RequestInfo, textOf, valuesFor } from './repo.ts';
+import { CurlSheet } from './room/Curl.tsx';
+import { FoundPlaces, RunValues } from './room/Found.tsx';
+import { Rail } from './room/Rail.tsx';
+import { Health, RelayPage, SetHead } from './room/Relay.tsx';
+import { RequestPage } from './room/RequestPage.tsx';
+import { SnapshotsLine } from './room/Snapshots.tsx';
+import { Studio } from './room/Studio.tsx';
+import { TrayPill, TraySheet } from './room/Tray.tsx';
 import {
   changeOf,
   loadPlaces,
+  NO_PLACES,
   type RequestRun,
   runKey,
   type SetRun,
   showKept,
   usePulse,
 } from './run.ts';
-import { setTitle, useRepoRequests } from './sets.ts';
+import { type RepoRequests, setTitle, useRepoRequests } from './sets.ts';
 import { sizeLabel } from './timing.ts';
 
 const IDLE: RequestRun = { phase: 'idle', text: null, host: null, shot: null };
@@ -122,6 +132,8 @@ export function PulseRoom({
   const sets = repo?.sets ?? [];
   const set = sets.find((s) => s.dir === setDir) ?? sets[0] ?? null;
   const open = usePulseUi((s) => s.roomOpen);
+  const setLayout = useMoss((s) => s.pulseLayout.set);
+  const places = usePulse((s) => s.places[repoId] ?? NO_PLACES) as string[];
 
   useEffect(() => {
     void loadPlaces(repoId).catch(() => []);
@@ -199,33 +211,62 @@ export function PulseRoom({
           ) : null}
           <span>Send ⌘↩</span>
           <span>Run the set ⇧⌘↩</span>
+          <span>Paste a cURL in the rail</span>
           <span>⌃⌘M switch</span>
         </>
       }
     >
-      <div className="pl-col pl-scope" style={vars as CSSProperties}>
+      <div className="pl-scope pr-room" style={vars as CSSProperties} data-testid="pulse-room">
         {repo === null ? (
           <p className="pl-room-empty">Pulse reads the requests of {repoName}…</p>
-        ) : repo.requests.length === 0 ? (
-          <EmptyRoom repoName={repoName} />
-        ) : page === 'places' ? (
-          <PlacesPage
-            repoId={repoId}
-            requests={repo.requests}
-            placeFiles={repo.placeFiles}
-            sets={repo.sets}
-            uncommitted={uncommitted}
-          />
-        ) : set ? (
-          <SetPage
-            repoId={repoId}
-            requests={repo.requests}
-            sets={repo.sets}
-            dir={set.dir}
-            files={set.files}
-            uncommitted={uncommitted}
-          />
-        ) : null}
+        ) : (
+          <>
+            <Rail repoId={repoId} repo={repo} />
+            <main className="pr-main">
+              {repo.requests.length === 0 ? (
+                <div className="pl-col">
+                  <EmptyRoom repoName={repoName} />
+                </div>
+              ) : page === 'places' ? (
+                <div className="pl-col pr-places">
+                  <PlacesPage
+                    repoId={repoId}
+                    requests={repo.requests}
+                    placeFiles={repo.placeFiles}
+                    uncommitted={uncommitted}
+                  />
+                  <FoundPlaces repoId={repoId} repo={repo} />
+                  <RunValues repoId={repoId} />
+                </div>
+              ) : page === 'request' && openReq ? (
+                <RequestPage key={openReq.path} repoId={repoId} info={openReq} places={places} />
+              ) : set && setLayout === 'ps-list' ? (
+                <div className="pl-col">
+                  <SetPage
+                    repoId={repoId}
+                    repo={repo}
+                    requests={repo.requests}
+                    dir={set.dir}
+                    files={set.files}
+                    uncommitted={uncommitted}
+                  />
+                </div>
+              ) : set ? (
+                <RelayPage
+                  key={set.dir}
+                  repoId={repoId}
+                  repo={repo}
+                  dir={set.dir}
+                  files={set.files}
+                  places={places}
+                />
+              ) : null}
+            </main>
+            <TraySheet repoId={repoId} />
+            <Studio />
+            <CurlSheet repoId={repoId} />
+          </>
+        )}
       </div>
     </TwFrame>
   );
@@ -250,57 +291,16 @@ function EmptyRoom({ repoName }: { repoName: string }) {
         http://localhost:8080. “Pulse: New request” in the palette makes a file.{' '}
         <InfoButton tool="pulse" />
       </p>
-    </div>
-  );
-}
-
-/** The head of the room: the sets, the place, Places and the run of the set. */
-function RoomHead({
-  repoId,
-  sets,
-  dir,
-  places,
-  right,
-}: {
-  repoId: string;
-  sets: ReadonlyArray<{ dir: string; name: string; files: string[] }>;
-  dir: string | null;
-  places: boolean;
-  right?: React.ReactNode;
-}) {
-  return (
-    <div className="pl-whead">
-      <span className="pl-sets">
-        <Cap>Sets</Cap>
-        {sets.map((s) => (
-          <button
-            key={s.dir}
-            type="button"
-            className={!places && s.dir === dir ? 'is-on' : ''}
-            onClick={() =>
-              usePulseUi.setState({ roomSet: s.dir, roomPage: 'sets', roomOpen: null })
-            }
-            aria-current={!places && s.dir === dir ? 'page' : undefined}
-            data-testid={`pulse-set-${s.name}`}
-          >
-            {s.name}
-            <i>{s.files.length}</i>
-          </button>
-        ))}
-      </span>
-      <span className="pl-wend">
-        <PlaceSwitch repoId={repoId} />
-        <PButton
-          lit={places}
-          plain={!places}
-          onClick={() => usePulseUi.setState({ roomPage: places ? 'sets' : 'places' })}
-          testId="pulse-places"
+      <p>
+        <button
+          type="button"
+          className="pr-btn is-pri"
+          onClick={() => usePulseUi.setState({ curl: true })}
+          data-testid="pulse-empty-curl"
         >
-          Places
-        </PButton>
-        {right}
-        <InfoButton tool="pulse" />
-      </span>
+          Paste a cURL
+        </button>
+      </p>
     </div>
   );
 }
@@ -325,17 +325,18 @@ function PathOf({ info, values }: { info: RequestInfo; values: ReadonlyMap<strin
   return <span className="pl-pv-path">{path}</span>;
 }
 
+/** The List layout of a set (Settings → Pulse set → List): one line for each request, a thread down the margin. */
 function SetPage({
   repoId,
+  repo,
   requests,
-  sets,
   dir,
   files,
   uncommitted,
 }: {
   repoId: string;
+  repo: RepoRequests;
   requests: RequestInfo[];
-  sets: ReadonlyArray<{ dir: string; name: string; files: string[] }>;
   dir: string;
   files: string[];
   uncommitted(path: string): boolean;
@@ -362,25 +363,11 @@ function SetPage({
     ? new Date(run.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
     : '';
   const first = files[0] ?? '';
+  const at = first ? versionOf(repo.collections, first) : null;
+  const live = values.get('live')?.trim().toLowerCase() === 'true';
   return (
     <>
-      <RoomHead
-        repoId={repoId}
-        sets={sets}
-        dir={dir}
-        places={false}
-        right={
-          <PButton
-            lit={ran}
-            keys="⇧⌘↩"
-            onClick={() => runSetFrom(repoId, first)}
-            disabled={run?.running || plan !== null}
-            testId="pulse-room-run"
-          >
-            {ran ? 'Run again' : 'Run the set'}
-          </PButton>
-        }
-      />
+      <SetHead repoId={repoId} repo={repo} dir={dir} first={first} live={live} />
       <div className="pl-settitle">
         <h2>{setTitle(baseOf(dir) || 'requests')}</h2>
         {run ? (
@@ -399,7 +386,16 @@ function SetPage({
           </Cap>
         )}
       </div>
-      {plan ? <PlanCard plan={plan} where="room" /> : null}
+      <Health repoId={repoId} paths={files} dir={dir} />
+      {at ? (
+        <SnapshotsLine
+          repoId={repoId}
+          repo={repo}
+          collection={at.collection}
+          version={at.version}
+        />
+      ) : null}
+      {plan && !plan.single ? <PlanCard plan={plan} where="room" /> : null}
       <div className="pl-verses" ref={verses} data-testid="pulse-verses">
         <Warp root={verses} ran={ran} count={list.length} openPath={open} />
         {list.map((info, i) => (
@@ -659,6 +655,16 @@ function VerseOpen({
             type="button"
             className="pl-link pl-mono"
             style={{ fontSize: 11.5 }}
+            onClick={() => usePulseUi.setState({ roomOpen: info.path, roomPage: 'request' })}
+            title="Open the page of the request"
+            data-testid="pulse-open-request"
+          >
+            Open the request
+          </button>
+          <button
+            type="button"
+            className="pl-link pl-mono"
+            style={{ fontSize: 11.5 }}
             onClick={() => openInIde(repoId, info.path)}
             title="Open the file in the IDE"
           >
@@ -747,18 +753,16 @@ function PlacesPage({
   repoId,
   requests,
   placeFiles,
-  sets,
   uncommitted,
 }: {
   repoId: string;
   requests: RequestInfo[];
   placeFiles: string[];
-  sets: ReadonlyArray<{ dir: string; name: string; files: string[] }>;
   uncommitted(path: string): boolean;
 }) {
   const open = usePulseUi((s) => s.roomOpen);
   const place = usePulse((s) => s.place[repoId] ?? null);
-  const places = usePulse((s) => s.places[repoId] ?? []);
+  const places = usePulse((s) => s.places[repoId] ?? NO_PLACES) as string[];
   const hosts = useHostsOf(repoId);
   const ending = useHosts((s) => s.ending);
   const req = requests.find((r) => r.path === open) ?? requests[0] ?? null;
@@ -828,7 +832,25 @@ function PlacesPage({
   const auth = req?.doc.headers.filter((h) => /\{\{secret:/.test(h.value)) ?? [];
   return (
     <div ref={col} className="pl-places-page" style={{ position: 'relative' }}>
-      <RoomHead repoId={repoId} sets={sets} dir={null} places />
+      <div className="pr-head">
+        <div className="pr-crumb">
+          <button
+            type="button"
+            className="pr-link"
+            onClick={() => usePulseUi.setState({ roomPage: 'sets' })}
+            data-testid="pulse-back"
+          >
+            Back to the set
+          </button>
+          <span>/</span>
+          <b>Places</b>
+        </div>
+        <div className="pr-end">
+          <TrayPill repoId={repoId} />
+          <PlaceSwitch repoId={repoId} />
+          <InfoButton tool="pulse" />
+        </div>
+      </div>
       <div className="pl-settitle">
         <h2>Where the values come from</h2>
         {req ? (

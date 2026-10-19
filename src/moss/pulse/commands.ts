@@ -12,10 +12,11 @@ import { openRoom, pulseOnRailOf, setPulseOnRail, useMoss } from '../moss.ts';
 import { filesOf } from '../Palette.tsx';
 import { useCode } from '../store.ts';
 import { forgetAnswers } from './answers.ts';
+import { toCurl } from './curl.ts';
 import { dirOf, freeName, isRequestPath, newRequestText } from './format.ts';
-import { frontRequest, openSheet } from './front.ts';
+import { frontRequest, openSheet, usePulseUi } from './front.ts';
 import { runSetFrom, sendFrom } from './Page.tsx';
-import { dropShots } from './run.ts';
+import { dropShots, prepare } from './run.ts';
 import { loadRequests } from './sets.ts';
 
 export interface PulseCommand {
@@ -70,6 +71,29 @@ export async function forgetRepoAnswers(repoId: string): Promise<void> {
   }
 }
 
+/** Copy a request as a curl command, with the values of the place. A secret stays its name. */
+export async function copyAsCurl(repoId: string, path: string): Promise<void> {
+  const p = await prepare(repoId, path).catch(() => null);
+  if (!p?.ok) {
+    toast(p?.problem ?? 'Pulse cannot read this request.', { tone: 'error' });
+    return;
+  }
+  const r = p.request;
+  const text = toCurl({
+    method: r.method,
+    url: r.url,
+    headers: r.headers,
+    body: r.body,
+    ...(r.parts ? { parts: r.parts } : {}),
+  });
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Copied as cURL. Each secret stays a name: Pulse never copies its value.');
+  } catch {
+    toast('Moss cannot use the clipboard now.', { tone: 'error' });
+  }
+}
+
 /** The commands of Pulse for the palette. */
 export function pulseCommands(repoId: string | null, onRail = pulseOnRailOf()): PulseCommand[] {
   const front = () => frontRequest();
@@ -95,6 +119,23 @@ export function pulseCommands(repoId: string | null, onRail = pulseOnRailOf()): 
       },
     },
     { id: 'pulse-sheet', title: 'Pulse: Open the sheet', keys: '⌃⌘R', run: () => openSheet() },
+    {
+      id: 'pulse-copy-curl',
+      title: 'Pulse: Copy as cURL',
+      run: () => {
+        const f = front();
+        if (f) void copyAsCurl(f.repoId, f.path);
+        else toast('Open a request first: a .http file, or a request of the room.');
+      },
+    },
+    {
+      id: 'pulse-paste-curl',
+      title: 'Pulse: Paste a cURL',
+      run: () => {
+        openRoom('pulse');
+        usePulseUi.setState({ curl: true, roomPage: 'sets' });
+      },
+    },
     { id: 'pulse-room', title: 'Pulse: Open the room', keys: '⌃⌘5', run: () => openRoom('pulse') },
     {
       id: 'pulse-rail',

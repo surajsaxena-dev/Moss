@@ -1228,8 +1228,10 @@ export interface EditParts {
   others: Array<{ path: string; edits: TextEdit[] }>;
   /** Edits of files outside the repo (or of secret files): Rumi does not apply them. */
   outside: number;
-  /** Files to make, rename or delete: Rumi does not apply them. */
+  /** Files to make, rename or delete: a fix does not apply them (a rename of a symbol applies the renames). */
   fileOps: number;
+  /** The renames of files inside the repo, in the order of the edit. They are a part of `fileOps` too. */
+  renames: Array<{ from: string; to: string }>;
 }
 
 function isTextEdit(v: unknown): v is TextEdit {
@@ -1240,10 +1242,14 @@ function isTextEdit(v: unknown): v is TextEdit {
 /** The parts of a workspace edit: the file in front, the other files, and what Rumi does not apply. */
 export function editParts(edit: WorkspaceEdit, front: string): EditParts {
   const byPath = new Map<string, TextEdit[]>();
+  const renames: Array<{ from: string; to: string }> = [];
+  // After a rename, the server may name the new path of a file in its edits: they apply to the file as it is now.
+  const was = new Map<string, string>();
   let outside = 0;
   let fileOps = 0;
-  const add = (path: string, edits: unknown) => {
+  const add = (given: string, edits: unknown) => {
     if (!Array.isArray(edits)) return;
+    const path = was.get(given) ?? given;
     // Only a path of the repo: anything else counts as a file outside the repo.
     if (!isRepoPath(path)) {
       outside++;
@@ -1254,9 +1260,20 @@ export function editParts(edit: WorkspaceEdit, front: string): EditParts {
   };
   if (edit.documentChanges) {
     for (const raw of edit.documentChanges) {
-      const c = raw as { kind?: unknown; textDocument?: { path?: unknown }; edits?: unknown };
-      if (typeof c?.kind === 'string') fileOps++;
-      else if (c?.textDocument) {
+      const c = raw as {
+        kind?: unknown;
+        oldPath?: unknown;
+        newPath?: unknown;
+        textDocument?: { path?: unknown };
+        edits?: unknown;
+      };
+      if (typeof c?.kind === 'string') {
+        fileOps++;
+        if (c.kind === 'rename' && isRepoPath(c.oldPath) && isRepoPath(c.newPath)) {
+          renames.push({ from: c.oldPath, to: c.newPath });
+          was.set(c.newPath, was.get(c.oldPath) ?? c.oldPath);
+        }
+      } else if (c?.textDocument) {
         if (typeof c.textDocument.path === 'string' && c.textDocument.path)
           add(c.textDocument.path, c.edits);
         else outside++;
@@ -1268,7 +1285,7 @@ export function editParts(edit: WorkspaceEdit, front: string): EditParts {
   const others = [...byPath.entries()]
     .filter(([p, e]) => p !== front && e.length > 0)
     .map(([path, edits]) => ({ path, edits }));
-  return { front: byPath.get(front) ?? [], others, outside, fileOps };
+  return { front: byPath.get(front) ?? [], others, outside, fileOps, renames };
 }
 
 /** The number of lines of a file that a list of edits touches (an insertion touches one line). */

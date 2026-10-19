@@ -39,6 +39,10 @@ export async function loadAccess(repoId?: string): Promise<void> {
   }
 }
 
+/** Said when the kernel has shown its dialogs for this minute. */
+export const DIALOG_CAP =
+  'Rumi shows at most three dialogs in a minute. Wait a moment, then press the button again.';
+
 const WORDS: Record<AccessScope, { asked: string; given: string; taken: string }> = {
   write: {
     asked: 'Rumi asks you in a dialog: allow changes?',
@@ -63,7 +67,14 @@ export async function allowAccess(repoId: string, scope: AccessScope): Promise<b
     return true;
   } catch (error) {
     const e = error as KernelCallError;
-    toast(e.code === 'E_CONFIRM_DENIED' ? 'You did not allow it.' : e.message, { tone: 'error' });
+    toast(
+      e.code === 'E_CONFIRM_DENIED'
+        ? 'You did not allow it.'
+        : e.code === 'E_RATE'
+          ? DIALOG_CAP
+          : e.message,
+      { tone: 'error' },
+    );
     return false;
   } finally {
     useAccess.setState((s) => ({ asking: { ...s.asking, [repoId]: null } }));

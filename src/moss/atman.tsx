@@ -39,6 +39,7 @@ import {
 } from './docs.ts';
 import { LspChip, useCaret } from './Editor.tsx';
 import { useDialogFocus } from './focus.ts';
+import { BranchChip } from './git/BranchChip.tsx';
 import { familyOf, type IdeDef, ideDef } from './ides.ts';
 import {
   execute,
@@ -1436,6 +1437,7 @@ export function AtmanStatus({
   const more = part !== 'main';
   return (
     <>
+      {main ? <BranchChip repoId={repoId} /> : null}
       {main ? <LspChip repoId={repoId} tab={tab} /> : null}
       {main && part === 'all' ? (
         <span className="rumi-status-item">

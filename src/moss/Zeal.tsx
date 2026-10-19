@@ -25,7 +25,9 @@ import { ConsentBar } from '../ui/ConsentBar.tsx';
 import { Glyph } from '../ui/icons.tsx';
 import { type LayoutProps, TopBar } from './chrome.tsx';
 import { PathParts } from './Editor.tsx';
+import { BranchChip } from './git/BranchChip.tsx';
 import { useJupyter, watchVariables } from './jupyter.ts';
+import { Edge, EdgeSlot, useLayoutProps } from './layout/index.ts';
 import type { LookId } from './looks.ts';
 import { MossMenu } from './MossMenu.tsx';
 import { themeOf, useMoss } from './moss.ts';
@@ -105,7 +107,15 @@ function KernelPebble({ doc }: { doc: NbDoc | null }) {
   );
 }
 
-function ZealTop({ doc, repoName }: { doc: NbDoc | null; repoName: string }) {
+function ZealTop({
+  doc,
+  repoId,
+  repoName,
+}: {
+  doc: NbDoc | null;
+  repoId: string;
+  repoName: string;
+}) {
   const access = useAccess((s) => (doc ? s.repos[doc.repoId] : undefined));
   const fake = useMemo(
     () =>
@@ -158,6 +168,8 @@ function ZealTop({ doc, repoName }: { doc: NbDoc | null; repoName: string }) {
         ) : null}
       </nav>
       <span className="flex-1" />
+      {/* The branch opens the Git sheet. */}
+      <BranchChip repoId={repoId} />
       {/* Pulse: the hosts that you allowed, next to the consent of the repo. */}
       <HostsChip />
       {doc && access && !access.write ? (
@@ -695,7 +707,17 @@ function Folio({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: 
         </section>
         <KernelCard doc={doc} />
       </aside>
-      <div className="rumi-folio-page">
+      <EdgeSlot axis="x">
+        <Edge
+          ide="zeal"
+          pane="side"
+          at="end"
+          name="The margin"
+          className="is-straddle"
+          measure={(edge) => edge.parentElement?.previousElementSibling as HTMLElement | null}
+        />
+      </EdgeSlot>
+      <div className="rumi-folio-page" data-moss-fill>
         {nb.cells.map((cell, i) => (
           <CellShell
             key={cell.id}
@@ -828,7 +850,17 @@ function Loom({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: b
           ) : null}
         </ul>
       </aside>
-      <div ref={page} className="rumi-loom-page">
+      <EdgeSlot axis="x">
+        <Edge
+          ide="zeal"
+          pane="side"
+          at="end"
+          name="The threads"
+          className="is-straddle"
+          measure={(edge) => edge.parentElement?.previousElementSibling as HTMLElement | null}
+        />
+      </EdgeSlot>
+      <div ref={page} className="rumi-loom-page" data-moss-fill>
         <svg
           className="rumi-loom-lane"
           width={laneX(lanes.length) + 10}
@@ -1141,6 +1173,7 @@ function Lens({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: b
 // The layout.
 
 export function ZealLayout({ def, repoId, access, look }: LayoutProps & { look: LookId }) {
+  const layout = useLayoutProps(def.id);
   const root = useRef<HTMLDivElement | null>(null);
   const doc = useFrontDoc(repoId);
   const theme = useMoss((s) => themeOf(def.id, s));
@@ -1178,8 +1211,9 @@ export function ZealLayout({ def, repoId, access, look }: LayoutProps & { look: 
       className={`rumi-look rumi-zeal is-${look}`}
       data-testid={`moss-${def.id}`}
       data-look={look}
+      {...layout}
     >
-      <ZealTop doc={doc} repoName={repoName} />
+      <ZealTop doc={doc} repoId={repoId} repoName={repoName} />
       {doc?.conflict ? (
         <div className="rumi-code-conflict" role="alert">
           <p className="flex-1 text-[12px]">

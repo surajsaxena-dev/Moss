@@ -15,7 +15,7 @@ import { create } from 'zustand';
 import { type BuiltRequest, dirOf, SECRET, secretsIn } from './format.ts';
 import { noteRun, surfaceNow } from './front.ts';
 import { useHosts } from './net.ts';
-import { readRequests, setOfPath } from './repo.ts';
+import { readRequests, setOfPath, valuesFor } from './repo.ts';
 import {
   type Expected,
   loadPlaces,
@@ -23,6 +23,7 @@ import {
   placeOf,
   prepare,
   runSet,
+  sendRequest,
   setKey,
   usePulse,
 } from './run.ts';
@@ -76,6 +77,10 @@ export interface SetPlan {
   ready: number;
   /** The requests changed after you saw the plan: this is the new plan. */
   changed: boolean;
+  /** The plan of one request (a request that is not a GET, to a live place). */
+  single: boolean;
+  /** The place is live (`live = true` in its file): the card shows the coral mark. */
+  live: boolean;
   /** A new number for each plan. */
   n: number;
 }
@@ -196,6 +201,7 @@ export async function makePlan(
   path: string,
   where: PlanWhere,
   fixed?: string | null,
+  single = false,
 ): Promise<SetPlan | null> {
   if (!usePulse.getState().places[repoId]) await loadPlaces(repoId).catch(() => []);
   // The place in front, or the place of a plan that shows already.
@@ -203,7 +209,10 @@ export async function makePlan(
   const repo = useRequests.getState().repos[repoId] ?? (await loadRequests(repoId));
   const set = setOfPath(repo.sets, path);
   if (!set) return null;
-  const infos = await readRequests(repoId, set.files);
+  const infos = await readRequests(repoId, single ? [path] : set.files);
+  const { values: placeValues } = await valuesFor(repoId, path, place).catch(() => ({
+    values: new Map<string, string>(),
+  }));
   const known = useHosts.getState().hosts !== null;
   const items = await Promise.all(
     infos.map(async (info): Promise<PlanItem> => {
@@ -256,6 +265,8 @@ export async function makePlan(
     items,
     ready: items.filter((i) => i.problem === null).length,
     changed: false,
+    single,
+    live: placeValues.get('live')?.trim().toLowerCase() === 'true',
     n: ++counter,
   };
 }
@@ -293,6 +304,26 @@ export async function openPlan(
   }
 }
 
+/**
+ * Show the plan of one request: a request that is not a GET, to a live
+ * place, always asks first, even alone. Return sends, as in a plan of a set.
+ */
+export async function openRequestPlan(
+  repoId: string,
+  path: string,
+  where: PlanWhere = surfaceNow(),
+): Promise<SetPlan | null> {
+  if (usePlan.getState().busy) return null;
+  usePlan.setState({ busy: true });
+  try {
+    const plan = await makePlan(repoId, path, where, undefined, true);
+    usePlan.setState({ plan });
+    return plan;
+  } finally {
+    usePlan.setState({ busy: false });
+  }
+}
+
 /** Put the plan away: nothing is sent. */
 export function cancelPlan(): void {
   usePlan.setState({ plan: null });
@@ -309,7 +340,7 @@ export async function confirmPlan(): Promise<'ran' | 'changed' | 'none'> {
   usePlan.setState({ busy: true });
   let again: SetPlan | null;
   try {
-    again = await makePlan(plan.repoId, plan.path, plan.where, plan.place);
+    again = await makePlan(plan.repoId, plan.path, plan.where, plan.place, plan.single);
   } finally {
     usePlan.setState({ busy: false });
   }
@@ -319,6 +350,12 @@ export async function confirmPlan(): Promise<'ran' | 'changed' | 'none'> {
     return 'changed';
   }
   usePlan.setState({ plan: null });
+  if (plan.single) {
+    const expect = expectedOf(plan).get(plan.path);
+    noteRun(plan.repoId, plan.path, 'send');
+    void sendRequest(plan.repoId, plan.path, { place: plan.place, ...(expect ? { expect } : {}) });
+    return 'ran';
+  }
   noteRun(plan.repoId, plan.path, 'set');
   void runSet(
     plan.repoId,
@@ -337,7 +374,7 @@ usePulse.subscribe((s, b) => {
   if (!(plan.repoId in s.place)) return;
   const place = s.place[plan.repoId] ?? null;
   if (place === plan.place) return;
-  void makePlan(plan.repoId, plan.path, plan.where, place).then((next) => {
+  void makePlan(plan.repoId, plan.path, plan.where, place, plan.single).then((next) => {
     if (usePlan.getState().plan === plan) usePlan.setState({ plan: next });
   });
 });

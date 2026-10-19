@@ -195,6 +195,8 @@ async function start() {
       contents: resolve(process.resourcesPath, '..'),
       node: paths.node,
       keys: BUILD.keys,
+      // The text of the check comes from the build: this code is bytecode with no source.
+      program: BUILD.checkProgram,
     });
     log(`tamper lock: ${r.ok ? 'ok' : 'stopped'} in ${r.ms} ms (${r.why})`);
     if (!r.ok) {

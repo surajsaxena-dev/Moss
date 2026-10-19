@@ -178,8 +178,9 @@
 
 .rumi-folio-margin {
   display: flex;
-  width: 250px;
-  flex-shrink: 0;
+  width: var(--moss-size-side, 250px);
+  min-width: 170px;
+  flex-shrink: 1;
   flex-direction: column;
   gap: 14px;
   overflow-y: auto;
@@ -268,7 +269,7 @@
 
 .rumi-folio-page {
   display: flex;
-  min-width: 0;
+  min-width: 320px;
   flex: 1;
   flex-direction: column;
   gap: 18px;
@@ -441,8 +442,9 @@
 }
 
 .rumi-loom-side {
-  width: 200px;
-  flex-shrink: 0;
+  width: var(--moss-size-side, 200px);
+  min-width: 170px;
+  flex-shrink: 1;
   padding: 16px 14px;
   border-right: 1px solid var(--moss-line);
 }
@@ -465,7 +467,7 @@
 .rumi-loom-page {
   position: relative;
   display: flex;
-  min-width: 0;
+  min-width: 320px;
   flex: 1;
   overflow-y: auto;
   padding: 14px 18px 60px 0;

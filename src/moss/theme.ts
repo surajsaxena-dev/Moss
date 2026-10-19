@@ -349,6 +349,32 @@ function makeTheme(name: EditorThemeName): Extension {
         whiteSpace: 'pre-wrap',
       },
       '.rumi-lsp-doc p': { margin: '0 0 6px', whiteSpace: 'pre-wrap' },
+      // The signature of a call: the parameter at the caret is bold.
+      '.rumi-sig': {
+        maxWidth: '560px',
+        padding: '6px 10px 4px',
+        fontFamily: fonts.ui,
+        fontSize: '12px',
+      },
+      '.rumi-sig-label': {
+        fontFamily: fonts.mono,
+        fontSize: '12.5px',
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word',
+      },
+      '.rumi-sig-label b': {
+        color: p.syntax.fn,
+        fontWeight: '700',
+        textDecoration: 'underline',
+        textUnderlineOffset: '3px',
+      },
+      '.rumi-sig-count': {
+        marginLeft: '10px',
+        color: p.inkDim,
+        fontFamily: fonts.ui,
+        fontSize: '11px',
+      },
+      '.rumi-sig .rumi-lsp-doc': { maxHeight: '140px', padding: '4px 0 2px' },
       // Blame: the last commit of each line.
       '.rumi-blame': {
         display: 'inline-block',

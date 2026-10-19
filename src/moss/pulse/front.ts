@@ -18,8 +18,12 @@ interface PulseUi {
   /** The set in front in the room (its folder), and the request open in it. */
   roomSet: string | null;
   roomOpen: string | null;
-  /** The page of the room: the sets, or where the values come from. */
-  roomPage: 'sets' | 'places';
+  /** The page of the room: a set, the page of one request, or where the values come from. */
+  roomPage: 'sets' | 'request' | 'places';
+  /** The cURL sheet of the room is open (a paste, a variant, a save). */
+  curl: boolean;
+  /** A cURL that you pasted elsewhere (the quick sheet): the cURL sheet reads it when it opens. */
+  curlText: string | null;
   /** The last run of each request page: a send, or a run of its set (for the words of its button). */
   last: Record<string, 'send' | 'set'>;
   /** Zeal shows a request page, by repo: the tab id (a notebook in front gives null). */
@@ -32,6 +36,8 @@ export const usePulseUi = create<PulseUi>(() => ({
   roomSet: null,
   roomOpen: null,
   roomPage: 'sets',
+  curl: false,
+  curlText: null,
   last: {},
   zeal: {},
 }));

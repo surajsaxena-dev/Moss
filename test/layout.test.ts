@@ -1,0 +1,301 @@
+/**
+ * The size of the panes (moss/layout/): you drag the border of a pane.
+ *
+ * - The limits: the editor keeps its room, a size stays between the smallest
+ *   and the largest, and a drag that is too small closes the pane.
+ * - The direction: a border at the end of a pane pulls with the pointer, a
+ *   border at its start pulls against it.
+ * - The saved sizes: only known panes in their range, in a text with a
+ *   version. A text that is wrong gives no sizes.
+ * - The store: a size is saved for each IDE and each look, and a size that
+ *   goes back to its first value is not saved at all.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The store reads the storage of the page: this is a page that has one.
+vi.hoisted(() => {
+  const g = globalThis as Record<string, unknown>;
+  const data = new Map<string, string>();
+  g.__layoutMemory = data;
+  g.localStorage = {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+  };
+});
+
+import {
+  cleanSizes,
+  cssValue,
+  decodeSizes,
+  directionOf,
+  dragged,
+  encodeSizes,
+  keyStep,
+  layoutKey,
+  limitsOf,
+  PANE_IDS,
+  PANES,
+  resolve,
+  sizeVar,
+  storageKey,
+  varsOf,
+} from '../src/moss/layout/model.ts';
+import { resetLayout, setSize, sizesOf, useLayout } from '../src/moss/layout/store.ts';
+
+const storage = (globalThis as unknown as { __layoutMemory: Map<string, string> }).__layoutMemory;
+
+beforeEach(() => {
+  storage.clear();
+  useLayout.setState({ sizes: {} });
+});
+
+afterEach(() => {
+  storage.clear();
+});
+
+describe('the limits of a pane', () => {
+  it('lets a pane grow until the editor keeps only its room', () => {
+    const l = limitsOf('side', { start: 260, fill: 700 });
+    // 260 now, and the editor may go from 700 to 320: 380 more.
+    expect(l.max).toBe(Math.min(PANES.side.max, 260 + (700 - PANES.side.keep)));
+    expect(l.min).toBe(PANES.side.min);
+  });
+
+  it('never makes the largest size smaller than the pane is now', () => {
+    // The editor is already below its room (a small window): the pane keeps its size and does not grow.
+    const l = limitsOf('tools', { start: 300, fill: 200 });
+    expect(l.max).toBe(300);
+    expect(l.min).toBeLessThanOrEqual(l.max);
+  });
+
+  it('keeps the largest size inside the range of the pane', () => {
+    const l = limitsOf('panel', { start: 200, fill: 5000 });
+    expect(l.max).toBe(PANES.panel.max);
+  });
+
+  it('works when the room is not measured (no editor in the look)', () => {
+    const l = limitsOf('side', { start: 250, fill: Number.POSITIVE_INFINITY });
+    expect(l.max).toBe(PANES.side.max);
+  });
+
+  it('keeps each group of a split as wide as its floor', () => {
+    const floor = PANES.split.floor;
+    const l = limitsOf('split', { start: 0.5, fill: 0, total: 800 });
+    expect(l.min).toBeCloseTo(floor / 800);
+    expect(l.max).toBeCloseTo(1 - floor / 800);
+  });
+
+  it('keeps each of the two stacked panes as high as its floor', () => {
+    const floor = PANES.stack.floor;
+    // 400 px for the two: 110 px is more than a quarter of it.
+    const l = limitsOf('stack', { start: 0.5, fill: 0, total: 400 });
+    expect(l.min).toBeCloseTo(floor / 400);
+    expect(l.max).toBeCloseTo(1 - floor / 400);
+    // 1500 px for the two: the range of the pane is the limit.
+    const tall = limitsOf('stack', { start: 0.5, fill: 0, total: 1500 });
+    expect(tall.min).toBe(PANES.stack.min);
+    expect(tall.max).toBe(PANES.stack.max);
+  });
+
+  it('keeps a split between 20 and 80 percent in a wide row', () => {
+    const l = limitsOf('split', { start: 0.5, fill: 0, total: 3000 });
+    expect(l.min).toBe(PANES.split.min);
+    expect(l.max).toBe(PANES.split.max);
+  });
+
+  it('gives a narrow row a split that is still possible', () => {
+    // 300 px: two groups of 200 px do not fit. The split stays at the middle, and min is not above max.
+    const l = limitsOf('split', { start: 0.5, fill: 0, total: 300 });
+    expect(l.min).toBeLessThanOrEqual(0.5);
+    expect(l.max).toBeGreaterThanOrEqual(l.min);
+  });
+});
+
+describe('resolve: the size that a drag gives', () => {
+  const limits = { min: 170, max: 500 };
+
+  it('clamps to the limits', () => {
+    expect(resolve('side', 300, limits)).toEqual({ size: 300, folds: false });
+    expect(resolve('side', 900, limits)).toEqual({ size: 500, folds: false });
+    expect(resolve('side', 140, limits)).toEqual({ size: 170, folds: false });
+  });
+
+  it('closes a pane that is dragged below its fold size, and holds the smallest size meanwhile', () => {
+    expect(resolve('side', 100, limits)).toEqual({ size: 170, folds: true });
+    expect(resolve('side', PANES.side.fold as number, limits).folds).toBe(false);
+  });
+
+  it('never closes the groups of a split', () => {
+    const r = resolve('split', -5, { min: 0.2, max: 0.8 });
+    expect(r.folds).toBe(false);
+    expect(r.size).toBe(0.2);
+  });
+
+  it('rounds a size in px and keeps a ratio fine', () => {
+    expect(resolve('side', 301.4, limits).size).toBe(301);
+    expect(resolve('split', 0.43217, { min: 0.2, max: 0.8 }).size).toBeCloseTo(0.432, 3);
+  });
+});
+
+describe('the direction of a border', () => {
+  it('pulls with the pointer at the end of a pane and against it at the start', () => {
+    expect(directionOf('end')).toBe(1);
+    expect(directionOf('start')).toBe(-1);
+  });
+
+  it('makes a pane on the right larger when the pointer goes left', () => {
+    // The tools: the border is at their start. A move of -40 px gives 40 px more.
+    expect(dragged(300, -40, directionOf('start'))).toBe(340);
+    // The side view: the border is at its end. A move of +40 px gives 40 px more.
+    expect(dragged(260, 40, directionOf('end'))).toBe(300);
+  });
+
+  it('makes a panel at the foot higher when the pointer goes up', () => {
+    expect(dragged(200, -30, directionOf('start'))).toBe(230);
+  });
+});
+
+describe('the step of a key', () => {
+  it('is 8 px, and 32 px with Shift', () => {
+    expect(keyStep('side', false, 0)).toBe(8);
+    expect(keyStep('side', true, 0)).toBe(32);
+  });
+
+  it('is the same distance for a ratio, as a share of the two parts', () => {
+    expect(keyStep('split', false, 800)).toBeCloseTo(8 / 800);
+    expect(keyStep('split', true, 800)).toBeCloseTo(32 / 800);
+    expect(keyStep('stack', false, 500)).toBeCloseTo(8 / 500);
+  });
+
+  it('does not divide by zero when the row has no size', () => {
+    expect(keyStep('split', false, 0)).toBeGreaterThan(0);
+  });
+});
+
+describe('the saved sizes', () => {
+  it('keeps the known panes that are in their range', () => {
+    expect(cleanSizes({ side: 300, tools: 400, panel: 200, split: 0.4, stack: 0.55 })).toEqual({
+      side: 300,
+      tools: 400,
+      panel: 200,
+      split: 0.4,
+      stack: 0.55,
+    });
+  });
+
+  it('drops what is out of range, not a number, or not a pane', () => {
+    expect(
+      cleanSizes({ side: 20, tools: 99999, panel: Number.NaN, split: '0.4', other: 100 }),
+    ).toEqual({});
+  });
+
+  it('drops a value that is not an object', () => {
+    expect(cleanSizes(null)).toEqual({});
+    expect(cleanSizes('side')).toEqual({});
+    expect(cleanSizes(12)).toEqual({});
+  });
+
+  it('writes and reads a text with a version', () => {
+    const text = encodeSizes({ side: 280, split: 0.35 });
+    expect(JSON.parse(text).v).toBe(1);
+    expect(decodeSizes(text)).toEqual({ side: 280, split: 0.35 });
+  });
+
+  it('gives no sizes for a text that is empty, wrong, or from another version', () => {
+    expect(decodeSizes(null)).toEqual({});
+    expect(decodeSizes('')).toEqual({});
+    expect(decodeSizes('{')).toEqual({});
+    expect(decodeSizes('{"v":2,"sizes":{"side":280}}')).toEqual({});
+    expect(decodeSizes('[1,2]')).toEqual({});
+  });
+
+  it('has a name for the property of each pane, and a value with the right unit', () => {
+    expect(sizeVar('side')).toBe('--moss-size-side');
+    expect(cssValue('side', 280)).toBe('280px');
+    expect(cssValue('split', 0.4)).toBe('0.4');
+    expect(cssValue('stack', 0.55)).toBe('0.55');
+    expect(varsOf({ tools: 360, split: 0.6, stack: 0.3 })).toEqual({
+      '--moss-size-tools': '360px',
+      '--moss-size-split': '0.6',
+      '--moss-size-stack': '0.3',
+    });
+    expect(varsOf({})).toEqual({});
+  });
+
+  it('describes each pane with a range that makes sense', () => {
+    for (const id of PANE_IDS) {
+      const p = PANES[id];
+      expect(p.min).toBeLessThan(p.max);
+      if (p.fold !== null) expect(p.fold).toBeLessThan(p.min);
+    }
+  });
+});
+
+describe('the store', () => {
+  it('saves a size for an IDE in a look, and reads it again', () => {
+    setSize('soul', 'threadwork', 'side', 300);
+    expect(sizesOf('soul', 'threadwork')).toEqual({ side: 300 });
+    expect(storage.get(storageKey('soul', 'threadwork'))).toBe(encodeSizes({ side: 300 }));
+  });
+
+  it('keeps each IDE and each look apart', () => {
+    setSize('soul', 'threadwork', 'side', 300);
+    setSize('soul', 'tide', 'side', 240);
+    setSize('gusto', 'threadwork', 'tools', 420);
+    expect(sizesOf('soul', 'threadwork')).toEqual({ side: 300 });
+    expect(sizesOf('soul', 'tide')).toEqual({ side: 240 });
+    expect(sizesOf('gusto', 'threadwork')).toEqual({ tools: 420 });
+    expect(sizesOf('atman', 'threadwork')).toEqual({});
+    expect(layoutKey('soul', 'tide')).toBe('soul:tide');
+  });
+
+  it('adds a pane and keeps the others', () => {
+    setSize('soul', 'strata', 'side', 320);
+    setSize('soul', 'strata', 'panel', 260);
+    expect(sizesOf('soul', 'strata')).toEqual({ side: 320, panel: 260 });
+  });
+
+  it('reads the sizes that the storage kept in an earlier visit', () => {
+    storage.set(storageKey('zeal', 'folio'), encodeSizes({ side: 300 }));
+    expect(sizesOf('zeal', 'folio')).toEqual({ side: 300 });
+  });
+
+  it('forgets a size that goes back to its first value, and the whole key when it is empty', () => {
+    setSize('soul', 'threadwork', 'side', 300);
+    setSize('soul', 'threadwork', 'panel', 240);
+    setSize('soul', 'threadwork', 'side', null);
+    expect(sizesOf('soul', 'threadwork')).toEqual({ panel: 240 });
+    setSize('soul', 'threadwork', 'panel', null);
+    expect(sizesOf('soul', 'threadwork')).toEqual({});
+    expect(storage.has(storageKey('soul', 'threadwork'))).toBe(false);
+  });
+
+  it('brings all the panes of a look back to their first sizes', () => {
+    setSize('gusto', 'tide', 'side', 300);
+    setSize('gusto', 'tide', 'tools', 400);
+    resetLayout('gusto', 'tide');
+    expect(sizesOf('gusto', 'tide')).toEqual({});
+    expect(storage.has(storageKey('gusto', 'tide'))).toBe(false);
+  });
+
+  it('gives the same object for the same sizes, so a screen does not draw again', () => {
+    setSize('soul', 'threadwork', 'side', 300);
+    expect(sizesOf('soul', 'threadwork')).toBe(sizesOf('soul', 'threadwork'));
+    expect(sizesOf('atman', 'strata')).toBe(sizesOf('atman', 'strata'));
+  });
+
+  it('keeps working when the storage fails', () => {
+    const g = globalThis as { localStorage: { setItem: (k: string, v: string) => void } };
+    const set = g.localStorage.setItem;
+    g.localStorage.setItem = () => {
+      throw new Error('full');
+    };
+    try {
+      setSize('soul', 'constellation', 'panel', 220);
+      expect(sizesOf('soul', 'constellation')).toEqual({ panel: 220 });
+    } finally {
+      g.localStorage.setItem = set;
+    }
+  });
+});

@@ -805,9 +805,11 @@ button.rumi-status-item[aria-pressed="true"] {
 
 .rumi-tide-sheet {
   display: flex;
-  width: 296px;
+  /* A size that you set by a drag (--moss-size-*, moss/layout) takes the place of the first size. */
+  width: var(--moss-size-side, 296px);
+  min-width: 170px;
   min-height: 0;
-  flex-shrink: 0;
+  flex-shrink: 1;
   flex-direction: column;
   margin-top: 4px;
   overflow: hidden;
@@ -818,7 +820,8 @@ button.rumi-status-item[aria-pressed="true"] {
 
 .rumi-tide-main {
   display: flex;
-  min-width: 0;
+  /* The editor keeps its room first: the sheet and the panes get smaller than their size. */
+  min-width: 320px;
   min-height: 0;
   flex: 1;
   flex-direction: column;
@@ -827,7 +830,7 @@ button.rumi-status-item[aria-pressed="true"] {
 .rumi-tide-code {
   position: relative;
   display: flex;
-  min-height: 0;
+  min-height: 150px;
   flex: 1;
 }
 
@@ -842,9 +845,9 @@ button.rumi-status-item[aria-pressed="true"] {
 
 .rumi-tide-drawer {
   display: flex;
-  height: 38%;
-  min-height: 180px;
-  flex-shrink: 0;
+  height: var(--moss-size-panel, 38%);
+  min-height: min(180px, var(--moss-size-panel, 180px));
+  flex-shrink: 1;
   flex-direction: column;
   margin-top: 10px;
   overflow: hidden;
@@ -920,10 +923,12 @@ button.rumi-status-item[aria-pressed="true"] {
 }
 
 .rumi-tide-pools {
+  position: relative;
   display: flex;
-  width: min(580px, 44%);
+  width: var(--moss-size-tools, min(580px, 44%));
+  min-width: 240px;
   min-height: 0;
-  flex-shrink: 0;
+  flex-shrink: 1;
   flex-direction: column;
   gap: 12px;
   padding-top: 4px;
@@ -932,12 +937,17 @@ button.rumi-status-item[aria-pressed="true"] {
 .rumi-pool {
   display: flex;
   min-height: 0;
-  flex: 1;
+  flex: var(--moss-size-stack, 0.5) 1 0%;
   flex-direction: column;
   overflow: hidden;
   border-radius: 16px;
   background: var(--moss-raised);
   backdrop-filter: none;
+}
+
+/* The two pools share the column by the share that you set by a drag (--moss-size-stack): a half at first. */
+.rumi-pool ~ .rumi-pool {
+  flex: calc(1 - var(--moss-size-stack, 0.5)) 1 0%;
 }
 
 .rumi-pool-head {
@@ -1062,7 +1072,7 @@ button.rumi-status-item[aria-pressed="true"] {
 .rumi-strata-floor {
   position: relative;
   display: flex;
-  min-height: 0;
+  min-height: 190px;
   flex: 1;
   padding-right: 14px;
 }
@@ -1111,7 +1121,8 @@ button.rumi-status-item[aria-pressed="true"] {
 .rumi-page {
   position: relative;
   display: flex;
-  min-width: 0;
+  /* The page keeps its room first: the slabs next to it get smaller than their size. */
+  min-width: 320px;
   min-height: 0;
   flex: 1;
   flex-direction: column;
@@ -1228,14 +1239,15 @@ button.rumi-status-item[aria-pressed="true"] {
   top: 46px;
   bottom: 0;
   left: 0;
-  width: 360px;
+  width: min(var(--moss-size-side, 360px), 85%);
   animation: rumi-slab-left 440ms var(--moss-spring) both;
 }
 
 .rumi-slab.is-left.is-pinned {
   position: relative;
-  width: 300px;
-  flex-shrink: 0;
+  width: var(--moss-size-side, 300px);
+  min-width: 170px;
+  flex-shrink: 1;
   margin-top: 40px;
   animation: none;
   box-shadow: none;
@@ -1247,8 +1259,8 @@ button.rumi-status-item[aria-pressed="true"] {
   right: 14px;
   bottom: 46px;
   left: 72px;
-  height: 42%;
-  min-height: 200px;
+  height: min(var(--moss-size-panel, 42%), 85%);
+  min-height: min(200px, var(--moss-size-panel, 200px));
   animation: rumi-slab-up 440ms var(--moss-spring) both;
 }
 
@@ -1257,7 +1269,9 @@ button.rumi-status-item[aria-pressed="true"] {
   right: auto;
   bottom: auto;
   left: auto;
-  height: 36%;
+  height: var(--moss-size-panel, 36%);
+  min-height: 110px;
+  flex-shrink: 1;
   margin: 10px 14px 0 72px;
   animation: none;
   box-shadow: none;
@@ -1372,10 +1386,12 @@ button.rumi-status-item[aria-pressed="true"] {
 }
 
 .rumi-strata-panes {
+  position: relative;
   display: flex;
-  width: min(600px, 45%);
+  width: var(--moss-size-tools, min(600px, 45%));
+  min-width: 240px;
   min-height: 0;
-  flex-shrink: 0;
+  flex-shrink: 1;
   flex-direction: column;
   gap: 12px;
   padding: 6px 0 0;
@@ -1383,11 +1399,11 @@ button.rumi-status-item[aria-pressed="true"] {
 
 .rumi-slab.is-right {
   position: relative;
-  flex: 1;
+  flex: var(--moss-size-stack, 0.465) 1 0%;
 }
 
 .rumi-slab.is-right:last-child {
-  flex: 1.15;
+  flex: calc(1 - var(--moss-size-stack, 0.465)) 1 0%;
 }
 
 .rumi-lips.is-right {
@@ -1457,10 +1473,12 @@ button.rumi-status-item[aria-pressed="true"] {
 }
 
 .rumi-const-side {
+  position: relative;
   display: flex;
-  width: 290px;
+  width: var(--moss-size-side, 290px);
+  min-width: 170px;
   min-height: 0;
-  flex-shrink: 0;
+  flex-shrink: 1;
   flex-direction: column;
   border-right: 1px solid var(--moss-line);
   background: var(--moss-bedrock);
@@ -1482,7 +1500,8 @@ button.rumi-status-item[aria-pressed="true"] {
 
 .rumi-const-center {
   display: flex;
-  min-width: 0;
+  /* The editor keeps its room first: the side view gets smaller than its size. */
+  min-width: 320px;
   min-height: 0;
   flex: 1;
   flex-direction: column;
@@ -1505,10 +1524,11 @@ button.rumi-status-item[aria-pressed="true"] {
 }
 
 .rumi-const-panel {
+  position: relative;
   display: flex;
-  height: 36%;
-  min-height: 170px;
-  flex-shrink: 0;
+  height: var(--moss-size-panel, 36%);
+  min-height: min(170px, var(--moss-size-panel, 170px));
+  flex-shrink: 1;
   flex-direction: column;
   border-top: 1px solid var(--moss-line);
   background: var(--moss-raised);
@@ -1551,26 +1571,30 @@ button.rumi-status-item[aria-pressed="true"] {
 }
 
 .rumi-const-science .rumi-const-code {
+  min-width: 320px;
   flex: 1.15;
   border-right: 1px solid var(--moss-line);
 }
 
 .rumi-const-panes {
+  position: relative;
   display: flex;
-  width: min(700px, 47%);
+  width: var(--moss-size-tools, min(700px, 47%));
+  min-width: 240px;
   min-height: 0;
-  flex-shrink: 0;
+  flex-shrink: 1;
   flex-direction: column;
 }
 
 .rumi-const-pane {
   display: flex;
   min-height: 0;
-  flex: 1;
+  flex: var(--moss-size-stack, 0.5) 1 0%;
   flex-direction: column;
 }
 
-.rumi-const-pane + .rumi-const-pane {
+.rumi-const-pane ~ .rumi-const-pane {
+  flex: calc(1 - var(--moss-size-stack, 0.5)) 1 0%;
   border-top: 1px solid var(--moss-line);
 }
 

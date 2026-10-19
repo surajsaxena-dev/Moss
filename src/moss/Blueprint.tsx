@@ -18,6 +18,9 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { ConsentBar } from '../ui/ConsentBar.tsx';
 import { Glyph } from '../ui/icons.tsx';
+import { BlueprintDrop } from './blueprint/Drop.tsx';
+import { FileBlueprint, MultiBlueprint } from './blueprint/FileBlueprint.tsx';
+import { type BlueprintMode, useBlueprintMode } from './blueprint/mode.ts';
 import { useDev } from './devtools.ts';
 import { openFile, stateOf } from './docs.ts';
 import { languageOfPath, serverName, useCaret } from './Editor.tsx';
@@ -34,6 +37,8 @@ import {
   typeWords,
 } from './gustomodel.ts';
 import { ideDef } from './ides.ts';
+import { languageLabel } from './langtable.ts';
+import { GetButtons, type GetOffer } from './languages/Get.tsx';
 import { useLsp } from './lsp.ts';
 import { Paper } from './Paper.tsx';
 import { configsOf, runConfig } from './RunCapsule.tsx';
@@ -59,26 +64,20 @@ const KIND_LETTER: Record<Member['kind'], string> = {
 };
 const MAX_DOTS = 6;
 
-const LANGUAGE_WORDS: Record<string, string> = {
-  typescript: 'TypeScript and JavaScript',
-  python: 'Python',
-  swift: 'Swift',
-  go: 'Go',
-  rust: 'Rust',
-  java: 'Java',
-  r: 'R',
-};
-
-/** The plain note of Blueprint when it has nothing to show, and the consent that it needs. */
+/** The plain note of Blueprint when it has nothing to show, the consent that it needs, and what it offers to get. */
 export function useNote(
   repoId: string,
   tab: CodeTab | null,
-): { text: string; consent: 'write' | 'shell' | null } | null {
+): { text: string; consent: 'write' | 'shell' | null; get?: GetOffer } | null {
   const lang = tab ? languageOfPath(tab.path) : null;
   const status = useLsp((s) => s.status[repoId]?.find((l) => l.language === lang));
   const open = useLsp((s) => (tab ? s.open[tab.id] : undefined));
   const why = useLsp((s) => (tab ? s.why[tab.id] : undefined));
-  const note = (text: string, consent: 'write' | 'shell' | null = null) => ({ text, consent });
+  const note = (text: string, consent: 'write' | 'shell' | null = null, get?: GetOffer) => ({
+    text,
+    consent,
+    ...(get ? { get } : {}),
+  });
   if (!tab)
     return note('Open a file of code. Blueprint shows the class or the module at the caret.');
   if (!lang)
@@ -87,12 +86,40 @@ export function useNote(
     );
   if (open) return null;
   const java = lang === 'java';
-  if (status && !status.server)
+  if (status && !status.server) {
+    const offer = status.install;
+    const words = java
+      ? 'the Java language server'
+      : `a language server for ${languageLabel(lang)}`;
+    if (offer)
+      return note(
+        `Blueprint needs ${words}. Rumi can get it for you: ${offer.sizeMB} MB, from the publisher.`,
+        null,
+        { id: offer.id, label: offer.label, button: `Get it · ${offer.sizeMB} MB`, language: lang },
+      );
     return note(
-      java
-        ? 'Blueprint needs the Java language server of this computer (jdtls).'
-        : `Blueprint needs a language server for ${LANGUAGE_WORDS[lang] ?? lang} on this computer.`,
+      `Blueprint needs ${words} on this computer.${status.hint ? ` Install it with: ${status.hint}` : ''}`,
     );
+  }
+  if (status?.runtime) {
+    const need = status.runtime.offer;
+    return note(
+      `The language server needs Java ${status.runtime.min} or later. ${
+        status.runtime.have
+          ? `This computer has Java ${status.runtime.have}.`
+          : 'No Java is on this computer.'
+      }${need ? ` Rumi can get Java ${status.runtime.min} for the server only: ${need.sizeMB} MB.` : ''}`,
+      null,
+      need
+        ? {
+            id: need.id,
+            label: need.label,
+            button: `Get Java ${status.runtime.min}`,
+            language: lang,
+          }
+        : undefined,
+    );
+  }
   if (status?.needs === 'write')
     return note('Allow changes for this repo. Then the language server reads its files.', 'write');
   if (status?.needs === 'shell')
@@ -278,26 +305,106 @@ export function useBlueprintModel(repoId: string): {
   return { tab, gusto, note, shown };
 }
 
+/** The note of Blueprint about the language server: the words, the consent and the "Get it" button. */
+export function ServerNote({
+  repoId,
+  note,
+  fallback,
+}: {
+  repoId: string;
+  note: ReturnType<typeof useNote>;
+  fallback?: string;
+}) {
+  return (
+    <>
+      <p className="rumi-moss-note" data-testid="blueprint-note">
+        {note?.text ?? fallback}
+      </p>
+      {note?.consent ? (
+        <div className="gusto-bp-consent">
+          <ConsentBar repoId={repoId} scope={note.consent} variant="chip" />
+        </div>
+      ) : null}
+      {note?.get ? (
+        <div className="gusto-bp-consent">
+          <GetButtons offer={note.get} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Blueprint: the view of several selected files, the outline of a file of any
+ * kind (blueprint/FileBlueprint.tsx), or the view of the language server.
+ * Files from Finder drop on it.
+ */
 export function Blueprint({ repoId }: { repoId: string }) {
-  const { gusto, note, shown } = useBlueprintModel(repoId);
+  const model = useBlueprintModel(repoId);
+  const mode = useBlueprintMode(repoId, model.tab, model.note, model.shown);
+  if (mode.kind !== 'lsp')
+    return (
+      <ModeView repoId={repoId} mode={mode} note={model.note} path={model.tab?.path ?? null} />
+    );
+  return (
+    <BlueprintDrop repoId={repoId} path={model.tab?.path ?? null}>
+      <LspBlueprint repoId={repoId} model={model} />
+    </BlueprintDrop>
+  );
+}
+
+/** Several files, or the outline of a file: the part of Blueprint that does not need a language server. */
+export function ModeView({
+  repoId,
+  mode,
+  note,
+  path,
+}: {
+  repoId: string;
+  mode: Exclude<BlueprintMode, { kind: 'lsp' }>;
+  note: ReturnType<typeof useNote>;
+  path: string | null;
+}) {
+  return (
+    <BlueprintDrop repoId={repoId} path={path}>
+      <div className="gusto-bp" data-testid="blueprint">
+        {mode.kind === 'many' ? (
+          <MultiBlueprint repoId={repoId} paths={mode.paths} />
+        ) : (
+          <FileBlueprint repoId={repoId} path={mode.path} />
+        )}
+        {mode.kind === 'file' && mode.pattern && note ? (
+          <ServerNote repoId={repoId} note={note} />
+        ) : null}
+      </div>
+    </BlueprintDrop>
+  );
+}
+
+function LspBlueprint({
+  repoId,
+  model,
+}: {
+  repoId: string;
+  model: ReturnType<typeof useBlueprintModel>;
+}) {
+  const { gusto, note, shown } = model;
   const usedByRef = useRef<HTMLElement | null>(null);
 
   if (note || !shown || typeof shown === 'string')
     return (
       <div className="gusto-bp" data-testid="blueprint">
-        <p className="rumi-moss-note" data-testid="blueprint-note">
-          {note?.text ??
-            (shown === 'failed'
+        <ServerNote
+          repoId={repoId}
+          note={note}
+          fallback={
+            shown === 'failed'
               ? 'The language server did not give the symbols of this file. Blueprint asks again after the next change.'
               : shown === 'none'
                 ? 'This file has no class and no function.'
-                : 'Reading the symbols of the file…')}
-        </p>
-        {note?.consent ? (
-          <div className="gusto-bp-consent">
-            <ConsentBar repoId={repoId} scope={note.consent} variant="chip" />
-          </div>
-        ) : null}
+                : 'Reading the symbols of the file…'
+          }
+        />
       </div>
     );
 

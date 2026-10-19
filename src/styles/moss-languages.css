@@ -1,0 +1,570 @@
+/*
+ * The Languages sheet (moss/languages/Sheet.tsx). A sheet of glass over the
+ * room, with one row for each language. The thread of a row runs from the
+ * language to its server: dashed when there is no server, solid when there
+ * is one, and it fills (with a bead at its end) while a server comes in.
+ *
+ * Colors from the IDE in front: --moss-accent and its soft and fill tones.
+ * Motion only on a change; "reduce motion" and "reduce transparency" are at
+ * the end of the file.
+ */
+
+.rumi-lang-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 75;
+  display: grid;
+  place-items: start center;
+  padding: 11vh 16px 16px;
+}
+
+.rumi-lang-dim {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--moss-page, #000) 58%, transparent);
+  backdrop-filter: blur(1.5px) saturate(0.85);
+  animation: rumi-lang-fade 220ms var(--moss-ease, ease) both;
+  cursor: default;
+}
+
+.rumi-lang {
+  position: relative;
+  width: min(780px, 100%);
+  max-height: 78vh;
+  overflow: auto;
+  border: 1px solid var(--moss-line2);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--moss-raised) 88%, transparent);
+  backdrop-filter: blur(22px) saturate(1.2);
+  box-shadow: var(--moss-shadow);
+  color: var(--moss-ink);
+  container: rumi-lang / inline-size;
+  animation: rumi-lang-in 280ms var(--moss-spring, ease) both;
+}
+
+.rumi-lang:focus {
+  outline: none;
+}
+
+@keyframes rumi-lang-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rumi-lang-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.rumi-lang-flex {
+  flex: 1;
+}
+
+.rumi-lang-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px 6px 24px;
+}
+
+.rumi-lang-cap {
+  color: var(--moss-ink3);
+  font: 500 10.5px var(--moss-mono, ui-monospace, monospace);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.rumi-lang-cap b {
+  color: var(--moss-ink2);
+  font-weight: 500;
+}
+
+.rumi-lang-beads {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rumi-lang-beads i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border: 2px solid var(--moss-line2);
+  border-radius: 50%;
+  transition:
+    background-color 240ms var(--moss-ease, ease),
+    border-color 240ms var(--moss-ease, ease);
+}
+
+.rumi-lang-beads i.is-on {
+  border-color: var(--moss-accent);
+  background: var(--moss-accent);
+}
+
+.rumi-lang-beads i.is-ring {
+  border-color: var(--moss-accent);
+}
+
+.rumi-lang-x {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--moss-ink2);
+}
+
+.rumi-lang-x:hover {
+  background: var(--moss-hover);
+  color: var(--moss-ink);
+}
+
+.rumi-lang-title {
+  padding: 0 24px 16px;
+}
+
+.rumi-lang-title h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.rumi-lang-title p {
+  margin: 4px 0 0;
+  color: var(--moss-ink2);
+  font-size: 13px;
+}
+
+.rumi-lang-empty {
+  margin: 0;
+  padding: 16px 24px 20px;
+  border-top: 1px solid var(--moss-line);
+  color: var(--moss-ink2);
+  font-size: 13px;
+}
+
+/* ---- A row ------------------------------------------------------------------------------------------ */
+
+.rumi-lang-row {
+  display: grid;
+  grid-template-columns: 40px 150px minmax(40px, 1fr) minmax(190px, 250px) minmax(
+      112px,
+      max-content
+    );
+  align-items: center;
+  column-gap: 14px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--moss-line);
+  transition: background-color 200ms var(--moss-ease, ease);
+}
+
+.rumi-lang-row:hover,
+.rumi-lang-row.is-focused {
+  background: var(--moss-accent-soft);
+}
+
+.rumi-lang-tile {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--moss-accent-soft);
+  color: var(--moss-accent);
+  font: 600 13px var(--moss-mono, ui-monospace, monospace);
+}
+
+.rumi-lang-row.is-ready .rumi-lang-tile {
+  background: var(--moss-hue-fill);
+  color: var(--moss-hue-fill-ink);
+}
+
+.rumi-lang-row.is-none .rumi-lang-tile {
+  border: 1px dashed var(--moss-line2);
+  background: transparent;
+  color: var(--moss-ink3);
+}
+
+.rumi-lang-who,
+.rumi-lang-stat {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rumi-lang-who b,
+.rumi-lang-stat b {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A long name of a language ("TypeScript and JavaScript") goes on two lines, not under an ellipsis. */
+.rumi-lang-who b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.rumi-lang-who span {
+  color: var(--moss-ink3);
+  font-size: 12px;
+}
+
+.rumi-lang-stat span {
+  color: var(--moss-ink2);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.rumi-lang-row.is-warn .rumi-lang-stat b {
+  color: var(--moss-warn);
+}
+
+.rumi-lang-row.is-failed .rumi-lang-stat b {
+  color: var(--moss-err);
+}
+
+/* ---- The thread ------------------------------------------------------------------------------------- */
+
+.rumi-lang-thread {
+  position: relative;
+  height: 20px;
+  container-type: inline-size;
+}
+
+.rumi-lang-thread i {
+  position: absolute;
+  display: block;
+}
+
+.rumi-lang-base {
+  top: 9px;
+  right: 14px;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: repeating-linear-gradient(90deg, var(--moss-line2) 0 5px, transparent 5px 10px);
+}
+
+.rumi-lang-row.is-ready .rumi-lang-base,
+.rumi-lang-row.is-found .rumi-lang-base,
+.rumi-lang-row.is-warn .rumi-lang-base {
+  background: var(--moss-accent);
+  opacity: 0.6;
+}
+
+.rumi-lang-row.is-none .rumi-lang-base {
+  opacity: 0.4;
+}
+
+.rumi-lang-row.is-warn .rumi-lang-base {
+  background: var(--moss-warn);
+}
+
+/* The fill grows with the download (a transform: the page does not lay out again). The bead rides at its end. */
+.rumi-lang-fill {
+  top: 9px;
+  left: 0;
+  width: calc(100% - 14px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--moss-accent);
+  transform: scaleX(calc(var(--p, 0) / 100));
+  transform-origin: left;
+  transition: transform 160ms linear;
+}
+
+.rumi-lang-bead {
+  top: 5px;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--moss-accent);
+  box-shadow: 0 0 0 5px var(--moss-accent-soft);
+  transform: translateX(calc(var(--p, 0) * (100cqw - 14px) / 100));
+  transition: transform 160ms linear;
+}
+
+.rumi-lang-node {
+  top: 4px;
+  right: 0;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--moss-line2);
+  border-radius: 50%;
+  transition:
+    background-color 300ms var(--moss-ease, ease),
+    border-color 300ms var(--moss-ease, ease),
+    box-shadow 300ms var(--moss-ease, ease);
+}
+
+.rumi-lang-row.is-ready .rumi-lang-node {
+  border-color: var(--moss-accent);
+  background: var(--moss-accent);
+  box-shadow: 0 0 0 5px var(--moss-accent-soft);
+}
+
+.rumi-lang-row.is-found .rumi-lang-node,
+.rumi-lang-row.is-busy .rumi-lang-node {
+  border-color: var(--moss-accent);
+}
+
+.rumi-lang-row.is-warn .rumi-lang-node {
+  border-color: var(--moss-warn);
+}
+
+.rumi-lang-row.is-failed .rumi-lang-node {
+  border-color: var(--moss-err);
+}
+
+/* ---- Buttons and the foot --------------------------------------------------------------------------- */
+
+.rumi-lang-act {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.rumi-lang-btn {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 10px;
+  background: var(--moss-raised2);
+  color: var(--moss-ink);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    filter 160ms var(--moss-ease, ease),
+    transform 160ms var(--moss-ease, ease);
+}
+
+.rumi-lang-btn:hover {
+  filter: brightness(1.1);
+}
+
+.rumi-lang-btn:active {
+  transform: scale(0.97);
+}
+
+.rumi-lang-btn.is-primary {
+  border-color: transparent;
+  background: var(--moss-accent);
+  color: var(--moss-hue-fill-ink);
+  font-weight: 600;
+}
+
+.rumi-lang-btn.is-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--moss-ink3);
+}
+
+.rumi-lang-btn.is-quiet:hover {
+  background: var(--moss-hover);
+  color: var(--moss-ink);
+}
+
+.rumi-lang-btn:focus-visible,
+.rumi-lang-quiet:focus-visible,
+.rumi-lang-x:focus-visible {
+  outline: 2px solid var(--moss-accent);
+  outline-offset: 2px;
+}
+
+.rumi-lang-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--moss-line);
+}
+
+.rumi-lang-quiet {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--moss-ink2);
+  font-size: 13px;
+}
+
+.rumi-lang-quiet:hover {
+  background: var(--moss-hover);
+  color: var(--moss-ink);
+}
+
+.rumi-lang-note {
+  max-width: 430px;
+  color: var(--moss-ink3);
+  font-size: 12px;
+  text-align: right;
+}
+
+.rumi-lang-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 24px 18px;
+}
+
+.rumi-lang-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--moss-accent-soft);
+  font-size: 12px;
+}
+
+.rumi-lang-pill small {
+  color: var(--moss-ink3);
+  font: 400 11px var(--moss-mono, ui-monospace, monospace);
+}
+
+/* ---- A narrow sheet: no thread ----------------------------------------------------------------------- */
+
+@container rumi-lang (max-width: 640px) {
+  .rumi-lang-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+
+  .rumi-lang-thread {
+    display: none;
+  }
+
+  .rumi-lang-stat {
+    grid-column: 2 / 3;
+    grid-row: 2;
+  }
+
+  .rumi-lang-act {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+
+  .rumi-lang-note {
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rumi-lang,
+  .rumi-lang-dim {
+    animation: rumi-lang-fade 1ms both;
+  }
+
+  .rumi-lang-fill,
+  .rumi-lang-bead,
+  .rumi-lang-node,
+  .rumi-lang-row,
+  .rumi-lang-btn,
+  .rumi-lang-beads i {
+    transition-duration: 1ms;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .rumi-lang {
+    background: var(--moss-raised);
+    backdrop-filter: none;
+  }
+
+  .rumi-lang-dim {
+    backdrop-filter: none;
+  }
+}
+
+/* ---- The buttons of a note (moss/languages/Get.tsx) ---------------------------------------------------- */
+
+.rumi-get {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.rumi-get-btn {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 9px;
+  background: var(--moss-raised2);
+  color: var(--moss-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rumi-get-btn:hover {
+  filter: brightness(1.1);
+}
+
+.rumi-get-btn.is-primary {
+  border-color: transparent;
+  background: var(--moss-accent);
+  color: var(--moss-hue-fill-ink);
+  font-weight: 600;
+}
+
+.rumi-get-btn:focus-visible {
+  outline: 2px solid var(--moss-accent);
+  outline-offset: 2px;
+}
+
+.rumi-get-progress {
+  color: var(--moss-accent);
+  font: 500 12px var(--moss-mono, ui-monospace, monospace);
+}
+
+.rumi-get-error {
+  flex-basis: 100%;
+  color: var(--moss-err);
+  font-size: 12px;
+}
+
+/* The chip of the language server is a button when the sheet has something for it. */
+.rumi-moss button.rumi-lsp-chip {
+  border: 0;
+  cursor: pointer;
+}
+
+.rumi-moss button.rumi-lsp-chip:hover {
+  background: var(--moss-hover);
+}
+
+.rumi-moss button.rumi-lsp-chip:focus-visible {
+  outline: 2px solid var(--moss-accent);
+  outline-offset: 1px;
+}

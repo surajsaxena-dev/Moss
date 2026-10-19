@@ -1,0 +1,787 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the sections follow the parts of the views; a later rule for the same part is meant to win. */
+/*
+ * The file actions and the drop from Finder (moss/files).
+ *
+ * - The menu of a file is one glass menu for the tree, Blueprint and Orbit.
+ * - A drop shows a soft frame on the surface and a chip with the target
+ *   folder; a name clash asks in one sheet; uploads show in a tray.
+ * - Colors come from the IDE in front (--moss-*). Motion only on a change of
+ *   state, with transform and opacity. "Reduce motion" gives a short fade, and
+ *   "Reduce transparency" makes the glass solid.
+ */
+
+.rumi-moss {
+  --rfil-glass: color-mix(in srgb, var(--moss-raised2) 84%, transparent);
+  --rfil-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+  --rfil-springl: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141 4.4%,
+    0.723 12%,
+    0.938 16.7%,
+    1.017 19.4%,
+    1.062 22.3%,
+    1.077 25.5%,
+    1.07 29.4%,
+    1.04 33.7%,
+    1.012 38.4%,
+    0.998 44.2%,
+    0.996 57.3%,
+    1
+  );
+}
+
+.rumi-moss.is-light {
+  --rfil-shadow: 0 18px 40px rgba(20, 60, 40, 0.22);
+}
+
+.rfil-glass,
+.rfil-menu,
+.rfil-landing {
+  background: var(--rfil-glass);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid var(--moss-line2);
+  box-shadow: var(--rfil-shadow);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .rfil-glass,
+  .rfil-menu,
+  .rfil-landing {
+    background: var(--moss-raised2);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ---- Rows of the tree ---------------------------------------------------------------------------- */
+
+.rumi-ftree-row {
+  position: relative;
+}
+
+/* A picked row of several: a tint of the IDE (the pastel fill in Threadwork) and a small check. */
+.rumi-moss .rumi-ftree-row.is-picked.is-many.is-many,
+.tw-code .tw-side .rumi-ftree-row.is-picked.is-many.is-many {
+  background: var(--hue-fill, color-mix(in srgb, var(--moss-accent) 30%, var(--moss-raised)));
+  color: var(--hue-ink, var(--moss-ink));
+}
+
+.rfil-check {
+  display: none;
+  width: 15px;
+  height: 15px;
+  margin-left: auto;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--hue-ink, var(--moss-accent));
+  color: var(--hue-fill, var(--moss-accent-ink));
+}
+
+.rfil-check svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 2.4;
+}
+
+.rumi-ftree-row.is-picked.is-many .rfil-check {
+  display: grid;
+}
+
+.rfil-more {
+  display: none;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  place-items: center;
+}
+
+.rfil-more:hover {
+  background: var(--moss-hover);
+}
+
+.rumi-ftree-row:hover .rfil-more,
+.rumi-ftree-row:focus-visible .rfil-more,
+.rfil-more:focus-visible {
+  display: grid;
+}
+
+.rumi-ftree-row:hover .rfil-check,
+.rumi-ftree-row:focus-visible .rfil-check {
+  display: none;
+}
+
+/* A folder under files from Finder: the tint of the IDE and a line around it. */
+.rumi-ftree-row.is-drop {
+  background: color-mix(in srgb, var(--moss-accent) 24%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--moss-accent);
+  color: var(--moss-ink);
+}
+
+.rumi-ftree-row.is-dragging {
+  opacity: 0.45;
+}
+
+/* A file that just came: its row flashes once. */
+.rumi-ftree-row.is-fresh {
+  animation: rfil-flash 1.6s var(--moss-ease) both;
+}
+
+@keyframes rfil-flash {
+  0% {
+    background: color-mix(in srgb, var(--moss-accent) 38%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+.rfil-tree-drop {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- The menu ------------------------------------------------------------------------------------ */
+
+.rfil-menu {
+  position: fixed;
+  z-index: 200;
+  min-width: 218px;
+  max-width: 320px;
+  padding: 5px;
+  border-radius: 13px;
+  color: var(--moss-ink);
+  font-size: 12.5px;
+  transform-origin: 0 0;
+  animation: rfil-rise 0.34s var(--rfil-springl) both;
+}
+
+.rfil-menu-head {
+  margin: 0;
+  padding: 5px 10px 3px;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.rfil-menu button {
+  display: flex;
+  width: 100%;
+  height: 28px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rfil-menu button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rfil-menu button kbd {
+  margin-left: auto;
+  color: var(--moss-ink3);
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.rfil-menu button:hover,
+.rfil-menu button:focus-visible {
+  background: var(--moss-accent-fill);
+  color: var(--moss-accent-fill-ink);
+  outline: none;
+}
+
+.rfil-menu button:hover kbd,
+.rfil-menu button:focus-visible kbd {
+  color: inherit;
+}
+
+.rfil-menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.rfil-menu button:disabled:hover {
+  background: none;
+  color: inherit;
+}
+
+.rfil-menu button.is-danger {
+  color: var(--moss-err);
+}
+
+.rfil-menu button.is-danger:hover,
+.rfil-menu button.is-danger:focus-visible {
+  background: var(--moss-err);
+  color: #fff;
+}
+
+.rfil-menu hr {
+  height: 1px;
+  margin: 4px 6px;
+  border: 0;
+  background: var(--moss-line);
+}
+
+.rfil-menu-back {
+  color: var(--moss-ink2);
+  font-weight: 600;
+}
+
+.rfil-menu-scroll {
+  max-height: 280px;
+  overflow: auto;
+}
+
+.rfil-menu-note {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--moss-ink3);
+}
+
+.rfil-rename {
+  position: fixed;
+  z-index: 210;
+  height: 26px;
+  padding: 0 8px;
+  border: 1.5px solid var(--moss-accent);
+  border-radius: 7px;
+  background: var(--moss-surface);
+  color: var(--moss-ink);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+  user-select: text;
+}
+
+/* ---- The drop target ----------------------------------------------------------------------------- */
+
+.rfil-veil {
+  position: absolute;
+  inset: 6px;
+  z-index: 30;
+  border-radius: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--moss-accent) 75%, transparent);
+  background: color-mix(in srgb, var(--moss-accent) 9%, transparent);
+  pointer-events: none;
+  animation: rfil-fade 0.22s linear both;
+}
+
+.rfil-landing {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  max-width: calc(100% - 24px);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 9px;
+  border-radius: 16px;
+  color: var(--moss-ink);
+  transform: translateX(-50%);
+  animation: rfil-land 0.42s var(--rfil-springl) both;
+}
+
+.rfil-landing.is-bottom {
+  bottom: 12px;
+}
+
+.rfil-landing.is-top {
+  top: 12px;
+}
+
+.rfil-landing-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--moss-accent-fill);
+  color: var(--moss-accent-fill-ink);
+}
+
+.rfil-landing b {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rfil-landing small {
+  display: block;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The map and the lists under the files stay quiet. */
+.rfil-under {
+  transition:
+    transform 0.32s var(--moss-ease),
+    opacity 0.32s var(--moss-ease);
+}
+
+.rfil-under.is-over {
+  opacity: 0.55;
+  transform: scale(0.985);
+}
+
+/* ---- The clash sheet and the tray ---------------------------------------------------------------- */
+
+.rfil-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--moss-bedrock) 55%, transparent);
+  animation: rfil-fade 0.22s linear both;
+}
+
+.rfil-sheet {
+  width: min(440px, calc(100% - 32px));
+  padding: 18px;
+  border-radius: 20px;
+  color: var(--moss-ink);
+  animation: rfil-rise 0.46s var(--rfil-springl) both;
+}
+
+.rfil-sheet h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.rfil-sheet p {
+  margin: 4px 0 0;
+  color: var(--moss-ink2);
+  font-size: 12.5px;
+}
+
+.rfil-sheet .rfil-sheet-foot {
+  margin-top: 10px;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+.rfil-cmp {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.rfil-cmp > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--moss-line);
+  border-radius: 12px;
+  background: var(--moss-raised);
+  color: var(--moss-ink2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rfil-tag {
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.rfil-tag.is-new {
+  color: var(--moss-accent);
+}
+
+.rfil-clashes {
+  max-height: 120px;
+  margin: 12px 0 0;
+  padding: 0;
+  overflow: auto;
+  color: var(--moss-ink2);
+  font-size: 12px;
+  list-style: none;
+}
+
+.rfil-sheet-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.rfil-btn {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 9px;
+  background: var(--moss-raised3);
+  color: var(--moss-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rfil-btn:hover {
+  background: var(--moss-hover);
+}
+
+.rfil-btn.is-main {
+  border-color: transparent;
+  background: var(--moss-accent-fill);
+  color: var(--moss-accent-fill-ink);
+}
+
+.rfil-btn.is-main:hover {
+  background: var(--moss-accent-fill);
+  filter: brightness(1.06);
+}
+
+.rfil-btn.is-warn {
+  color: var(--moss-warn);
+}
+
+.rfil-btn.is-ghost {
+  margin-right: auto;
+  border-color: transparent;
+  background: none;
+  color: var(--moss-ink2);
+}
+
+.rfil-btn.is-small {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.rfil-tray {
+  position: fixed;
+  right: 18px;
+  bottom: 44px;
+  z-index: 160;
+  width: min(340px, calc(100% - 36px));
+  padding: 12px 12px 6px;
+  border-radius: 18px;
+  color: var(--moss-ink);
+  animation: rfil-rise 0.46s var(--rfil-springl) both;
+}
+
+.rfil-tray header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 4px 6px;
+  font-size: 12.5px;
+}
+
+.rfil-tray ul {
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.rfil-tray li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 7px 4px;
+  font-size: 12.5px;
+}
+
+.rfil-up-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rfil-tray small {
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rfil-tray li.is-done small {
+  color: var(--moss-ok);
+}
+
+.rfil-tray li.is-skip {
+  color: var(--moss-ink2);
+}
+
+.rfil-tray li.is-skip small {
+  grid-column: 1 / -1;
+  color: var(--moss-warn);
+}
+
+.rfil-bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--moss-raised3);
+}
+
+.rfil-bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--moss-accent);
+  transform-origin: left;
+  transition: transform 0.16s linear;
+}
+
+@keyframes rfil-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rfil-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rfil-land {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rfil-menu,
+  .rfil-sheet,
+  .rfil-tray {
+    animation: rfil-fade 0.14s linear both;
+  }
+
+  .rfil-landing {
+    animation: rfil-fade 0.14s linear both;
+  }
+
+  .rumi-ftree-row.is-fresh {
+    animation: none;
+  }
+
+  .rfil-under,
+  .rfil-bar i {
+    transition: none;
+  }
+
+  .rfil-under.is-over {
+    transform: none;
+  }
+}
+
+/* ---- Orbit: several files, shared marks, arrivals ------------------------------------------------ */
+
+.rumi-orbit {
+  position: relative;
+}
+
+/* The selected files sit in a dashed ring. Each one has its own color; Blueprint uses the same colors. */
+.rorb-hull {
+  fill: color-mix(in srgb, var(--moss-accent) 8%, transparent);
+  stroke: color-mix(in srgb, var(--moss-accent) 50%, transparent);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 5;
+}
+
+.rorb-member {
+  cursor: pointer;
+  outline: none;
+  transition: transform 300ms var(--moss-spring);
+}
+
+.rorb-disc {
+  fill: var(--moss-raised3);
+  stroke: var(--mc);
+  stroke-width: 3;
+}
+
+.rorb-member:hover .rorb-disc,
+.rorb-member:focus-visible .rorb-disc {
+  stroke-width: 4.5;
+}
+
+.rorb-initial {
+  fill: var(--moss-ink);
+  font-family: var(--r-font-ui, inherit);
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.rorb-names {
+  fill: var(--moss-ink3);
+  font-family: var(--r-font-ui, inherit);
+  font-size: 10px;
+}
+
+.rorb-caption {
+  fill: var(--moss-accent);
+  font-family: var(--r-font-ui, inherit);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+/* A file that all the selected files use: a large filled mark. Some: a ring. One: the usual dot. */
+.rumi-orbit-node.is-all .rumi-orbit-dot {
+  fill: var(--moss-accent);
+  stroke: var(--moss-accent);
+  stroke-width: 2.5;
+}
+
+.rumi-orbit-node.is-all .rumi-orbit-label {
+  fill: var(--moss-ink);
+  font-weight: 650;
+}
+
+.rumi-orbit-node.is-some .rumi-orbit-dot {
+  fill: var(--moss-surface);
+  stroke: var(--moss-accent);
+  stroke-width: 2.6;
+}
+
+.rumi-orbit-node.is-one .rumi-orbit-dot {
+  stroke: var(--moss-ink3);
+}
+
+.rumi-orbit-link.is-all {
+  stroke: var(--moss-accent);
+  stroke-width: 2;
+}
+
+.rumi-orbit-link.is-some {
+  stroke: color-mix(in srgb, var(--moss-accent) 55%, transparent);
+  stroke-width: 1.5;
+}
+
+.rumi-orbit-link.is-one {
+  stroke: var(--moss-line2);
+  stroke-width: 1.1;
+}
+
+/* A file that only names the center in its text: a dashed link and a dashed dot. */
+.rumi-orbit-link.is-names {
+  stroke: var(--moss-ink3);
+  stroke-dasharray: 3 5;
+}
+
+.rumi-orbit-node.is-names .rumi-orbit-dot {
+  stroke: var(--moss-ink3);
+  stroke-dasharray: 2 2.4;
+}
+
+.rorb-key {
+  box-shadow: inset 0 0 0 1.5px var(--moss-accent);
+}
+
+.rorb-key.is-all {
+  background: var(--moss-accent);
+}
+
+.rorb-key.is-some {
+  background: var(--moss-surface);
+}
+
+.rorb-key.is-names {
+  box-shadow: inset 0 0 0 1.5px var(--moss-ink3);
+  border-style: dashed;
+}
+
+/* A node that just came in flies from the bottom of the map to its place, with its links. */
+.rorb-in {
+  animation: rorb-arrive 0.8s var(--rfil-springl) both;
+}
+
+.rumi-orbit-link.is-fresh {
+  animation: rfil-fade 0.6s linear 0.55s both;
+}
+
+@keyframes rorb-arrive {
+  0% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.5);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rorb-in {
+    animation: rfil-fade 0.2s linear both;
+  }
+
+  .rumi-orbit-link.is-fresh {
+    animation: rfil-fade 0.2s linear both;
+  }
+
+  .rorb-member {
+    transition: none;
+  }
+}

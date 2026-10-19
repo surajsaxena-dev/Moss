@@ -2829,6 +2829,34 @@ button.pl-fg:hover {
   text-overflow: ellipsis;
 }
 
+/* A live place: the plan says so, and its Send is the color of a live place. */
+.pl-plan-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--pl-bad) 16%, transparent);
+  color: var(--pl-bad);
+  font: 600 10px var(--pl-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pl-plan-live::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pl-bad);
+}
+
+.pl-btn.is-lit.is-live {
+  border-color: color-mix(in srgb, var(--pl-bad) 60%, var(--pl-line-2));
+  background: color-mix(in srgb, var(--pl-bad) 14%, transparent);
+}
+
 .pl-plan-note {
   flex: none;
   color: var(--pl-ink-3);

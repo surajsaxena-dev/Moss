@@ -1,0 +1,3566 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the sections of the file follow the parts of the sheet; a later rule for the same part is meant to win. */
+/*
+ * The Git sheet (moss/git). The branch in the status bar is a chip. It opens
+ * a sheet of glass that rises from the status bar: the changes on the left, the
+ * history on the right, and a header with the branch, Fetch, Pull and Push.
+ *
+ * - The history has three looks, chosen in Settings: Braid (soft strands that
+ *   weave), Tideline (commits under marks of time) and Pleats (a straight run
+ *   of plain commits folds into one strip). They share one layout.
+ * - A branch is dragged onto another branch to merge it. A card shows what
+ *   would happen first. A conflict opens the conflicts view.
+ * - Colors come from the IDE in front (--moss-*). The lanes of the graph have
+ *   their own hues, and the hue of the IDE is the hue of the trunk (lane 0).
+ * - Motion only on a change of state, with transform and opacity.
+ *   "Reduce motion" turns the motion into a short fade, and "Reduce
+ *   transparency" makes the glass solid (at the end of the sections).
+ */
+
+/* ---- Tokens ------------------------------------------------------------------------------------- */
+
+.rumi-moss {
+  --rgit-sheet: color-mix(in srgb, var(--moss-raised) 86%, transparent);
+  --rgit-pop: color-mix(in srgb, var(--moss-raised2) 94%, transparent);
+  --rgit-dim: color-mix(in srgb, var(--moss-bedrock) 55%, transparent);
+  --rgit-shadow2: 0 18px 44px rgba(0, 0, 0, 0.5);
+  --rgit-add: var(--moss-ok);
+  --rgit-del: var(--moss-err);
+  --rgit-addbg: color-mix(in srgb, var(--moss-ok) 12%, transparent);
+  --rgit-delbg: color-mix(in srgb, var(--moss-err) 12%, transparent);
+  --rgit-flagbg: color-mix(in srgb, var(--moss-warn) 20%, transparent);
+  --rgit-springl: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141 4.4%,
+    0.723 12%,
+    0.938 16.7%,
+    1.017 19.4%,
+    1.062 22.3%,
+    1.077 25.5%,
+    1.07 29.4%,
+    1.04 33.7%,
+    1.012 38.4%,
+    0.998 44.2%,
+    0.996 57.3%,
+    1
+  );
+  /* The hues of the lanes (a lane 0 takes the hue of the IDE). */
+  --rgit-sky: #6cc9e6;
+  --rgit-lav: #a897ff;
+  --rgit-apr: #f2b066;
+  --rgit-mint: #52d69c;
+  --rgit-peach: #ff9579;
+  --rgit-onlane: #0b1411;
+}
+
+.rumi-moss.is-light {
+  --rgit-sheet: color-mix(in srgb, var(--moss-raised) 90%, transparent);
+  --rgit-shadow2: 0 18px 40px rgba(20, 60, 40, 0.22);
+  --rgit-sky: #1a85a8;
+  --rgit-lav: #6650e2;
+  --rgit-apr: #a3610f;
+  --rgit-mint: #178a5c;
+  --rgit-peach: #c4532f;
+  --rgit-onlane: #ffffff;
+}
+
+.rgit-layer {
+  --rgit-l0: var(--moss-accent);
+  --rgit-l1: var(--rgit-sky);
+  --rgit-l2: var(--rgit-lav);
+  --rgit-l3: var(--rgit-apr);
+  --rgit-l4: #9fb4ff;
+  --rgit-lc0: var(--rgit-l0);
+}
+
+/* An IDE with a hue near a lane hue gives that lane another one. */
+.rgit-layer[data-ide="atman"] {
+  --rgit-l1: var(--rgit-mint);
+  --rgit-l2: var(--rgit-sky);
+  --rgit-l3: var(--rgit-lav);
+}
+
+.rgit-layer[data-ide="zeal"] {
+  --rgit-l1: var(--rgit-mint);
+  --rgit-l2: var(--rgit-sky);
+  --rgit-l3: var(--rgit-apr);
+}
+
+.rgit-layer[data-ide="gusto"] {
+  --rgit-l1: var(--rgit-mint);
+  --rgit-l2: var(--rgit-sky);
+  --rgit-l3: var(--rgit-lav);
+}
+
+/* ---- The layer ---------------------------------------------------------------------------------- */
+
+.rgit-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 74;
+  pointer-events: none;
+  color: var(--moss-ink);
+  font-size: 13px;
+}
+
+.rgit-layer > * {
+  pointer-events: auto;
+}
+
+.rgit-layer *,
+.rgit-layer *::before,
+.rgit-layer *::after {
+  box-sizing: border-box;
+}
+
+.rgit-layer button,
+.rgit-layer input,
+.rgit-layer textarea {
+  font: inherit;
+}
+
+.rgit-layer button {
+  margin: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.rgit-layer button:disabled {
+  cursor: default;
+}
+
+.rgit-layer button:focus-visible,
+.rgit-layer input:focus-visible,
+.rgit-layer textarea:focus-visible,
+.rgit-layer [tabindex]:focus-visible {
+  outline: 2px solid var(--moss-accent);
+  outline-offset: 2px;
+}
+
+.rgit-layer textarea:focus-visible {
+  outline: none;
+}
+
+.rgit-mono {
+  font-family: "Geist Mono", ui-monospace, monospace;
+}
+
+.rgit-cap {
+  color: var(--moss-ink3);
+  font:
+    500 10.5px "Geist Mono",
+    ui-monospace,
+    monospace;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.rgit-sp {
+  flex: 1;
+  min-width: 0;
+}
+
+.rgit-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+kbd.rgit-kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--moss-line2);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  color: var(--moss-ink2);
+  font:
+    11px "Geist Mono",
+    ui-monospace,
+    monospace;
+}
+
+/* ---- Buttons of the product ---- */
+.rgit-gbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid var(--moss-line2);
+  background: var(--moss-raised2);
+  color: var(--moss-ink);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    filter 0.16s ease,
+    transform 0.2s var(--moss-spring),
+    background-color 0.16s ease,
+    opacity 0.16s ease;
+}
+.rgit-gbtn:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+.rgit-gbtn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.rgit-gbtn:disabled {
+  opacity: 0.42;
+}
+.rgit-gbtn.rgit-pri:disabled {
+  filter: saturate(0.45);
+}
+.rgit-gbtn.rgit-pri {
+  background: var(--moss-accent);
+  border-color: transparent;
+  color: var(--moss-accent-ink);
+  font-weight: 600;
+}
+.rgit-gbtn.rgit-sm {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+}
+.rgit-gbtn.rgit-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--moss-ink2);
+}
+.rgit-gbtn.rgit-ghost:hover:not(:disabled) {
+  background: var(--moss-accent-soft);
+  color: var(--moss-ink);
+  filter: none;
+}
+.rgit-gbtn svg {
+  flex: none;
+}
+.rgit-gbtn kbd {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.72;
+  margin-left: 2px;
+}
+.rgit-gbtn .rgit-cnt {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--moss-accent-soft);
+  color: var(--moss-accent);
+  font:
+    600 11px "Geist Mono",
+    ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+.rgit-gbtn.rgit-pri .rgit-cnt {
+  background: rgba(0, 0, 0, 0.16);
+  color: var(--moss-accent-ink);
+}
+.rgit-xbtn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--moss-ink2);
+  flex: none;
+}
+.rgit-xbtn:hover {
+  background: var(--moss-accent-soft);
+  color: var(--moss-ink);
+}
+.rgit-xbtn.rgit-sm {
+  width: 28px;
+  height: 28px;
+}
+.rgit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: var(--moss-accent-soft);
+  color: var(--moss-ink);
+  font-size: 12px;
+  padding: 0 10px;
+  height: 24px;
+  border-radius: 999px;
+}
+.rgit-skel {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--moss-line);
+}
+
+/* ---- Material ---- */
+.rgit-glass {
+  background: var(--rgit-sheet);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
+  backdrop-filter: blur(22px) saturate(1.2);
+}
+.rgit-pop {
+  background: var(--rgit-pop);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border: 1px solid var(--moss-line2);
+  box-shadow: var(--rgit-shadow2);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .rgit-glass,
+  .rgit-pop {
+    background: var(--moss-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ---- Motion: only on a change of state. Reduced motion keeps a short fade. ---- */
+@keyframes rgit-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rgit-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes rgit-peek-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scaleY(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes rgit-row-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.97);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes rgit-pleat-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0.1);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes rgit-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes rgit-bump {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes rgit-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rgit-ani-pop {
+  animation: rgit-pop-in 0.22s var(--moss-ease) both;
+  transform-origin: 50% 100%;
+}
+.rgit-ani-peek {
+  animation: rgit-peek-in 0.26s var(--moss-ease) both;
+  transform-origin: 50% 0;
+}
+.rgit-ani-row {
+  animation: rgit-row-in 0.5s var(--rgit-springl) both;
+  transform-origin: 0 50%;
+}
+.rgit-ani-pleat {
+  animation: rgit-pleat-in 0.3s var(--moss-ease) both;
+  animation-delay: calc(var(--i, 0) * 34ms);
+  transform-origin: 50% 0;
+}
+.rgit-ani-toast {
+  animation: rgit-toast-in 0.32s var(--moss-spring) both;
+}
+.rgit-ani-bump {
+  animation: rgit-bump 0.42s var(--moss-ease);
+}
+.rgit-ani-slide {
+  animation: rgit-slide-down 0.28s var(--moss-ease) both;
+}
+.rgit-ani-fade {
+  animation: rgit-fade-in 0.2s ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rgit-ani-pop,
+  .rgit-ani-peek,
+  .rgit-ani-row,
+  .rgit-ani-pleat,
+  .rgit-ani-toast,
+  .rgit-ani-slide,
+  .rgit-ani-fade {
+    animation: rgit-fade-in 0.14s ease both;
+    animation-delay: 0s;
+  }
+  .rgit-ani-bump {
+    animation: none;
+  }
+}
+
+/* ---- The chip: the branch in the status bar ---- */
+.rgit-gchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--moss-line2);
+  background: transparent;
+  color: var(--moss-ink);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  position: relative;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    opacity 0.16s ease;
+}
+.rgit-gchip:hover {
+  background: var(--moss-accent-soft);
+}
+.rgit-gchip[aria-expanded="true"] {
+  background: var(--moss-accent-soft);
+  border-color: var(--moss-accent);
+}
+.rgit-gchip .rgit-gi-ico {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--moss-accent);
+}
+.rgit-gchip .rgit-gname {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rgit-gchip .rgit-gn {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font:
+    500 11.5px "Geist Mono",
+    ui-monospace,
+    monospace;
+  color: var(--moss-ink2);
+  font-variant-numeric: tabular-nums;
+}
+.rgit-gchip .rgit-gn svg {
+  flex: none;
+}
+.rgit-gchip .rgit-gn.rgit-up {
+  color: var(--moss-accent);
+}
+.rgit-gchip .rgit-gdot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font:
+    600 11.5px "Geist Mono",
+    ui-monospace,
+    monospace;
+  color: var(--moss-ink);
+  font-variant-numeric: tabular-nums;
+}
+.rgit-gchip .rgit-gdot i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--moss-accent);
+  box-shadow: 0 0 0 3px var(--moss-accent-soft);
+}
+.rgit-gchip .rgit-gnote {
+  font-size: 11.5px;
+  color: var(--moss-ink2);
+}
+.rgit-gchip.rgit-is-warn {
+  color: var(--moss-warn);
+  border-color: color-mix(in srgb, var(--moss-warn) 55%, transparent);
+  background: color-mix(in srgb, var(--moss-warn) 12%, transparent);
+}
+.rgit-gchip.rgit-is-warn .rgit-gi-ico,
+.rgit-gchip.rgit-is-warn .rgit-gnote {
+  color: var(--moss-warn);
+}
+.rgit-gchip.rgit-is-bad {
+  color: var(--moss-err);
+  border-color: color-mix(in srgb, var(--moss-err) 60%, transparent);
+  background: color-mix(in srgb, var(--moss-err) 13%, transparent);
+}
+.rgit-gchip.rgit-is-bad .rgit-gi-ico,
+.rgit-gchip.rgit-is-bad .rgit-gnote {
+  color: var(--moss-err);
+}
+.rgit-gchip.rgit-is-mute {
+  border-style: dashed;
+  color: var(--moss-ink2);
+}
+.rgit-gchip.rgit-is-mute .rgit-gi-ico {
+  color: var(--moss-ink3);
+}
+.rgit-gchip.rgit-is-ghost {
+  border-style: dashed;
+}
+.rgit-gchip.rgit-is-hidden {
+  opacity: 0;
+}
+.rgit-gchip.rgit-bump .rgit-gn,
+.rgit-gchip.rgit-bump .rgit-gdot {
+  animation: rgit-bump 0.42s var(--moss-ease);
+}
+
+/* ---- The sheet ---- */
+.rgit-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 30px;
+  z-index: 20;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: var(--rgit-dim);
+  cursor: default;
+}
+.rgit-sheet {
+  position: absolute;
+  left: 14px;
+  bottom: 44px;
+  width: min(960px, calc(100% - 28px));
+  height: min(620px, calc(100% - 60px));
+  z-index: 40;
+  border-radius: 20px;
+  border: 1px solid var(--moss-line2);
+  box-shadow: var(--moss-shadow);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 0 100%;
+  color: var(--moss-ink);
+}
+.rgit-sheet:focus {
+  outline: none;
+}
+.rgit-morph {
+  position: absolute;
+  z-index: 45;
+  pointer-events: none;
+  border-radius: 12px;
+  border: 1px solid var(--moss-accent);
+  background: var(--moss-accent-soft);
+  transform-origin: 0 0;
+}
+.rgit-gthread {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  container-type: inline-size;
+}
+.rgit-gthread.rgit-on {
+  opacity: 1;
+}
+.rgit-gthread i {
+  position: absolute;
+  display: block;
+}
+.rgit-gthread .rgit-base {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--moss-line2);
+  opacity: 0.5;
+}
+.rgit-gthread .rgit-fill {
+  left: 0;
+  top: 0;
+  height: 2px;
+  width: 100%;
+  background: var(--moss-accent);
+  transform-origin: 0 50%;
+  border-radius: 0 1px 1px 0;
+}
+.rgit-gthread .rgit-bead {
+  left: 0;
+  top: -4px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--moss-accent);
+  box-shadow: 0 0 0 5px var(--moss-accent-soft);
+}
+.rgit-gthread.rgit-bad .rgit-fill,
+.rgit-gthread.rgit-bad .rgit-bead {
+  background: var(--moss-err);
+}
+.rgit-gthread.rgit-bad .rgit-bead {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--moss-err) 22%, transparent);
+}
+.rgit-ghead {
+  flex: none;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 0 14px;
+  border-bottom: 1px solid var(--moss-line);
+  position: relative;
+}
+.rgit-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px 0 11px;
+  border-radius: 12px;
+  border: 1px solid var(--moss-line2);
+  background: var(--moss-accent-soft);
+  color: var(--moss-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: 260px;
+  flex: none;
+  transition:
+    box-shadow 0.2s ease,
+    background-color 0.16s ease,
+    opacity 0.16s ease;
+}
+.rgit-pill:hover {
+  filter: brightness(1.1);
+}
+.rgit-pill .rgit-pn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rgit-pill .rgit-gi-ico {
+  color: var(--moss-accent);
+  display: inline-grid;
+}
+.rgit-pill .rgit-chev {
+  color: var(--moss-ink2);
+  margin-left: 2px;
+  display: inline-grid;
+  transition: transform 0.2s var(--moss-ease);
+}
+.rgit-pill[aria-expanded="true"] .rgit-chev {
+  transform: rotate(180deg);
+}
+.rgit-pill.rgit-detached {
+  border-style: dashed;
+}
+.rgit-gacts {
+  display: flex;
+  gap: 6px;
+}
+.rgit-gstat {
+  flex: 1;
+  margin-left: 6px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--moss-ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rgit-gstat .rgit-busy {
+  color: var(--moss-ink);
+}
+.rgit-gstat .rgit-ok {
+  color: var(--moss-accent);
+}
+.rgit-gstat .rgit-no {
+  color: var(--moss-err);
+}
+.rgit-gstat svg {
+  flex: none;
+}
+.rgit-gstat .rgit-gtext {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rgit-gstat .rgit-undo {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--moss-accent) 55%, transparent);
+  background: var(--moss-accent-soft);
+  color: var(--moss-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.rgit-gstat .rgit-undo:hover {
+  filter: brightness(1.12);
+}
+.rgit-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 12px 0;
+  padding: 5px 6px 5px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--moss-line2);
+  background: var(--moss-raised2);
+  font-size: 12.5px;
+  min-height: 40px;
+}
+.rgit-bar .rgit-mk {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--moss-accent-soft);
+  color: var(--moss-accent);
+  flex: none;
+}
+.rgit-bar b {
+  font-weight: 600;
+}
+.rgit-bar .rgit-tx {
+  min-width: 0;
+  flex: 1;
+  color: var(--moss-ink2);
+}
+.rgit-bar .rgit-tx b {
+  color: var(--moss-ink);
+}
+.rgit-bar.rgit-bad {
+  border-color: color-mix(in srgb, var(--moss-err) 55%, transparent);
+  background: color-mix(in srgb, var(--moss-err) 11%, var(--moss-raised));
+}
+.rgit-bar.rgit-bad .rgit-mk {
+  background: color-mix(in srgb, var(--moss-err) 18%, transparent);
+  color: var(--moss-err);
+}
+.rgit-bar.rgit-warn {
+  border-color: color-mix(in srgb, var(--moss-warn) 55%, transparent);
+  background: color-mix(in srgb, var(--moss-warn) 11%, var(--moss-raised));
+}
+.rgit-bar.rgit-warn .rgit-mk {
+  background: color-mix(in srgb, var(--moss-warn) 20%, transparent);
+  color: var(--moss-warn);
+}
+.rgit-gbody {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 388px minmax(0, 1fr);
+  margin-top: 8px;
+  border-top: 1px solid var(--moss-line);
+}
+.rgit-gcol {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.rgit-gleft {
+  border-right: 1px solid var(--moss-line);
+  background: color-mix(in srgb, var(--moss-raised) 55%, transparent);
+}
+.rgit-gright {
+  background: var(--moss-raised);
+}
+.rgit-chead {
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 16px;
+}
+.rgit-chead .rgit-cnt {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--moss-accent-soft);
+  color: var(--moss-ink);
+  font:
+    600 11px "Geist Mono",
+    ui-monospace,
+    monospace;
+}
+.rgit-chead .rgit-meta {
+  font-size: 12px;
+  color: var(--moss-ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* ---- Files ---- */
+.rgit-files {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 0 8px 8px;
+  list-style: none;
+  position: relative;
+}
+.rgit-fwrap {
+  position: relative;
+}
+.rgit-frow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  border-radius: 10px;
+  padding: 0 4px 0 2px;
+  transition: background-color 0.2s ease;
+}
+.rgit-frow:hover,
+.rgit-frow:focus-within {
+  background: var(--moss-accent-soft);
+}
+.rgit-fthread {
+  position: absolute;
+  left: 19px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  z-index: 0;
+  pointer-events: none;
+}
+.rgit-fwrap > .rgit-frow .rgit-fthread {
+  bottom: auto;
+}
+.rgit-fthread i {
+  position: absolute;
+  left: 0;
+  width: 2px;
+  background: var(--moss-line2);
+  opacity: 0.7;
+  transition: background-color 0.3s var(--moss-ease);
+  transition-delay: var(--d, 0ms);
+}
+.rgit-fthread i.rgit-up {
+  top: 0;
+  height: 18px;
+}
+.rgit-fthread i.rgit-dn {
+  top: 18px;
+  height: calc(100% - 18px);
+}
+.rgit-fthread i.rgit-on {
+  background: var(--moss-accent);
+  opacity: 0.9;
+}
+.rgit-fthread i.rgit-hide {
+  display: none;
+}
+.rgit-fbead {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  cursor: pointer;
+}
+.rgit-fbead input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+.rgit-fbead i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--moss-ink3);
+  background: var(--moss-raised);
+  transition:
+    background-color 0.22s var(--moss-ease),
+    border-color 0.22s var(--moss-ease),
+    box-shadow 0.26s var(--moss-ease),
+    transform 0.3s var(--moss-spring);
+  position: relative;
+  z-index: 1;
+}
+.rgit-fbead input:checked + i {
+  background: var(--moss-accent);
+  border-color: var(--moss-accent);
+  box-shadow: 0 0 0 5px var(--moss-accent-soft);
+  transform: scale(1.08);
+}
+.rgit-fbead input:focus-visible + i {
+  outline: 2px solid var(--moss-accent);
+  outline-offset: 3px;
+}
+.rgit-fbead input:disabled {
+  cursor: default;
+}
+.rgit-fbead input:disabled + i {
+  opacity: 0.45;
+}
+.rgit-fmain {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0 4px 0 0;
+  border-radius: 8px;
+}
+.rgit-fst {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  font:
+    600 11.5px "Geist Mono",
+    ui-monospace,
+    monospace;
+  background: color-mix(in srgb, var(--moss-warn) 16%, transparent);
+  color: var(--moss-warn);
+}
+.rgit-fst.rgit-A {
+  background: color-mix(in srgb, var(--moss-ok) 16%, transparent);
+  color: var(--moss-ok);
+}
+.rgit-fst.rgit-Q {
+  background: transparent;
+  border: 1px dashed var(--moss-line2);
+  color: var(--moss-ink2);
+}
+.rgit-fst.rgit-D {
+  background: color-mix(in srgb, var(--moss-err) 16%, transparent);
+  color: var(--moss-err);
+}
+.rgit-fst.rgit-R {
+  background: color-mix(in srgb, #6cc9e6 16%, transparent);
+  color: var(--rgit-sky);
+}
+.rgit-fpath {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--moss-ink);
+}
+.rgit-fdir {
+  color: var(--moss-ink3);
+}
+.rgit-fpath b {
+  font-weight: 600;
+}
+.rgit-fcnt {
+  flex: none;
+  font:
+    500 11.5px "Geist Mono",
+    ui-monospace,
+    monospace;
+  color: var(--moss-ink2);
+  display: flex;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.rgit-fcnt .rgit-a {
+  color: var(--rgit-add);
+}
+.rgit-fcnt .rgit-d {
+  color: var(--rgit-del);
+}
+.rgit-ftool {
+  display: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--moss-ink2);
+  flex: none;
+}
+.rgit-frow:hover .rgit-ftool,
+.rgit-frow:focus-within .rgit-ftool {
+  display: grid;
+}
+.rgit-ftool:hover {
+  background: var(--moss-raised3);
+  color: var(--moss-ink);
+}
+.rgit-fchev {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  color: var(--moss-ink3);
+  flex: none;
+  transition: transform 0.22s var(--moss-ease);
+}
+.rgit-fmain[aria-expanded="true"] .rgit-fchev {
+  transform: rotate(90deg);
+}
+.rgit-fempty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 34px 24px;
+  text-align: center;
+  color: var(--moss-ink2);
+}
+.rgit-fempty b {
+  font-size: 14px;
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+.rgit-fempty .rgit-thr {
+  position: relative;
+  width: 132px;
+  height: 20px;
+}
+.rgit-fempty .rgit-thr i {
+  position: absolute;
+  display: block;
+}
+.rgit-fempty .rgit-thr .rgit-b {
+  left: 0;
+  right: 12px;
+  top: 9px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--moss-accent);
+  opacity: 0.6;
+}
+.rgit-fempty .rgit-thr .rgit-n {
+  right: 0;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--moss-accent);
+  box-shadow: 0 0 0 5px var(--moss-accent-soft);
+}
+
+/* ---- The diff peek (the same component in the files and in a commit) ---- */
+.rgit-peek {
+  margin: 2px 4px 8px 34px;
+  border-radius: 12px;
+  border: 1px solid var(--moss-line2);
+  background: var(--moss-surface);
+  overflow: hidden;
+}
+.rgit-pk-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 4px 0 12px;
+  border-bottom: 1px solid var(--moss-line);
+  font-size: 12px;
+  color: var(--moss-ink2);
+}
+.rgit-pk-head .rgit-mono {
+  color: var(--moss-ink);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.rgit-pk-head .rgit-a {
+  color: var(--rgit-add);
+}
+.rgit-pk-head .rgit-d {
+  color: var(--rgit-del);
+}
+.rgit-pk-note {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--moss-line);
+  font-size: 12px;
+  color: var(--moss-ink);
+  background: var(--rgit-flagbg);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.rgit-pk-body {
+  max-height: 190px;
+  overflow: auto;
+  padding: 4px 0;
+  font:
+    11.5px / 19px "Geist Mono",
+    ui-monospace,
+    monospace;
+}
+.rgit-dl {
+  display: flex;
+  min-width: max-content;
+  white-space: pre;
+}
+.rgit-dl .rgit-dn {
+  flex: none;
+  width: 34px;
+  text-align: right;
+  padding-right: 8px;
+  color: var(--moss-ink3);
+  user-select: none;
+}
+.rgit-dl .rgit-ds {
+  flex: none;
+  width: 16px;
+  text-align: center;
+  color: var(--moss-ink3);
+  user-select: none;
+}
+.rgit-dl .rgit-dx {
+  flex: 1;
+  padding-right: 14px;
+}
+.rgit-dl.rgit-add {
+  background: var(--rgit-addbg);
+}
+.rgit-dl.rgit-add .rgit-ds {
+  color: var(--rgit-add);
+  font-weight: 700;
+}
+.rgit-dl.rgit-del {
+  background: var(--rgit-delbg);
+}
+.rgit-dl.rgit-del .rgit-ds {
+  color: var(--rgit-del);
+  font-weight: 700;
+}
+.rgit-dl.rgit-hunk {
+  color: var(--moss-ink3);
+  background: transparent;
+  padding-left: 10px;
+  height: 22px;
+  align-items: center;
+}
+.rgit-dl.rgit-flag {
+  background: var(--rgit-flagbg);
+  box-shadow: inset 0 -1.5px 0 var(--moss-warn);
+}
+.rgit-dl.rgit-flag .rgit-dx::after {
+  content: "  secret-looking value";
+  font:
+    600 10.5px "Geist Mono",
+    ui-monospace,
+    monospace;
+  color: var(--moss-warn);
+  letter-spacing: 0.02em;
+}
+
+/* ---- The commit box ---- */
+.rgit-cbox {
+  flex: none;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--moss-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: color-mix(in srgb, var(--moss-raised2) 70%, transparent);
+}
+.rgit-msg {
+  display: block;
+  width: 100%;
+  height: 74px;
+  resize: none;
+  border-radius: 10px;
+  border: 1px solid var(--moss-line2);
+  background: var(--moss-surface);
+  color: var(--moss-ink);
+  padding: 9px 11px;
+  font-size: 13px;
+  line-height: 1.4;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.rgit-msg::placeholder {
+  color: var(--moss-ink3);
+  opacity: 1;
+}
+.rgit-msg:focus {
+  outline: none;
+  border-color: var(--moss-accent);
+  box-shadow: 0 0 0 3px var(--moss-accent-soft);
+}
+.rgit-msg:disabled {
+  opacity: 0.55;
+}
+.rgit-mrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+.rgit-subj {
+  font:
+    500 11.5px "Geist Mono",
+    ui-monospace,
+    monospace;
+  color: var(--moss-ink3);
+  font-variant-numeric: tabular-nums;
+}
+.rgit-subj.rgit-hot {
+  color: var(--moss-warn);
+}
+.rgit-amend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--moss-ink2);
+  font-size: 12.5px;
+  cursor: pointer;
+  position: relative;
+  margin-left: auto;
+}
+.rgit-amend input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.rgit-amend .rgit-sw {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--moss-raised3);
+  border: 1px solid var(--moss-line2);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+  flex: none;
+}
+.rgit-amend .rgit-sw::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--moss-ink2);
+  transition:
+    transform 0.26s var(--moss-spring),
+    background-color 0.2s ease;
+}
+.rgit-amend input:checked + .rgit-sw {
+  background: var(--moss-accent);
+  border-color: var(--moss-accent);
+}
+.rgit-amend input:checked + .rgit-sw::after {
+  transform: translateX(12px);
+  background: var(--moss-accent-ink);
+}
+.rgit-amend input:focus-visible + .rgit-sw {
+  outline: 2px solid var(--moss-accent);
+  outline-offset: 2px;
+}
+.rgit-amend input:disabled + .rgit-sw {
+  opacity: 0.5;
+}
+.rgit-why {
+  min-height: 16px;
+  font-size: 12px;
+  color: var(--moss-ink2);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rgit-why svg {
+  flex: none;
+  color: var(--moss-ink3);
+}
+.rgit-cbtns {
+  display: flex;
+  gap: 8px;
+}
+.rgit-cbtns .rgit-gbtn {
+  flex: 1;
+  height: 34px;
+}
+.rgit-cbtns .rgit-gbtn.rgit-pri {
+  flex: 1.25;
+}
+
+/* ---- The commit guard: a calm card ---- */
+.rgit-guard {
+  display: flex;
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--moss-warn) 50%, transparent);
+  background: color-mix(in srgb, var(--moss-warn) 10%, var(--moss-raised2));
+}
+.rgit-guard .rgit-mk {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--moss-warn) 22%, transparent);
+  color: var(--moss-warn);
+  flex: none;
+}
+.rgit-guard .rgit-tx {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  color: var(--moss-ink2);
+}
+.rgit-guard .rgit-tx b {
+  color: var(--moss-ink);
+  font-weight: 600;
+  font-size: 13px;
+}
+.rgit-guard .rgit-acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.rgit-chead .rgit-gbtn.rgit-ghost {
+  border-color: var(--moss-line);
+}
+
+/* ===== History: the graph in three looks (Braid, Tideline, Pleats), the details, hover card, drag, merge card ===== */
+
+.rgit-av {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font:
+    600 9.5px "Geist Mono",
+    ui-monospace,
+    monospace;
+  letter-spacing: -0.02em;
+  flex: none;
+}
+.rgit-av0 {
+  background: var(--moss-accent-fill);
+  color: var(--moss-accent-fill-ink);
+}
+.rgit-av1 {
+  background: #f7cfe0;
+  color: #4b1a33;
+}
+.rgit-av2 {
+  background: #f1dfb0;
+  color: #44370f;
+}
+.rumi-moss.is-light .rgit-av1 {
+  background: #f9d3e4;
+  color: #59193a;
+}
+.rumi-moss.is-light .rgit-av2 {
+  background: #f3e2b3;
+  color: #4a3808;
+}
+
+.rgit-looks {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--moss-surface);
+  border: 1px solid var(--moss-line);
+}
+.rgit-looks button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px 0 7px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--moss-ink2);
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
+}
+.rgit-looks button:hover:not(.rgit-on) {
+  background: var(--moss-accent-soft);
+  color: var(--moss-ink);
+}
+.rgit-looks button.rgit-on {
+  background: var(--moss-accent-fill);
+  color: var(--moss-accent-fill-ink);
+}
+.rgit-looks button span {
+  white-space: nowrap;
+}
+.rgit-narrow .rgit-looks button span {
+  display: none;
+}
+.rgit-narrow .rgit-looks button {
+  padding: 0 8px;
+}
+
+.rgit-hist-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  scroll-behavior: auto;
+}
+.rgit-hist {
+  position: relative;
+}
+.rgit-gl {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rgit-strands {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+.rgit-strands .rgit-e-halo,
+.rgit-strands .rgit-e-mid,
+.rgit-strands .rgit-e-core,
+.rgit-strands .rgit-e-twist {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rgit-strands .rgit-e-halo {
+  stroke: var(--moss-raised);
+}
+.rgit-strands .rgit-e-mid {
+  stroke: var(--c);
+  display: none;
+}
+.rgit-strands .rgit-e-core {
+  stroke: var(--c);
+}
+.rgit-strands .rgit-e-twist {
+  stroke: #fff;
+  stroke-opacity: 0.5;
+  display: none;
+}
+.rgit-look-braid .rgit-e-halo {
+  stroke-width: 8;
+}
+.rgit-look-braid .rgit-e-core {
+  stroke-width: 3.4;
+}
+.rgit-look-braid .rgit-e-twist {
+  display: inline;
+  stroke-width: 1.2;
+  stroke-dasharray: 1.1 5;
+}
+.rumi-moss.is-light .rgit-look-braid .rgit-e-twist {
+  stroke-opacity: 0.55;
+}
+.rgit-look-tide .rgit-e-halo {
+  stroke: var(--c);
+  stroke-opacity: 0.13;
+  stroke-width: 15;
+}
+.rgit-look-tide .rgit-e-mid {
+  display: inline;
+  stroke-opacity: 0.3;
+  stroke-width: 7;
+}
+.rgit-look-tide .rgit-e-core {
+  stroke-width: 2;
+}
+.rgit-look-tide .rgit-edge.rgit-main .rgit-e-halo {
+  stroke-width: 20;
+}
+.rgit-look-tide .rgit-edge.rgit-main .rgit-e-mid {
+  stroke-width: 9;
+}
+.rgit-look-pleats .rgit-e-halo {
+  stroke-width: 5;
+}
+.rgit-look-pleats .rgit-e-core {
+  stroke-width: 1.7;
+  stroke-linejoin: miter;
+  stroke-linecap: butt;
+}
+.rgit-strands .rgit-edge {
+  transition: opacity 0.25s ease;
+}
+.rgit-strands.rgit-hl .rgit-edge:not(.rgit-on) {
+  opacity: 0.18;
+}
+.rgit-strands.rgit-hl .rgit-bead:not(.rgit-on) {
+  opacity: 0.3;
+}
+.rgit-strands .rgit-bead {
+  transition: opacity 0.25s ease;
+}
+.rgit-bead .rgit-b-halo {
+  fill: var(--c);
+  opacity: 0.2;
+}
+.rgit-bead .rgit-b-core {
+  fill: var(--c);
+  stroke: var(--moss-raised);
+  stroke-width: 1.6;
+}
+.rgit-bead .rgit-b-dia,
+.rgit-bead .rgit-b-ring,
+.rgit-bead .rgit-b-head {
+  display: none;
+}
+.rgit-look-tide .rgit-bead .rgit-b-core {
+  fill: var(--moss-raised);
+  stroke: var(--c);
+  stroke-width: 2.4;
+}
+.rgit-look-pleats .rgit-bead .rgit-b-core {
+  display: none;
+}
+.rgit-look-pleats .rgit-bead .rgit-b-halo {
+  display: none;
+}
+.rgit-look-pleats .rgit-bead .rgit-b-dia {
+  display: inline;
+  fill: var(--c);
+  stroke: var(--moss-raised);
+  stroke-width: 1.6;
+}
+.rgit-bead.rgit-merge .rgit-b-ring {
+  display: inline;
+  fill: var(--moss-raised);
+  stroke: none;
+}
+.rgit-look-tide .rgit-bead.rgit-merge .rgit-b-ring {
+  fill: var(--c);
+}
+.rgit-bead.rgit-head .rgit-b-head {
+  display: inline;
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+}
+.rgit-bead .rgit-b-s {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.rgit-bead .rgit-b-hit {
+  fill: transparent;
+  pointer-events: all;
+  cursor: pointer;
+}
+.rgit-bead .rgit-b-hit.rgit-drop {
+  cursor: copy;
+}
+.rgit-bead.rgit-target .rgit-b-halo {
+  opacity: 0.55;
+  transform: scale(1.9);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.rgit-bead.rgit-target .rgit-b-head {
+  display: inline;
+  stroke-width: 2.6;
+}
+.rgit-pz {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.7;
+  stroke-linejoin: miter;
+}
+.rgit-pz-bg {
+  fill: var(--moss-raised);
+  stroke: none;
+}
+.rgit-ripple {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+.rgit-ghostpath {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.rgit-ghostpath.rgit-c1 {
+  stroke: var(--moss-accent);
+}
+.rgit-ghostpath.rgit-bad {
+  stroke: var(--moss-err);
+}
+.rgit-travel {
+  pointer-events: none;
+}
+.rgit-travel .rgit-t-halo {
+  fill: var(--moss-accent);
+  opacity: 0.35;
+}
+.rgit-travel .rgit-t-core {
+  fill: var(--moss-accent);
+  stroke: var(--moss-raised);
+  stroke-width: 1.6;
+}
+.rgit-travel.rgit-bad .rgit-t-halo {
+  fill: var(--moss-err);
+}
+.rgit-travel.rgit-bad .rgit-t-core {
+  fill: var(--moss-err);
+}
+
+.rgit-gi {
+  position: relative;
+  display: flex;
+  align-items: center;
+  --gut: 86px;
+}
+.rgit-gi.rgit-row {
+  height: 40px;
+  padding: 0 14px 0 var(--gut);
+  gap: 10px;
+  font-size: 13px;
+  transition: background-color 0.2s ease;
+}
+.rgit-gi.rgit-row:hover,
+.rgit-gi.rgit-row:focus-within {
+  background: var(--moss-accent-soft);
+}
+.rgit-gi.rgit-row.rgit-sel {
+  background: color-mix(in srgb, var(--moss-accent) 13%, transparent);
+}
+.rgit-gi.rgit-row.rgit-pend {
+  opacity: 0;
+}
+.rgit-gi.rgit-row.rgit-dim {
+  opacity: 0.4;
+}
+.rgit-row-hit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+}
+.rgit-row-hit:focus-visible {
+  outline: 2px solid var(--moss-accent);
+  outline-offset: -2px;
+}
+.rgit-r-sub {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  pointer-events: none;
+}
+.rgit-gi.rgit-row.rgit-head .rgit-r-sub {
+  font-weight: 600;
+}
+.rgit-r-chips {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 55%;
+}
+
+.rgit-rmore {
+  align-self: center;
+  flex: none;
+  font:
+    500 11.5px "Geist Mono",
+    ui-monospace,
+    monospace;
+  color: var(--moss-ink3);
+}
+.rgit-rchip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px 0 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c) 58%, transparent);
+  background: color-mix(in srgb, var(--c) 15%, var(--moss-raised));
+  color: var(--moss-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  transition:
+    box-shadow 0.2s ease,
+    background-color 0.2s ease,
+    opacity 0.2s ease,
+    transform 0.25s var(--moss-spring);
+}
+.rgit-rchip::after {
+  content: "";
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: -4px;
+  bottom: -4px;
+}
+.rgit-rchip:hover {
+  background: color-mix(in srgb, var(--c) 26%, var(--moss-raised));
+}
+.rgit-rchip .rgit-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c);
+  flex: none;
+}
+.rgit-rchip .rgit-rn {
+  max-width: 130px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rgit-rchip.rgit-head {
+  background: var(--c);
+  border-color: transparent;
+  color: var(--rgit-onlane);
+}
+.rumi-moss.is-light .rgit-rchip.rgit-head {
+  background: color-mix(in srgb, var(--c) 82%, #000);
+}
+.rgit-rchip.rgit-head .rgit-dot {
+  background: var(--rgit-onlane);
+}
+.rgit-rchip.rgit-tag {
+  --c: var(--moss-ink2);
+  border-style: dashed;
+  background: transparent;
+}
+.rgit-rchip.rgit-remote {
+  --c: var(--moss-ink3);
+  border-style: dashed;
+  background: transparent;
+  font-weight: 500;
+  cursor: default;
+}
+.rgit-rchip.rgit-isdrag {
+  opacity: 0.35;
+  cursor: grabbing;
+}
+.rgit-rchip.rgit-target {
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--moss-accent) 45%, transparent),
+    0 0 18px color-mix(in srgb, var(--moss-accent) 55%, transparent);
+  transform: scale(1.07);
+}
+.rgit-rchip.rgit-cant {
+  opacity: 0.4;
+}
+.rgit-r-av {
+  position: relative;
+}
+.rgit-r-hash {
+  position: relative;
+  font:
+    11.5px "Geist Mono",
+    ui-monospace,
+    monospace;
+  color: var(--moss-ink3);
+  width: 54px;
+  flex: none;
+}
+.rgit-r-time {
+  position: relative;
+  font-size: 11.5px;
+  color: var(--moss-ink3);
+  width: 38px;
+  text-align: right;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tideline: tide marks that stay at the top while you scroll */
+.rgit-gi.rgit-mark {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 36px;
+  padding: 0 14px 0 calc(var(--gut) - 4px);
+  gap: 9px;
+  background: linear-gradient(
+    90deg,
+    transparent calc(var(--gut) - 10px),
+    var(--moss-raised) calc(var(--gut) - 10px)
+  );
+  border-bottom: 1px solid var(--moss-line);
+}
+.rgit-gi.rgit-mark .rgit-wave {
+  color: var(--moss-accent);
+  display: inline-grid;
+  flex: none;
+}
+.rgit-gi.rgit-mark .rgit-lbl {
+  font:
+    600 11px "Geist Mono",
+    ui-monospace,
+    monospace;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--moss-ink);
+}
+.rgit-gi.rgit-mark .rgit-n {
+  font-size: 12px;
+  color: var(--moss-ink3);
+}
+.rgit-gi.rgit-mark .rgit-avs {
+  display: flex;
+  margin-left: auto;
+}
+.rgit-gi.rgit-mark .rgit-avs {
+  gap: 3px;
+}
+.rgit-gi.rgit-mark .rgit-avs .rgit-av {
+  width: 19px;
+  height: 19px;
+  font-size: 8.5px;
+}
+.rgit-gi.rgit-mark::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--moss-accent) 0, transparent 55%);
+  opacity: 0.55;
+}
+
+/* Pleats: a run of plain commits folds into a strip */
+.rgit-gi.rgit-pleat {
+  height: 46px;
+  padding: 0 10px 0 calc(var(--gut) - 6px);
+}
+.rgit-pleat-btn {
+  position: relative;
+  flex: 1;
+  height: 36px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--moss-line2);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--moss-accent) 7%, transparent) 0 12px,
+      transparent 12px 24px
+    ),
+    var(--moss-raised2);
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--moss-ink2);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+.rgit-pleat-btn:hover {
+  border-color: var(--moss-accent);
+}
+.rgit-pleat-btn b {
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+.rgit-pleat-btn .rgit-zz {
+  color: var(--moss-accent);
+  display: inline-grid;
+  flex: none;
+}
+.rgit-pleat-btn .rgit-rng {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--moss-ink3);
+  white-space: nowrap;
+}
+.rgit-pleat-btn .rgit-avs {
+  display: flex;
+}
+.rgit-pleat-btn .rgit-avs {
+  gap: 3px;
+}
+.rgit-pleat-btn .rgit-avs .rgit-av {
+  width: 19px;
+  height: 19px;
+  font-size: 8.5px;
+}
+.rgit-gi.rgit-foldbar {
+  height: 30px;
+  padding: 0 10px 0 calc(var(--gut) - 6px);
+}
+.rgit-foldbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--moss-line2);
+  background: transparent;
+  color: var(--moss-ink2);
+  font-size: 12px;
+}
+.rgit-foldbtn:hover {
+  border-color: var(--moss-accent);
+  color: var(--moss-ink);
+}
+.rgit-foldbtn .rgit-zz {
+  color: var(--moss-accent);
+  display: inline-grid;
+}
+.rgit-gi.rgit-row.rgit-inrun {
+  transform-origin: 50% 0;
+}
+
+.rgit-gi.rgit-end {
+  height: 30px;
+  padding: 0 14px 0 var(--gut);
+  font-size: 12px;
+  color: var(--moss-ink3);
+}
+.rgit-gi.rgit-more {
+  height: 52px;
+  padding: 0 14px 0 var(--gut);
+  font-size: 12.5px;
+  color: var(--moss-ink2);
+  gap: 10px;
+}
+.rgit-gi.rgit-more::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -24px;
+  height: 24px;
+  background: linear-gradient(180deg, transparent, var(--moss-raised));
+  pointer-events: none;
+}
+
+/* Details of a selected commit (inside the list, fixed height) */
+.rgit-gi.rgit-details {
+  height: 236px;
+  padding: 0 12px 0 var(--gut);
+  align-items: stretch;
+}
+.rgit-dt {
+  flex: 1;
+  min-width: 0;
+  margin: 3px 0 7px;
+  border-radius: 14px;
+  border: 1px solid var(--moss-line2);
+  background: var(--moss-surface);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  z-index: 3;
+}
+.rgit-dt-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 6px 4px 12px;
+  min-height: 40px;
+  font-size: 12px;
+  color: var(--moss-ink2);
+}
+.rgit-dt-top .rgit-mono {
+  color: var(--moss-ink);
+  font-size: 12px;
+}
+.rgit-dt-top .rgit-who {
+  color: var(--moss-ink);
+  font-weight: 600;
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rgit-dt-top .rgit-when {
+  flex: 1 1 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.rgit-dt-top .rgit-gbtn,
+.rgit-dt-top .rgit-xbtn,
+.rgit-dt-top .rgit-av {
+  flex: none;
+}
+.rgit-dt-msg {
+  padding: 0 14px 8px;
+  font-size: 12.5px;
+  color: var(--moss-ink2);
+  white-space: pre-line;
+  max-height: 78px;
+  overflow: hidden;
+}
+.rgit-dt-msg b {
+  display: block;
+  color: var(--moss-ink);
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 2px;
+  white-space: normal;
+}
+.rgit-dt-files {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--moss-line);
+  padding: 4px 6px 6px;
+}
+.rgit-dt-files .rgit-cap {
+  display: block;
+  padding: 6px 8px 4px;
+}
+.rgit-dfile {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  padding: 0 8px;
+  text-align: left;
+}
+.rgit-dfile:hover,
+.rgit-dfile[aria-expanded="true"] {
+  background: var(--moss-accent-soft);
+}
+.rgit-dfile .rgit-fpath {
+  font-size: 12.5px;
+}
+.rgit-dt-files .rgit-peek {
+  margin: 2px 2px 6px;
+}
+
+/* The card on a bead */
+.rgit-hcard {
+  position: absolute;
+  z-index: 60;
+  width: 256px;
+  border-radius: 14px;
+  padding: 11px 13px;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.rgit-hcard .rgit-sub {
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.rgit-hcard .rgit-row2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--moss-ink2);
+}
+.rgit-hcard .rgit-row2 .rgit-mono {
+  color: var(--moss-ink);
+  font-size: 11.5px;
+}
+.rgit-hcard .rgit-row2 .rgit-a {
+  color: var(--rgit-add);
+}
+.rgit-hcard .rgit-row2 .rgit-d {
+  color: var(--rgit-del);
+}
+.rgit-hcard .rgit-tip {
+  font-size: 11.5px;
+  color: var(--moss-ink3);
+  border-top: 1px solid var(--moss-line);
+  padding-top: 6px;
+  margin-top: 2px;
+}
+
+/* Drag to merge */
+.rgit-dragsvg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 75;
+  pointer-events: none;
+  overflow: visible;
+}
+.rgit-dragsvg .rgit-gp-halo {
+  fill: none;
+  stroke: var(--moss-accent);
+  stroke-width: 12;
+  stroke-opacity: 0.16;
+  stroke-linecap: round;
+}
+.rgit-dragsvg .rgit-gp {
+  fill: none;
+  stroke: var(--moss-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1 6;
+}
+.rgit-dragsvg .rgit-gp-solid {
+  fill: none;
+  stroke: var(--moss-accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-opacity: 0.9;
+}
+.rgit-dragsvg .rgit-gp-end {
+  fill: var(--moss-accent);
+  stroke: var(--moss-raised);
+  stroke-width: 2;
+}
+.rgit-dchip {
+  position: absolute;
+  z-index: 78;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 13px 0 10px;
+  border-radius: 999px;
+  background: var(--moss-raised2);
+  border: 1px solid var(--moss-accent);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.4),
+    0 0 0 4px var(--moss-accent-soft);
+  color: var(--moss-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rgit-dchip .rgit-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c, var(--moss-accent));
+}
+.rgit-dhint {
+  position: absolute;
+  z-index: 79;
+  pointer-events: none;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: var(--rgit-toast);
+  color: var(--rgit-toastink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+.rgit-pill.rgit-target {
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--moss-accent) 45%, transparent),
+    0 0 20px color-mix(in srgb, var(--moss-accent) 50%, transparent);
+}
+.rgit-drag-on .rgit-rchip,
+.rgit-drag-on .rgit-row-hit {
+  cursor: grabbing;
+}
+
+/* The merge card */
+.rgit-mcard {
+  position: absolute;
+  z-index: 66;
+  width: 356px;
+  border-radius: 18px;
+  padding: 16px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.rgit-mcard .rgit-mc-arrow {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: var(--rgit-pop);
+  border-left: 1px solid var(--moss-line2);
+  border-top: 1px solid var(--moss-line2);
+  transform: rotate(45deg);
+  top: -8px;
+}
+.rgit-mcard.rgit-over .rgit-mc-arrow {
+  top: auto;
+  bottom: -8px;
+  transform: rotate(225deg);
+}
+.rgit-mc-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.3;
+}
+.rgit-mc-title b {
+  font-weight: 600;
+  color: var(--moss-accent);
+  overflow-wrap: anywhere;
+}
+.rgit-mc-stats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--moss-ink2);
+}
+.rgit-mc-thread {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex: none;
+}
+.rgit-mc-thread i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--moss-accent);
+  box-shadow: 0 0 0 3px var(--moss-accent-soft);
+}
+.rgit-mc-thread s {
+  display: block;
+  width: 12px;
+  height: 2px;
+  background: var(--moss-accent);
+  opacity: 0.7;
+  text-decoration: none;
+}
+.rgit-mc-stats b {
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+.rgit-mc-fc {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  color: var(--moss-ink);
+}
+.rgit-mc-fc svg {
+  flex: none;
+  margin-top: 1px;
+}
+.rgit-mc-fc.rgit-ok {
+  background: var(--moss-accent-soft);
+  color: var(--moss-ink);
+}
+.rgit-mc-fc.rgit-ok svg {
+  color: var(--moss-accent);
+}
+.rgit-mc-fc.rgit-bad {
+  background: color-mix(in srgb, var(--moss-err) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--moss-err) 45%, transparent);
+}
+.rgit-mc-fc.rgit-bad svg {
+  color: var(--moss-err);
+}
+.rgit-mc-fc.rgit-mute {
+  background: var(--moss-raised2);
+  color: var(--moss-ink2);
+}
+.rgit-mc-fc b {
+  font-weight: 600;
+}
+.rgit-mc-fc ul {
+  list-style: none;
+  margin: 5px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font:
+    12px "Geist Mono",
+    ui-monospace,
+    monospace;
+}
+.rgit-mc-note {
+  font-size: 12px;
+  color: var(--moss-ink3);
+}
+.rgit-mc-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rgit-mc-btns .rgit-gbtn.rgit-pri {
+  flex: 1;
+  height: 36px;
+}
+.rgit-mc-btns .rgit-gbtn {
+  height: 36px;
+}
+.rgit-mc-keys {
+  display: flex;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--moss-ink3);
+}
+
+/* Menus */
+.rgit-bmenu {
+  position: absolute;
+  z-index: 62;
+  width: 348px;
+  max-height: 456px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform-origin: 0 0;
+}
+.rgit-bm-search {
+  position: relative;
+  padding: 10px 10px 6px;
+}
+.rgit-bm-search input {
+  width: 100%;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--moss-line2);
+  background: var(--moss-surface);
+  padding: 0 12px 0 34px;
+  font-size: 13px;
+  color: var(--moss-ink);
+}
+.rgit-bm-search input::placeholder {
+  color: var(--moss-ink3);
+  opacity: 1;
+}
+.rgit-bm-search input:focus {
+  outline: none;
+  border-color: var(--moss-accent);
+  box-shadow: 0 0 0 3px var(--moss-accent-soft);
+}
+.rgit-bm-search svg {
+  position: absolute;
+  left: 21px;
+  top: 20px;
+  color: var(--moss-ink3);
+  pointer-events: none;
+}
+.rgit-bm-list {
+  overflow: auto;
+  padding: 2px 6px 8px;
+  min-height: 0;
+}
+.rgit-bm-h {
+  padding: 10px 10px 4px;
+  display: block;
+}
+.rgit-bm-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 0 4px 0 8px;
+  border-radius: 10px;
+  transition: background-color 0.16s ease;
+}
+.rgit-bm-row:hover,
+.rgit-bm-row.rgit-act {
+  background: var(--moss-accent-soft);
+}
+.rgit-bm-main {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.rgit-bm-main:focus-visible {
+  outline: 2px solid var(--moss-accent);
+  outline-offset: 1px;
+}
+.rgit-bm-main .rgit-nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.rgit-bm-main .rgit-meta {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--moss-ink3);
+  white-space: nowrap;
+  font-family: "Geist Mono", ui-monospace, monospace;
+}
+.rgit-bm-row.rgit-cur .rgit-nm {
+  font-weight: 600;
+}
+.rgit-bm-row .rgit-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+  flex: none;
+}
+.rgit-bm-row .rgit-ck {
+  color: var(--moss-accent);
+  display: inline-grid;
+  flex: none;
+}
+.rgit-bm-row .rgit-grip {
+  display: inline-grid;
+  color: var(--moss-ink3);
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+  width: 18px;
+  height: 28px;
+  place-items: center;
+  flex: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.rgit-bm-row:hover .rgit-grip,
+.rgit-bm-row.rgit-act .rgit-grip,
+.rgit-grip:focus-visible {
+  opacity: 1;
+}
+.rgit-bm-row .rgit-more {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--moss-ink2);
+  opacity: 0;
+  flex: none;
+}
+.rgit-bm-row:hover .rgit-more,
+.rgit-bm-row.rgit-act .rgit-more,
+.rgit-bm-row:focus-within .rgit-more {
+  opacity: 1;
+}
+.rgit-bm-row .rgit-more:hover {
+  background: var(--moss-raised3);
+  color: var(--moss-ink);
+}
+.rgit-bm-new {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: calc(100% - 12px);
+  margin: 2px 6px 4px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--moss-line2);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--moss-accent);
+  text-align: left;
+}
+.rgit-bm-new:hover {
+  background: var(--moss-accent-soft);
+  border-color: var(--moss-accent);
+}
+.rgit-bm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 2px 6px 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--moss-raised2);
+  border: 1px solid var(--moss-line2);
+}
+.rgit-bm-form input {
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--moss-line2);
+  background: var(--moss-surface);
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--moss-ink);
+}
+.rgit-bm-form input:focus {
+  outline: none;
+  border-color: var(--moss-accent);
+  box-shadow: 0 0 0 3px var(--moss-accent-soft);
+}
+.rgit-bm-form .rgit-from {
+  font-size: 12px;
+  color: var(--moss-ink2);
+}
+.rgit-bm-form .rgit-from b {
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+.rgit-bm-form .rgit-acts {
+  display: flex;
+  gap: 8px;
+}
+.rgit-bm-form .rgit-acts .rgit-gbtn {
+  flex: 1;
+}
+.rgit-bm-empty {
+  padding: 14px 12px;
+  font-size: 12.5px;
+  color: var(--moss-ink3);
+}
+.rgit-bm-foot {
+  padding: 8px 12px;
+  border-top: 1px solid var(--moss-line);
+  font-size: 11.5px;
+  color: var(--moss-ink3);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.rgit-mmenu {
+  position: absolute;
+  z-index: 64;
+  width: 236px;
+  border-radius: 14px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.rgit-mmenu .rgit-mh {
+  padding: 6px 10px 4px;
+}
+.rgit-mmenu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  border: 0;
+  background: transparent;
+  border-radius: 9px;
+  padding: 0 10px;
+  font-size: 13px;
+  text-align: left;
+  color: var(--moss-ink);
+}
+.rgit-mmenu button:hover,
+.rgit-mmenu button:focus-visible {
+  background: var(--moss-accent-soft);
+}
+.rgit-mmenu button:disabled {
+  opacity: 0.45;
+}
+.rgit-mmenu button svg {
+  color: var(--moss-ink2);
+  flex: none;
+}
+
+/* Guides: empty repo, detached head, long history */
+.rgit-guide {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px 34px;
+  text-align: center;
+}
+.rgit-guide h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.rgit-guide p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--moss-ink2);
+  max-width: 360px;
+  line-height: 1.5;
+}
+.rgit-gsteps {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  width: 100%;
+  max-width: 400px;
+}
+.rgit-gstep {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  font-size: 12.5px;
+  color: var(--moss-ink2);
+  min-width: 0;
+}
+.rgit-gstep .rgit-nd {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--moss-line2);
+  background: var(--moss-raised);
+  font:
+    600 11px "Geist Mono",
+    ui-monospace,
+    monospace;
+  color: var(--moss-ink2);
+  transition:
+    background-color 0.3s var(--moss-ease),
+    border-color 0.3s var(--moss-ease),
+    box-shadow 0.3s var(--moss-ease);
+}
+.rgit-gstep.rgit-on .rgit-nd {
+  background: var(--moss-accent);
+  border-color: var(--moss-accent);
+  color: var(--moss-accent-ink);
+  box-shadow: 0 0 0 5px var(--moss-accent-soft);
+}
+.rgit-gstep.rgit-on {
+  color: var(--moss-ink);
+}
+.rgit-gstep::before {
+  content: "";
+  position: absolute;
+  left: -50%;
+  right: 50%;
+  top: 12px;
+  height: 2px;
+  background: var(--moss-line2);
+  border-radius: 1px;
+}
+.rgit-gstep:first-child::before {
+  display: none;
+}
+.rgit-gstep.rgit-on::before {
+  background: var(--moss-accent);
+}
+.rgit-dbanner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 12px 6px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--moss-line2);
+  background: var(--moss-raised2);
+  font-size: 12.5px;
+  color: var(--moss-ink2);
+}
+.rgit-dbanner b {
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+.rgit-dbanner .rgit-tx {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The ring that shows where HEAD is: it slides to the new commit with a spring. */
+.rgit-bead.rgit-headmark .rgit-hm {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 3px var(--c));
+}
+.rgit-bead.rgit-headmark {
+  pointer-events: none;
+}
+.rgit-bead.rgit-headmark.rgit-anim {
+  transition: transform 0.6s var(--rgit-springl);
+}
+.rgit-strands.rgit-swap .rgit-edge,
+.rgit-strands.rgit-swap .rgit-bead {
+  animation: rgit-fade-in 0.45s ease both;
+}
+.rgit-fly {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--moss-accent);
+  box-shadow:
+    0 0 0 6px var(--moss-accent-soft),
+    0 0 18px var(--moss-accent);
+  z-index: 82;
+  pointer-events: none;
+}
+.rgit-fbead i {
+  transition-delay: var(--d, 0ms);
+}
+
+/* ===== Conflicts view: a merge or a rebase that stopped ===== */
+.rgit-cv {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+  border-top: 1px solid var(--moss-line);
+}
+.rgit-cv-banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  background: color-mix(in srgb, var(--moss-warn) 11%, var(--moss-raised));
+  border-bottom: 1px solid color-mix(in srgb, var(--moss-warn) 38%, transparent);
+}
+.rgit-cv-banner .rgit-mk {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--moss-warn) 22%, transparent);
+  color: var(--moss-warn);
+  flex: none;
+}
+.rgit-cv-banner .rgit-tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.rgit-cv-banner .rgit-tx b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.rgit-cv-banner .rgit-tx span {
+  font-size: 12.5px;
+  color: var(--moss-ink2);
+}
+.rgit-cv-banner .rgit-acts {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.rgit-cv-banner.rgit-done {
+  background: color-mix(in srgb, var(--moss-accent) 10%, var(--moss-raised));
+  border-bottom-color: color-mix(in srgb, var(--moss-accent) 40%, transparent);
+}
+.rgit-cv-banner.rgit-done .rgit-mk {
+  background: var(--moss-accent-soft);
+  color: var(--moss-accent);
+}
+.rgit-cv-thread {
+  position: relative;
+  height: 3px;
+  flex: none;
+  background: var(--moss-line);
+  overflow: visible;
+  container-type: inline-size;
+}
+.rgit-cv-thread .rgit-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--moss-accent);
+  transform-origin: 0 50%;
+  transition: transform 0.5s var(--moss-ease);
+}
+.rgit-cv-thread .rgit-bead {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--moss-accent);
+  box-shadow: 0 0 0 5px var(--moss-accent-soft);
+  transition: transform 0.5s var(--moss-ease);
+}
+.rgit-cv-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 276px minmax(0, 1fr);
+  background: var(--moss-raised);
+}
+.rgit-cv-files {
+  border-right: 1px solid var(--moss-line);
+  padding: 12px 8px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rgit-cv-files .rgit-cap {
+  padding: 0 8px 8px;
+}
+.rgit-cv-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 54px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  padding: 6px 10px 6px 8px;
+  text-align: left;
+  transition: background-color 0.2s ease;
+}
+.rgit-cv-file:hover {
+  background: var(--moss-accent-soft);
+}
+.rgit-cv-file.rgit-on {
+  background: var(--moss-accent-soft);
+}
+.rgit-cv-file:not(.rgit-last)::after {
+  content: "";
+  position: absolute;
+  left: 21px;
+  top: 42px;
+  width: 2px;
+  height: 20px;
+  background: var(--moss-line2);
+  z-index: 0;
+}
+.rgit-cv-file.rgit-done:not(.rgit-last)::after {
+  background: var(--moss-accent);
+}
+.rgit-cv-node {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--moss-warn);
+  background: var(--moss-raised);
+  color: var(--moss-warn);
+  flex: none;
+  font:
+    600 11px "Geist Mono",
+    ui-monospace,
+    monospace;
+  transition:
+    background-color 0.3s var(--moss-ease),
+    border-color 0.3s var(--moss-ease),
+    transform 0.4s var(--moss-spring);
+}
+.rgit-cv-file.rgit-done .rgit-cv-node {
+  background: var(--moss-accent);
+  border-color: var(--moss-accent);
+  color: var(--moss-accent-ink);
+  transform: scale(1.04);
+}
+.rgit-cv-file .rgit-nm {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.rgit-cv-file .rgit-nm b {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rgit-cv-file .rgit-nm span {
+  font-size: 12px;
+  color: var(--moss-ink2);
+}
+.rgit-cv-main {
+  overflow: auto;
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.rgit-cv-mh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rgit-cv-mh .rgit-mono {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.rgit-cv-mh .rgit-sp {
+  flex: 1;
+}
+.rgit-blk {
+  border-radius: 14px;
+  border: 1px solid var(--moss-line2);
+  background: var(--moss-surface);
+  overflow: hidden;
+  flex: none;
+}
+.rgit-blk-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--moss-line);
+  font-size: 12.5px;
+  color: var(--moss-ink2);
+}
+.rgit-blk-h b {
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+.rgit-blk-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.rgit-blk-col {
+  min-width: 0;
+  border-right: 1px solid var(--moss-line);
+}
+.rgit-blk-col:last-child {
+  border-right: 0;
+}
+.rgit-blk-lbl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--moss-line);
+}
+.rgit-blk-lbl .rgit-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+  flex: none;
+}
+.rgit-blk-lbl span.rgit-mono {
+  font-weight: 500;
+  color: var(--moss-ink2);
+  font-size: 11.5px;
+}
+.rgit-blk-code {
+  padding: 6px 0;
+  font:
+    11.5px / 19px "Geist Mono",
+    ui-monospace,
+    monospace;
+  overflow: auto;
+}
+.rgit-blk-code .rgit-dl {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rgit-blk-code .rgit-dl .rgit-dx {
+  padding-right: 12px;
+  min-width: 0;
+}
+.rgit-blk-code .rgit-dl .rgit-dn {
+  width: 30px;
+}
+.rgit-blk-col.rgit-ours .rgit-blk-code .rgit-dl {
+  background: color-mix(in srgb, var(--rgit-l1) 9%, transparent);
+}
+.rgit-blk-col.rgit-theirs .rgit-blk-code .rgit-dl {
+  background: color-mix(in srgb, var(--rgit-l2) 9%, transparent);
+}
+.rgit-blk-res {
+  border-top: 1px solid var(--moss-line);
+}
+.rgit-blk-res .rgit-blk-lbl {
+  border-bottom: 0;
+  color: var(--moss-ink2);
+  font-weight: 500;
+  height: 28px;
+}
+.rgit-blk-res .rgit-blk-code {
+  padding: 2px 0 8px;
+  min-height: 30px;
+}
+.rgit-blk-res .rgit-ph {
+  padding: 6px 14px 10px;
+  font-size: 12.5px;
+  color: var(--moss-ink3);
+}
+.rgit-blk-btns {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--moss-line);
+  flex-wrap: wrap;
+}
+.rgit-blk-btns .rgit-gbtn {
+  flex: 1;
+  min-width: 104px;
+  height: 34px;
+}
+.rgit-blk.rgit-solved {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 8px 0 12px;
+}
+.rgit-blk.rgit-solved .rgit-ck {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--moss-accent);
+  color: var(--moss-accent-ink);
+  flex: none;
+}
+.rgit-blk.rgit-solved .rgit-tx {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--moss-ink2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rgit-blk.rgit-solved .rgit-tx b {
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+.rgit-cv-allset {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--moss-accent-soft);
+  font-size: 13px;
+}
+.rgit-cv-allset b {
+  font-weight: 600;
+}
+
+/* ---- Narrow window: the two columns stack ---- */
+.rgit-narrow .rgit-tree {
+  display: none;
+}
+.rgit-narrow .rgit-wbody {
+  padding: 8px;
+}
+.rgit-narrow .rgit-tbar {
+  padding: 0 12px;
+  gap: 8px;
+}
+.rgit-narrow .rgit-sbar .rgit-hide-n {
+  display: none;
+}
+.rgit-narrow .rgit-scrim {
+  bottom: 30px;
+}
+.rgit-narrow .rgit-sheet {
+  left: 0;
+  right: 0;
+  bottom: 30px;
+  top: auto;
+  width: auto;
+  height: calc(100% - 78px);
+  border-radius: 20px 20px 0 0;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+.rgit-narrow .rgit-ghead {
+  height: auto;
+  flex-wrap: wrap;
+  padding: 10px 10px 10px 12px;
+  row-gap: 8px;
+}
+.rgit-narrow .rgit-ghead .rgit-sp1 {
+  display: none;
+}
+.rgit-narrow .rgit-gacts {
+  order: 3;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.rgit-narrow .rgit-gacts .rgit-gbtn {
+  padding: 0 8px;
+  min-width: 0;
+}
+.rgit-narrow .rgit-gstat {
+  order: 4;
+  width: 100%;
+  margin-left: 0;
+}
+.rgit-narrow .rgit-ghead .rgit-xbtn {
+  margin-left: auto;
+}
+.rgit-jump {
+  display: none;
+}
+
+.rgit-narrow .rgit-jump {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  margin: 8px 12px 0;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--moss-surface);
+  border: 1px solid var(--moss-line);
+}
+
+.rgit-narrow .rgit-jump button {
+  flex: 1;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--moss-ink2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.rgit-narrow .rgit-jump button:hover {
+  background: var(--moss-accent-soft);
+  color: var(--moss-ink);
+}
+
+.rgit-narrow .rgit-gbody {
+  display: block;
+  overflow: auto;
+  border-top: 1px solid var(--moss-line);
+}
+.rgit-narrow .rgit-gcol {
+  min-height: 0;
+}
+.rgit-narrow .rgit-gleft {
+  border-right: 0;
+  border-bottom: 1px solid var(--moss-line);
+}
+.rgit-narrow .rgit-files {
+  overflow: visible;
+  flex: none;
+}
+.rgit-narrow .rgit-hist-scroll {
+  overflow: visible;
+  flex: none;
+}
+.rgit-narrow .rgit-gi.rgit-row {
+  padding-right: 10px;
+  gap: 8px;
+}
+.rgit-narrow .rgit-r-hash {
+  display: none;
+}
+.rgit-narrow .rgit-r-chips {
+  max-width: 42%;
+  overflow: hidden;
+}
+.rgit-narrow .rgit-gi.rgit-details {
+  padding-right: 8px;
+}
+.rgit-narrow .rgit-mcard {
+  width: min(356px, calc(100% - 24px));
+}
+.rgit-narrow .rgit-bmenu {
+  width: min(348px, calc(100% - 24px));
+}
+.rgit-narrow .rgit-cv-body {
+  grid-template-columns: 1fr;
+  overflow: auto;
+  display: block;
+}
+.rgit-narrow .rgit-cv-files {
+  border-right: 0;
+  border-bottom: 1px solid var(--moss-line);
+  flex-direction: column;
+}
+.rgit-narrow .rgit-cv {
+  overflow: auto;
+}
+.rgit-narrow .rgit-cv-banner {
+  flex-wrap: wrap;
+}
+.rgit-narrow .rgit-cv-banner .rgit-acts {
+  width: 100%;
+}
+.rgit-narrow .rgit-cv-banner .rgit-acts .rgit-gbtn {
+  flex: 1;
+}
+.rgit-narrow .rgit-blk-cols {
+  grid-template-columns: 1fr;
+}
+.rgit-narrow .rgit-blk-col {
+  border-right: 0;
+  border-bottom: 1px solid var(--moss-line);
+}
+.rgit-narrow .rgit-toasts {
+  top: 52px;
+}
+
+/* ===== The motion of the sheet, the thread of work, and small parts ===== */
+
+.rumi-moss {
+  --rgit-toast: var(--moss-ink);
+  --rgit-toastink: var(--moss-bedrock);
+}
+
+@keyframes rgit-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rgit-sheet-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+}
+
+@keyframes rgit-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes rgit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rgit-thread-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.94);
+  }
+}
+
+@keyframes rgit-thread-bead {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(94cqw);
+  }
+}
+
+@keyframes rgit-bead-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.rgit-sheet[data-state="open"] {
+  animation: rgit-sheet-in 0.46s var(--rgit-springl) both;
+}
+
+.rgit-sheet[data-state="closing"] {
+  animation: rgit-sheet-out 0.28s var(--moss-ease) both;
+  pointer-events: none;
+}
+
+.rgit-scrim[data-state="open"] {
+  animation: rgit-fade-in 0.25s ease both;
+}
+
+.rgit-scrim[data-state="closing"] {
+  animation: rgit-fade-out 0.26s ease both;
+  pointer-events: none;
+}
+
+/* The chip hides while it grows into the pill of the header (and while the pill shrinks back). */
+html[data-git-morphing] .rgit-gchip {
+  opacity: 0;
+}
+
+/* The thread at the top of the sheet runs while Rumi works. */
+.rgit-gthread.rgit-on .rgit-fill {
+  animation: rgit-thread-fill 9s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+
+.rgit-gthread.rgit-on .rgit-bead {
+  animation: rgit-thread-bead 9s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+
+.rgit-gthread.rgit-bad .rgit-fill {
+  animation: none;
+  transform: none;
+}
+
+.rgit-gthread.rgit-bad .rgit-bead {
+  animation: none;
+  transform: translateX(99cqw);
+}
+
+.rgit-spin {
+  display: inline-grid;
+  animation: rgit-spin 1s linear infinite;
+}
+
+.rgit-note {
+  font-size: 12px;
+  color: var(--moss-ink3);
+  padding: 4px 2px;
+}
+
+.rgit-dt-msg .rgit-note {
+  padding: 6px 0 0;
+}
+
+.rgit-empty {
+  font-style: italic;
+  color: var(--moss-ink3);
+}
+
+.rgit-bm-form .rgit-from.rgit-warn {
+  color: var(--moss-warn);
+}
+
+.rgit-bm-empty b {
+  color: var(--moss-ink);
+  font-weight: 600;
+}
+
+.rgit-bm-row.rgit-target {
+  background: var(--moss-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--moss-accent);
+}
+
+.rgit-bm-row.rgit-isdrag {
+  opacity: 0.45;
+}
+
+.rgit-bm-row[data-git-drop] .rgit-grip {
+  touch-action: none;
+}
+
+/* A commit that came springs in: its bead grows and its strand fades in. */
+.rgit-bead.rgit-fresh .rgit-b-s {
+  animation: rgit-bead-in 0.62s var(--rgit-springl) both;
+}
+
+.rgit-edge.rgit-fresh {
+  animation: rgit-fade-in 0.5s ease 0.15s both;
+}
+
+/* While a branch is dragged, the page does not select text and the pointer shows a grab. */
+html[data-git-dragging] .rgit-layer * {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rgit-sheet[data-state="open"],
+  .rgit-scrim[data-state="open"] {
+    animation: rgit-fade-in 0.14s ease both;
+  }
+
+  .rgit-sheet[data-state="closing"],
+  .rgit-scrim[data-state="closing"] {
+    animation: rgit-fade-out 0.14s ease both;
+  }
+
+  .rgit-gthread.rgit-on .rgit-fill,
+  .rgit-gthread.rgit-on .rgit-bead,
+  .rgit-spin,
+  .rgit-bead.rgit-fresh .rgit-b-s,
+  .rgit-edge.rgit-fresh {
+    animation: none;
+  }
+
+  .rgit-gthread.rgit-on .rgit-fill {
+    transform: scaleX(0.5);
+  }
+
+  .rgit-gthread.rgit-on .rgit-bead {
+    transform: translateX(50cqw);
+  }
+
+  .rgit-gchip.rgit-bump .rgit-gn,
+  .rgit-gchip.rgit-bump .rgit-gdot {
+    animation: none;
+  }
+
+  .rgit-bead.rgit-headmark.rgit-anim {
+    transition: none;
+  }
+}

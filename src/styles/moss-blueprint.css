@@ -1,0 +1,479 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the sections follow the parts of the view; a later rule for the same part is meant to win. */
+/*
+ * Blueprint for any file (moss/blueprint). One outline for a JSON, Markdown,
+ * SQL, image or other file, and one view for several selected files.
+ *
+ * - The badge of a kind of file has its own hue (JSON apricot, Markdown sky,
+ *   SQL lavender, pictures peach). The hues are the lanes of the Git sheet.
+ * - In a view of several files each file has a dot in the color of its mark
+ *   in Orbit.
+ * - Colors come from the IDE in front (--moss-*).
+ */
+
+.rbp {
+  --rbp-sky: var(--rgit-sky, #6cc9e6);
+  --rbp-lav: var(--rgit-lav, #a897ff);
+  --rbp-apr: var(--rgit-apr, #f2b066);
+  --rbp-mint: var(--rgit-mint, #52d69c);
+  --rbp-peach: var(--rgit-peach, #ff9579);
+  --rbp-info: var(--moss-info, #8fcfff);
+  padding: 4px 4px 18px;
+  color: var(--moss-ink2);
+  font-size: 12.5px;
+}
+
+.rbp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+}
+
+.rbp-head-text {
+  min-width: 0;
+}
+
+.rbp-title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+  color: var(--moss-ink);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.rbp-title:hover {
+  color: var(--moss-accent);
+}
+
+.rbp-title.is-static {
+  margin: 0;
+}
+
+.rbp-title.is-small {
+  font-size: 13px;
+}
+
+.rbp-kind {
+  margin: 1px 0 0;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rbp-badge {
+  display: inline-grid;
+  min-width: 22px;
+  height: 18px;
+  flex: none;
+  place-items: center;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--rbp-c) 18%, transparent);
+  color: var(--rbp-c);
+  font:
+    650 9.5px / 1 ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+  letter-spacing: 0.02em;
+  --rbp-c: var(--rbp-mint);
+}
+
+.rbp-badge.is-large {
+  min-width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.rbp-badge.is-apr {
+  --rbp-c: var(--rbp-apr);
+}
+.rbp-badge.is-sky {
+  --rbp-c: var(--rbp-sky);
+}
+.rbp-badge.is-lav {
+  --rbp-c: var(--rbp-lav);
+}
+.rbp-badge.is-peach {
+  --rbp-c: var(--rbp-peach);
+}
+.rbp-badge.is-mint {
+  --rbp-c: var(--rbp-mint);
+}
+.rbp-badge.is-info {
+  --rbp-c: var(--rbp-info);
+}
+
+.rbp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 6px 0;
+}
+
+.rbp-chips.is-tight {
+  margin: 6px 0 0;
+}
+
+.rbp-chip {
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  padding: 0 9px;
+  border: 1px solid var(--moss-line);
+  border-radius: 8px;
+  background: var(--moss-raised2);
+  color: var(--moss-ink2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rbp-chip.is-warn {
+  color: var(--moss-warn);
+}
+
+.rbp-chip.is-ok {
+  color: var(--moss-ok);
+}
+
+.rbp-chip.is-source {
+  border-style: dashed;
+  background: transparent;
+  color: var(--moss-ink3);
+}
+
+.rbp-sec {
+  margin-top: 16px;
+}
+
+.rbp-sh {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 6px 4px;
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.rbp-sh span {
+  color: var(--moss-ink3);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  opacity: 0.8;
+}
+
+.rbp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rbp-row {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--moss-ink2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms var(--moss-ease);
+}
+
+.rbp-row:hover {
+  background: var(--moss-hover);
+}
+
+.rbp-row.is-plain {
+  cursor: default;
+  padding-right: 4px;
+}
+
+.rbp-row.is-warn .rbp-name-text {
+  color: var(--moss-warn);
+}
+
+.rbp-go {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rbp-name-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--moss-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rbp-detail {
+  max-width: 46%;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font:
+    11.5px ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rbp-count {
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rbp-why {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--moss-raised3);
+  color: var(--moss-ink3);
+  font-size: 11px;
+}
+
+.rbp-twisty {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.rbp-twisty.is-none {
+  cursor: default;
+}
+
+.rbp-twisty:not(.is-none)::before {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  width: 5px;
+  height: 5px;
+  border-right: 1.6px solid var(--moss-ink3);
+  border-bottom: 1.6px solid var(--moss-ink3);
+  content: "";
+  transform: rotate(-45deg);
+  transition: transform 160ms var(--moss-ease);
+}
+
+.rbp-twisty.is-open::before {
+  transform: rotate(45deg);
+}
+
+.rbp-mark {
+  display: inline-grid;
+  min-width: 20px;
+  height: 18px;
+  flex: none;
+  place-items: center;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--rbp-t) 16%, transparent);
+  color: var(--rbp-t);
+  font:
+    650 10.5px / 1 ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+  --rbp-t: var(--moss-ink3);
+}
+
+.rbp-mark.is-mint {
+  --rbp-t: var(--moss-ok);
+}
+.rbp-mark.is-apr {
+  --rbp-t: var(--rbp-apr);
+}
+.rbp-mark.is-lav {
+  --rbp-t: var(--rbp-lav);
+}
+.rbp-mark.is-sky {
+  --rbp-t: var(--rbp-sky);
+}
+.rbp-mark.is-peach {
+  --rbp-t: var(--rbp-peach);
+}
+.rbp-mark.is-info {
+  --rbp-t: var(--rbp-info);
+}
+.rbp-mark.is-warn {
+  --rbp-t: var(--moss-warn);
+}
+.rbp-mark.is-ink {
+  --rbp-t: var(--moss-ink2);
+}
+.rbp-mark.is-dim {
+  --rbp-t: var(--moss-ink3);
+}
+
+.rbp-note,
+.rbp-empty,
+.rbp-more {
+  margin: 8px 6px 0;
+  color: var(--moss-ink3);
+  font-size: 12px;
+}
+
+.rbp-plate {
+  display: grid;
+  height: 150px;
+  margin: 12px 6px 0;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--moss-line);
+  border-radius: 14px;
+  background:
+    conic-gradient(
+      var(--moss-raised2) 25%,
+      var(--moss-raised3) 0 50%,
+      var(--moss-raised2) 0 75%,
+      var(--moss-raised3) 0
+    )
+    0 0 / 16px 16px;
+}
+
+.rbp-plate img {
+  max-width: 88%;
+  max-height: 88%;
+  object-fit: contain;
+}
+
+.rbp-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 12px 6px 0;
+}
+
+.rbp-facts div {
+  display: contents;
+}
+
+.rbp-facts dt {
+  color: var(--moss-ink3);
+}
+
+.rbp-facts dd {
+  margin: 0;
+  color: var(--moss-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Several files: the shared block and a section for each file. */
+.rbp-shared {
+  margin: 12px 4px 0;
+  padding: 8px 6px 6px;
+  border: 1px solid color-mix(in srgb, var(--moss-accent) 30%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--moss-accent) 9%, var(--moss-raised2));
+}
+
+.rbp-shared .rbp-sh {
+  color: var(--moss-ink2);
+}
+
+.rbp-file {
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid var(--moss-line);
+  border-radius: 12px;
+  background: var(--moss-raised2);
+}
+
+.rbp-file > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--moss-line);
+}
+
+.rbp-file > header .rbp-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.rbp-file .rbp-sec {
+  margin: 4px 4px 0;
+}
+
+.rbp-file .rbp-chips {
+  padding: 0 10px 8px;
+  margin: 0;
+}
+
+.rbp-file .rbp-note {
+  margin: 8px 10px;
+}
+
+.rbp-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mc);
+}
+
+.rbp-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.rbp-pips i {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--mc);
+  border-radius: 50%;
+}
+
+.rbp-pips i.is-on {
+  background: var(--mc);
+}
+
+/* A drop on Blueprint: the same frame as on the tree and on Orbit. */
+.rbp-drop {
+  position: relative;
+  min-height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rbp-twisty:not(.is-none)::before {
+    transition: none;
+  }
+}

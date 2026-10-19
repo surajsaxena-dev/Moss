@@ -90,18 +90,28 @@ export function PlanCard({ plan, where }: { plan: SetPlan; where: PlanWhere }) {
       className={`pl-plan pl-scope is-${where}`}
       style={hueVars('pulse', mode)}
       role="dialog"
-      aria-label={`Before the set ${name} runs`}
+      aria-label={plan.single ? 'Before this request goes' : `Before the set ${name} runs`}
       data-testid="pulse-plan"
     >
       <header className="pl-plan-head">
         <Cap>
-          <b>Before the set runs</b> · {name} · {plan.place ?? 'no place'} · {plan.items.length}{' '}
-          {plan.items.length === 1 ? 'request' : 'requests'}
+          <b>{plan.single ? 'Before this request goes' : 'Before the set runs'}</b> ·{' '}
+          {plan.single ? (plan.items[0]?.title ?? name) : name} · {plan.place ?? 'no place'}
+          {plan.single
+            ? ''
+            : ` · ${plan.items.length} ${plan.items.length === 1 ? 'request' : 'requests'}`}
         </Cap>
+        {plan.live ? (
+          <span className="pl-plan-live" title="The place says live = true">
+            live
+          </span>
+        ) : null}
         <span className="pl-plan-note">
           {plan.changed
             ? 'The requests changed. This is the new plan.'
-            : 'Nothing goes out until you say so.'}
+            : plan.single && plan.live
+              ? `This request is not a GET, and ${plan.place} is live. Pulse asks, even for one request.`
+              : 'Nothing goes out until you say so.'}
         </span>
       </header>
       <ol className="pl-plan-list">
@@ -111,7 +121,9 @@ export function PlanCard({ plan, where }: { plan: SetPlan; where: PlanWhere }) {
       </ol>
       <footer className="pl-plan-foot">
         <span className="pl-plan-rule">
-          The set stops at the first “no” in a Rumi dialog, and when a request with a secret fails.
+          {plan.single
+            ? 'It goes to this host only. A script can sign it, but no secret goes to another host.'
+            : 'The set stops at the first “no” in a Rumi dialog, and when a request with a secret fails.'}
         </span>
         <span className="pl-plan-acts">
           <button
@@ -126,12 +138,16 @@ export function PlanCard({ plan, where }: { plan: SetPlan; where: PlanWhere }) {
           <button
             ref={send}
             type="button"
-            className="pl-btn is-lit is-default"
+            className={`pl-btn is-lit is-default ${plan.live ? 'is-live' : ''}`}
             onClick={() => void confirmPlan()}
             disabled={n === 0 || busy}
             data-testid="pulse-plan-send"
           >
-            {n === 0 ? 'Nothing can go' : `Send ${n} ${n === 1 ? 'request' : 'requests'}`}
+            {n === 0
+              ? 'Nothing can go'
+              : plan.live && plan.single
+                ? 'Send to live'
+                : `Send ${n} ${n === 1 ? 'request' : 'requests'}${plan.live ? ' to live' : ''}`}
             <Kbd>↩</Kbd>
           </button>
         </span>

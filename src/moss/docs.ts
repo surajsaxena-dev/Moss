@@ -71,7 +71,15 @@ import { type DraftNow, forgetDraft, markKept, scheduleDraft } from './drafts.ts
 import { groupsOf } from './ides.ts';
 import { replaceSelectionInput } from './input.ts';
 import { languageOf } from './languages.ts';
-import { type Diagnostic, isOpenInServer, lspChange, lspClose, lspOpen, useLsp } from './lsp.ts';
+import {
+  type Diagnostic,
+  isOpenInServer,
+  lspChange,
+  lspClose,
+  lspOpen,
+  onServersChanged,
+  useLsp,
+} from './lsp.ts';
 import { themeOf, useMoss } from './moss.ts';
 import { currentCell, foldMarker, indentGuides } from './polish.ts';
 // Pulse: a request file (.http) shows its request page in the editor.
@@ -79,6 +87,7 @@ import { pulseMarks } from './pulse/marks.ts';
 import { quickFixKeys } from './quickfix.tsx';
 import { reachLens } from './reach.ts';
 import { riskMarks } from './riskmarks.ts';
+import { signatureHelp } from './signature.ts';
 import {
   type CodeTab,
   getTab,
@@ -89,6 +98,7 @@ import {
   tabId,
   useCode,
 } from './store.ts';
+import { symbolKeys } from './symbolkeys.ts';
 import { editorTheme } from './theme.ts';
 
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -273,6 +283,9 @@ function extensions(tab: CodeTab): Extension[] {
     ...reachLens(tab),
     ...riskMarks(tab),
     ...quickFixKeys(tab),
+    // Rename, implementations, callers and callees, and the signature of a call (language servers).
+    ...symbolKeys(tab),
+    signatureHelp(tab.repoId, tab.path, () => flushChange(id)),
     // Pulse: the request page of a .http file (its decorations, the answer, ⌘↩).
     ...pulseMarks(tab),
     indentGuides,
@@ -698,7 +711,7 @@ function applyTheme(): void {
 }
 
 /** The access of a repo changed: read-only on or off, and the language servers. */
-function applyAccess(): void {
+export function applyAccess(): void {
   for (const tab of useCode.getState().tabs) {
     if (!stateOf(tab.id)) continue;
     update(tab.id, { effects: readOnlyC.reconfigure(readOnlyExt(!canWrite(tab))) });
@@ -706,6 +719,9 @@ function applyAccess(): void {
     else update(tab.id, { effects: completionC.reconfigure(autocompletion()) });
   }
 }
+
+// A server that was just installed (or removed): the files that open without a server try again.
+onServersChanged(() => applyAccess());
 
 /** Blame: the last commit of each line, in a gutter. */
 class BlameMarker extends GutterMarker {

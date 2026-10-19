@@ -9,6 +9,7 @@
  * for each request of a set.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { openRoom } from '../moss.ts';
 import {
   AnswerBody,
   AnswerCaption,
@@ -177,7 +178,18 @@ function SheetBody({ repoId }: { repoId: string }) {
                     setIndex(0);
                   }}
                   onKeyDown={onKey}
-                  placeholder={current ? current.title : 'Type a few words of a request'}
+                  onPaste={(e) => {
+                    // A cURL: the room of Pulse reads it, and its token goes to the vault.
+                    const text = e.clipboardData.getData('text');
+                    if (!/^\s*(\$\s*)?curl\s/i.test(text)) return;
+                    e.preventDefault();
+                    closeSheet();
+                    openRoom('pulse');
+                    usePulseUi.setState({ curl: true, curlText: text, roomPage: 'sets' });
+                  }}
+                  placeholder={
+                    current ? current.title : 'Type a few words of a request, or paste a cURL'
+                  }
                   aria-label="Find a request by its title"
                   data-testid="pulse-sheet-input"
                 />

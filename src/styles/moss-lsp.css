@@ -1,0 +1,142 @@
+/*
+ * The cards of the language server actions: rename, the list of
+ * implementations, and callers and callees. They use the card of the quick
+ * fixes (.gusto-fix) and add the field, the places and the sections.
+ */
+
+.rumi-lsp-card {
+  transform-origin: 16px 0;
+}
+
+.rumi-lsp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 12px 4px;
+}
+
+.rumi-lsp-field input {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 9px;
+  background: var(--moss-surface);
+  color: var(--moss-ink);
+  font: 500 13px var(--r-font-mono, ui-monospace, monospace);
+  outline: none;
+  transition:
+    border-color 160ms var(--moss-ease, ease),
+    box-shadow 160ms var(--moss-ease, ease);
+}
+
+.rumi-lsp-field input:focus-visible {
+  border-color: var(--moss-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--moss-accent) 28%, transparent);
+}
+
+.rumi-lsp-field input:disabled {
+  opacity: 0.6;
+}
+
+.rumi-lsp-field .gusto-fix-note {
+  padding: 6px 2px 2px;
+}
+
+.rumi-lsp-places {
+  max-height: 260px;
+}
+
+.gusto-fix-label b {
+  font-weight: 600;
+}
+
+.gusto-fix-label small {
+  margin-left: 8px;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+.gusto-fix-item.is-active .gusto-fix-label small {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.rumi-lsp-line {
+  flex-shrink: 0;
+  color: var(--moss-ink3);
+  font: 11.5px var(--r-font-mono, ui-monospace, monospace);
+}
+
+.gusto-fix-item.is-active .rumi-lsp-line {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.rumi-lsp-calls {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.rumi-lsp-sub {
+  margin: 4px 14px 2px;
+  color: var(--moss-ink3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rumi-lsp-drill {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  opacity: 0.55;
+  transition:
+    opacity 140ms var(--moss-ease, ease),
+    background-color 140ms var(--moss-ease, ease);
+}
+
+.gusto-fix-item:hover .rumi-lsp-drill,
+.gusto-fix-item.is-active .rumi-lsp-drill {
+  opacity: 1;
+}
+
+.rumi-lsp-drill:hover {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.rumi-lsp-back {
+  align-self: flex-start;
+  margin: 0 12px 2px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--moss-ink) 6%, transparent);
+  color: var(--moss-ink2);
+  font-size: 11.5px;
+}
+
+.rumi-lsp-back:hover {
+  background: color-mix(in srgb, var(--moss-ink) 12%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rumi-lsp-card {
+    animation: none;
+  }
+
+  .rumi-lsp-field input,
+  .rumi-lsp-drill {
+    transition: none;
+  }
+}

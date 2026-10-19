@@ -1,0 +1,212 @@
+/*
+ * The borders of the panes (moss/layout/Edge.tsx).
+ *
+ * A border has no look of its own: you point at it, and the pointer changes
+ * to the arrows of a resize. While you drag it, or when it has the focus, a
+ * thin line of the hue shows where it is. A pane that a release will close
+ * is dim, and its line has the color of a warning.
+ *
+ * The sizes are CSS properties of the root of the look: --moss-size-side,
+ * --moss-size-tools, --moss-size-panel and --moss-size-split. A look reads
+ * one with its own first size as the fallback: var(--moss-size-side, 296px).
+ * A size that you never changed is not set, so the look keeps its first size.
+ */
+
+.rumi-edge {
+  --edge: 10px;
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+  outline: none;
+  user-select: none;
+}
+
+/* The border of a pane that is wide or narrow: a bar from the top to the bottom. */
+.rumi-edge.is-x {
+  top: 0;
+  bottom: 0;
+  width: var(--edge);
+  cursor: col-resize;
+}
+
+.rumi-edge.is-x.at-end {
+  left: 100%;
+}
+
+.rumi-edge.is-x.at-start {
+  right: 100%;
+}
+
+/* The border of a pane that is high or low: a bar from the left to the right. */
+.rumi-edge.is-y {
+  right: 0;
+  left: 0;
+  height: var(--edge);
+  cursor: row-resize;
+}
+
+.rumi-edge.is-y.at-end {
+  top: 100%;
+}
+
+.rumi-edge.is-y.at-start {
+  bottom: 100%;
+}
+
+.rumi-edge::after {
+  position: absolute;
+  background: var(--moss-accent, #52d69c);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.rumi-edge.is-x::after {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+}
+
+.rumi-edge.is-y::after {
+  top: calc(50% - 1px);
+  right: 0;
+  left: 0;
+  height: 2px;
+}
+
+.rumi-edge.is-drag::after,
+.rumi-edge:focus-visible::after {
+  opacity: 1;
+}
+
+.rumi-edge.is-fold::after {
+  background: var(--moss-warn, #f2b066);
+  opacity: 1;
+}
+
+[data-folding] {
+  opacity: 0.45;
+  transition: opacity 120ms ease;
+}
+
+/* Panes that touch (they have only a line between them): the border reaches 4 px to each side of the line. */
+.rumi-edge.is-straddle {
+  --edge: 8px;
+}
+
+.rumi-edge.is-x.is-straddle.at-end {
+  left: calc(100% - 4px);
+}
+
+.rumi-edge.is-x.is-straddle.at-start {
+  right: auto;
+  left: -4px;
+}
+
+.rumi-edge.is-y.is-straddle.at-start {
+  top: -4px;
+  bottom: auto;
+}
+
+.rumi-edge.is-y.is-straddle.at-end {
+  top: calc(100% - 4px);
+}
+
+/* A pane that clips its children and has no gap around it (a slab): the border is a strip inside its own edge. */
+.rumi-edge.is-inside {
+  --edge: 8px;
+}
+
+.rumi-edge.is-x.is-inside.at-end {
+  right: 0;
+  left: auto;
+}
+
+.rumi-edge.is-x.is-inside.at-start {
+  right: auto;
+  left: 0;
+}
+
+.rumi-edge.is-y.is-inside.at-start {
+  top: 0;
+  bottom: auto;
+}
+
+.rumi-edge.is-y.is-inside.at-end {
+  top: auto;
+  bottom: 0;
+}
+
+/* The first group of a split takes its share of the row. With no size set, each group has a half. */
+.rumi-groups-row > .rumi-code-group:first-child:not(:last-child) {
+  flex: 0 0 calc(var(--moss-size-split, 0.5) * 100%);
+}
+
+/*
+ * While a border drags, the page does not select text. The pointer stays the
+ * resize arrows: the border has the pointer, so its cursor shows everywhere.
+ */
+html[data-moss-resizing] {
+  user-select: none;
+}
+
+/*
+ * A place for a border in a column or a row, where the pane next to it
+ * clips its children (a card with round corners). The place has no size. It
+ * sits where the gap of its look starts, and the border fills the gap.
+ */
+.rumi-edge-slot {
+  position: relative;
+  z-index: 2;
+  flex: none;
+}
+
+.rumi-edge-slot.is-y {
+  width: 100%;
+  height: 0;
+}
+
+.rumi-edge-slot.is-x {
+  width: 0;
+  align-self: stretch;
+}
+
+.rumi-edge-slot > .rumi-edge.is-y {
+  top: 0;
+  bottom: auto;
+}
+
+.rumi-edge-slot > .rumi-edge.is-y.is-straddle.at-start {
+  top: -4px;
+}
+
+.rumi-edge-slot > .rumi-edge.is-x {
+  right: 0;
+  left: auto;
+}
+
+/* On the line between two panes, the place of the border is the line itself. */
+.rumi-edge-slot > .rumi-edge.is-x.is-straddle.at-end,
+.rumi-edge-slot > .rumi-edge.is-x.is-straddle.at-start {
+  right: -4px;
+  left: auto;
+}
+
+/* The places in the looks: the gap that the look leaves between its parts is not counted twice. */
+.rumi-tide-body > .rumi-edge-slot {
+  margin-right: -10px;
+}
+
+.rumi-tide-pools > .rumi-edge-slot,
+.rumi-strata-panes > .rumi-edge-slot {
+  margin-top: -12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rumi-edge::after,
+  [data-folding] {
+    transition: none;
+  }
+}

@@ -9,14 +9,59 @@
  */
 import { kernel } from '@rumi/app-sdk';
 import { create } from 'zustand';
+import { DIALOG_CAP } from '../kernel/access.ts';
+import { toast } from '../ui/toast.ts';
+
+/** A server that Rumi can get: what the dialog and the sheet tell before you press "Get it". */
+export interface InstallOffer {
+  id: string;
+  label: string;
+  version: string;
+  license: string;
+  homepage: string;
+  sizeMB: number;
+  via: 'download' | 'npm';
+  installing: boolean;
+}
+
+/** A Java that a server needs and that this computer lacks. */
+export interface RuntimeNeed {
+  min: number;
+  have: string | null;
+  offer: InstallOffer | null;
+}
 
 export interface LanguageStatus {
   language: string;
+  languageLabel: string;
   server: string | null;
   label: string | null;
   runsRepoCode: boolean;
   needs: 'write' | 'shell' | null;
   state: 'off' | 'starting' | 'ready' | 'failed';
+  message: string | null;
+  found: {
+    source: 'path' | 'installed' | 'editor';
+    from: string;
+    version: string | null;
+    /** The id of the recipe of a server that Rumi installed: what lsp.uninstall takes. */
+    recipe: string | null;
+  } | null;
+  install: InstallOffer | null;
+  runtime: RuntimeNeed | null;
+  hint: string | null;
+}
+
+/** The steps of an install, as the kernel tells them. */
+export type InstallPhase = 'download' | 'check' | 'unpack' | 'install' | 'done' | 'failed';
+
+export interface InstallProgress {
+  id: string;
+  label: string;
+  phase: InstallPhase;
+  bytes: number;
+  total: number | null;
+  version: string;
   message: string | null;
 }
 
@@ -37,9 +82,24 @@ interface LspStore {
   open: Record<string, string>;
   /** Why a file has no server, by "repoId:path". */
   why: Record<string, string>;
+  /** The installs that run or ended with a failure, by the id of the recipe. A finished install leaves the list. */
+  installs: Record<string, InstallProgress>;
 }
 
-export const useLsp = create<LspStore>(() => ({ status: {}, diagnostics: {}, open: {}, why: {} }));
+export const useLsp = create<LspStore>(() => ({
+  status: {},
+  diagnostics: {},
+  open: {},
+  why: {},
+  installs: {},
+}));
+
+/** Called when a server was installed or removed: the editor tries its open files again. */
+const changed = new Set<() => void>();
+export function onServersChanged(run: () => void): () => void {
+  changed.add(run);
+  return () => changed.delete(run);
+}
 
 const key = (repoId: string, path: string) => `${repoId}:${path}`;
 
@@ -50,6 +110,67 @@ export async function loadLspStatus(repoId: string): Promise<void> {
   } catch {
     // The status shows again with the next event.
   }
+}
+
+/** Read the status of each repo that Moss knows again (after an install or a removal). */
+export async function reloadAllStatus(): Promise<void> {
+  await Promise.all(Object.keys(useLsp.getState().status).map((repoId) => loadLspStatus(repoId)));
+}
+
+/**
+ * Get a server of the catalog. The kernel shows its dialog first; a "No" ends it with an error. The
+ * progress comes as events, so the sheet and the notes of Blueprint draw the same progress.
+ */
+export async function getServer(id: string, label = id): Promise<boolean> {
+  useLsp.setState((s) => ({
+    installs: {
+      ...s.installs,
+      [id]: { id, label, phase: 'download', bytes: 0, total: null, version: '', message: null },
+    },
+  }));
+  try {
+    await kernel.call('lsp.install', { id }, 20 * 60_000);
+    useLsp.setState((s) => {
+      const installs = { ...s.installs };
+      delete installs[id];
+      return { installs };
+    });
+    await reloadAllStatus();
+    for (const run of changed) run();
+    return true;
+  } catch (error) {
+    const err = error as { code?: string; message?: string };
+    if (err.code === 'E_RATE') toast(DIALOG_CAP, { tone: 'error' });
+    useLsp.setState((s) => {
+      const installs = { ...s.installs };
+      // A "No" in the dialog is not a failure: the row goes back to "Get it". So is a pause of the dialogs.
+      if (err.code === 'E_CONFIRM_DENIED' || err.code === 'E_RATE') delete installs[id];
+      else
+        installs[id] = {
+          id,
+          label,
+          phase: 'failed',
+          bytes: 0,
+          total: null,
+          version: '',
+          message: err.message ?? 'The install did not finish.',
+        };
+      return { installs };
+    });
+    await reloadAllStatus();
+    return false;
+  }
+}
+
+/** Remove a server that Rumi installed. */
+export async function removeServer(id: string): Promise<void> {
+  try {
+    await kernel.call('lsp.uninstall', { id });
+  } catch {
+    // The status below shows what is true.
+  }
+  await reloadAllStatus();
+  for (const run of changed) run();
 }
 
 export function isOpenInServer(repoId: string, path: string): boolean {
@@ -121,6 +242,14 @@ kernel.onEvent((e) => {
     const k = key(d.repoId, d.path);
     if (!(k in useLsp.getState().open)) return;
     useLsp.setState((s) => ({ diagnostics: { ...s.diagnostics, [k]: d.diagnostics } }));
+  } else if (e.event === 'lsp.install') {
+    const d = e.data as InstallProgress;
+    useLsp.setState((s) => {
+      const installs = { ...s.installs };
+      if (d.phase === 'done') delete installs[d.id];
+      else installs[d.id] = d;
+      return { installs };
+    });
   } else if (e.event === 'lsp.state') {
     const d = e.data as { repoId: string };
     void loadLspStatus(d.repoId);
@@ -139,5 +268,6 @@ kernel.onEvent((e) => {
 });
 
 kernel.onState((s) => {
-  if (s === 'closed') useLsp.setState({ status: {}, diagnostics: {}, open: {}, why: {} });
+  if (s === 'closed')
+    useLsp.setState({ status: {}, diagnostics: {}, open: {}, why: {}, installs: {} });
 });

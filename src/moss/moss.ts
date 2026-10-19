@@ -41,6 +41,54 @@ const FIT_KEY = 'rumi.moss.fit';
 const HOME_LAYOUT_KEY = 'rumi.moss.home.layout';
 /** Pulse: its room shows on the rail (on at first). */
 const PULSE_RAIL_KEY = 'rumi.moss.pulse.rail';
+const PULSE_LAYOUT_KEY = 'rumi.moss.pulse.layout';
+
+/**
+ * The layouts of Pulse (pulse/room), each one a choice of Settings. The first
+ * id of each list is the layout for a new person.
+ *
+ * - The page of a request: one capsule (Capsule), a talk of sends and answers
+ *   (Dialogue), or the request as a sentence (Sentence).
+ * - The tries of a request: a talk (Dialogue) or a plain list.
+ * - The page of a set: one rail with the values that flow (Relay), or the list.
+ */
+export const PULSE_REQUEST_IDS = ['pr-capsule', 'pr-dialogue', 'pr-sentence'] as const;
+export const PULSE_TRIES_IDS = ['pt-dialogue', 'pt-list'] as const;
+export const PULSE_SET_IDS = ['ps-relay', 'ps-list'] as const;
+export type PulseRequestId = (typeof PULSE_REQUEST_IDS)[number];
+export type PulseTriesId = (typeof PULSE_TRIES_IDS)[number];
+export type PulseSetId = (typeof PULSE_SET_IDS)[number];
+export interface PulseLayout {
+  request: PulseRequestId;
+  tries: PulseTriesId;
+  set: PulseSetId;
+}
+
+/** The names of the layouts of Pulse, for the controls and the palette. */
+export const PULSE_LAYOUT_NAMES: Record<PulseRequestId | PulseTriesId | PulseSetId, string> = {
+  'pr-capsule': 'Capsule',
+  'pr-dialogue': 'Dialogue',
+  'pr-sentence': 'Sentence',
+  'pt-dialogue': 'Dialogue',
+  'pt-list': 'List',
+  'ps-relay': 'Relay',
+  'ps-list': 'List',
+};
+
+function readPulseLayout(): PulseLayout {
+  const out: PulseLayout = { request: 'pr-capsule', tries: 'pt-dialogue', set: 'ps-relay' };
+  try {
+    const v = JSON.parse(read(PULSE_LAYOUT_KEY) ?? '{}') as Record<string, unknown>;
+    if ((PULSE_REQUEST_IDS as readonly unknown[]).includes(v.request))
+      out.request = v.request as PulseRequestId;
+    if ((PULSE_TRIES_IDS as readonly unknown[]).includes(v.tries))
+      out.tries = v.tries as PulseTriesId;
+    if ((PULSE_SET_IDS as readonly unknown[]).includes(v.set)) out.set = v.set as PulseSetId;
+  } catch {
+    // A broken value gives the defaults.
+  }
+  return out;
+}
 
 /**
  * The layouts of Moss Home, in the order of their menu (thread/homeLayouts.tsx
@@ -60,6 +108,25 @@ function readHomeLayout(): HomeLayoutId | null {
 }
 
 const START_STYLE_KEY = 'rumi.moss.start.style';
+const GIT_GRAPH_KEY = 'rumi.moss.git.graph';
+
+/**
+ * The looks of the graph of the Git sheet (git/Graph.tsx), in the order of their control. The first one is
+ * the look for a new person.
+ */
+export const GIT_GRAPH_IDS = ['braid', 'tideline', 'pleats'] as const;
+export type GitGraphId = (typeof GIT_GRAPH_IDS)[number];
+
+/** The names of the looks of the graph, for the control and the palette. */
+export const GIT_GRAPH_NAMES: Record<GitGraphId, string> = {
+  braid: 'Braid',
+  tideline: 'Tideline',
+  pleats: 'Pleats',
+};
+
+export function isGitGraph(value: unknown): value is GitGraphId {
+  return (GIT_GRAPH_IDS as readonly unknown[]).includes(value);
+}
 const AT_START_KEY = 'rumi.moss.start.at';
 
 /**
@@ -284,6 +351,8 @@ interface MossStore {
    * one: then the start screen shows the first style, Sentence (startStyleOf).
    */
   startStyle: StartStyleId | null;
+  /** The look of the graph of the Git sheet that you chose, or null: then Braid (gitGraphOf). */
+  gitGraph: GitGraphId | null;
   /** What Moss shows when it opens that you chose, or null: the start screen (atStartOf). */
   atStart: AtStartId | null;
   /** The light of a change of room that you chose, or null: then Bevel (lightStyleOf). */
@@ -294,6 +363,8 @@ interface MossStore {
   switcher: SwitcherStyleId | null;
   /** Pulse: its room shows on the rail. ⌃⌘5 and the palette open it in each case. */
   pulseOnRail: boolean;
+  /** Pulse: the layouts of its request page, of the tries and of a set (Settings). */
+  pulseLayout: PulseLayout;
 }
 
 function readLast(): IdeId | null {
@@ -304,6 +375,11 @@ function readLast(): IdeId | null {
 function readStartStyle(): StartStyleId | null {
   const v = read(START_STYLE_KEY);
   return isStartStyle(v) ? v : null;
+}
+
+function readGitGraph(): GitGraphId | null {
+  const v = read(GIT_GRAPH_KEY);
+  return isGitGraph(v) ? v : null;
 }
 
 function readAtStart(): AtStartId | null {
@@ -323,10 +399,12 @@ export const useMoss = create<MossStore>(() => ({
   fit: read(FIT_KEY) !== 'off',
   homeLayout: readHomeLayout(),
   startStyle: readStartStyle(),
+  gitGraph: readGitGraph(),
   atStart: readAtStart(),
   ...readLight(),
   switcher: readSwitcherStyle(),
   pulseOnRail: read(PULSE_RAIL_KEY) !== 'off',
+  pulseLayout: readPulseLayout(),
 }));
 
 // "auto" follows the desktop: a change of the desktop theme changes the finish.
@@ -450,6 +528,18 @@ export function setStartStyle(id: string): void {
   useMoss.setState({ startStyle: id });
 }
 
+/** The look of the graph of the Git sheet now: the one that you chose, or the first one (Braid). */
+export function gitGraphOf(s: MossStore = useMoss.getState()): GitGraphId {
+  return s.gitGraph ?? GIT_GRAPH_IDS[0];
+}
+
+/** Show the graph of the Git sheet in another look. The choice stays; an unknown id changes nothing. */
+export function setGitGraph(id: string): void {
+  if (!isGitGraph(id)) return;
+  write(GIT_GRAPH_KEY, id);
+  useMoss.setState({ gitGraph: id });
+}
+
 /** What Moss shows when it opens now: the one that you chose, or the first one (the start screen). */
 export function atStartOf(s: MossStore = useMoss.getState()): AtStartId {
   return s.atStart ?? AT_START_IDS[0];
@@ -509,6 +599,26 @@ export function pulseOnRailOf(s: MossStore = useMoss.getState()): boolean {
 export function setPulseOnRail(on: boolean): void {
   write(PULSE_RAIL_KEY, on ? 'on' : 'off');
   useMoss.setState({ pulseOnRail: on });
+}
+
+/** The layouts of Pulse now. */
+export function pulseLayoutOf(s: MossStore = useMoss.getState()): PulseLayout {
+  return s.pulseLayout;
+}
+
+/** Choose one layout of Pulse. An unknown id changes nothing; the choice stays. */
+export function setPulseLayout(id: string): void {
+  const now = useMoss.getState().pulseLayout;
+  let next: PulseLayout | null = null;
+  if ((PULSE_REQUEST_IDS as readonly string[]).includes(id))
+    next = { ...now, request: id as PulseRequestId };
+  else if ((PULSE_TRIES_IDS as readonly string[]).includes(id))
+    next = { ...now, tries: id as PulseTriesId };
+  else if ((PULSE_SET_IDS as readonly string[]).includes(id))
+    next = { ...now, set: id as PulseSetId };
+  if (!next) return;
+  write(PULSE_LAYOUT_KEY, JSON.stringify(next));
+  useMoss.setState({ pulseLayout: next });
 }
 
 /**

@@ -35,6 +35,7 @@ import { DebugCapsule } from '../DebugCapsule.tsx';
 import { useDev } from '../devtools.ts';
 import { SymbolButton } from '../Editor.tsx';
 import { groupsOf, type IdeDef } from '../ides.ts';
+import { Edge, EdgeSlot, panelFold, sideFold, toolsFold, useLayoutProps } from '../layout/index.ts';
 import { Orbit } from '../Orbit.tsx';
 // Pulse: the place and Send of a request page in the tab bar, its history in the panel of the tools.
 import { isRequestPath } from '../pulse/format.ts';
@@ -215,7 +216,7 @@ function EditorPanel({ def, repoId }: { def: IdeDef; repoId: string }) {
   }, []);
   const ready = tab && !tab.loading && !tab.binary && !tab.error;
   return (
-    <div ref={box} className="tw-panel tw-editor">
+    <div ref={box} className="tw-panel tw-editor" data-moss-fill>
       <EditorArea def={def} repoId={repoId} tabs="bar" />
       <div ref={tools} className="tw-editor-tools">
         {ready && isRequestPath(tab.path) ? (
@@ -420,6 +421,7 @@ function ToolsLayer({
   return (
     <>
       <div className="tw-code-tools" style={style}>
+        <Edge ide={def.id} pane="tools" at="start" {...toolsFold(def.id)} />
         <ToolsPanel def={def} repoId={repoId} model={model} view={view} />
       </div>
       <LensAnchor root={grid} tab={tab} lensKey={lensKey} />
@@ -447,6 +449,7 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
   const tools = toolsOpen || pulseHistory;
   const writable = access?.write === true;
   const status = useStatusLine(def, repoId, writable);
+  const layout = useLayoutProps(def.id);
   useBlueprintPlace(def);
 
   const showSide = sidebar && side !== 'blueprint';
@@ -475,12 +478,14 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
         ref={grid}
         className={`tw-code-grid tw-cascade ${showSide ? 'has-side' : ''} ${tools ? 'has-tools' : ''}`}
         data-tw-root
+        {...layout}
       >
         <div className="tw-code-rail" style={step()}>
           <ActivityRail def={def} repoId={repoId} />
         </div>
         {showSide ? (
           <div className="tw-code-side" style={step()}>
+            <Edge ide={def.id} pane="side" at="end" {...sideFold} />
             <SidePanel
               def={def}
               repoId={repoId}
@@ -493,10 +498,24 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
         ) : null}
         <div className="tw-code-center" style={step()}>
           <EditorPanel def={def} repoId={repoId} />
-          {panel ? <BottomPanel def={def} repoId={repoId} access={access} colors={colors} /> : null}
+          {panel ? (
+            <>
+              <EdgeSlot axis="y">
+                <Edge
+                  ide={def.id}
+                  pane="panel"
+                  at="start"
+                  measure={(edge) => edge.parentElement?.nextElementSibling as HTMLElement | null}
+                  {...panelFold}
+                />
+              </EdgeSlot>
+              <BottomPanel def={def} repoId={repoId} access={access} colors={colors} />
+            </>
+          ) : null}
         </div>
         {pulseHistory && tab ? (
           <div className="tw-code-tools" style={step()}>
+            <Edge ide={def.id} pane="tools" at="start" {...toolsFold(def.id)} />
             <section className="tw-panel pl-scope" style={pulseVars}>
               <HistoryPanel tab={tab} panel />
             </section>

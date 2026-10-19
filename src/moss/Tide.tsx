@@ -45,13 +45,15 @@ import {
 import { DebugCapsule } from './DebugCapsule.tsx';
 import { stateOf } from './docs.ts';
 import { LspChip, useCaret } from './Editor.tsx';
+import { BranchChip } from './git/BranchChip.tsx';
 import { interrupt, restart } from './jupyter.ts';
+import { Edge, EdgeSlot, panelFold, StackEdge, sideFold, useLayoutProps } from './layout/index.ts';
 import { MossMenu } from './MossMenu.tsx';
 import { togglePref } from './moss.ts';
 import { Orbit, useLinkMarks } from './Orbit.tsx';
 import { setRunCellTestId } from './polish.ts';
 import { RunCapsule } from './RunCapsule.tsx';
-import { StatusItems, useBranch, useFrontTab, useIdeTerminal, useProblemTotals } from './soul.tsx';
+import { StatusItems, useFrontTab, useIdeTerminal, useProblemTotals } from './soul.tsx';
 import { useCode } from './store.ts';
 
 /** The order of the panes of the top pool: the values first, as you read them while a cell runs. */
@@ -69,7 +71,6 @@ function useRepoName(repoId: string): string {
 function Pebble({ repoId, writable }: { repoId: string; writable: boolean }) {
   const tab = useFrontTab(repoId);
   const panel = useCode((s) => s.panel);
-  const branch = useBranch(repoId);
   const { errors, warnings } = useProblemTotals();
   const [more, setMore] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
@@ -83,16 +84,7 @@ function Pebble({ repoId, writable }: { repoId: string; writable: boolean }) {
   }, [more]);
   return (
     <div ref={box} className="rumi-pebble rumi-float rumi-ebb" data-testid="code-status">
-      {branch ? (
-        <button
-          type="button"
-          className="rumi-status-item"
-          onClick={() => useCode.setState({ sidebar: true, side: 'scm' })}
-          title="Source Control"
-        >
-          <Glyph name="branch" size={12} /> {branch}
-        </button>
-      ) : null}
+      <BranchChip repoId={repoId} />
       <button
         type="button"
         className={`rumi-status-item ${errors ? 'is-err' : warnings ? 'is-warn' : ''}`}
@@ -142,12 +134,14 @@ export function TideWorkbench({ def, repoId, access, islands }: LayoutProps) {
   const colors = useIdeTerminal(def.id);
   const repoName = useRepoName(repoId);
   const marks = useLinkMarks(repoId, prefs.orbit ? (tab?.path ?? null) : null);
+  const layout = useLayoutProps(def.id);
   return (
     <div
       ref={root}
       className={`rumi-look rumi-tide ${ebb ? 'is-ebb' : ''} ${prefs.pinSide ? 'is-pinned' : ''}`}
       data-testid={`moss-${def.id}`}
       data-look="tide"
+      {...layout}
     >
       <TopBar className="rumi-tide-top">
         <MossMenu />
@@ -188,8 +182,19 @@ export function TideWorkbench({ def, repoId, access, islands }: LayoutProps) {
             />
           </aside>
         ) : null}
+        {sidebar ? (
+          <EdgeSlot axis="x">
+            <Edge
+              ide={def.id}
+              pane="side"
+              at="end"
+              measure={(edge) => edge.parentElement?.previousElementSibling as HTMLElement | null}
+              {...sideFold}
+            />
+          </EdgeSlot>
+        ) : null}
         <div className="rumi-tide-main">
-          <main className="rumi-tide-code">
+          <main className="rumi-tide-code" data-moss-fill>
             <EditorArea def={def} repoId={repoId} tabs="none" />
             {prefs.orbit && tab ? (
               <div className="rumi-tide-orbit rumi-float rumi-ebb">
@@ -202,18 +207,29 @@ export function TideWorkbench({ def, repoId, access, islands }: LayoutProps) {
             ) : null}
           </main>
           {panel ? (
-            <section
-              className="rumi-tide-drawer rumi-float"
-              aria-label="Panel"
-              data-testid="code-panel"
-            >
-              <PanelView
-                repoId={repoId}
-                access={access}
-                colors={colors}
-                onClose={() => useCode.setState({ panel: false })}
-              />
-            </section>
+            <>
+              <EdgeSlot axis="y">
+                <Edge
+                  ide={def.id}
+                  pane="panel"
+                  at="start"
+                  measure={(edge) => edge.parentElement?.nextElementSibling as HTMLElement | null}
+                  {...panelFold}
+                />
+              </EdgeSlot>
+              <section
+                className="rumi-tide-drawer rumi-float"
+                aria-label="Panel"
+                data-testid="code-panel"
+              >
+                <PanelView
+                  repoId={repoId}
+                  access={access}
+                  colors={colors}
+                  onClose={() => useCode.setState({ panel: false })}
+                />
+              </section>
+            </>
           ) : null}
           <footer className="rumi-tide-foot">
             <span className="rumi-ebb">
@@ -308,6 +324,7 @@ export function TideScience({ def, repoId, access }: LayoutProps) {
   const bottom = useAtmanUi((s) => s.bottom);
   const repoName = useRepoName(repoId);
   const [menus, setMenus] = useState(false);
+  const layout = useLayoutProps(def.id);
 
   // The Run cell button floats on the cell: it takes the test id of the button.
   useEffect(() => {
@@ -321,6 +338,7 @@ export function TideScience({ def, repoId, access }: LayoutProps) {
       className={`rumi-look rumi-tide is-science ${ebb ? 'is-ebb' : ''}`}
       data-testid={`moss-${def.id}`}
       data-look="tide"
+      {...layout}
     >
       {/* The menus come down when the pointer touches the top edge. */}
       <div
@@ -355,7 +373,7 @@ export function TideScience({ def, repoId, access }: LayoutProps) {
       </TopBar>
       <div className="rumi-tide-science">
         <div className="rumi-tide-main">
-          <main className="rumi-tide-code">
+          <main className="rumi-tide-code" data-moss-fill>
             <EditorArea def={def} repoId={repoId} tabs="none" />
           </main>
           <footer className="rumi-tide-foot">
@@ -370,6 +388,7 @@ export function TideScience({ def, repoId, access }: LayoutProps) {
           </footer>
         </div>
         <div className="rumi-tide-pools">
+          <Edge ide={def.id} pane="tools" at="start" name="The panes" />
           <section className="rumi-pool rumi-float" aria-label="Variables, plots and help">
             <div className="rumi-pool-head">
               <PaneTabs
@@ -394,6 +413,7 @@ export function TideScience({ def, repoId, access }: LayoutProps) {
               }
             />
           </section>
+          <StackEdge ide={def.id} />
           <section className="rumi-pool rumi-float" aria-label="Console, history and terminal">
             <div className="rumi-pool-head">
               <PaneTabs

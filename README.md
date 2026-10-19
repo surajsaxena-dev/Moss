@@ -29,7 +29,7 @@ Moss can also open the VS Code that you installed, in a frame.
 
 Settings shows every choice of Moss on one sheet.
 It has what Moss shows when it opens, the start screen and the layout of Home.
-It also has the switcher, the light, its colors, Pulse on the rail and the IDE that fits.
+It also has the switcher, the light, its colors, Pulse on the rail, the IDE that fits and the look of the Git graph.
 Then it has the finish (Dark, Pastel, or as the system is), and the look and the colors of each IDE.
 
 Each option shows as a small picture.
@@ -41,6 +41,120 @@ A click on an IDE shows all its looks and colors, a sample of code in the colors
 To open Settings, use the Moss menu ("Settings… ⌘,"), ⌘, or the palette ("Moss: Settings").
 Esc goes back to the room before.
 
+## Panes
+
+Each IDE has panes: the side view, the tools on the right, the panel at the foot, and the two
+groups of the editor. In Atman, the two panes on the right (the variables above, the console below)
+share their column, and you move the border between them. You change their size with the mouse.
+
+- Point at the border of a pane. The pointer changes to the arrows of a resize. Drag, and the pane
+  and the editor change size together. The text in them follows.
+- Drag a pane very small and let go. The pane closes, and a note with "Open" brings it back with
+  its first size.
+- Double-click a border to give the pane its first size.
+- A border with the focus moves with the arrow keys: 8 px, or 32 px with Shift. Home gives the first
+  size back, and Enter closes the pane.
+- The command "View: Give the Panes Their First Sizes" does this for all the panes of the IDE in
+  front.
+- Moss saves the sizes for each IDE and each look.
+- In a small window, the panes get smaller than their size, down to their smallest size. The editor
+  keeps its room first. Your sizes stay as they are, and a larger window shows them again.
+
+## Languages
+
+Moss knows 30 languages. For each one it has colors, and for most it can use a language server.
+A server gives errors, hints, Go to Definition and rename while you type.
+
+- Click the language chip at the foot of the IDE (for example "Java · needs a server"), or use the
+  command "Languages: Show the Language Servers of This Repo". The Languages sheet opens.
+- The sheet has one row for each language of the repo. A row says if its server runs, if Rumi found
+  one on this computer, or if Rumi can get one. A thread runs from the language to its server.
+- "Get it" asks Rumi to get the server. Rumi shows a dialog with the name, the size, the host and the
+  licence. The thread fills while the file comes. Rumi checks the SHA-256 before it unpacks the file.
+- The Java server needs Java 21. When this computer has no Java 21, the row offers "Get Java 21".
+  The Java of Rumi is only for the language servers.
+- A server that Rumi got shows "Remove". A server that Rumi found on the computer stays where it is.
+- A server starts when the repo allows changes. A server that can run code of the repo needs
+  terminals too. The row has the button for the consent that is missing.
+
+In the editor, the language server also gives these actions.
+
+| Action | Soul and the other IDEs | Gusto |
+| --- | --- | --- |
+| Rename a symbol, with a preview | F2 | ⇧F6 |
+| Go to Definition | F12 or ⌘-click | F12 or ⌘-click |
+| Go to Implementation | ⌘F12 | ⌥⌘B |
+| Go to Type Definition | The palette | ⌃⇧B |
+| Callers and callees | ⇧⌥H | ⌃⌥H |
+| The signature of a call | ⇧⌘Space, or type "(" | ⌘P, or type "(" |
+
+A rename shows the change before it applies. It lists the lines of the file in front and the number
+of lines in each other file. A rename of a Java class also renames its file: Moss saves the changed
+files first, then Rumi moves the file.
+
+## Git
+
+The branch in the status bar of each IDE is a chip. It shows the branch, the commits to send (↑) and
+to bring in (↓), and the number of changed files. A click on the chip opens the Git sheet. So does
+⌃⌘G, and the command "Git: Show the Git Sheet". The chip grows into the header of the sheet.
+
+- The header has the branch, Fetch, Pull and Push with their counts, and one line that tells what
+  happens. A branch with no copy on the remote shows "Publish" in place of "Push".
+- The left column has the changes. Each file has a bead: a filled bead is staged. "Stage all" stages
+  every file that has no conflict. A click on a file shows its changes in the sheet.
+- The box under the files has the message. ⌘↩ commits. ⇧⌘↩ commits and pushes. "Amend last commit"
+  replaces the last commit. A secret in a staged file stops the commit (the commit guard).
+- The right column has the history. It has three looks that show the same commits: Braid (strands that
+  weave), Tideline (marks of time) and Pleats (a straight run of plain commits folds into one strip).
+  Choose a look on the sheet or in Settings ("Git graph").
+- A click on a commit shows its message and its files. "Make a branch here" starts a branch at it.
+- The name of the branch opens the branch menu: search, switch, "New branch…", and a grip to drag a
+  branch.
+- Terminals are off for the repo: Fetch, Pull and Push wait, and a bar offers the consent. A repo that
+  is read only waits for the consent for changes.
+
+To merge, drag a branch chip onto another branch, or onto the name of the current branch in the header.
+A card says what comes in: the commits, the files, and the files that would conflict. Nothing changes
+until you press the button.
+
+- "Merge" brings the branch in. "Move forward" shows when no merge commit is needed.
+- "Rebase onto …" puts the branch on top of the other one.
+- The keys do the same: Enter on a chip opens a menu, and the command "Git: Merge a Branch into the
+  Current One…" picks the branch. ⌘↩ presses the first button. Esc cancels.
+- A merge or a move that stops for a conflict opens the conflicts view. Each file has a bead. For each
+  block, choose "Keep mine", "Keep theirs" or "Keep both"; the result shows under the block when the
+  pointer is on a button. Nothing is written until you press "Finish". "Stop" puts everything back.
+  In a rebase, "mine" is the commit that you move.
+- A commit, a pull, a merge and a move show a note with "Undo" for a few seconds.
+
+All the commands start with "Git:". The graph look has a command for each look.
+
+## Files: Blueprint, Orbit and file actions
+
+Blueprint and Orbit work for every file, not only for code that has a language server.
+
+- **Blueprint** outlines a JSON, YAML, TOML, Markdown, SQL, CSS, Dockerfile, `.http`, CSV, TSV and
+  notebook file, a picture and a PDF. A JSON file shows its keys with types and counts. A Markdown
+  file shows headings, links (a broken link has a mark) and code blocks. A SQL file shows tables with
+  their keys, views and indexes. A picture shows its size and type. Code with no language server shows
+  its functions and types, read by a pattern. A chip says whether Blueprint read the format or guessed
+  by pattern. "Used by" lists the files that import the file, and the files that only name it.
+- **Orbit** shows a file with no imports by the files that name it (dashed). Dockerfile `COPY`, compose
+  files, paths in YAML, JSON and TOML values, and HTML and CSS `url()` give links too.
+- **Several files.** ⌘-click adds a file to the selection in the tree, in Orbit and in the "used by"
+  lists. ⇧-click takes a range in the tree. Blueprint then shows the files that they share, and a
+  section for each file. Orbit puts the selection in the middle, in a dashed ring. A file that all of
+  them use has a filled mark, a file that some use has a ring, and pips show which ones.
+- **File actions** are the same in the tree, in Blueprint and in Orbit: right-click, or the "⋯" button
+  of a row. New file and new folder, rename in place (F2), duplicate (⌘D), move (the menu, or drag a
+  row onto a folder) and delete (⌘⌫). A delete goes to the trash of the repo. A toast offers Undo.
+  The palette has the same commands, all starting with "Files:".
+- **Drop from Finder.** Drop files on the tree, on Blueprint or on Orbit. The frame shows the target
+  folder before you let go: on the tree it is the folder under the pointer, and on Blueprint and Orbit
+  it is the folder of the file in front. A file with a name that exists asks "Keep both" or "Replace".
+  Each file uploads with its progress. Rumi refuses secret file names, files over 50 MB, and paths
+  outside the repo. The new file flashes in the tree, and its node flies into Orbit with its links.
+
 ## Pulse: web requests in the repo
 
 Pulse sends web requests that are plain-text files of the repo.
@@ -51,12 +165,45 @@ There are three ways in:
   numbers. The answer opens between the request and its checks. Moss never writes it to the file.
 - **The sheet.** ⌃⌘R brings a sheet down over any room. Type a few words of the title of a request.
   Then ⌘↩ sends it.
-- **The room.** "Pulse" on the rail (⌃⌘5) shows the sets of the repo as calm pages, and "Where the
-  values come from". A setting hides the room from the rail. ⌃⌘5 and the palette still open it.
+- **The room.** "Pulse" on the rail (⌃⌘5) shows the collections of the repo with their versions,
+  the page of each set and of each request, and "Where the values come from". A setting hides the
+  room from the rail. ⌃⌘5 and the palette still open it.
 
 ⌘↩ sends the request in front, and ⇧⌘↩ runs its set.
 The palette has these commands of Pulse: "Send", "Run the set", "Open the sheet" and "New request".
 It also has "Forget the answers of this repo" and "Show on the rail" (or "Hide from the rail").
+
+### The room
+
+- **Collections and versions.** A folder with a `collection.pulse` file is a collection. Each
+  subfolder with a `version.pulse` file is a version (v1, v2 …), with its base path. The "+" of the
+  rail makes a collection; from a loose set, its requests and scripts move into v1. The "+" pill
+  makes the next version as a copy of the last one. A request uses `{{baseUrl}}{{basePath}}`: the place gives
+  the base address, the version gives the base path.
+- **Snapshots.** "Save snapshot" keeps the requests, the scripts and version.pulse of a version in
+  one file of the repo (`_snapshots/*.pulsesnap`). Compare shows each file that differs from now.
+  Restore saves a snapshot of now first, checks each file before it writes, and keeps newer files.
+- **Paste a cURL.** Pulse reads a request that you copied as cURL. It finds its place (a place of the
+  repo, or one that it found in the code) and its secrets: Rumi keeps each one in its vault, and the
+  file names it. The same method and path as a saved request goes as a try of that request.
+- **Tries.** Each send is a try, kept on this computer for 30 days (200 at most). The first one stays
+  pinned as the original. "Use this one" puts the changes of a try in Changes to write.
+- **Layouts.** Settings has three layouts for the page of a request (Capsule, Dialogue, Sentence),
+  two for the tries and two for the page of a set (Relay, List).
+- **Views of an answer.** Tree, Table, Chart, Preview, Raw, Shape, Diff (with the last answer, or
+  the same GET on another place) and Stats (the times of the last sends, and Repeat).
+- **Changes to write.** Pulse never changes a file from an answer, a script or Assist by itself. A
+  check that you pick in an answer, a value that a script saves and an idea of Assist wait in
+  Changes to write, each with its file and its lines. A card of a part writes only on Save.
+- **Scripts.** The studio has two sides. A pre-request script sets the request up (values,
+  headers, a signature with `pulse.sign`). A post-response script tests the answer
+  (`pulse.test`, `pulse.expect`), draws it (`pulse.visualize`) and keeps values (`pulse.values.set`).
+  Rumi runs scripts in a sealed worker: no network, no files, no secrets, one second.
+- **Places found in the code.** The Places page lists the web addresses of the API that Rumi finds in
+  the repo (configs, deploy files, .env files, the API description, the docs), each with its file
+  and line. Accept writes one `<env>.values` file.
+- **Assist.** A switch asks Claude about the request and its answer: checks, an explanation, a fix,
+  a script or a name. Rumi masks each secret first. Claude only proposes.
 
 ### The plan of a set
 
@@ -93,9 +240,18 @@ Authorization: Bearer {{secret:shop.token}}
   body. A request with no body has no body lines.
 - Each line that starts with `>` is a check. Pulse knows these checks, and only these:
   `status == 200`, `status in 200..299`, `body.<path> == <value>`, `body.<path> exists`,
-  `header.<name> == <value>` and `time < 500 ms`. A path is a key or an index, for example
-  `body.items[0].sku`; `body.items.length` is the number of items. A value is a number, a "text",
-  `true`, `false`, `null`, or `{{name}}`.
+  `body.<path> is number` (or string, boolean, array, object, null), `body.<path> contains "text"`,
+  `header.<name> == <value>`, `header.<name> contains <text>` and `time < 500 ms`. A path is a key
+  or an index, for example `body.items[0].sku`; `[*]` checks each item of a list, and
+  `body.items.length` is the number of items. A value is a number, a "text", `true`, `false`,
+  `null`, or `{{name}}`.
+- Settings are `# @name value` lines above the request line: `@timeout 10 s`, `@redirects 5`
+  (or off), `@cookies off`, `@retry 1` and `@token ./login.http body.access_token` (a token from a
+  login request, sent again after a 401).
+- A script block `< {% … %}` above the request line runs before it; `> {% … %}` after the body runs
+  after the answer. `< ./sign.pre.js` names a script file instead.
+- A body with `Content-Type: multipart/form-data` has one part per line: `name = value`, or
+  `name < ./path` for a file of the repo.
 
 ### Places and secrets
 
@@ -319,6 +475,9 @@ The tests use the mock driver of Rumi, not your Claude account.
 
 - `src/moss/` holds the IDEs. It is the Moss app of the Rumi shell.
 - `src/moss/pulse/` holds Pulse, the runner of web requests (its files, its runs, its page, sheet and room).
+- `src/moss/languages/` holds the Languages sheet. `src/moss/layout/` holds the panes you resize.
+- `src/moss/git/` holds the Git sheet: its data, its actions, its graph, the merge card and the conflicts view.
+- `src/moss/files/` holds the file actions, the drop from Finder and the selection. `src/moss/blueprint/` holds the outline of each kind of file.
 - `src/ui/`, `src/kernel/`, `src/terminal/` and `src/viewers/` hold the parts of the shell that Moss uses.
 - `src/styles/` holds the stylesheets.
 - `src/main.tsx` starts the link to Rumi. `src/App.tsx` shows the IDEs or a calm state.

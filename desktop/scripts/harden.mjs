@@ -42,6 +42,7 @@ import { dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   checkedByCode,
+  checkProgram,
   checkSource,
   fileDigest,
   leftOut,
@@ -328,10 +329,25 @@ export function writeManifest(contents, keys, version) {
   return { files: files.length, links: links.length };
 }
 
-/** Run the check of the app, as the app runs it at its start. */
-export function checkBuiltApp(contents, publicKeys, node = process.execPath) {
+/**
+ * The settings that the build puts into the main code of the hardened app:
+ * the two parts of the seal key, the public keys of the tamper lock, and the
+ * program of its check. The program is text made now, in plain Node.js: the
+ * main code of the app is minified bytecode with no source of its functions.
+ */
+export function buildSettings(sealKeyParts, publicKeys) {
+  return { sealKeyParts, keys: publicKeys, checkProgram: checkProgram() };
+}
+
+/** Run the check of the app, as the app runs it at its start: the program of the build. */
+export function checkBuiltApp(
+  contents,
+  publicKeys,
+  node = process.execPath,
+  program = checkProgram(),
+) {
   return execFileSync(node, ['--input-type=module', '-'], {
-    input: checkSource(contents, publicKeys),
+    input: checkSource(contents, publicKeys, program),
     env: { PATH: '/usr/bin:/bin' },
     encoding: 'utf8',
   }).trim();

@@ -6,8 +6,9 @@
  */
 import { kernel } from '@rumi/app-sdk';
 import { stateOf } from '../docs.ts';
-import { filesOf } from '../Palette.tsx';
+import { filesOf, forgetFiles } from '../Palette.tsx';
 import { tabId } from '../store.ts';
+import { isPulseMetaPath, isSnapshotPath } from './collections.ts';
 import {
   baseOf,
   dirOf,
@@ -34,6 +35,30 @@ export interface RequestSet {
 /** The requests of a repo (paths). */
 export async function requestPaths(repoId: string): Promise<string[]> {
   return (await filesOf(repoId)).filter(isRequestPath).sort(byName);
+}
+
+/**
+ * Each file of a repo that Pulse reads: requests, places, .pulse files,
+ * scripts and snapshots (paths, in the order of their names).
+ */
+/** Read the list of the files of a repo again at the next look (a file came or went). */
+export function forgetRepoFiles(repoId: string): void {
+  forgetFiles(repoId);
+}
+
+export async function pulseFiles(repoId: string): Promise<string[]> {
+  return (await filesOf(repoId)).filter(isPulsePath).sort(byName);
+}
+
+/** A path that Pulse reads: a request, a place, a .pulse file, a script or a snapshot. */
+export function isPulsePath(p: string): boolean {
+  return (
+    isRequestPath(p) ||
+    isPlacePath(p) ||
+    isPulseMetaPath(p) ||
+    isSnapshotPath(p) ||
+    /\.(pre|post)\.js$/i.test(p)
+  );
 }
 
 /** The places files of a repo (paths). */

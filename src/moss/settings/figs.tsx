@@ -857,6 +857,184 @@ function fitFiles(p: Pen, o: FigOptions): void {
   });
 }
 
+// ---- The graph of the Git sheet -----------------------------------------------------------------------
+
+/** The sheet of Git over a window: its header with the pills, its two columns, and the rows of the graph. */
+function gitSheet(p: Pen): void {
+  win(p, { rail: false });
+  p.rect(12, 16, 136, 78, 4, 'qf');
+  p.rect(16, 20, 22, 6.5, 3.2, 'p').rect(42, 20, 12, 6.5, 3, 'q').rect(57, 20, 12, 6.5, 3, 'q');
+  p.rect(72, 20, 12, 6.5, 3, 'q').h(12, 30, 136, 'q');
+  p.v(52, 30, 64, 'q');
+  for (let i = 0; i < 4; i++) {
+    const y = 38 + i * 9;
+    p.circle(20, y, 1.8, i < 2 ? 'hf' : 'q').h(26, y, [18, 14, 20, 12][i] as number, 'l');
+  }
+  p.rect(16, 76, 32, 5, 2, 'q').rect(16, 84, 15, 5, 2, 'hf').rect(33, 84, 15, 5, 2, 'q');
+}
+
+function gitBraid(p: Pen): void {
+  gitSheet(p);
+  // The main strand is straight. A second strand leaves it, runs beside it and weaves back in.
+  p.path('M64 36 L64 88', 'h');
+  p.path('M76 46 L76 58 C76 66 64 66 64 74', 'lp');
+  p.path('M64 44 C64 49 76 49 76 54', 'lp');
+  for (const y of [36, 54, 74, 88]) p.circle(64, y, 2.2, 'hf');
+  p.circle(76, 46, 2, 'f');
+  p.circle(76, 58, 2, 'f');
+  [36, 46, 54, 62, 74, 88].forEach((y, i) => {
+    p.h(88, y, [34, 26, 40, 22, 36, 30][i] as number, 'l');
+    if (p.big) p.circle(138, y, 1.7, 'q');
+  });
+}
+
+function gitTideline(p: Pen): void {
+  gitSheet(p);
+  // Tide marks with a wave; the current of the branch runs under them, with open beads.
+  p.path('M64 32 L64 90', 'lp');
+  p.path('M64 32 L64 90', 'h2');
+  for (const [y, n] of [
+    [34, 1],
+    [58, 2],
+  ] as const) {
+    p.path(`M60 ${y} q2 -2.4 4 0 t4 0 t4 0`, 'h');
+    p.h(78, y, 14, 'l').h(124, y, 8, 'l2');
+    void n;
+  }
+  for (const y of [44, 66, 78, 88]) p.circle(64, y, 2.4, 'p');
+  for (const [y, w] of [
+    [44, 34],
+    [66, 28],
+    [78, 38],
+    [88, 24],
+  ] as const)
+    p.h(76, y, w, 'l');
+  p.path('M74 52 L74 60', 'lp');
+}
+
+function gitPleats(p: Pen): void {
+  gitSheet(p);
+  // A strand with a fold in it, and a strip that says "folded".
+  p.path('M64 38 L64 50 L68 54 L60 58 L68 62 L60 66 L64 70 L64 90', 'h');
+  p.path('M64 33 l3.2 3.2 l-3.2 3.2 l-3.2 -3.2 z', 'hf');
+  p.path('M64 85 l3.2 3.2 l-3.2 3.2 l-3.2 -3.2 z', 'hf');
+  p.h(76, 36, 40, 'l');
+  p.rect(74, 52, 66, 12, 3, 'p');
+  for (let x = 78; x < 136; x += 8) p.v(x, 54.5, 7, 'qp');
+  p.h(76, 88, 36, 'l');
+  if (p.big) p.h(112, 36, 18, 'l2').circle(134, 36, 1.7, 'q');
+}
+
+// ---- The layouts of Pulse ---------------------------------------------------------------------------------
+
+/** The room of Pulse: the window, its rail of collections and the main column. */
+function pulseRoom(p: Pen): void {
+  win(p, { rail: false });
+  p.rect(5, 15, 34, 80, 3, 'qf');
+  for (let i = 0; i < 3; i++) {
+    const y = 22 + i * 15;
+    p.h(9, y, [18, 14, 16][i] as number, 'l2');
+    p.rect(9, y + 4, 8, 4, 2, i === 0 ? 'k-pulse soft' : 'chip-pulse').rect(
+      19,
+      y + 4,
+      8,
+      4,
+      2,
+      'chip-pulse',
+    );
+  }
+}
+
+function prCapsule(p: Pen): void {
+  pulseRoom(p);
+  // One capsule with Send, the chips of the parts under it, then the answer.
+  p.rect(46, 18, 106, 11, 5.5, 'qf')
+    .rect(48.5, 20.5, 12, 6, 3, 'k-pulse soft')
+    .h(64, 23.5, 52, 'l');
+  p.circle(146, 23.5, 3.6, 'k-pulse');
+  for (const [x, w] of [
+    [48, 14],
+    [65, 16],
+    [84, 14],
+    [101, 15],
+  ] as const)
+    p.rect(x, 33, w, 5, 2.5, 'chip-pulse');
+  p.rect(46, 44, 106, 50, 4, 'qf').rect(50, 49, 13, 7, 2, 'k-pulse');
+  p.h(66, 52.5, 24, 'l2');
+  for (let i = 0; i < 4; i++) p.h(52, 64 + i * 7, [70, 54, 82, 46][i] as number, 'l');
+}
+
+function prDialogue(p: Pen): void {
+  pulseRoom(p);
+  // Turns of a talk: a request on the right, the answer on the left, the composer at the bottom.
+  p.rect(98, 17, 52, 9, 4, 'k-pulse soft').rect(48, 29, 50, 9, 4, 'qf');
+  p.rect(104, 41, 46, 9, 4, 'k-pulse soft').rect(48, 53, 80, 22, 4, 'qf');
+  for (let i = 0; i < 2; i++) p.h(53, 60 + i * 7, [56, 40][i] as number, 'l');
+  p.rect(46, 82, 106, 11, 5.5, 'qf').circle(146, 87.5, 3.4, 'k-pulse');
+}
+
+function prSentence(p: Pen): void {
+  pulseRoom(p);
+  // Words with boxes around some of them, then the answer as a sentence.
+  p.h(48, 22, 8, 'h')
+    .rect(59, 18, 20, 8, 3, 'chip-pulse')
+    .h(82, 22, 10, 'l2')
+    .rect(95, 18, 22, 8, 3, 'chip-pulse');
+  p.h(48, 34, 14, 'l2').rect(65, 30, 34, 8, 3, 'chip-pulse').rect(102, 30, 24, 8, 3, 'chip-pulse');
+  p.circle(140, 34, 4, 'k-pulse');
+  p.h(46, 46, 106, 'q');
+  p.h(48, 55, 30, 'l').rect(81, 52, 14, 6, 2, 'k-pulse soft').h(98, 55, 34, 'l');
+  p.rect(46, 64, 106, 30, 4, 'qf');
+  for (let i = 0; i < 3; i++) p.h(52, 71 + i * 7, [80, 64, 90][i] as number, 'l');
+}
+
+function ptDialogue(p: Pen): void {
+  win(p, { rail: false });
+  p.rect(12, 16, 136, 78, 4, 'qf');
+  for (let i = 0; i < 3; i++) {
+    const y = 22 + i * 24;
+    p.rect(88, y, 54, 9, 4, 'k-pulse soft').rect(18, y + 11, i === 1 ? 46 : 62, 9, 4, 'wf');
+  }
+  p.circle(84, 26.5, 1.8, 'hf');
+}
+
+function ptList(p: Pen): void {
+  win(p, { rail: false });
+  p.rect(12, 16, 136, 78, 4, 'qf');
+  for (let i = 0; i < 5; i++) {
+    const y = 26 + i * 13;
+    p.circle(22, y, 2.2, i === 0 ? 'hf' : 'q')
+      .h(30, y, 22, 'l2')
+      .rect(58, y - 3, 30, 6, 3, 'chip-pulse');
+    p.h(118, y, 22, i === 1 ? 'h' : 'l');
+  }
+}
+
+function psRelay(p: Pen): void {
+  pulseRoom(p);
+  // A lane of values above one rail of stations, and the card of a station under it.
+  p.path('M54 24 L144 24', 'dash s-pulse').rect(48, 20, 18, 7, 3.5, 'k-pulse soft');
+  p.h(54, 38, 90, 's-pulse');
+  for (let i = 0; i < 5; i++) p.circle(54 + i * 22.5, 38, 4, i < 3 ? 'k-pulse' : 'wf');
+  p.rect(46, 52, 106, 42, 4, 'qf');
+  for (let i = 0; i < 3; i++) p.h(52, 62 + i * 9, [70, 56, 84][i] as number, 'l');
+}
+
+function psList(p: Pen): void {
+  pulseRoom(p);
+  p.v(52, 22, 66, 'lp');
+  for (let i = 0; i < 6; i++) {
+    const y = 22 + i * 13;
+    p.circle(52, y, 3, i < 4 ? 'k-pulse' : 'wf').h(
+      60,
+      y,
+      [40, 34, 44, 30, 38, 28][i] as number,
+      'l2',
+    );
+    p.rect(118, y - 2.5, 14, 5, 2.5, 'chip-pulse').h(136, y, 10, 'l');
+  }
+}
+
 // ---- The drawings by id -----------------------------------------------------------------------------------
 
 const FIGS: Record<string, (p: Pen, o: FigOptions) => void> = {
@@ -886,6 +1064,16 @@ const FIGS: Record<string, (p: Pen, o: FigOptions) => void> = {
   lens,
   'pulse-rail': pulseRail,
   fit: fitFiles,
+  braid: gitBraid,
+  tideline: gitTideline,
+  pleats: gitPleats,
+  'pr-capsule': prCapsule,
+  'pr-dialogue': prDialogue,
+  'pr-sentence': prSentence,
+  'pt-dialogue': ptDialogue,
+  'pt-list': ptList,
+  'ps-relay': psRelay,
+  'ps-list': psList,
 };
 
 /** True when there is a drawing for an id. */

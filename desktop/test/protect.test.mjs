@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createPublicKey, generateKeyPairSync, randomBytes } from 'node:crypto';
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -20,8 +21,15 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { keyParts, writeManifest } from '../scripts/harden.mjs';
-import { checkSource, codePart, MANIFEST } from '../src/integrity.js';
+import { buildSettings, keyParts, writeManifest } from '../scripts/harden.mjs';
+import {
+  checkApp,
+  checkProgram,
+  checkSource,
+  codePart,
+  MANIFEST,
+  stoppedWhy,
+} from '../src/integrity.js';
 
 const pem = (k) => String(createPublicKey(k).export({ type: 'spki', format: 'pem' }));
 
@@ -220,6 +228,52 @@ describe('the tamper lock', () => {
       'damaged: the Ed25519 signature of the list of files is wrong',
     );
     writeFileSync(file, list);
+  });
+
+  it('runs at the start with the program of the build, never with the text of its own functions', async () => {
+    // The app checks itself with the Node.js of its Resources: here a small program that starts
+    // the Node.js of the tests.
+    const runDir = realpathSync(mkdtempSync(join(tmpdir(), 'moss-lock-run-')));
+    const runContents = makeApp(runDir);
+    const node = join(runContents, 'Resources', 'node', 'bin', 'node');
+    writeFileSync(node, `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} "$@"\n`);
+    chmodSync(node, 0o755);
+    writeManifest(runContents, { ed25519: ed, mldsa65: pq }, '0.0.1');
+    const { checkProgram: program } = buildSettings([], keys);
+    assert.equal(program, checkProgram());
+    // In the app the main code is V8 bytecode: the text of each function is only spaces.
+    const real = Function.prototype.toString;
+    Function.prototype.toString = function () {
+      return ' '.repeat(real.call(this).length);
+    };
+    let withProgram;
+    let without;
+    try {
+      withProgram = await checkApp({ contents: runContents, node, keys, program });
+      without = await checkApp({ contents: runContents, node, keys });
+    } finally {
+      Function.prototype.toString = real;
+      rmSync(runDir, { recursive: true, force: true });
+    }
+    assert.equal(withProgram.ok, true, withProgram.why);
+    assert.equal(withProgram.why, 'ok 5 files');
+    assert.equal(without.ok, false);
+    assert.equal(without.why, 'the app has no program for its check');
+  });
+
+  it('says why a check stopped with no answer', () => {
+    assert.equal(
+      stoppedWhy({
+        code: 1,
+        errors: 'file:///x:3\n  foo\n\nReferenceError: leftOut is not defined\n    at x',
+      }),
+      'the check stopped (ReferenceError: leftOut is not defined)',
+    );
+    assert.equal(
+      stoppedWhy({ code: null, signal: 'SIGKILL', errors: '' }),
+      'the check stopped (SIGKILL)',
+    );
+    assert.equal(stoppedWhy({ code: 1, errors: '' }), 'the check did not end');
   });
 });
 

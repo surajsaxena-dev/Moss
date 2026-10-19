@@ -27,6 +27,7 @@ import { loadAccess, revokeAccess, useAccess } from '../kernel/access.ts';
 import { useWorld } from '../kernel/world.ts';
 import { toast } from '../ui/toast.ts';
 import { ConstellationScience, ConstellationWorkbench } from './Constellation.tsx';
+import { CallsLayer, openCalls } from './calls.tsx';
 import type { LayoutProps } from './chrome.tsx';
 import { attachRuns } from './debug.ts';
 import { debugCommands } from './debugcommands.ts';
@@ -44,15 +45,25 @@ import {
   viewOf,
 } from './docs.ts';
 import { EnvSheet } from './EnvDoctor.tsx';
+import { fileCommands } from './files/commands.ts';
+import { DropSheet } from './files/DropViews.tsx';
+import { FileMenuLayer } from './files/FileMenu.tsx';
 import { type RepoFit, repoFit } from './fit.ts';
 import { GaugeLayer, openGauge } from './Gauge.tsx';
 import { GuardSheet } from './Guard.tsx';
+import { gitCommands } from './git/commands.ts';
+import { GitSheet } from './git/GitSheet.tsx';
+import { startGitKeys } from './git/keys.ts';
 import { gustoCommands } from './gustocommands.ts';
 import { isTestFile } from './gustomodel.ts';
 import { MossHome } from './Home.tsx';
 import { fitOfPath, fitOfText, IDES, type IdeDef, type IdeEngine, ideDef, isIde } from './ides.ts';
 import { attachSessions } from './jupyter.ts';
 import { RoomLight } from './Light.tsx';
+import { LanguagesSheet } from './languages/Sheet.tsx';
+import { openLanguages } from './languages/ui.ts';
+// Pulse: the runner of web requests (its room, its sheet, its keys and commands).
+import { resetLayout } from './layout/index.ts';
 import { LIGHT_COLOR_NAMES, LIGHT_STYLE_NAMES } from './light.ts';
 import { type LookId, looksOf } from './looks.ts';
 import { loadLspStatus } from './lsp.ts';
@@ -79,10 +90,11 @@ import {
   themeOf,
   useMoss,
 } from './moss.ts';
+import { goTo, PickLayer } from './navigate.tsx';
 import { type Command, doubleShift, filesOf, openEverywhere, Palette } from './Palette.tsx';
-// Pulse: the runner of web requests (its room, its sheet, its keys and commands).
 import { PulseRoom, PulseSheet, pulseCommands, usePulseApp } from './pulse/index.ts';
 import { openQuickFix, QuickFixLayer } from './quickfix.tsx';
+import { openRename, RenameLayer } from './rename.tsx';
 import { restoreDrafts } from './restore.ts';
 import { toggleScrub } from './Scrubber.tsx';
 import { StrataScience, StrataWorkbench } from './Strata.tsx';
@@ -300,6 +312,16 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
         run: () => useCode.setState((s) => ({ panel: !s.panel })),
       },
       {
+        id: 'languages',
+        title: 'Languages: Show the Language Servers of This Repo',
+        run: () => openLanguages(null),
+      },
+      {
+        id: 'layout-reset',
+        title: 'View: Give the Panes Their First Sizes',
+        run: () => resetLayout(def.id, lookOf(def.id)),
+      },
+      {
         id: 'terminal',
         title: 'Terminal: Show the Terminal',
         keys: '⌃`',
@@ -454,9 +476,43 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
       },
     );
     list.push(...debugCommands(def, repoId), ...testCommands(def, repoId));
+    // Git: the sheet, stage, push, pull, branches and the look of the graph.
+    list.push(...gitCommands(repoId));
+    // Files: new file, new folder, rename, duplicate, move and delete.
+    list.push(...fileCommands(repoId));
     // Pulse: send, run the set, the sheet, a new request, its room and the rail.
     list.push(...pulseCommands(repoId, pulseRail));
     if (def.flavor === 'java') list.push(...gustoCommands(def, repoId));
+    // Rename, implementations, type definitions and callers and callees (a language server answers).
+    if (repoId && def.engine !== 'notebook') {
+      const java = def.keymap === 'intellij';
+      list.push(
+        {
+          id: 'rename',
+          title: 'Rename Symbol',
+          keys: java ? '⇧F6' : 'F2',
+          run: () => activeId && void openRename(activeId),
+        },
+        {
+          id: 'go-implementation',
+          title: 'Go to Implementation',
+          keys: java ? '⌥⌘B' : '⌘F12',
+          run: () => activeId && void goTo(activeId, 'implementation'),
+        },
+        {
+          id: 'go-type-definition',
+          title: 'Go to Type Definition',
+          keys: java ? '⌃⇧B' : '',
+          run: () => activeId && void goTo(activeId, 'typeDefinition'),
+        },
+        {
+          id: 'calls',
+          title: 'Show Callers and Callees',
+          keys: java ? '⌃⌥H' : '⇧⌥H',
+          run: () => activeId && void openCalls(activeId),
+        },
+      );
+    }
     if (repoId && write) {
       list.push({
         id: 'lock',
@@ -625,6 +681,8 @@ export function MossApp({ params }: { params: Record<string, string> }) {
   const paletteDef = def ?? (room === 'pulse' ? ideDef(ide) : null);
   const commands = useCommands(paletteDef, repoId, access?.write === true);
   usePulseApp();
+  // ⌃⌘G opens the Git sheet in every room.
+  useEffect(() => startGitKeys(), []);
   useSwitcherKeys();
   // Settings: ⌘, opens it; Esc and ⌘Z while it shows.
   useSettingsKeys();
@@ -795,6 +853,7 @@ export function MossApp({ params }: { params: Record<string, string> }) {
               : commands.filter(
                   (c) =>
                     c.id.startsWith('moss') ||
+                    c.id.startsWith('git-') ||
                     c.id.startsWith('pulse') ||
                     c.id.startsWith('look') ||
                     // The debugger and the tests work in Atman too (their ids start with "debug-" and "tests-").
@@ -823,12 +882,27 @@ export function MossApp({ params }: { params: Record<string, string> }) {
         <>
           <GaugeLayer repoId={repoId} def={def} />
           <EnvSheet repoId={repoId} />
-          <GuardSheet repoId={repoId} />
           <QuickFixLayer repoId={repoId} />
+          <RenameLayer />
+          <PickLayer />
+          <CallsLayer />
         </>
       ) : null}
       {/* Pulse: the quick sheet (⌃⌘R) over any room. */}
       {repoId ? <PulseSheet repoId={repoId} /> : null}
+      {/* The Languages sheet: the chip of the language server, a note of Blueprint, or the palette opens it. */}
+      {repoId ? <LanguagesSheet repoId={repoId} /> : null}
+      {/* The commit guard asks in every IDE: a commit of the Git sheet can come from a notebook too. */}
+      {repoId && !showStart && !settings ? <GuardSheet repoId={repoId} /> : null}
+      {/* The Git sheet: the branch chip in the status bar, ⌃⌘G or the palette opens it. */}
+      {repoId && !showStart && !settings ? <GitSheet repoId={repoId} /> : null}
+      {/* The menu of a file, the rename field, and the sheet and the tray of a drop from Finder. */}
+      {repoId && !showStart && !settings ? (
+        <>
+          <FileMenuLayer />
+          <DropSheet />
+        </>
+      ) : null}
       <SwitcherHud fits={fit?.best ?? null} />
       <RoomLight room={room} root={root} />
     </div>

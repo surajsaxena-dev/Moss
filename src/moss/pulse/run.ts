@@ -22,6 +22,7 @@ import {
   buildRequest,
   parseRequest,
   placesIn,
+  type RequestDoc,
   secretsIn,
   titleOf,
 } from './format.ts';
@@ -36,7 +37,35 @@ import {
   useHosts,
   WORDS,
 } from './net.ts';
-import { placePaths, readRequests, textOf, valuesFor } from './repo.ts';
+import {
+  cookieHeader,
+  DEFAULT_REDIRECTS,
+  headersForHop,
+  keepCookies,
+  keepRunValues,
+  keptToken,
+  layeredValues,
+  multipartBody,
+  patchedRequest,
+  proposeSaves,
+  redirectOf,
+  retryable,
+  scriptSources,
+  testsAsChecks,
+  tokenFor,
+  valuesForScripts,
+  withInheritedAuth,
+} from './pipeline.ts';
+import { placePaths, readRequests, textOf } from './repo.ts';
+import {
+  keepScriptResult,
+  runScripts,
+  runValuesOf,
+  type ScriptResult,
+  type ScriptSign,
+  scriptErrorText,
+} from './scripts.ts';
+import { addTry } from './tries.ts';
 
 /** The state of a request now. */
 export type Phase =
@@ -112,6 +141,9 @@ interface PulseStore {
 }
 
 export const usePulse = create<PulseStore>(() => ({ runs: {}, sets: {}, places: {}, place: {} }));
+
+/** No places yet: one list for each selector, so a selector gives the same value each time. */
+export const NO_PLACES: readonly string[] = Object.freeze([]) as readonly string[];
 
 export const runKey = (repoId: string, path: string) => `${repoId}:${path}`;
 export const setKey = (repoId: string, dir: string) => `${repoId}:${dir}`;
@@ -194,23 +226,44 @@ export function setPlace(repoId: string, place: string): void {
 
 // ---- One request ---------------------------------------------------------------------------------
 
-/** The request of a file with the values of the place, or a problem. */
+/** What prepare gives: the request with its values, and what the send needs of its file. */
+export interface Prepared {
+  ok: true;
+  request: BuiltRequest;
+  values: Map<string, string>;
+  checks: Array<{ text: string; line: number }>;
+  title: string;
+  doc: RequestDoc;
+  /** The nearest file of the place (a value that a script saves goes there). */
+  placeFile: string | null;
+  /** The place is live (`live = true` in its file). */
+  live: boolean;
+}
+
+/**
+ * The request of a file with its values (of the scripts of this run, of its
+ * version, of the place) and its auth (its own, or of its version or
+ * collection), or a problem. No script runs here and nothing is sent: a token
+ * from a login request is the one that Pulse keeps, else a stand-in.
+ */
 export async function prepare(
   repoId: string,
   path: string,
   place = placeOf(repoId),
-): Promise<
-  | {
-      ok: true;
-      request: BuiltRequest;
-      values: Map<string, string>;
-      checks: Array<{ text: string; line: number }>;
-      title: string;
-    }
-  | { ok: false; problem: string }
-> {
-  const doc = parseRequest(await textOf(repoId, path));
-  const { values } = await valuesFor(repoId, path, place);
+  /** The text of a try: it goes in place of the text of the file, and the file does not change. */
+  text?: string,
+  /** The token of a login request, when the send has it now. */
+  token?: string,
+): Promise<Prepared | { ok: false; problem: string }> {
+  const doc = withInheritedAuth(
+    parseRequest(text ?? (await textOf(repoId, path)), path),
+    repoId,
+    path,
+  );
+  const { values, placeFile, live } = await layeredValues(repoId, path, place);
+  const setting = doc.settings.token;
+  if (setting)
+    values.set('token', token ?? keptToken(repoId, path, place, setting) ?? 'token-from-login');
   const built = buildRequest(doc, values, place);
   if (!built.ok) {
     const places = usePulse.getState().places[repoId] ?? [];
@@ -225,6 +278,9 @@ export async function prepare(
     values,
     checks: doc.checks,
     title: titleOf(doc, path),
+    doc,
+    placeFile,
+    live,
   };
 }
 
@@ -328,17 +384,31 @@ export interface Expected {
 
 /**
  * Send the request of a file. Returns the answer, or null when nothing came
- * (a problem, a missing value, a "no" in the dialog of Rumi).
+ * (a problem, a missing value, a "no" in the dialog of Rumi, a script that
+ * stopped). The way of a send is in pipeline.ts.
  *
  * - `place`: the place of a set run (fixed when the set starts); else the place in front.
  * - `declined`: in a run of a set, a host that got a "no" is not asked again.
  * - `expect`: in a run of a set, the host and the secrets of its plan. A
  *   request that changed after the plan sends nothing.
+ * - `repeat`: a send of Repeat in Stats: its answer does not land with motion.
+ * - `text`: a try with a changed request (from the tries, or an idea of
+ *   Assist). It goes in place of the text of the file; the file stays.
  */
 export async function sendRequest(
   repoId: string,
   path: string,
-  opts: { declined?: Set<string>; place?: string | null; expect?: Expected } = {},
+  opts: {
+    declined?: Set<string>;
+    place?: string | null;
+    expect?: Expected;
+    repeat?: boolean;
+    text?: string;
+    /** The depth of login requests (@token): a login of a login stops at 2. */
+    depth?: number;
+    /** A send of a pasted cURL (the first try of a request is its pinned original). */
+    from?: 'paste';
+  } = {},
 ): Promise<Shot | null> {
   const { declined } = opts;
   const key = runKey(repoId, path);
@@ -346,32 +416,131 @@ export async function sendRequest(
   if (now.phase === 'sending' || now.phase === 'waiting') return null;
   if (!usePulse.getState().places[repoId]) await loadPlaces(repoId).catch(() => []);
   const place = opts.place !== undefined ? opts.place : placeOf(repoId);
-  let prep: Awaited<ReturnType<typeof prepare>>;
-  try {
-    prep = await prepare(repoId, path, place);
-  } catch (error) {
-    patchRun(key, { phase: 'failed', text: (error as Error).message });
+  const fail = (text: string, host?: string) => {
+    patchRun(key, { phase: 'failed', text, ...(host ? { host } : {}) });
     return null;
-  }
-  if (!prep.ok) {
-    patchRun(key, { phase: 'failed', text: prep.problem });
-    return null;
-  }
-  const { request, values, checks } = prep;
-  if (opts.expect && !samePlan(opts.expect, request)) {
-    patchRun(key, {
-      phase: 'failed',
-      host: request.host,
-      text: 'This request changed after the plan. Nothing was sent.',
-    });
-    return null;
-  }
-  patchRun(key, { host: request.host, text: null });
+  };
   const support = useHosts.getState().support;
-  if (support === 'old' || support === 'blocked') {
-    patchRun(key, { phase: 'failed', text: support === 'old' ? WORDS.old : WORDS.blocked });
-    return null;
-  }
+  if (support === 'old' || support === 'blocked')
+    return fail(support === 'old' ? WORDS.old : WORDS.blocked);
+
+  // A token from a login request: kept, or sent first.
+  let token: string | undefined;
+  const sendLogin = async (login: string) => {
+    if ((opts.depth ?? 0) >= 2) return null;
+    const shot = await sendRequest(repoId, login, {
+      place,
+      ...(declined ? { declined } : {}),
+      depth: (opts.depth ?? 0) + 1,
+    });
+    return shot ? asNet(shot.answer) : null;
+  };
+  const getToken = async (fresh: boolean): Promise<boolean> => {
+    let doc: RequestDoc;
+    try {
+      doc = parseRequest(opts.text ?? (await textOf(repoId, path)), path);
+    } catch (error) {
+      fail((error as Error).message);
+      return false;
+    }
+    if (!doc.settings.token) return true;
+    patchRun(key, { phase: 'sending', text: null });
+    const t = await tokenFor(repoId, path, place, doc.settings.token, fresh, sendLogin);
+    if (!t.ok) {
+      fail(t.problem);
+      return false;
+    }
+    token = t.value;
+    return true;
+  };
+  if (!(await getToken(false))) return null;
+
+  // The request of the file, then its pre-request scripts.
+  const build = async (): Promise<
+    | {
+        ok: true;
+        prep: Prepared;
+        request: BuiltRequest;
+        signs: ScriptSign[];
+        pre: ScriptResult | null;
+      }
+    | { ok: false }
+  > => {
+    let prep: Prepared | { ok: false; problem: string };
+    try {
+      prep = await prepare(repoId, path, place, opts.text, token);
+    } catch (error) {
+      fail((error as Error).message);
+      return { ok: false };
+    }
+    if (!prep.ok) {
+      fail(prep.problem);
+      return { ok: false };
+    }
+    let request = prep.request;
+    let signs: ScriptSign[] = [];
+    let pre: ScriptResult | null = null;
+    const sources = await scriptSources(repoId, path, prep.doc, 'pre');
+    if (sources.length > 0) {
+      try {
+        pre = await runScripts({
+          repoId,
+          phase: 'pre',
+          sources,
+          request: {
+            method: request.method,
+            url: request.url,
+            headers: request.headers,
+            body: request.body,
+          },
+          values: valuesForScripts(prep.values),
+        });
+      } catch (error) {
+        fail(scriptCallText(error), request.host);
+        return { ok: false };
+      }
+      keepScriptResult(repoId, path, 'pre', pre);
+      keepRunValues(repoId, prep.values, pre.values);
+      if (pre.error) {
+        fail(scriptErrorText(pre.error), request.host);
+        return { ok: false };
+      }
+      if (pre.request) {
+        const patched = patchedRequest(request, pre.request);
+        if (!patched.ok) {
+          fail(patched.problem, request.host);
+          return { ok: false };
+        }
+        // A script never turns a GET to a live place into a change: that goes through its plan.
+        if (
+          prep.live &&
+          !opts.expect &&
+          request.method === 'GET' &&
+          patched.request.method !== 'GET'
+        ) {
+          fail(
+            'The pre-request script made this request a change to a live place. Nothing was sent.',
+            request.host,
+          );
+          return { ok: false };
+        }
+        request = patched.request;
+      }
+      signs = pre.signs;
+    }
+    return { ok: true, prep, request, signs, pre };
+  };
+  let built = await build();
+  if (!built.ok) return null;
+  const { prep } = built;
+  let { request, signs } = built;
+  const secretsOf = (r: BuiltRequest, g: readonly ScriptSign[]) => [
+    ...new Set([...r.secrets, ...g.map((x) => x.secret)]),
+  ];
+  // The plan names the host and the secrets that go to it; the key of a signature never goes.
+  if (opts.expect && !samePlan(opts.expect, request))
+    return fail('This request changed after the plan. Nothing was sent.', request.host);
+  patchRun(key, { host: request.host, text: null });
 
   // A host that the person did not allow yet: Rumi asks first, in its own dialog.
   if (declined?.has(request.origin)) {
@@ -383,48 +552,268 @@ export async function sendRequest(
     if (!yes && runOf(repoId, path).phase === 'no') declined?.add(origin);
     return yes;
   };
-  let asked = false;
-  if (useHosts.getState().hosts !== null && needsConsent(repoId, request)) {
-    asked = true;
-    if (!(await ask(request.origin, request.secrets))) return null;
+  const asked = new Set<string>();
+  if (
+    useHosts.getState().hosts !== null &&
+    needsConsent(repoId, { ...request, secrets: secretsOf(request, signs) })
+  ) {
+    asked.add(request.origin);
+    if (!(await ask(request.origin, secretsOf(request, signs)))) return null;
   }
 
-  const args = {
-    repoId,
-    method: request.method,
-    url: request.url,
-    headers: request.headers,
-    ...(request.body !== null && request.body !== '' ? { body: request.body } : {}),
-  };
-  let answer: NetAnswer | null = null;
-  for (let attempt = 0; attempt < 2 && answer === null; attempt++) {
-    patchRun(key, { phase: 'sending', text: null });
-    try {
-      answer = await netSend(args);
-    } catch (error) {
-      const p = problemOf(error);
-      // Rumi needs a consent: it asks, then Pulse sends again, once. Only for this repo.
-      if (p.kind === 'consent' && !asked && (p.repoId === null || p.repoId === repoId)) {
-        asked = true;
-        const secrets = p.secrets.length > 0 ? p.secrets : request.secrets;
-        if (!(await ask(p.host, secrets))) return null;
-        continue;
+  const settings = prep.doc.settings;
+  const maxHops = settings.redirects ?? DEFAULT_REDIRECTS;
+  const retries = settings.retry ?? 0;
+  const cookies = settings.cookies ?? true;
+
+  /** One send of the request (with its redirects). */
+  const sendOnce = async (): Promise<{
+    answer: NetAnswer;
+    url: string;
+    method: string;
+    ms: number;
+  } | null> => {
+    let url = request.url;
+    let method = request.method;
+    let headers: Array<[string, string]> = request.headers.map(([n, v]) => [n, v]);
+    let body: { body?: string; bodyBase64?: string } = {};
+    if (request.parts) {
+      const form = await multipartBody(repoId, path, request.parts);
+      if (!form.ok) return fail(form.problem, request.host);
+      headers = [
+        ...headers.filter(([n]) => n.toLowerCase() !== 'content-type'),
+        ['Content-Type', form.contentType],
+      ];
+      body =
+        form.body !== undefined ? { body: form.body } : { bodyBase64: form.bodyBase64 as string };
+    } else if (request.body !== null && request.body !== '') body = { body: request.body };
+    let total = 0;
+    for (let hop = 0; ; hop++) {
+      const origin = new URL(url).origin;
+      const jar =
+        cookies && !headers.some(([n]) => n.toLowerCase() === 'cookie')
+          ? cookieHeader(repoId, place, origin)
+          : null;
+      const args = {
+        repoId,
+        method,
+        url,
+        headers: jar ? [...headers, ['Cookie', jar] as [string, string]] : headers,
+        ...body,
+        ...(settings.timeoutMs ? { timeoutMs: settings.timeoutMs } : {}),
+        ...(signs.length > 0 && hop === 0 ? { signs } : {}),
+      };
+      let answer: NetAnswer | null = null;
+      for (let attempt = 0; answer === null; attempt++) {
+        patchRun(key, { phase: 'sending', text: null });
+        try {
+          answer = await netSend(args);
+        } catch (error) {
+          const p = problemOf(error);
+          // Rumi needs a consent: it asks, then Pulse sends again, once for each host. Only for this repo.
+          if (
+            p.kind === 'consent' &&
+            !asked.has(p.host) &&
+            (p.repoId === null || p.repoId === repoId)
+          ) {
+            asked.add(p.host);
+            const secrets = p.secrets.length > 0 ? p.secrets : secretsOf(request, signs);
+            if (!(await ask(p.host, secrets))) return null;
+            continue;
+          }
+          if (p.kind === 'old' || p.kind === 'blocked')
+            useHosts.setState({ hosts: [], support: p.kind });
+          if (p.kind === 'other' && retryable(p.code) && attempt < retries) {
+            await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+            continue;
+          }
+          return fail(problemText(p));
+        }
       }
-      if (p.kind === 'old' || p.kind === 'blocked')
-        useHosts.setState({ hosts: [], support: p.kind });
-      patchRun(key, { phase: 'failed', text: problemText(p) });
-      return null;
+      total += answer.timings.total;
+      if (cookies) keepCookies(repoId, place, origin, answer.headers);
+      const next = hop < maxHops ? redirectOf(answer, url, method) : null;
+      if (!next)
+        return {
+          answer: { ...answer, timings: { ...answer.timings, total } },
+          url,
+          method,
+          ms: total,
+        };
+      const same = new URL(next.url).origin === origin;
+      headers = headersForHop(headers, same, next.keepBody);
+      if (!next.keepBody) body = {};
+      url = next.url;
+      method = next.method;
+      // A redirect to another host never carries a secret, a signature or a cookie of this one.
+      const o = new URL(url).origin;
+      if (
+        !same &&
+        useHosts.getState().hosts !== null &&
+        needsConsent(repoId, { ...request, origin: o, secrets: [] })
+      ) {
+        if (declined?.has(o) || asked.has(o))
+          return fail(
+            `The answer sent Pulse to ${new URL(url).host}. You did not allow that host.`,
+          );
+        asked.add(o);
+        if (!(await ask(o, []))) return null;
+      }
+    }
+  };
+
+  let sent = await sendOnce();
+  if (!sent) return null;
+  // A 401 with a token from a login request: a new token, and one more send.
+  if (sent.answer.status === 401 && prep.doc.settings.token && (opts.depth ?? 0) === 0) {
+    if (!(await getToken(true))) return null;
+    built = await build();
+    if (!built.ok) return null;
+    request = built.request;
+    signs = built.signs;
+    sent = await sendOnce();
+    if (!sent) return null;
+  }
+  const answer = sent.answer;
+
+  // The post-response scripts: tests, values, a drawing, saved values.
+  let post: ScriptResult | null = null;
+  const sources = await scriptSources(repoId, path, prep.doc, 'post');
+  if (sources.length > 0) {
+    const values = new Map([...prep.values, ...runValuesOf(repoId)]);
+    try {
+      post = await runScripts({
+        repoId,
+        phase: 'post',
+        sources,
+        request: {
+          method: sent.method,
+          url: sent.url,
+          headers: request.headers,
+          body: request.body,
+        },
+        response: {
+          status: answer.status,
+          statusText: answer.statusText,
+          headers: answer.headers,
+          ...(answer.body !== undefined ? { body: answer.body } : {}),
+          time: answer.timings.total,
+          bytes: answer.bytes,
+        },
+        values: valuesForScripts(values),
+      });
+      keepScriptResult(repoId, path, 'post', post);
+      keepRunValues(repoId, values, post.values);
+      void proposeSaves(repoId, path, place, prep.placeFile, post.saves);
+    } catch (error) {
+      post = null;
+      keepScriptResult(repoId, path, 'post', {
+        values: {},
+        tests: [],
+        logs: [],
+        saves: [],
+        signs: [],
+        error: { level: 'request', path, message: scriptCallText(error) },
+        ms: 0,
+      });
     }
   }
-  if (!answer) return null;
 
-  const results = checkAnswer(answer, checks, values);
-  const stored = toStored(answer, request, place, results);
+  const results = [...checkAnswer(answer, prep.checks, prep.values), ...testsAsChecks(post)];
+  const stored = toStored(
+    answer,
+    { ...request, method: sent.method, url: sent.url },
+    place,
+    results,
+  );
   const before = await keptAnswers(repoId, path, place).catch(() => [] as StoredAnswer[]);
   await keepAnswer(repoId, path, stored).catch(() => {});
-  const shot: Shot = { n: ++counter, answer: stored, prev: before[0] ?? null, fresh: true };
-  patchRun(key, { phase: 'done', text: null, shot });
+  const shot: Shot = { n: ++counter, answer: stored, prev: before[0] ?? null, fresh: !opts.repeat };
+  patchRun(key, {
+    phase: 'done',
+    text: post?.error ? scriptErrorText(post.error) : null,
+    shot,
+  });
+  const { passed, of } = passedOf(results);
+  // A try keeps no token of a login request: its name stays.
+  const hide = (t: string) => (token ? t.split(token).join('{{token}}') : t);
+  void addTry(repoId, path, {
+    at: stored.at,
+    place,
+    method: request.method,
+    url: hide(request.url),
+    headers: request.headers.map(([n, v]) => [n, hide(v)] as [string, string]),
+    body: request.body === null ? null : hide(request.body),
+    status: answer.status,
+    ms: answer.timings.total,
+    bytes: answer.bytes,
+    passed,
+    of,
+    from: opts.from ?? 'send',
+  }).catch(() => {});
   return shot;
+}
+
+/** A kept answer as an answer of Rumi (for the token of a login request). */
+function asNet(a: StoredAnswer): NetAnswer {
+  return {
+    status: a.status,
+    statusText: a.statusText,
+    httpVersion: a.httpVersion,
+    headers: a.headers,
+    ...(a.body !== undefined ? { body: a.body } : {}),
+    ...(a.bodyBase64 !== undefined ? { bodyBase64: a.bodyBase64 } : {}),
+    bytes: a.bytes,
+    truncated: a.truncated,
+    timings: a.timings,
+    remoteAddress: null,
+  };
+}
+
+/** The words of a call of net.script that failed (an older Rumi has none). */
+function scriptCallText(error: unknown): string {
+  const p = problemOf(error);
+  if (p.kind === 'old') return 'This Rumi cannot run the scripts of Pulse yet. Update Rumi.';
+  if (p.kind === 'blocked') return WORDS.blocked;
+  return `The scripts did not run: ${problemText(p)}`;
+}
+
+/**
+ * Send the same GET to another place, quietly: the page of the request
+ * keeps its own answer, and no answer or try is kept. For the Diff view.
+ * A host that is not allowed yet is not asked here: send once on that place.
+ */
+export async function compareWith(
+  repoId: string,
+  path: string,
+  place: string,
+): Promise<{ ok: true; answer: NetAnswer } | { ok: false; problem: string }> {
+  let prep: Awaited<ReturnType<typeof prepare>>;
+  try {
+    prep = await prepare(repoId, path, place);
+  } catch (error) {
+    return { ok: false, problem: (error as Error).message };
+  }
+  if (!prep.ok) return prep;
+  const { request } = prep;
+  if (request.method !== 'GET')
+    return { ok: false, problem: 'Pulse compares places only with a GET.' };
+  if (needsConsent(repoId, request))
+    return {
+      ok: false,
+      problem: `Send once on ${place} first: Rumi asks you about ${request.host} then.`,
+    };
+  try {
+    const answer = await netSend({
+      repoId,
+      method: request.method,
+      url: request.url,
+      headers: request.headers,
+    });
+    return { ok: true, answer };
+  } catch (error) {
+    return { ok: false, problem: problemText(problemOf(error)) };
+  }
 }
 
 /** The host and the secrets of a request are still those of its plan. */

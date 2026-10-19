@@ -104,18 +104,18 @@ export const TOOL_INFO: Readonly<Record<string, ToolInfo>> = {
     ],
   },
   pulse: {
-    what: 'Send web requests that are plain-text files of the repo (.http), so git keeps their versions. Each answer shows its time, its body and its checks; Rumi puts in the secrets and asks once for each host.',
+    what: 'Send web requests that are plain-text files of the repo (.http), so git keeps their versions. Paste a cURL, keep its versions and tries, test the answer with scripts; Rumi keeps each secret and asks once for each host.',
     where:
-      'Each IDE: open a .http file. Also its room on the rail, and the sheet (⌃⌘R) over any room.',
+      'Each IDE: open a .http file. Also its room on the rail (collections, versions, the cURL sheet, the studio of scripts), and the sheet (⌃⌘R) over any room.',
     how: [
-      'Write a request in a .http file, and the values of each place in a file such as requests/local.values.',
-      'Send it with ⌘↩; the first time, Rumi asks you for its host.',
-      'Read the answer and its checks; ⇧⌘↩ runs all the requests of its folder.',
+      'Paste a cURL in the room, or write a request in a .http file; the values of each place go in a file such as local.values.',
+      'Send it with ⌘↩; the first time, Rumi asks you for its host. A change to a live place shows its plan first.',
+      'Read the answer as a tree, a table, a chart or its stats; a check that you pick waits in Changes to write.',
     ],
     keys: [
       ['⌘↩', 'Send'],
       ['⇧⌘↩', 'Run the set'],
-      ['⌃⌘R', 'The sheet'],
+      ['⌃⌘R', 'The sheet (paste a cURL there too)'],
       ['⌃⌘5', 'The room'],
     ],
     format: {
@@ -131,7 +131,8 @@ export const TOOL_INFO: Readonly<Record<string, ToolInfo>> = {
       notes: [
         'The # line is the title. Then the method and the address, the headers, an empty line and the body.',
         '{{name}} comes from the place: name = value in <place>.values. {{secret:name}} comes from the Rumi vault.',
-        'Checks: status == 200, status in 200..299, body.path == value, body.path exists, header.name == value, time < 500 ms.',
+        'Checks: status == 200, status in 200..299, body.path == value, body.path exists, body.items[*].id is number, body.name contains "tea", header.name == value, time < 500 ms.',
+        'Scripts: < {% … %} before the request line, > {% … %} after the body. Settings: # @timeout 10 s, # @redirects 5, # @cookies off, # @retry 1.',
       ],
     },
   },

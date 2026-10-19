@@ -226,14 +226,17 @@ export const FIRST_IDE: IdeId = (IDES[0] as IdeDef).id;
 
 /**
  * The IDE that a file needs, by its name, or null when any IDE shows it
- * well. A notebook opens in the notebook IDE; a Java file and a Java build
- * file open in the Java IDE.
+ * well. A notebook opens in the notebook IDE; a file of the JVM (Java,
+ * Kotlin, Scala, Groovy) and a build file (Maven, Gradle, sbt) open in the
+ * Java IDE.
  */
 export function fitOfPath(path: string): IdeId | null {
   const name = path.split('/').pop()?.toLowerCase() ?? '';
   if (name.endsWith('.ipynb')) return 'zeal';
-  if (/\.(java|kt)$/.test(name) || name === 'pom.xml' || /^build\.gradle(\.kts)?$/.test(name))
-    return 'gusto';
+  // Java, Kotlin and its scripts (.kts, also build.gradle.kts), Scala and sbt, Groovy and
+  // Gradle (build.gradle, settings.gradle). Maven has pom.xml; Gradle has gradle.properties.
+  if (/\.(?:java|kt|kts|scala|sc|sbt|groovy|gradle)$/.test(name)) return 'gusto';
+  if (name === 'pom.xml' || name === 'gradle.properties') return 'gusto';
   return null;
 }
 

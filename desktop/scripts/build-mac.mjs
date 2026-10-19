@@ -24,6 +24,7 @@ import { parseArgs } from 'node:util';
 import {
   adhocSign,
   buildHardenedApp,
+  buildSettings,
   checkBuiltApp,
   dmgPassword,
   encryptDmg,
@@ -140,7 +141,8 @@ async function hardenConfig(config, options) {
   console.log(
     `seal: ${counts.code} code files of Rumi minified (${mb(counts.bytesBefore)} to ${mb(counts.bytesAfter)}) and sealed, ${counts.desktop} files of the desktop sealed, the installer of Moss sealed`,
   );
-  await buildHardenedApp(appDir, rumi, { sealKeyParts: keyParts(key), keys: keys.public });
+  const settings = buildSettings(keyParts(key), keys.public);
+  await buildHardenedApp(appDir, rumi, settings);
   console.log('bytecode: the main process is V8 bytecode; the preload is minified');
   const version = JSON.parse(readFileSync(join(DESKTOP, 'package.json'), 'utf8')).version;
   return {
@@ -162,7 +164,7 @@ async function hardenConfig(config, options) {
       adhocSign(app, { deep: false });
       const node = join(contents, 'Resources', 'node', 'bin', 'node');
       console.log(
-        `tamper lock: ${listed.files} files and ${listed.links} links signed; the check of the app says "${checkBuiltApp(contents, keys.public, node)}"`,
+        `tamper lock: ${listed.files} files and ${listed.links} links signed; the check of the app says "${checkBuiltApp(contents, keys.public, node, settings.checkProgram)}"`,
       );
     },
   };

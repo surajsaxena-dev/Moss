@@ -36,7 +36,9 @@ import {
 import { useWorld } from '../../kernel/world.ts';
 import { Glyph } from '../../ui/icons.tsx';
 import type { LayoutProps } from '../chrome.tsx';
+import { BranchChip } from '../git/BranchChip.tsx';
 import { useJupyter } from '../jupyter.ts';
+import { Edge, useLayoutProps } from '../layout/index.ts';
 import { themeOf, useMoss } from '../moss.ts';
 import {
   addCell,
@@ -57,7 +59,6 @@ import { type NbCell, nbLanguage } from '../notebook/model.ts';
 import { type Threads, threadsOf } from '../notebook/threads.ts';
 // Pulse: a request in front shows its request page in Zeal too.
 import { useZealRequest, ZealRequestPage } from '../pulse/index.ts';
-import { useBranch } from '../soul.tsx';
 import { useCode } from '../store.ts';
 import {
   CellShell,
@@ -423,16 +424,10 @@ function Page({
 
 /** The start of the status line: the branch, the code cells and the old ones, the save. */
 function Status({ repoId, doc, old }: { repoId: string; doc: NbDoc | null; old: number }) {
-  const branch = useBranch(repoId);
   const code = doc?.nb ? doc.nb.cells.filter((c) => c.type === 'code').length : 0;
   return (
     <span className="tw-nb-status">
-      {branch ? (
-        <span className="tw-status-branch">
-          <Glyph name="branch" size={12} />
-          <b>{branch}</b>
-        </span>
-      ) : null}
+      <BranchChip repoId={repoId} />
       {doc?.nb ? <span>{cellSummary(code, old)}</span> : null}
       {doc?.nb ? (
         <span>
@@ -452,6 +447,7 @@ function Status({ repoId, doc, old }: { repoId: string; doc: NbDoc | null; old: 
 export function ThreadworkNotebook({ def, repoId, access }: LayoutProps) {
   // The keys of the notebook work in the whole room: also after a click on the top bar.
   const root = useRef<HTMLDivElement | null>(null);
+  const layout = useLayoutProps(def.id);
   const doc = useFrontDoc(repoId);
   const theme = useMoss((s) => themeOf(def.id, s));
   const repoName = useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name ?? 'repo');
@@ -535,9 +531,28 @@ export function ThreadworkNotebook({ def, repoId, access }: LayoutProps) {
       status={<Status repoId={repoId} doc={doc} old={threads?.stale.size ?? 0} />}
       statusEnd={<span>{kernelStatus(session)}</span>}
     >
-      <div className="tw-nb-grid tw-cascade">
+      <div className="tw-nb-grid tw-cascade" {...layout}>
         <Contents doc={ready ? doc : null} threads={threads} />
-        <main className="tw-nb-page" aria-label={doc ? doc.path : 'Notebook'}>
+        {/* The borders stand in the gaps of the grid: the column of a pane is their frame of reference. */}
+        <Edge
+          ide={def.id}
+          pane="side"
+          at="end"
+          name="The contents"
+          style={{ gridColumn: '1 / 2' }}
+          measure={(edge) =>
+            edge.parentElement?.querySelector<HTMLElement>('.tw-nb-contents') ?? null
+          }
+        />
+        <Edge
+          ide={def.id}
+          pane="tools"
+          at="start"
+          name="The loom"
+          style={{ gridColumn: '3 / 4' }}
+          measure={(edge) => edge.parentElement?.querySelector<HTMLElement>('.tw-nb-loom') ?? null}
+        />
+        <main className="tw-nb-page" aria-label={doc ? doc.path : 'Notebook'} data-moss-fill>
           {doc?.conflict ? (
             <div className="tw-nb-conflict" role="alert">
               <p>

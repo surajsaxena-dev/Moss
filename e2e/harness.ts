@@ -70,9 +70,20 @@ export interface Rumi {
   stop(): Promise<void>;
 }
 
+/** What a test may give to the language servers of the kernel: recipes, a download, a finder of Java. */
+export interface LspTestDeps {
+  recipes?: unknown[];
+  download?: unknown;
+  npm?: unknown;
+  locator?: unknown;
+  extraServers?: unknown[];
+}
+
 export interface StartOptions {
   /** A short name for the temporary folder. */
   name: string;
+  /** The language servers of the kernel for this test. It gets the home of Rumi and the home of the user. */
+  lsp?: (where: { home: string; user: string }) => Promise<LspTestDeps> | LspTestDeps;
   /** The Claude driver. A new mock driver when not given. */
   claude?: MockDriver;
   /** False: Rumi starts with no Moss, for a test of the install itself. */
@@ -104,6 +115,7 @@ export async function startRumi(options: StartOptions): Promise<Rumi> {
     rumiModule<{ MemoryVault: new () => unknown }>('kernel/src/vault/vault.ts'),
     rumiModule<{ MockDriver: new () => MockDriver }>('services/agent/src/index.ts'),
   ]);
+  const lspDeps = options.lsp ? await options.lsp({ home: join(base, 'home'), user }) : undefined;
   const kernel = await startKernel(
     defaultConfig({
       home: join(base, 'home'),
@@ -119,6 +131,7 @@ export async function startRumi(options: StartOptions): Promise<Rumi> {
       vault: new vault.MemoryVault(),
       claude: options.claude ?? new agent.MockDriver(),
       userHome: user,
+      ...(lspDeps ? { lsp: lspDeps } : {}),
     },
   );
   const cli = await KernelClient.connect(kernel.socketPath, { client: 'cli' });

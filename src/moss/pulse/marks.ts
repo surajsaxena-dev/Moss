@@ -37,6 +37,8 @@ import { kernel } from '@rumi/app-sdk';
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { create } from 'zustand';
+import { toast } from '../../ui/toast.ts';
+import { openRoom } from '../moss.ts';
 import type { CodeTab } from '../store.ts';
 import type { CheckResult } from './checks.ts';
 import {
@@ -46,20 +48,13 @@ import {
   parseRequest,
   type RequestDoc,
 } from './format.ts';
-import { noteRun } from './front.ts';
+import { usePulseUi } from './front.ts';
 import type { MotionPlan } from './motion.ts';
 import { useHosts } from './net.ts';
 import { openPlan } from './plan.ts';
 import { valuesFor } from './repo.ts';
-import {
-  loadPlaces,
-  needsConsent,
-  type RequestRun,
-  runKey,
-  sendRequest,
-  showKept,
-  usePulse,
-} from './run.ts';
+import { sendChecked } from './room/send.ts';
+import { loadPlaces, needsConsent, type RequestRun, runKey, showKept, usePulse } from './run.ts';
 import { adoptPulseSheet } from './sheet.ts';
 import { type PageInfo, planOf, usePageInfo, WovenAnswer } from './Woven.tsx';
 
@@ -649,14 +644,28 @@ export function pulseMarks(tab: CodeTab): Extension[] {
       }),
     ),
     sync(ctx),
+    // A pasted cURL goes to the cURL sheet of the room: its token goes to the vault, not into the file.
+    EditorView.domEventHandlers({
+      paste: (e) => {
+        const text = e.clipboardData?.getData('text') ?? '';
+        if (!/^\s*(\$\s*)?curl\s/i.test(text)) return false;
+        e.preventDefault();
+        openRoom('pulse');
+        usePulseUi.setState({ curl: true, curlText: text, roomPage: 'sets' });
+        toast(
+          'Pulse reads the cURL in its room, so its token goes to the vault and not into the file.',
+        );
+        return true;
+      },
+    }),
     Prec.highest(
       keymap.of([
         {
           key: 'Mod-Enter',
           preventDefault: true,
           run: () => {
-            noteRun(ctx.repoId, ctx.path, 'send');
-            void sendRequest(ctx.repoId, ctx.path);
+            // A change to a live place shows its plan first.
+            void sendChecked(ctx.repoId, ctx.path, 'page');
             return true;
           },
         },

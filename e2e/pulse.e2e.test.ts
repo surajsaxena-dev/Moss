@@ -19,7 +19,7 @@
  *   the sheet sends. ⌃⌘5 opens the room of Pulse.
  * - No CSP violation and no console error.
  */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -228,7 +228,16 @@ beforeAll(async () => {
   // The repo: a place with the values, and a set of two requests.
   const root = join(rumi.base, 'shop-api');
   mkdirSync(join(root, 'api'), { recursive: true });
-  writeFileSync(join(root, 'local.values'), `# The test server\nbase = ${origin}\nid = 42\n`);
+  writeFileSync(
+    join(root, 'local.values'),
+    `# The test server\nbase = ${origin}\nbaseUrl = ${origin}\nid = 42\n`,
+  );
+  // The places of the app in its .env files: Pulse finds them in the code (only the web address).
+  writeFileSync(
+    join(root, '.env.staging'),
+    'API_URL=https://staging.api.shopdemo.dev\nAPI_KEY=k_9f8e7d6c5b4a\n',
+  );
+  writeFileSync(join(root, '.env.production'), 'API_URL=https://api.shopdemo.dev\n');
   writeFileSync(
     join(root, 'api', 'get-item.http'),
     [
@@ -520,23 +529,30 @@ describe('Pulse: the set, the sheet and the room', () => {
     await page.keyboard.press('Escape');
     await sheet.waitFor({ state: 'detached' });
 
-    // ⌃⌘5: the room of Pulse. The set is one page, in the order of the file names.
+    // ⌃⌘5: the room of Pulse. The set is one Relay of stations, in the order of the file names.
     await moss.getByTestId('moss-app').press('Control+Meta+5');
     const room = moss.getByTestId('moss-pulse');
     await room.waitFor();
+    await room.getByTestId('pulse-rail').getByTestId('pulse-set-api').waitFor();
     expect(
       await room
-        .locator('[data-testid^="pulse-verse-"]')
+        .locator('[data-testid^="pulse-station-"]')
         .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid'))),
-    ).toEqual(['pulse-verse-get-item.http', 'pulse-verse-list-items.http']);
+    ).toEqual(['pulse-station-get-item.http', 'pulse-station-list-items.http']);
     await room.getByRole('heading', { name: 'Api', exact: true }).waitFor();
-    await room.locator('.pl-settitle').getByText('3 of 4 checks passed').waitFor();
-    // The request with a failed check is open: the check, what it got and what it wanted.
-    await room.locator('.pl-vfail').getByText('body.price == 25').waitFor();
-    expect(await room.locator('.pl-vfail .pl-got').textContent()).toBe('got 19.5· wanted 25');
+    await room.locator('.pr-settitle').getByText('3 of 4 checks passed').waitFor();
+    // The request with a failed check is in front: its answer shows under the rail.
+    await room
+      .getByTestId('pulse-station')
+      .getByRole('heading', { name: 'Get one item' })
+      .waitFor();
+    await room
+      .getByTestId('pulse-station')
+      .locator('[data-testid="pulse-status"][data-status="200"]')
+      .waitFor();
     await room.getByTestId('pulse-room-send').waitFor();
     await room.locator('.pl-wfoot').getByTestId('pulse-hosts').getByText(host).waitFor();
-    await still(room.locator('.pl-vopen'));
+    await still(room.getByTestId('pulse-set'));
     await shot(page, 'pulse-room');
     // Where the values come from: the place, the name of the secret and its host.
     await room.getByTestId('pulse-places').click();
@@ -547,6 +563,280 @@ describe('Pulse: the set, the sheet and the room', () => {
     await shot(page, 'pulse-places');
 
     await noSecret(page, false);
+    await noProblems(page, problems);
+    await close();
+  });
+});
+
+describe('Pulse: the room', () => {
+  it('opens a request of the Relay, shows its views, keeps a check after you write it, and copies it as cURL', async () => {
+    const { page, problems, close } = await newPage();
+    const moss = await openMoss(page, 'soul');
+    await moss.getByTestId('moss-app').press('Control+Meta+5');
+    const room = moss.getByTestId('moss-pulse');
+    await room.getByTestId('pulse-station-get-item.http').click();
+    await room.getByTestId('pulse-open-request').click();
+    const req = room.getByTestId('pulse-request');
+    await req.waitFor();
+    await req.getByTestId('pulse-capsule').waitFor();
+    const before = hits.length;
+    await req.getByTestId('pulse-send').click();
+    await expect.poll(() => hits.length).toBe(before + 1);
+    const answer = req.getByTestId('pulse-answer');
+    await answer
+      .locator('[data-testid="pulse-status"][data-status="200"]')
+      .waitFor({ timeout: 30_000 });
+    await still(answer);
+    await shot(page, 'pulse-request-capsule');
+
+    // The views of the answer: a table, the shape, the stats.
+    for (const view of ['table', 'shape', 'raw', 'stats']) {
+      await answer.getByTestId(`pulse-view-${view}`).click();
+      await answer.locator('.pr-vb').waitFor();
+    }
+    await shot(page, 'pulse-request-stats');
+    await answer.getByTestId('pulse-view-tree').click();
+
+    // The card of a part: the headers, with the secret as a name.
+    await req.getByTestId('pulse-chip-headers').click();
+    const card = room.getByTestId('pulse-card-headers');
+    await card.waitFor();
+    await card.getByText('Accept').first().waitFor();
+    await shot(page, 'pulse-card-headers');
+    await page.keyboard.press('Escape');
+    await card.waitFor({ state: 'detached' });
+
+    // A value of the answer under the lens: a check of it waits in Changes to write.
+    await answer.locator('[data-path="body.name"]').first().click();
+    const lens = room.getByTestId('pulse-lens');
+    await lens.waitFor();
+    await shot(page, 'pulse-lens');
+    await lens.getByTestId('pulse-lens-equals').click();
+    await req.getByTestId('pulse-tray').waitFor();
+    // Nothing is written yet.
+    expect(readFileSync(join(rumi.base, 'shop-api', 'api', 'get-item.http'), 'utf8')).not.toContain(
+      'body.name ==',
+    );
+    await req.getByTestId('pulse-tray').click();
+    const tray = room.getByTestId('pulse-tray-sheet');
+    await tray.getByText('> body.name == "Lamp"').waitFor();
+    await shot(page, 'pulse-tray');
+    await tray.getByTestId('pulse-write-all').click();
+    await expect
+      .poll(() => readFileSync(join(rumi.base, 'shop-api', 'api', 'get-item.http'), 'utf8'))
+      .toContain('> body.name == "Lamp"');
+
+    // The tries: each send, the original pinned.
+    await answer.getByTestId('pulse-tries').click();
+    await room.getByTestId('pulse-tries-card').waitFor();
+    await shot(page, 'pulse-tries');
+    await page.keyboard.press('Escape');
+
+    // Copy as cURL: the secret stays a name.
+    await req.getByTestId('pulse-copy-code').click();
+    const copy = room.getByTestId('pulse-copy-text');
+    await copy.waitFor();
+    expect(await copy.textContent()).toContain(`curl '${origin}/items/42'`);
+    expect(await copy.textContent()).toContain('{{secret:shop.token}}');
+    await shot(page, 'pulse-copy');
+    await page.keyboard.press('Escape');
+
+    await noSecret(page, true);
+    await noProblems(page, problems);
+    await close();
+  });
+
+  it('writes a post-response script in the studio: it tests the answer and keeps a value', async () => {
+    const { page, problems, close } = await newPage();
+    const moss = await openMoss(page, 'soul');
+    await moss.getByTestId('moss-app').press('Control+Meta+5');
+    const room = moss.getByTestId('moss-pulse');
+    await room.getByTestId('pulse-station-list-items.http').click();
+    await room.getByTestId('pulse-open-request').click();
+    const req = room.getByTestId('pulse-request');
+    await req.getByTestId('pulse-chip-scripts').click();
+    const studio = room.getByTestId('pulse-studio');
+    await studio.waitFor();
+    await studio.getByTestId('pulse-studio-post').click();
+    await studio.getByRole('button', { name: /Keep a value/ }).click();
+    await studio.getByRole('button', { name: /Status is 2xx/ }).click();
+    await studio.getByTestId('pulse-studio-save').click();
+    await expect
+      .poll(() => readFileSync(join(rumi.base, 'shop-api', 'api', 'list-items.http'), 'utf8'))
+      .toContain('pulse.values.set("id", pulse.response.json().id);');
+    const before = hits.length;
+    await studio.getByTestId('pulse-studio-send').click();
+    await expect.poll(() => hits.length).toBe(before + 1);
+    await studio.locator('.pr-tr2').getByText('status is 2xx').waitFor({ timeout: 30_000 });
+    await studio.locator('.pr-tr2 .pr-pick.is-ok').first().waitFor();
+    await still(studio);
+    await shot(page, 'pulse-studio');
+    await page.keyboard.press('Escape');
+    await studio.waitFor({ state: 'detached' });
+    await noProblems(page, problems);
+    await close();
+  });
+
+  it('pastes a cURL: its token goes to the vault, the file names it, and the request goes', async () => {
+    const { page, problems, close } = await newPage();
+    const moss = await openMoss(page, 'soul');
+    await moss.getByTestId('moss-app').press('Control+Meta+5');
+    const room = moss.getByTestId('moss-pulse');
+    await room.getByTestId('pulse-paste-curl').click();
+    const sheet = room.getByTestId('pulse-curl');
+    await sheet.waitFor();
+    await shot(page, 'pulse-curl-paste');
+    await room
+      .getByTestId('pulse-curl-input')
+      .fill(
+        `curl '${origin}/items' -H 'Accept: application/json' -H 'Authorization: Bearer ${TOKEN}' --compressed`,
+      );
+    await room.getByTestId('pulse-curl-input').press('Meta+Enter');
+    const fill = sheet.getByTestId('pulse-curl-fill');
+    await fill.getByText('{{baseUrl}}/items').waitFor();
+    await fill.getByText('local', { exact: true }).waitFor();
+    // The file name of the paste is taken: another one.
+    await sheet.getByLabel('File name').fill('all-items.http');
+    await sheet.getByLabel('Name of the secret of Authorization').fill('items.token');
+    await still(sheet);
+    await shot(page, 'pulse-curl');
+    await sheet.getByTestId('pulse-curl-save').click();
+    await room.getByTestId('pulse-request').waitFor({ timeout: 30_000 });
+    const text = readFileSync(join(rumi.base, 'shop-api', 'api', 'all-items.http'), 'utf8');
+    expect(text).toContain('GET {{baseUrl}}/items');
+    expect(text).toContain('Authorization: Bearer {{secret:items.token}}');
+    expect(text).not.toContain(TOKEN);
+    // Rumi asked to keep the secret, then the request goes with it.
+    await expect.poll(async () => (await auditOf('secret.add')).length).toBe(1);
+    const before = hits.length;
+    await room.getByTestId('pulse-request').getByTestId('pulse-send').click();
+    await expect.poll(() => hits.length).toBe(before + 1);
+    expect(hits[before]?.auth).toBe(`Bearer ${TOKEN}`);
+    await room
+      .getByTestId('pulse-request')
+      .locator('[data-testid="pulse-status"][data-status="200"]')
+      .waitFor({ timeout: 30_000 });
+    await noSecret(page, false);
+    await noProblems(page, problems);
+    await close();
+  });
+
+  it('finds the places of the API in the code, and writes the file of one that you accept', async () => {
+    const { page, problems, close } = await newPage();
+    const moss = await openMoss(page, 'soul');
+    await moss.getByTestId('moss-app').press('Control+Meta+5');
+    const room = moss.getByTestId('moss-pulse');
+    await room.getByTestId('pulse-places').first().click();
+    const found = room.getByTestId('pulse-found');
+    await found.getByText('https://staging.api.shopdemo.dev').waitFor({ timeout: 30_000 });
+    await found.getByText('https://api.shopdemo.dev').waitFor();
+    // Only the web address left the .env file: not its key.
+    expect(await found.textContent()).not.toContain('k_9f8e7d6c5b4a');
+    await found.scrollIntoViewIfNeeded();
+    await still(found);
+    await shot(page, 'pulse-found');
+    await found
+      .getByTestId('pulse-found-row')
+      .filter({ hasText: 'https://staging.api.shopdemo.dev' })
+      .getByTestId('pulse-found-accept')
+      .click();
+    await room.getByTestId('pulse-accept').waitFor();
+    await shot(page, 'pulse-accept');
+    await room.getByTestId('pulse-accept-ok').click();
+    await expect
+      .poll(() => {
+        try {
+          return readFileSync(join(rumi.base, 'shop-api', 'api', 'staging.values'), 'utf8');
+        } catch {
+          return '';
+        }
+      })
+      .toContain('baseUrl = https://staging.api.shopdemo.dev');
+    await noProblems(page, problems);
+    await close();
+  });
+
+  it('shows the other layouts of Settings: a request as a dialogue and as a sentence, a set as a list', async () => {
+    const { page, problems, close } = await newPage();
+    const moss = await openMoss(page, 'soul');
+    const pick = async (row: string, id: string) => {
+      await moss.getByTestId('moss-app').press('Meta+,');
+      const r = moss.getByTestId(`moss-settings-${row}`);
+      await r.waitFor();
+      await r.scrollIntoViewIfNeeded();
+      await moss.getByTestId(`moss-settings-${row}-${id}`).click();
+      await page.keyboard.press('Escape');
+      await moss.getByTestId('moss-settings').waitFor({ state: 'detached' });
+    };
+    await pick('pulse-request', 'pr-dialogue');
+    await moss.getByTestId('moss-app').press('Control+Meta+5');
+    const room = moss.getByTestId('moss-pulse');
+    await room.getByTestId('pulse-station-get-item.http').click();
+    await room.getByTestId('pulse-open-request').click();
+    // Each send is a turn of the talk: the original first.
+    await room.getByTestId('pulse-request').getByTestId('pulse-send').click();
+    await room.locator('.pr-dlg .pr-turn').first().waitFor({ timeout: 30_000 });
+    await room
+      .getByTestId('pulse-request')
+      .locator('[data-testid="pulse-status"][data-status="200"]')
+      .waitFor({ timeout: 30_000 });
+    await still(room.getByTestId('pulse-request'));
+    await shot(page, 'pulse-layout-dialogue');
+    await pick('pulse-request', 'pr-sentence');
+    await room.getByTestId('pulse-sentence').waitFor();
+    await still(room.getByTestId('pulse-request'));
+    await shot(page, 'pulse-layout-sentence');
+    await room.getByTestId('pulse-back').click();
+    await pick('pulse-set', 'ps-list');
+    await room.locator('[data-testid^="pulse-verse-"]').first().waitFor();
+    await shot(page, 'pulse-layout-list');
+    // Back to the defaults.
+    await pick('pulse-request', 'pr-capsule');
+    await pick('pulse-set', 'ps-relay');
+    await noProblems(page, problems);
+    await close();
+  });
+
+  it('makes the loose set a collection with v1, then copies v1 into v2', async () => {
+    const { page, problems, close } = await newPage();
+    const moss = await openMoss(page, 'soul');
+    await moss.getByTestId('moss-app').press('Control+Meta+5');
+    const room = moss.getByTestId('moss-pulse');
+    await room.getByTestId('pulse-set-api').click();
+    await room
+      .getByTestId('pulse-make-collection')
+      .filter({ hasText: 'Make api a collection' })
+      .click();
+    const card = room.getByTestId('pulse-newcoll-card');
+    await card.waitFor();
+    await card.getByTestId('pulse-newcoll-name').fill('Shop');
+    await still(card);
+    await shot(page, 'pulse-new-collection');
+    await card.getByTestId('pulse-newcoll-create').click();
+    await room.getByTestId('pulse-ver-Shop-v1').waitFor({ timeout: 30_000 });
+    const root = join(rumi.base, 'shop-api');
+    expect(readFileSync(join(root, 'api', 'collection.pulse'), 'utf8')).toBe('name = Shop\n');
+    expect(readFileSync(join(root, 'api', 'v1', 'get-item.http'), 'utf8')).toContain(
+      '# Get one item',
+    );
+    await expect.poll(() => existsSync(join(root, 'api', 'get-item.http'))).toBe(false);
+    // The place stays in the folder of the collection: the requests of v1 still find it.
+    expect(existsSync(join(root, 'local.values'))).toBe(true);
+    await room.getByTestId('pulse-station-get-item.http').waitFor();
+    // A new version: a copy of v1, and v1 becomes previous.
+    await room.getByTestId('pulse-newver-Shop').click();
+    await room.getByTestId('pulse-newver-card').waitFor();
+    await shot(page, 'pulse-new-version');
+    await room.getByTestId('pulse-newver-create').click();
+    await room.getByTestId('pulse-ver-Shop-v2').waitFor({ timeout: 30_000 });
+    expect(readFileSync(join(root, 'api', 'v2', 'version.pulse'), 'utf8')).toContain(
+      'basePath = /v2',
+    );
+    expect(readFileSync(join(root, 'api', 'v1', 'version.pulse'), 'utf8')).toContain(
+      'status = previous',
+    );
+    await still(room.getByTestId('pulse-set'));
+    await shot(page, 'pulse-collection');
     await noProblems(page, problems);
     await close();
   });

@@ -45,6 +45,7 @@ import {
   ViewButtons,
 } from './chrome.tsx';
 import { DebugCapsule } from './DebugCapsule.tsx';
+import { Edge, EdgeSlot, panelFold, StackEdge, sideFold, useLayoutProps } from './layout/index.ts';
 import { MossMenu } from './MossMenu.tsx';
 import { togglePref } from './moss.ts';
 import { Orbit, useLinkMarks } from './Orbit.tsx';
@@ -116,12 +117,14 @@ export function ConstellationWorkbench({ def, repoId, access, islands }: LayoutP
   const tab = useFrontTab(repoId);
   const colors = useIdeTerminal(def.id);
   const marks = useLinkMarks(repoId, tab?.path ?? null);
+  const layout = useLayoutProps(def.id);
   return (
     <div
       ref={root}
       className="rumi-look rumi-const"
       data-testid={`moss-${def.id}`}
       data-look="constellation"
+      {...layout}
     >
       <TopBar className="rumi-const-top">
         <MossMenu />
@@ -147,12 +150,13 @@ export function ConstellationWorkbench({ def, repoId, access, islands }: LayoutP
         <ViewButtons repoId={repoId} ide={def.id} variant="activity" />
         {sidebar ? (
           <aside className="rumi-const-side" aria-label="Side view">
+            <Edge ide={def.id} pane="side" at="end" className="is-straddle" {...sideFold} />
             <SideView repoId={repoId} islands={islands} access={access} marks={marks} />
             {tab && marks && marks.size > 0 ? <LinkSummary path={tab.path} marks={marks} /> : null}
           </aside>
         ) : null}
         <div className="rumi-const-center">
-          <main className="rumi-const-code">
+          <main className="rumi-const-code" data-moss-fill>
             <EditorArea def={def} repoId={repoId} tabs="none" jump />
             {prefs.orbit && tab ? (
               <div className="rumi-const-orbit">
@@ -165,14 +169,26 @@ export function ConstellationWorkbench({ def, repoId, access, islands }: LayoutP
             ) : null}
           </main>
           {panel ? (
-            <section className="rumi-const-panel" aria-label="Panel" data-testid="code-panel">
-              <PanelView
-                repoId={repoId}
-                access={access}
-                colors={colors}
-                onClose={() => useCode.setState({ panel: false })}
-              />
-            </section>
+            <>
+              <EdgeSlot axis="y">
+                <Edge
+                  ide={def.id}
+                  pane="panel"
+                  at="start"
+                  className="is-straddle"
+                  measure={(edge) => edge.parentElement?.nextElementSibling as HTMLElement | null}
+                  {...panelFold}
+                />
+              </EdgeSlot>
+              <section className="rumi-const-panel" aria-label="Panel" data-testid="code-panel">
+                <PanelView
+                  repoId={repoId}
+                  access={access}
+                  colors={colors}
+                  onClose={() => useCode.setState({ panel: false })}
+                />
+              </section>
+            </>
           ) : null}
         </div>
       </div>
@@ -190,6 +206,7 @@ export function ConstellationScience({ def, repoId, access }: LayoutProps) {
   const top = useAtmanUi((s) => s.top);
   const bottom = useAtmanUi((s) => s.bottom);
   const repoName = useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name ?? 'repo');
+  const layout = useLayoutProps(def.id);
   const topTabs = useMemo(
     () =>
       (['variables', 'plots', 'help', 'files', 'outline', 'find', 'debugger'] as const).map(
@@ -208,6 +225,7 @@ export function ConstellationScience({ def, repoId, access }: LayoutProps) {
       className="rumi-look rumi-const is-science"
       data-testid={`moss-${def.id}`}
       data-look="constellation"
+      {...layout}
     >
       <TopBar className="rumi-const-top">
         <MossMenu />
@@ -220,10 +238,11 @@ export function ConstellationScience({ def, repoId, access }: LayoutProps) {
         <KernelChip session={model.session} />
       </TopBar>
       <div className="rumi-const-science">
-        <main className="rumi-const-code" aria-label={`The code of ${repoName}`}>
+        <main className="rumi-const-code" aria-label={`The code of ${repoName}`} data-moss-fill>
           <EditorArea def={def} repoId={repoId} tabs="none" />
         </main>
         <div className="rumi-const-panes">
+          <Edge ide={def.id} pane="tools" at="start" className="is-straddle" name="The panes" />
           <section className="rumi-const-pane" aria-label="Variables, plots and help">
             <PaneTabs
               tabs={topTabs}
@@ -244,6 +263,7 @@ export function ConstellationScience({ def, repoId, access }: LayoutProps) {
               }
             />
           </section>
+          <StackEdge ide={def.id} flush />
           <section className="rumi-const-pane" aria-label="Console, history and terminal">
             <PaneTabs
               tabs={BOTTOM_PANES}

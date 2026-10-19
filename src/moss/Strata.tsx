@@ -44,6 +44,8 @@ import {
 } from './chrome.tsx';
 import { DebugCapsule } from './DebugCapsule.tsx';
 import { PathParts, SymbolButton } from './Editor.tsx';
+import type { IdeId } from './ides.ts';
+import { Edge, panelFold, StackEdge, sideFold, useLayoutProps } from './layout/index.ts';
 import { MossMenu } from './MossMenu.tsx';
 import { togglePref } from './moss.ts';
 import { setRunCellTestId } from './polish.ts';
@@ -60,6 +62,7 @@ function Slab({
   onPin,
   children,
   testId,
+  ide,
 }: {
   side: 'left' | 'bottom' | 'right';
   label: string;
@@ -67,6 +70,8 @@ function Slab({
   onPin?: () => void;
   children: ReactNode;
   testId?: string;
+  /** The IDE of the slab. A slab on the left or at the foot has a border that you drag. */
+  ide?: IdeId;
 }) {
   return (
     <section
@@ -85,6 +90,12 @@ function Slab({
         >
           <Glyph name="pin" size={13} />
         </button>
+      ) : null}
+      {ide && side === 'left' ? (
+        <Edge ide={ide} pane="side" at="end" className="is-inside" {...sideFold} />
+      ) : null}
+      {ide && side === 'bottom' ? (
+        <Edge ide={ide} pane="panel" at="start" className="is-inside" {...panelFold} />
       ) : null}
       {children}
     </section>
@@ -157,6 +168,7 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
       ...(panelBack ? { panel: false } : {}),
     });
   useEscapeCloses(back, closeSlabs);
+  const layout = useLayoutProps(def.id);
 
   return (
     <div
@@ -164,6 +176,7 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
       className={`rumi-look rumi-strata ${back ? 'is-back' : ''} ${sidebar && prefs.pinSide ? 'has-pinned-side' : ''} ${panel && prefs.pinPanel ? 'has-pinned-panel' : ''}`}
       data-testid={`moss-${def.id}`}
       data-look="strata"
+      {...layout}
     >
       <TopBar className="rumi-strata-top">
         <MossMenu />
@@ -199,11 +212,17 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
         <ViewButtons repoId={repoId} ide={def.id} variant="lips" />
         <div className="rumi-strata-stage">
           {sidebar && prefs.pinSide ? (
-            <Slab side="left" label="Side view" pinned onPin={() => togglePref(def.id, 'pinSide')}>
+            <Slab
+              side="left"
+              label="Side view"
+              pinned
+              ide={def.id}
+              onPin={() => togglePref(def.id, 'pinSide')}
+            >
               <SideView repoId={repoId} islands={islands} access={access} />
             </Slab>
           ) : null}
-          <div className="rumi-page">
+          <div className="rumi-page" data-moss-fill>
             <EditorArea def={def} repoId={repoId} tabs="stack" />
             {/* The dark layer over the page while a slab is in front. A click closes the slab. */}
             <button
@@ -219,6 +238,7 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
               side="left"
               label="Side view"
               pinned={false}
+              ide={def.id}
               onPin={() => togglePref(def.id, 'pinSide')}
             >
               <SideView repoId={repoId} islands={islands} access={access} />
@@ -231,6 +251,7 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
           side="bottom"
           label="Panel"
           pinned={prefs.pinPanel}
+          ide={def.id}
           onPin={() => togglePref(def.id, 'pinPanel')}
           testId="code-panel"
         >
@@ -257,6 +278,7 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
 /** Strata for the science engine (Atman): the panes are slabs that stay pinned on the right. */
 export function StrataScience({ def, repoId, access }: LayoutProps) {
   const root = useRef<HTMLDivElement | null>(null);
+  const layout = useLayoutProps(def.id);
   const { prefs } = useLook(def.id);
   const model = useAtman(def, repoId, access);
   const top = useAtmanUi((s) => s.top);
@@ -294,6 +316,7 @@ export function StrataScience({ def, repoId, access }: LayoutProps) {
       className="rumi-look rumi-strata is-science"
       data-testid={`moss-${def.id}`}
       data-look="strata"
+      {...layout}
     >
       <TopBar className="rumi-strata-top">
         <MossMenu />
@@ -306,10 +329,11 @@ export function StrataScience({ def, repoId, access }: LayoutProps) {
         <KernelChip session={model.session} />
       </TopBar>
       <div className="rumi-strata-floor is-science">
-        <div className="rumi-page">
+        <div className="rumi-page" data-moss-fill>
           <EditorArea def={def} repoId={repoId} tabs="stack" />
         </div>
         <div className="rumi-strata-panes">
+          <Edge ide={def.id} pane="tools" at="start" name="The panes" />
           <section className="rumi-slab is-right is-pinned" aria-label="Variables, plots and help">
             <p className="rumi-slab-title">
               <Glyph name={TOP_PANES.find((p) => p.id === top)?.glyph ?? 'variable'} size={14} />
@@ -326,6 +350,7 @@ export function StrataScience({ def, repoId, access }: LayoutProps) {
               }
             />
           </section>
+          <StackEdge ide={def.id} />
           <section
             className="rumi-slab is-right is-pinned"
             aria-label="Console, history and terminal"

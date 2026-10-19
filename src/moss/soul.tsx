@@ -26,7 +26,10 @@ import { LspChip, languageOfPath, useCaret } from './Editor.tsx';
 import { FlamePanel } from './Flame.tsx';
 import { useMenuFocus } from './focus.ts';
 import { guardBeforeCommit } from './Guard.tsx';
+import { BranchChip } from './git/BranchChip.tsx';
+import { useRepoGit } from './git/store.ts';
 import { type IdeDef, type IdeId, ideDef } from './ides.ts';
+import { languageLabel } from './langtable.ts';
 import { looksOf } from './looks.ts';
 import { useLsp } from './lsp.ts';
 import { lookOf, setLook, themeOf, togglePref, useMoss, usePrefs } from './moss.ts';
@@ -50,20 +53,13 @@ function hasWebgl(): boolean {
   }
 }
 
-const LANGUAGE_NAMES: Record<string, string> = {
-  typescript: 'TypeScript',
-  python: 'Python',
-  swift: 'Swift',
-  go: 'Go',
-  rust: 'Rust',
-  java: 'Java',
-  r: 'R',
-};
+// The status line says TypeScript for the language of TypeScript and JavaScript files; the rest use the table.
+const LANGUAGE_NAMES: Record<string, string> = { typescript: 'TypeScript' };
 
 /** The name of the language of a file, for the status: "TypeScript", "Python", or the extension. */
 export function languageName(path: string): string {
   const id = languageOfPath(path);
-  if (id) return LANGUAGE_NAMES[id] ?? id;
+  if (id) return LANGUAGE_NAMES[id] ?? languageLabel(id);
   const ext = path.includes('.') ? path.split('.').pop() : '';
   return ext ? ext.toUpperCase() : 'Plain text';
 }
@@ -777,27 +773,9 @@ export function ManageMenu({
   );
 }
 
-/** The branch of a repo, read again after each change of git. */
+/** The branch of a repo, read again after each change of git (the store of the Git sheet). */
 export function useBranch(repoId: string): string | null {
-  const [branch, setBranch] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    const load = () =>
-      kernel.call<{ branch: string | null }>('git.status', { repoId }, 30_000).then(
-        (r) => live && setBranch(r.branch),
-        () => live && setBranch(null),
-      );
-    void load();
-    const off = kernel.onEvent((e) => {
-      if (e.event === 'git.changed' && (e.data as { repoId?: string }).repoId === repoId)
-        void load();
-    });
-    return () => {
-      live = false;
-      off();
-    };
-  }, [repoId]);
-  return branch;
+  return useRepoGit(repoId).status?.branch ?? null;
 }
 
 /**
@@ -824,22 +802,13 @@ export function StatusItems({
   const scrub = useScrub((s) => s.tabId);
   const focus = useCode((s) => s.focus);
   const c = useCaret((s) => s.pos[focus]);
-  const branch = useBranch(repoId);
   const { errors, warnings } = useProblemTotals();
   const main = part !== 'more';
   const more = part !== 'main';
   return (
     <>
-      {main && branch ? (
-        <button
-          type="button"
-          className="rumi-status-item"
-          onClick={() => useCode.setState({ sidebar: true, side: 'scm' })}
-          title="Source Control"
-        >
-          <Glyph name="branch" size={12} /> {branch}
-        </button>
-      ) : null}
+      {/* The branch opens the Git sheet. */}
+      {main ? <BranchChip repoId={repoId} /> : null}
       {main ? (
         <button
           type="button"

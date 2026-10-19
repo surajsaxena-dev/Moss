@@ -24,13 +24,14 @@ import { useScrub } from '../Scrubber.tsx';
 import { type CodeTab, useCode } from '../store.ts';
 import { themeDef } from '../themes.ts';
 import { baseOf, dirOf } from './format.ts';
-import { noteRun, usePulseUi } from './front.ts';
+import { usePulseUi } from './front.ts';
 import { dayText, type HistoryEntry, readHistory } from './history.ts';
 import { useHistMarks } from './marks.ts';
 import { PlanCard, usePlanFor } from './Plan.tsx';
 import { Cap, HostsLine, Kbd, PButton, PIcon, PlaceSwitch } from './parts.tsx';
 import { openPlan, usePlan } from './plan.ts';
-import { runKey, type SetRun, sendRequest, setRunOf, usePulse } from './run.ts';
+import { sendChecked } from './room/send.ts';
+import { runKey, type SetRun, setRunOf, usePulse } from './run.ts';
 import { setTitle } from './sets.ts';
 
 /** The colors of the JSON of an answer: the colors of the code of the theme in front. */
@@ -54,8 +55,7 @@ export function useSyntaxVars(): CSSProperties {
 
 /** Send a request page, and remember it for the words of its button. */
 export function sendFrom(repoId: string, path: string): void {
-  noteRun(repoId, path, 'send');
-  void sendRequest(repoId, path);
+  void sendChecked(repoId, path);
 }
 
 /** Run the set of a request: its plan shows first, where you are (the page, the sheet or the room). */

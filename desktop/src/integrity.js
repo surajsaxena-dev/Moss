@@ -33,7 +33,7 @@ import { join } from 'node:path';
 export const MANIFEST = join('integrity', 'manifest.json');
 export const SIGNATURES = join('integrity', 'manifest.sig');
 
-// The four functions below also run as the source of the check (checkSource): they use no
+// The four functions below also run as the program of the check (checkProgram): they use no
 // import and no name from outside.
 
 /**
@@ -123,18 +123,16 @@ export function fileDigest(abs, byCode) {
 }
 
 /**
- * The checks of each file, as the source of a module for the official Node.js.
- * The same text runs at the build (a check of the new app) and at each start.
- * @param {string} contents the Contents folder of the app
- * @param {{ ed25519: string, mldsa65: string }} keys the public keys (PEM)
+ * The program of the check, with no folder and no keys: the four functions
+ * above and the walk over the files. It reads CONTENTS and KEYS.
+ *
+ * The build makes this text in plain Node.js and puts it into the app
+ * (BUILD.checkProgram). At run time the main code of the app is minified V8
+ * bytecode with no source, so the text of its own functions is not there:
+ * the app must never call checkProgram itself.
  */
-export function checkSource(contents, keys) {
+export function checkProgram() {
   return `
-import { createHash, createPublicKey, verify } from 'node:crypto';
-import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readlinkSync, readSync } from 'node:fs';
-import { join } from 'node:path';
-const CONTENTS = ${JSON.stringify(contents)};
-const KEYS = ${JSON.stringify(keys)};
 ${leftOut.toString()}
 ${checkedByCode.toString()}
 ${codePart.toString()}
@@ -181,9 +179,41 @@ process.stdout.write('ok ' + count + ' files\\n');
 }
 
 /**
- * Check the app at the start. Resolves with { ok, why, ms }.
- * @param {{ contents: string, node: string, keys: { ed25519: string, mldsa65: string } }} o
+ * The checks of each file, as the source of a module for the official Node.js.
+ * The same program runs at the build (a check of the new app) and at each start.
+ * @param {string} contents the Contents folder of the app
+ * @param {{ ed25519: string, mldsa65: string }} keys the public keys (PEM)
+ * @param {string} [program] the program of the build (BUILD.checkProgram); only the build and the
+ *   tests may leave it out
  */
+export function checkSource(contents, keys, program = checkProgram()) {
+  return `
+import { createHash, createPublicKey, verify } from 'node:crypto';
+import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readlinkSync, readSync } from 'node:fs';
+import { join } from 'node:path';
+const CONTENTS = ${JSON.stringify(contents)};
+const KEYS = ${JSON.stringify(keys)};
+${program}`;
+}
+
+/**
+ * Check the app at the start. Resolves with { ok, why, ms }.
+ * @param {{ contents: string, node: string, keys: { ed25519: string, mldsa65: string }, program: string }} o
+ */
+/**
+ * Why the check stopped with no answer: the signal, or the first line of its
+ * error (the name of the error and its message, never the source).
+ * @param {{ code: number | null, signal?: string | null, errors: string }} out
+ */
+export function stoppedWhy(out) {
+  if (out.signal) return `the check stopped (${out.signal})`;
+  const first = out.errors
+    .split('\n')
+    .map((l) => l.trim())
+    .find((l) => /^[A-Z][A-Za-z]*(Error|Exception)\b/.test(l));
+  return first ? `the check stopped (${first.slice(0, 160)})` : 'the check did not end';
+}
+
 export async function checkApp(o) {
   const started = Date.now();
   const res = join(o.contents, 'Resources');
@@ -211,25 +241,31 @@ export async function checkApp(o) {
     };
   }
   // 2. The official Node.js: both signatures, each file and each link.
+  if (typeof o.program !== 'string' || o.program.length === 0)
+    return { ok: false, why: 'the app has no program for its check', ms: Date.now() - started };
   const out = await new Promise((resolve) => {
     const child = spawn(o.node, ['--input-type=module', '-'], {
       env: { PATH: '/usr/bin:/bin' },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let text = '';
+    let errors = '';
     child.stdout.on('data', (d) => {
       text += d;
     });
-    child.on('error', (e) => resolve({ code: 1, text: `damaged: ${e.message}` }));
-    child.on('close', (code) => resolve({ code, text }));
-    child.stdin.end(checkSource(o.contents, o.keys));
+    child.stderr.on('data', (d) => {
+      if (errors.length < 4096) errors += d;
+    });
+    child.on('error', (e) => resolve({ code: 1, text: `damaged: ${e.message}`, errors }));
+    child.on('close', (code, signal) => resolve({ code, signal, text, errors }));
+    child.stdin.end(checkSource(o.contents, o.keys, o.program));
   });
   const line = out.text.trim().split('\n').at(-1) ?? '';
   if (out.code === 0 && line.startsWith('ok '))
     return { ok: true, why: line, ms: Date.now() - started };
   return {
     ok: false,
-    why: line.replace(/^damaged: /, '') || 'the check did not end',
+    why: line.replace(/^damaged: /, '') || stoppedWhy(out),
     ms: Date.now() - started,
   };
 }

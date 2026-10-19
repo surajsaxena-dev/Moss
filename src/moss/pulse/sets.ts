@@ -1,27 +1,41 @@
 /**
  * The requests of a repo as Pulse shows them: each request with its title,
- * and the sets (each folder of requests, in the order of the file names).
- * The room, the sheet and ⇧⌘↩ read them here. A set runs only through its
- * plan (plan.ts): nothing is sent until you say yes.
+ * the sets (each folder of requests, in the order of the file names), and
+ * the collections (a folder with collection.pulse, its versions and their
+ * snapshots). The room, the sheet and ⇧⌘↩ read them here. A set runs only
+ * through its plan (plan.ts): nothing is sent until you say yes.
  */
 import { kernel } from '@rumi/app-sdk';
 import { useEffect } from 'react';
 import { create } from 'zustand';
+import { type Collection, collectionsOf, isPulseMetaPath, isSnapshotPath } from './collections.ts';
 import { isPlacePath, isRequestPath } from './format.ts';
 import {
-  placePaths,
+  forgetRepoFiles,
+  isPulsePath,
+  pulseFiles,
   type RequestInfo,
   type RequestSet,
   readRequests,
-  requestPaths,
   setsOf,
+  textOf,
 } from './repo.ts';
 
-interface RepoRequests {
+export { isPulsePath };
+
+export interface RepoRequests {
   requests: RequestInfo[];
   sets: RequestSet[];
   /** The .values files of the repo. */
   placeFiles: string[];
+  /** The collections of the repo (folders with collection.pulse), with their versions. */
+  collections: Collection[];
+  /** The folders of requests that belong to no collection. */
+  looseSets: RequestSet[];
+  /** Each path of the repo that Pulse reads (requests, places, .pulse files, scripts, snapshots). */
+  paths: string[];
+  /** The texts of the .pulse files, by path. */
+  metaTexts: Map<string, string>;
   at: number;
 }
 
@@ -40,12 +54,25 @@ export function loadRequests(repoId: string): Promise<RepoRequests> {
   if (now) return now;
   useRequests.setState((s) => ({ loading: { ...s.loading, [repoId]: true } }));
   const p = (async () => {
-    const paths = await requestPaths(repoId);
-    const [requests, placeFiles] = await Promise.all([
-      readRequests(repoId, paths),
-      placePaths(repoId),
+    const all = await pulseFiles(repoId);
+    const requestFiles = all.filter((p) => isRequestPath(p) && !isSnapshotPath(p));
+    const metas = all.filter(isPulseMetaPath);
+    const [requests, metaTexts] = await Promise.all([
+      readRequests(repoId, requestFiles),
+      Promise.all(metas.map(async (m) => [m, await textOf(repoId, m).catch(() => '')] as const)),
     ]);
-    const r: RepoRequests = { requests, sets: setsOf(paths), placeFiles, at: Date.now() };
+    const texts = new Map(metaTexts);
+    const { collections, looseSets } = collectionsOf(all, texts);
+    const r: RepoRequests = {
+      requests,
+      sets: setsOf(requestFiles),
+      placeFiles: all.filter(isPlacePath),
+      collections,
+      looseSets,
+      paths: all,
+      metaTexts: texts,
+      at: Date.now(),
+    };
     useRequests.setState((s) => ({ repos: { ...s.repos, [repoId]: r } }));
     return r;
   })().finally(() => {
@@ -56,7 +83,7 @@ export function loadRequests(repoId: string): Promise<RepoRequests> {
   return p;
 }
 
-/** The requests of a repo for a component: read once, and again after a change of a request file. */
+/** The requests of a repo for a component: read once, and again after a change of a file of Pulse. */
 export function useRepoRequests(repoId: string | null): RepoRequests | null {
   const r = useRequests((s) => (repoId ? (s.repos[repoId] ?? null) : null));
   useEffect(() => {
@@ -67,12 +94,13 @@ export function useRepoRequests(repoId: string | null): RepoRequests | null {
       const d = e.data as { repoId?: string; paths?: unknown };
       if (d.repoId !== repoId || (e.event !== 'fs.changed' && e.event !== 'git.changed')) return;
       const paths = Array.isArray(d.paths) ? (d.paths as unknown[]) : [];
-      const ours =
-        paths.length === 0 ||
-        paths.some((p) => typeof p === 'string' && (isRequestPath(p) || isPlacePath(p)));
+      const ours = paths.length === 0 || paths.some((p) => typeof p === 'string' && isPulsePath(p));
       if (!ours) return;
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => void loadRequests(repoId).catch(() => {}), 400);
+      timer = window.setTimeout(() => {
+        forgetRepoFiles(repoId);
+        void loadRequests(repoId).catch(() => {});
+      }, 400);
     });
     return () => {
       window.clearTimeout(timer);

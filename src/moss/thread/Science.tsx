@@ -44,14 +44,16 @@ import { DebugPanel } from '../DebugPanel.tsx';
 import { DebugSide } from '../DebugSide.tsx';
 import { closeTab, stateOf, viewOf } from '../docs.ts';
 import { LspChip, useCaret } from '../Editor.tsx';
+import { BranchChip } from '../git/BranchChip.tsx';
 import type { IdeDef } from '../ides.ts';
 import { interrupt, restart, type Session, useJupyter } from '../jupyter.ts';
+import { Edge, useLayoutProps } from '../layout/index.ts';
 import { SearchPanel } from '../Panels.tsx';
 import { tintOf } from '../Paper.tsx';
 import { setRunCellTestId } from '../polish.ts';
 import { MadeFrom, useChangedNames, useRuns, VarSnapshot } from '../River.tsx';
 import { pickRun, useRiver, useRunMeta } from '../runs.ts';
-import { PanelTerminal, useBranch } from '../soul.tsx';
+import { PanelTerminal } from '../soul.tsx';
 import { type CodeTab, groupIn, showTab, useCode } from '../store.ts';
 import { TestLanes } from '../TestLanes.tsx';
 import { AtmanDialogs } from '../Tide.tsx';
@@ -360,7 +362,7 @@ function CodePanel({
   links: ReadonlyArray<{ name: string; line: number }>;
 }) {
   return (
-    <section className="tw-panel tw-sci-code" aria-label="Code" data-tw-cells>
+    <section className="tw-panel tw-sci-code" aria-label="Code" data-tw-cells data-moss-fill>
       <header className="tw-sci-code-head">
         <FileTabs repoId={repoId} />
         <MenuBar menus={model.menus} className="tw-sci-menus" />
@@ -489,6 +491,21 @@ function SidePanels({
       >
         <PlotsBody session={session} current={front?.id ?? null} onPick={setPlot} />
       </Panel>
+      {front ? (
+        // The border stands in the gap under the first row.
+        <Edge
+          ide={def.id}
+          pane="stack"
+          at="end"
+          style={{ gridRow: '1 / 2', gridColumn: '1 / 2' }}
+          measure={(edge) =>
+            edge.parentElement?.querySelector<HTMLElement>(':scope > .tw-sci-pane') ?? null
+          }
+          partner={(edge) =>
+            edge.parentElement?.querySelector<HTMLElement>(':scope > .tw-sci-plots') ?? null
+          }
+        />
+      ) : null}
     </div>
   );
 }
@@ -638,7 +655,6 @@ function cellStarts(doc: { iterLines(): Iterable<string> }): number[] {
 
 /** The start of the status line: the branch, the cell of the caret and the save. */
 function Status({ repoId, tab }: { repoId: string; tab: CodeTab | null }) {
-  const branch = useBranch(repoId);
   const head = useCaret((s) => s.pos[0].head);
   const cell = useMemo(() => {
     const st = tab ? stateOf(tab.id) : undefined;
@@ -654,12 +670,7 @@ function Status({ repoId, tab }: { repoId: string; tab: CodeTab | null }) {
   }, [tab, head]);
   return (
     <span className="tw-sci-status" data-testid="code-status">
-      {branch ? (
-        <span className="tw-status-branch">
-          <Glyph name="branch" size={12} />
-          <b>{branch}</b>
-        </span>
-      ) : null}
+      <BranchChip repoId={repoId} />
       {cell ? (
         <span>
           cell {cell.n} of {cell.of}
@@ -689,6 +700,7 @@ function StatusEnd({ repoId, model }: { repoId: string; model: AtmanModel }) {
 
 export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
   const root = useRef<HTMLDivElement | null>(null);
+  const layout = useLayoutProps(def.id);
   const { prefs } = useLook(def.id);
   const model = useAtman(def, repoId, access);
   const { session, tab } = model;
@@ -741,8 +753,23 @@ export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
       statusEnd={<StatusEnd repoId={repoId} model={model} />}
     >
       <RunLinksWatcher session={session} tab={tab} />
-      <div ref={root} className="tw-sci-grid tw-cascade" data-tw-root>
+      <div ref={root} className="tw-sci-grid tw-cascade" data-tw-root {...layout}>
         <CodePanel def={def} repoId={repoId} model={model} links={links} />
+        {/* The borders stand in the gaps of the grid: the area of a pane is their frame of reference. */}
+        <Edge
+          ide={def.id}
+          pane="tools"
+          at="start"
+          style={{ gridArea: 'side' }}
+          measure={(edge) => edge.parentElement?.querySelector<HTMLElement>('.tw-sci-side') ?? null}
+        />
+        <Edge
+          ide={def.id}
+          pane="panel"
+          at="start"
+          style={{ gridArea: 'low' }}
+          measure={(edge) => edge.parentElement?.querySelector<HTMLElement>('.tw-sci-low') ?? null}
+        />
         <SidePanels
           def={def}
           repoId={repoId}

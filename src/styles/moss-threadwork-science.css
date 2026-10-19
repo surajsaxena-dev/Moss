@@ -20,8 +20,16 @@
 .tw-sci-grid {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(300px, 31%, 470px);
-  grid-template-rows: minmax(0, 1fr) clamp(186px, 33%, 250px);
+  /* A size that you set by a drag (--moss-size-*, moss/layout) takes the place of the first size. */
+  /* The editor keeps its room first: the panes get smaller than their size, down to their smallest size. */
+  grid-template-columns: minmax(320px, 1fr) minmax(
+      240px,
+      var(--moss-size-tools, clamp(300px, 31%, 470px))
+    );
+  grid-template-rows: minmax(150px, 1fr) minmax(
+      110px,
+      var(--moss-size-panel, clamp(186px, 33%, 250px))
+    );
   grid-template-areas:
     "code side"
     "low side";
@@ -39,6 +47,7 @@
 
 .tw-sci-side {
   --i: 1;
+  position: relative;
   display: grid;
   grid-area: side;
   /* With no plot yet, the pane above takes the room; the plots keep their caption and a line. */
@@ -49,7 +58,12 @@
 }
 
 .tw-sci-side.has-plots {
-  grid-template-rows: fit-content(58%) minmax(150px, 1fr);
+  /*
+   * A share that you set by a drag (--moss-size-stack) takes the place of the first rows. While it is
+   * not set, the custom property below is not valid, and the first rows stay.
+   */
+  --tw-rows-stack: minmax(110px, calc(var(--moss-size-stack) * (100% - 10px))) minmax(110px, 1fr);
+  grid-template-rows: var(--tw-rows-stack, fit-content(58%) minmax(150px, 1fr));
 }
 
 .tw-sci-low {
@@ -838,12 +852,6 @@
   align-items: center;
   gap: 16px;
   min-width: 0;
-}
-
-.tw-status-branch {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .tw .tw-status .rumi-lsp-chip {

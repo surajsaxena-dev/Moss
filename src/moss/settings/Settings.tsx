@@ -30,29 +30,22 @@ import { useAccess } from '../../kernel/access.ts';
 import { useWorld } from '../../kernel/world.ts';
 import { IDES, type IdeId, ideDef, isIde } from '../ides.ts';
 import { lookDef } from '../looks.ts';
-import {
-  homeLayoutOf,
-  lightColorsOf,
-  lightStyleOf,
-  type Room,
-  startStyleOf,
-  useMoss,
-} from '../moss.ts';
+import { type Room, useMoss } from '../moss.ts';
 import { IDE_THEMES, THREAD_HUES, type ThreadMode, threadTheme } from '../themes.ts';
 import { Icon, Mark } from '../thread/art.tsx';
 import { RepoCrumb } from '../thread/HomeParts.tsx';
 import { sizeText } from '../thread/homeModel.ts';
 import { hueVars } from '../thread/parts.tsx';
 import { ConsentSwitch, TwFrame } from '../thread/Window.tsx';
-import { Fig, type FigOptions, lookFig } from './figs.tsx';
+import { Fig, lookFig } from './figs.tsx';
 import {
   allRows,
   countOf,
   defaultsText,
+  figOf,
   GROUPS,
   type GroupId,
   lineOf,
-  type MossState,
   nameOf,
   prefRowsOf,
   type Row,
@@ -104,35 +97,6 @@ function roomName(room: Room): string {
   if (room === 'vscode') return 'the room before';
   if (room === 'pulse') return 'Pulse';
   return isIde(room) ? ideDef(room).name : 'Home';
-}
-
-/** The drawing of a value of a row, and its options (the colors of the light, the room). */
-function figOf(
-  row: string,
-  id: string,
-  s: MossState,
-  room: string,
-): { id: string; options: FigOptions } | null {
-  const lightRoom = isIde(room) ? room : 'soul';
-  switch (row) {
-    case 'at-start':
-      return { id: id === 'last' ? homeLayoutOf(s) : startStyleOf(s), options: {} };
-    case 'start-screen':
-    case 'home-layout':
-    case 'switcher':
-    case 'finish':
-      return { id, options: {} };
-    case 'light':
-      return { id, options: { lightSet: lightColorsOf(s), lightRoom } };
-    case 'light-colors':
-      return { id: lightStyleOf(s), options: { lightSet: id, lightRoom } };
-    case 'pulse-rail':
-      return { id: 'pulse-rail', options: { on: id === 'on' } };
-    case 'fit':
-      return { id: 'fit', options: { on: id === 'on' } };
-    default:
-      return null;
-  }
 }
 
 export function SettingsPage({

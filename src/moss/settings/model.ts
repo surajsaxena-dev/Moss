@@ -31,6 +31,9 @@ import {
   atStartOf,
   FINISH_IDS,
   finishOf,
+  GIT_GRAPH_IDS,
+  GIT_GRAPH_NAMES,
+  gitGraphOf,
   HOME_LAYOUT_IDS,
   homeLayoutOf,
   LIGHT_COLOR_IDS,
@@ -38,18 +41,25 @@ import {
   lightColorsOf,
   lightStyleOf,
   lookOf,
+  PULSE_LAYOUT_NAMES,
+  PULSE_REQUEST_IDS,
+  PULSE_SET_IDS,
+  PULSE_TRIES_IDS,
   prefsOf,
+  pulseLayoutOf,
   pulseOnRailOf,
   START_STYLE_IDS,
   START_STYLE_NAMES,
   setAtStart,
   setFinish,
   setFit,
+  setGitGraph,
   setHomeLayout,
   setLightColors,
   setLightStyle,
   setLook,
   setPref,
+  setPulseLayout,
   setPulseOnRail,
   setStartStyle,
   setSwitcherStyle,
@@ -62,6 +72,7 @@ import {
 import { SWITCHER_STYLES } from '../switcher/model.ts';
 import { IDE_THEMES, NAMED_THEME_IDS, threadTheme } from '../themes.ts';
 import { HOME_LAYOUTS } from '../thread/homeLayouts.tsx';
+import type { FigOptions } from './figs.tsx';
 
 /** The state of the store of Moss, as the rows read it. */
 export type MossState = ReturnType<typeof useMoss.getState>;
@@ -181,6 +192,25 @@ const LIGHT_COLOR_IDEAS: Record<(typeof LIGHT_COLOR_IDS)[number], string> = {
   lagoon: 'Lime, aqua, sea blue and deep blue.',
   nightfall: 'Indigo, violet, rose and a last warm glow.',
   frost: 'Ice blue, lilac and silver.',
+};
+
+const GIT_GRAPH_IDEAS: Record<(typeof GIT_GRAPH_IDS)[number], string> = {
+  braid: 'Soft strands weave where branches meet. The best view of work in parallel.',
+  tideline: 'Commits sit under marks of time. The best view of what happened when.',
+  pleats: 'A straight run of plain commits folds into one strip. The shortest view.',
+};
+
+const PULSE_LAYOUT_IDEAS: Record<string, string> = {
+  'pr-capsule':
+    'One capsule holds the address and Send. The parts sit under it as chips, and the answer gets the room.',
+  'pr-dialogue':
+    'Each send is a turn of a talk with the server. The original stays pinned at the top.',
+  'pr-sentence': 'The request reads as a sentence. Each word in a box opens its part.',
+  'pt-dialogue':
+    'The tries of a request as a talk: your request on the right, the answer on the left.',
+  'pt-list': 'The tries of a request as a short list, the newest last.',
+  'ps-relay': 'The set on one rail. The values that scripts keep flow from station to station.',
+  'ps-list': 'The set as a list of its requests, in the order they run.',
 };
 
 const FINISH_NAMES: Record<(typeof FINISH_IDS)[number], string> = {
@@ -340,6 +370,66 @@ const FINISH: Row = pick({
   ideas: (id) => FINISH_IDEAS[id],
   of: (s) => finishOf(s),
   put: setFinish,
+});
+
+const GIT_GRAPH: Row = pick({
+  id: 'git-graph',
+  group: 'looks',
+  kind: 'drawn',
+  name: 'Git graph',
+  note: 'The history in the Git sheet.',
+  hue: 'home',
+  says: 'Git graph',
+  ids: GIT_GRAPH_IDS,
+  names: (id) => GIT_GRAPH_NAMES[id],
+  ideas: (id) => GIT_GRAPH_IDEAS[id],
+  of: (s) => gitGraphOf(s),
+  put: setGitGraph,
+});
+
+const PULSE_REQUEST: Row = pick({
+  id: 'pulse-request',
+  group: 'looks',
+  kind: 'drawn',
+  name: 'Pulse request',
+  note: 'The page of one request in the Pulse room.',
+  hue: 'pulse',
+  says: 'Pulse request',
+  ids: PULSE_REQUEST_IDS,
+  names: (id) => PULSE_LAYOUT_NAMES[id],
+  ideas: (id) => PULSE_LAYOUT_IDEAS[id] ?? '',
+  of: (s) => pulseLayoutOf(s).request,
+  put: setPulseLayout,
+});
+
+const PULSE_TRIES: Row = pick({
+  id: 'pulse-tries',
+  group: 'looks',
+  kind: 'drawn',
+  name: 'Pulse tries',
+  note: 'The earlier sends of a request.',
+  hue: 'pulse',
+  says: 'Pulse tries',
+  ids: PULSE_TRIES_IDS,
+  names: (id) => PULSE_LAYOUT_NAMES[id],
+  ideas: (id) => PULSE_LAYOUT_IDEAS[id] ?? '',
+  of: (s) => pulseLayoutOf(s).tries,
+  put: setPulseLayout,
+});
+
+const PULSE_SET: Row = pick({
+  id: 'pulse-set',
+  group: 'looks',
+  kind: 'drawn',
+  name: 'Pulse set',
+  note: 'The page of a set of requests.',
+  hue: 'pulse',
+  says: 'Pulse set',
+  ids: PULSE_SET_IDS,
+  names: (id) => PULSE_LAYOUT_NAMES[id],
+  ideas: (id) => PULSE_LAYOUT_IDEAS[id] ?? '',
+  of: (s) => pulseLayoutOf(s).set,
+  put: setPulseLayout,
 });
 
 // ---- The rows of each IDE -------------------------------------------------------------------------
@@ -511,6 +601,10 @@ export const ROWS: readonly Row[] = [
   PULSE_RAIL,
   FIT,
   FINISH,
+  GIT_GRAPH,
+  PULSE_REQUEST,
+  PULSE_TRIES,
+  PULSE_SET,
 ];
 
 /** The rows of a group of the sheet. */
@@ -643,4 +737,39 @@ export function defaultsText(): string {
   const first = (row: Row) => nameOf(row, row.first());
   const look = lookDef(ideDef(IDES[0]?.id ?? 'soul').look).name;
   return `${first(START_STYLE)}, ${first(HOME_LAYOUT)}, ${first(SWITCHER)}, ${first(LIGHT)} ${first(LIGHT_COLORS).toLowerCase()}. Each IDE in ${look}, its colors Auto.`;
+}
+
+// ---- The drawings of the options ------------------------------------------------------------------
+
+/** The drawing of a value of a row, and its options (the colors of the light, the room). */
+export function figOf(
+  row: string,
+  id: string,
+  s: MossState,
+  room: string,
+): { id: string; options: FigOptions } | null {
+  const lightRoom = isIde(room) ? room : 'soul';
+  switch (row) {
+    case 'at-start':
+      return { id: id === 'last' ? homeLayoutOf(s) : startStyleOf(s), options: {} };
+    case 'start-screen':
+    case 'home-layout':
+    case 'switcher':
+    case 'finish':
+    case 'git-graph':
+    case 'pulse-request':
+    case 'pulse-tries':
+    case 'pulse-set':
+      return { id, options: {} };
+    case 'light':
+      return { id, options: { lightSet: lightColorsOf(s), lightRoom } };
+    case 'light-colors':
+      return { id: lightStyleOf(s), options: { lightSet: id, lightRoom } };
+    case 'pulse-rail':
+      return { id: 'pulse-rail', options: { on: id === 'on' } };
+    case 'fit':
+      return { id: 'fit', options: { on: id === 'on' } };
+    default:
+      return null;
+  }
 }

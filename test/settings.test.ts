@@ -35,6 +35,7 @@ import {
   AT_START_NAMES,
   FINISH_IDS,
   finishOf,
+  gitGraphOf,
   HOME_LAYOUT_IDS,
   LIGHT_COLOR_IDS,
   LIGHT_STYLE_IDS,
@@ -53,6 +54,7 @@ import {
   themeOf,
   useMoss,
 } from '../src/moss/moss.ts';
+import { hasFig } from '../src/moss/settings/figs.tsx';
 import { settingsKey } from '../src/moss/settings/keys.ts';
 import {
   allRows,
@@ -60,6 +62,7 @@ import {
   applyDefaults,
   countOf,
   defaultsText,
+  figOf,
   GROUPS,
   ideRows,
   lineOf,
@@ -113,6 +116,10 @@ describe('the rows of the sheet', () => {
       'pulse-rail',
       'fit',
       'finish',
+      'git-graph',
+      'pulse-request',
+      'pulse-tries',
+      'pulse-set',
     ]);
     expect(rowsOf('opens').map((r) => r.name)).toEqual(['At start', 'Start screen', 'Home']);
     expect(rowsOf('rooms').map((r) => r.name)).toEqual([
@@ -122,13 +129,46 @@ describe('the rows of the sheet', () => {
       'Show Pulse on the rail',
       'Open each file in the IDE that fits',
     ]);
-    expect(rowsOf('looks').map((r) => r.name)).toEqual(['Finish']);
-    // The captions count the choices: the Looks are the finish and each IDE.
+    expect(rowsOf('looks').map((r) => r.name)).toEqual([
+      'Finish',
+      'Git graph',
+      'Pulse request',
+      'Pulse tries',
+      'Pulse set',
+    ]);
+    // The captions count the choices: the Looks are the finish, the Git graph and each IDE.
     expect(countOf('opens')).toBe(3);
     expect(countOf('rooms')).toBe(5);
-    expect(countOf('looks')).toBe(1 + IDES.length);
+    // The finish, the Git graph, the three layouts of Pulse, and each IDE.
+    expect(countOf('looks')).toBe(5 + IDES.length);
     // Each row of the sheet says what it does.
     for (const r of ROWS) expect(r.note.length).toBeGreaterThan(5);
+  });
+
+  it('has the three looks of the Git graph, Braid first', () => {
+    expect(ids('git-graph')).toEqual(['braid', 'tideline', 'pleats']);
+    expect(names('git-graph')).toEqual(['Braid', 'Tideline', 'Pleats']);
+    const row = ROWS.find((r) => r.id === 'git-graph');
+    expect(row?.now()).toBe('braid');
+    row?.set('pleats');
+    expect(row?.now()).toBe('pleats');
+    expect(gitGraphOf()).toBe('pleats');
+    // An unknown id changes nothing.
+    row?.set('nonsense');
+    expect(row?.now()).toBe('pleats');
+    row?.set('braid');
+    for (const id of ids('git-graph') ?? []) expect(hasFig(id), id).toBe(true);
+  });
+
+  it('draws each option of each row that shows pictures', () => {
+    // A row with the kind "drawn" shows a picture for each option; the sheet must find it (figOf).
+    const state = useMoss.getState();
+    for (const row of ROWS.filter((r) => r.kind === 'drawn'))
+      for (const o of row.choices()) {
+        const fig = figOf(row.id, o.id, state, 'soul');
+        expect(fig, `${row.id}/${o.id}`).not.toBeNull();
+        expect(hasFig(fig?.id ?? ''), `${row.id}/${o.id}`).toBe(true);
+      }
   });
 
   it('takes the options from the real lists of Moss', () => {
@@ -173,6 +213,10 @@ describe('the rows of the sheet', () => {
       'On',
       'On',
       'Follow the system',
+      'Braid',
+      'Capsule',
+      'Dialogue',
+      'Relay',
     ]);
     expect(defaultsText()).toBe(
       'Sentence, Stage, Bead pull, Bevel by room. Each IDE in Threadwork, its colors Auto.',

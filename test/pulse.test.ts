@@ -155,6 +155,9 @@ vi.mock('../src/moss/pulse/repo.ts', async () => {
   return {
     textOf: async (_repo: string, path: string) => fake.files[path] ?? '',
     placePaths: async () => paths().filter(f.isPlacePath),
+    pulseFiles: async () => paths().sort(),
+    forgetRepoFiles: () => {},
+    isPulsePath: (p: string) => f.isRequestPath(p) || f.isPlacePath(p),
     requestPaths: async () => paths().filter(f.isRequestPath),
     valuesFor: async (_repo: string, path: string, place: string | null) => {
       if (!place) return { values: new Map(), files: [] };

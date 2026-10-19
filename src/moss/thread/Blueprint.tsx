@@ -14,7 +14,8 @@
  * uses come from the language server of this computer.
  */
 import type { ReactNode } from 'react';
-import type { useBlueprintModel } from '../Blueprint.tsx';
+import { ModeView, type useBlueprintModel } from '../Blueprint.tsx';
+import { useBlueprintMode } from '../blueprint/mode.ts';
 import { openFile } from '../docs.ts';
 import type { Member, TestMark } from '../gustomodel.ts';
 import { methodTests, senseUses } from '../reach.ts';
@@ -86,6 +87,13 @@ export function BlueprintCard({
   /** The function that Reach shows. */
   focus: string | null;
 }) {
+  const mode = useBlueprintMode(repoId, model.tab, model.note, model.shown);
+  if (mode.kind !== 'lsp')
+    return (
+      <div className="tw-bp-card" data-testid="blueprint">
+        <ModeView repoId={repoId} mode={mode} note={model.note} path={model.tab?.path ?? null} />
+      </div>
+    );
   if (model.note) return <Calm repoId={repoId} note={model.note} />;
   const empty = emptyOf(model);
   if (empty || !model.shown || typeof model.shown === 'string')
@@ -173,6 +181,13 @@ export function BlueprintList({
   model: Model;
   focus: string | null;
 }) {
+  const mode = useBlueprintMode(repoId, model.tab, model.note, model.shown);
+  if (mode.kind !== 'lsp')
+    return (
+      <section className="tw-bp-list" aria-label="Blueprint" data-testid="blueprint">
+        <ModeView repoId={repoId} mode={mode} note={model.note} path={model.tab?.path ?? null} />
+      </section>
+    );
   if (model.note || !model.shown || typeof model.shown === 'string') return null;
   const v = model.shown;
   if (v.members.length === 0) return null;

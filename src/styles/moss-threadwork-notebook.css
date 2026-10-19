@@ -14,7 +14,11 @@
 .tw-nb-grid {
   position: relative;
   display: grid;
-  grid-template-columns: clamp(186px, 17%, 230px) minmax(0, 1fr) clamp(236px, 22%, 300px);
+  /* A size that you set by a drag (--moss-size-*, moss/layout) takes the place of the first size. */
+  /* The page keeps its room first: the two sides get smaller than their size, down to their smallest size. */
+  grid-template-columns:
+    minmax(170px, var(--moss-size-side, clamp(186px, 17%, 230px))) minmax(320px, 1fr)
+    minmax(220px, var(--moss-size-tools, clamp(236px, 22%, 300px)));
   gap: 10px;
   min-width: 0;
   min-height: 0;

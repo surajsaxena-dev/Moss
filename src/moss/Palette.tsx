@@ -57,6 +57,11 @@ const files = new Map<string, { at: number; paths: string[] }>();
 /** The lists on their way: two parts that ask at the same time share one call. */
 const coming = new Map<string, Promise<string[]>>();
 
+/** Forget the list of a repo: a part of Moss that made or removed a file reads it again. */
+export function forgetFiles(repoId: string): void {
+  files.delete(repoId);
+}
+
 /** The files of a repo, with a short cache. */
 export function filesOf(repoId: string): Promise<string[]> {
   const cached = files.get(repoId);

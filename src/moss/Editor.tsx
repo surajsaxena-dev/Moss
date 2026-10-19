@@ -15,6 +15,10 @@ import { useWorld } from '../kernel/world.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { attachView, closeTab, openFile, reload, save, stateOf } from './docs.ts';
 import { groupsOf } from './ides.ts';
+import { languageIdOf } from './langtable.ts';
+import { chipOf } from './languages/model.ts';
+import { openLanguages } from './languages/ui.ts';
+import { Edge } from './layout/index.ts';
 import { useLsp } from './lsp.ts';
 import { type OutlineItem, outlineOf } from './outline.ts';
 import { Paper } from './Paper.tsx';
@@ -24,27 +28,9 @@ import { RequestPage } from './pulse/Page.tsx';
 import { TimeScrubber, useScrub } from './Scrubber.tsx';
 import { type CodeTab, focusGroup, groupIn, moveTab, showTab, useCode } from './store.ts';
 
-const LANG_OF_EXT: Record<string, string> = {
-  ts: 'typescript',
-  tsx: 'typescript',
-  mts: 'typescript',
-  cts: 'typescript',
-  js: 'typescript',
-  jsx: 'typescript',
-  mjs: 'typescript',
-  cjs: 'typescript',
-  py: 'python',
-  pyi: 'python',
-  swift: 'swift',
-  go: 'go',
-  rs: 'rust',
-  java: 'java',
-  r: 'r',
-};
-
+/** The id of the language server of a file, or null: from the table of the languages (langtable.ts). */
 export function languageOfPath(path: string): string | null {
-  const ext = path.split('.').pop()?.toLowerCase() ?? '';
-  return LANG_OF_EXT[ext] ?? null;
+  return languageIdOf(path);
 }
 
 export interface CaretPos {
@@ -216,30 +202,28 @@ export function LspChip({ repoId, tab }: { repoId: string; tab: CodeTab | null }
   const status = useLsp((s) => s.status[repoId]);
   const open = useLsp((s) => (tab ? s.open[tab.id] : undefined));
   const why = useLsp((s) => (tab ? s.why[tab.id] : undefined));
+  const installs = useLsp((s) => s.installs);
   const lang = tab ? languageOfPath(tab.path) : null;
   const st = status?.find((l) => l.language === lang);
   if (!tab || !lang) return null;
-  let text = 'No language server';
-  let tone = 'muted';
-  const name = serverName(st?.label);
-  if (open && st) {
-    text = `${name ?? st.server} · ${st.state === 'ready' ? 'ready' : st.state}`;
-    tone = st.state === 'ready' ? 'ok' : st.state === 'failed' ? 'error' : 'busy';
-  } else if (st?.server && st.needs === 'write') {
-    text = `${name} · needs changes allowed`;
-  } else if (st?.server && st.needs === 'shell') {
-    text = `${name} · needs terminals allowed`;
-    tone = 'warn';
-  } else if (st?.server) {
-    text = `${name} · off`;
-  }
+  const chip = chipOf(st, open !== undefined, installs);
+  const title = why ?? st?.message ?? chip.text;
+  // A chip that has something to get or to read opens the Languages sheet at this language.
+  if (chip.opens)
+    return (
+      <button
+        type="button"
+        className={`rumi-lsp-chip is-${chip.tone}`}
+        title={`${title} Click to see the languages of this repo.`}
+        onClick={() => openLanguages(lang)}
+        data-testid="code-lsp"
+      >
+        {chip.text}
+      </button>
+    );
   return (
-    <span
-      className={`rumi-lsp-chip is-${tone}`}
-      title={why ?? st?.message ?? text}
-      data-testid="code-lsp"
-    >
-      {text}
+    <span className={`rumi-lsp-chip is-${chip.tone}`} title={title} data-testid="code-lsp">
+      {chip.text}
     </span>
   );
 }
@@ -580,6 +564,17 @@ export function EditorGroup({
       ) : (
         empty
       )}
+      {split && group === 1 ? (
+        <Edge
+          ide={ide}
+          pane="split"
+          at="start"
+          grow={1}
+          name="The editor groups"
+          className="is-straddle"
+          measure={(edge) => edge.parentElement?.previousElementSibling as HTMLElement | null}
+        />
+      ) : null}
     </section>
   );
 }
