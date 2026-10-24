@@ -103,13 +103,19 @@ interface RoomUi {
   } | null;
   /** Changes to write is open. */
   tray: boolean;
+  /** The collections rail shows as a sheet: a narrow window folds the rail (ROOM_FOLD). */
+  rail: boolean;
 }
+
+/** Below this width of the window, the collections rail of the room folds, and its button shows it as a sheet. */
+export const ROOM_FOLD = 760;
 
 export const useRoomUi = create<RoomUi>(() => ({
   pages: {},
   assist: false,
   studio: null,
   tray: false,
+  rail: false,
 }));
 
 export const pageKey = (repoId: string, path: string) => `${repoId}:${path}`;

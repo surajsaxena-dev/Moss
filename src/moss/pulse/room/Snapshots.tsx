@@ -5,12 +5,14 @@
  *   with the texts of the requests, the scripts and version.pulse. Git
  *   keeps it like any file.
  * - Compare shows each file that differs from now, line by line.
- * - Restore writes the files of the snapshot back. It saves a snapshot of
- *   now first (you can turn that off), checks the sha of each file before it
- *   writes, and keeps a file that came since.
+ * - Restore writes the files of the snapshot back. It stops when a file
+ *   changed after the compare, saves a snapshot of now first (you can turn
+ *   that off), checks the sha of each file before it writes, and keeps a
+ *   file that came since.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../../../ui/toast.ts';
+import { useDialogFocus } from '../../focus.ts';
 import {
   type Collection,
   compareSnapshot,
@@ -26,6 +28,7 @@ import {
 import { baseOf } from '../format.ts';
 import { textOf } from '../repo.ts';
 import type { RepoRequests } from '../sets.ts';
+import { InRoom } from './InRoom.tsx';
 import { Ico } from './icons.tsx';
 import { canWrite, readFile, reload, removePath, restorePath, say, writeFile } from './io.ts';
 
@@ -102,6 +105,8 @@ export function SnapshotsLine({
   const [restoring, setRestoring] = useState(false);
   const [first, setFirst] = useState(true);
   const [file, setFile] = useState<string | null>(null);
+  /** The texts of now that the compare showed: a file that changes after it stops a restore. */
+  const [seen, setSeen] = useState<Record<string, string>>({});
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the files change (repo.at)
   useEffect(() => {
@@ -159,12 +164,24 @@ export function SnapshotsLine({
   const restore = async () => {
     if (!picked) return;
     if (!(await canWrite(repoId))) return;
-    if (first && !(await save(`Before restoring “${picked.snap.label}”`, true))) return;
     const withSha: Record<string, { text: string; sha: string }> = {};
     for (const p of snapshotFiles(repo.paths, version.dir)) {
       const f = await readFile(repoId, p);
       if (f) withSha[baseOf(p)] = { text: f.text, sha: f.sha };
     }
+    const moved = [...new Set([...Object.keys(seen), ...Object.keys(withSha)])]
+      .filter((n) => (withSha[n]?.text ?? '') !== (seen[n] ?? ''))
+      .sort();
+    if (moved.length > 0) {
+      setSeen(Object.fromEntries(Object.entries(withSha).map(([n, f]) => [n, f.text])));
+      setRestoring(false);
+      toast(
+        `${moved.join(', ')} changed after you compared. Nothing was written: compare again, then restore.`,
+        { tone: 'error' },
+      );
+      return;
+    }
+    if (first && !(await save(`Before restoring “${picked.snap.label}”`, true))) return;
     const plan = restorePlan(picked.snap.files, withSha, version.dir);
     let n = 0;
     try {
@@ -328,7 +345,10 @@ export function SnapshotsLine({
                     <button
                       type="button"
                       className="pr-btn is-pri is-sm"
-                      onClick={() => setComparing(true)}
+                      onClick={() => {
+                        setSeen(now);
+                        setComparing(true);
+                      }}
                       data-testid="pulse-snapshot-compare"
                     >
                       Compare with now
@@ -336,7 +356,10 @@ export function SnapshotsLine({
                     <button
                       type="button"
                       className="pr-btn is-sm"
-                      onClick={() => setRestoring(true)}
+                      onClick={() => {
+                        setSeen(now);
+                        setRestoring(true);
+                      }}
                       data-testid="pulse-snapshot-restore"
                     >
                       <Ico name="restore" size={12} />
@@ -481,13 +504,19 @@ function RestoreSheet({
   onRestore: () => void;
 }) {
   const writes = changes.filter((c) => c.kind !== 'A').length;
+  const sheet = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(sheet);
   return (
-    <>
+    <InRoom>
       <button type="button" className="pr-dim" aria-label="Cancel" onClick={onCancel} />
       <div
+        ref={sheet}
         className="pr-sheet pr-glass pr-rsheet"
         role="dialog"
         aria-label="Restore"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onCancel();
+        }}
         data-testid="pulse-restore"
       >
         <div className="pr-sh">
@@ -528,6 +557,6 @@ function RestoreSheet({
           </button>
         </div>
       </div>
-    </>
+    </InRoom>
   );
 }

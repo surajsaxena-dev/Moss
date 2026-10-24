@@ -92,6 +92,27 @@ describe('the themes of Moss', () => {
   }
 });
 
+describe('the chrome of the Threadwork themes', () => {
+  // Small text of the parts around the editor: the third ink and the colors of a state.
+  for (const hue of THREAD_HUES)
+    for (const mode of ['dark', 'pastel'] as const) {
+      const id = threadTheme(hue, mode);
+      it(`${id}: small text has a contrast of 4.5:1 or more on the panels`, () => {
+        const c = IDE_THEMES[id].chrome;
+        for (const bg of [c.surface, c.raised, c.raised2])
+          for (const [name, color] of [
+            ['ink3', c.ink3],
+            ['ok', c.ok],
+            ['warn', c.warn],
+            ['err', c.err],
+          ] as const)
+            expect(contrast(color, bg), `${id} ${name} ${color} on ${bg}`).toBeGreaterThanOrEqual(
+              4.5,
+            );
+      });
+    }
+});
+
 describe('the looks of Moss', () => {
   it('has Threadwork first, then three looks for code and three for notebooks', () => {
     expect(looksOf('code').map((l) => l.id)).toEqual([

@@ -6,6 +6,7 @@
  * view, the split.
  */
 import { create } from 'zustand';
+import { fitsAlone, foldedByWindow, opened, useWindowFit } from '../layout/fit.ts';
 import { type PanelTab, useCode } from '../store.ts';
 
 const KEY_TOOLS = 'rumi.moss.thread.tools';
@@ -27,6 +28,7 @@ export const useToolsPanel = create<{ hidden: Record<string, boolean> }>(() => (
 
 /** Show or hide the panel of Reach and Blueprint of an IDE. */
 export function setToolsPanel(ide: string, open: boolean): void {
+  if (open) opened('tools');
   useToolsPanel.setState((s) => {
     const hidden = { ...s.hidden, [ide]: !open };
     try {
@@ -38,8 +40,20 @@ export function setToolsPanel(ide: string, open: boolean): void {
   });
 }
 
+/**
+ * Show or hide the panel. A panel that the window folds (it is open) shows, in the place of the
+ * side view. In a window where the panel does not fit even alone, it shows as a sheet over the
+ * editor, and the same button (or Esc) closes it.
+ */
 export function toggleToolsPanel(ide: string): void {
-  setToolsPanel(ide, useToolsPanel.getState().hidden[ide] === true);
+  const { width, sheet } = useWindowFit.getState();
+  // The sheet does not change your choice of the panel: a wider window shows the panel as you left it.
+  if (!fitsAlone(width, 'tools')) {
+    useWindowFit.setState({ sheet: sheet === 'tools' ? null : 'tools' });
+    return;
+  }
+  if (foldedByWindow('tools')) opened('tools');
+  else setToolsPanel(ide, useToolsPanel.getState().hidden[ide] === true);
 }
 
 /** True when the panel of Reach and Blueprint of an IDE shows. */

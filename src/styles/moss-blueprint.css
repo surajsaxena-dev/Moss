@@ -171,7 +171,6 @@ button.rbp-title:hover {
   color: var(--moss-ink3);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
-  opacity: 0.8;
 }
 
 .rbp-rows {

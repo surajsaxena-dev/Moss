@@ -333,9 +333,9 @@ export function AnswerPanel({
             <b>
               <Odo value={Math.round(a.timings.total)} roll={fresh} />
             </b>{' '}
-            ms<i>·</i>
+            ms<i aria-hidden>·</i>
             {sizeLabel(a.bytes)}
-            <i>·</i>
+            <i aria-hidden>·</i>
             {a.place ?? 'no place'}
           </span>
           {where === 'room' ? (
@@ -377,6 +377,7 @@ export function AnswerPanel({
           label="View the answer"
           items={views.map((v) => ({
             id: v.id,
+            title: v.name,
             name: (
               <>
                 <Ico name={ICON[v.id]} size={13} />

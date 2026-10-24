@@ -376,7 +376,7 @@
 .rumi-lang-btn.is-primary {
   border-color: transparent;
   background: var(--moss-accent);
-  color: var(--moss-hue-fill-ink);
+  color: var(--moss-accent-ink);
   font-weight: 600;
 }
 
@@ -534,7 +534,7 @@
 .rumi-get-btn.is-primary {
   border-color: transparent;
   background: var(--moss-accent);
-  color: var(--moss-hue-fill-ink);
+  color: var(--moss-accent-ink);
   font-weight: 600;
 }
 

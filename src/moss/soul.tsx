@@ -30,6 +30,7 @@ import { BranchChip } from './git/BranchChip.tsx';
 import { useRepoGit } from './git/store.ts';
 import { type IdeDef, type IdeId, ideDef } from './ides.ts';
 import { languageLabel } from './langtable.ts';
+import { foldedByWindow, opened } from './layout/fit.ts';
 import { looksOf } from './looks.ts';
 import { useLsp } from './lsp.ts';
 import { lookOf, setLook, themeOf, togglePref, useMoss, usePrefs } from './moss.ts';
@@ -505,9 +506,15 @@ export function sideViewsOf(ide: IdeId): readonly SideViewDef[] {
 
 /** A click on a view of the activity: open it, or close the side view when it shows already. */
 export function toggleSide(id: SoulSide): void {
-  useCode.setState((s) =>
-    s.sidebar && s.side === id ? { sidebar: false } : { sidebar: true, side: id },
-  );
+  // A side view that the window folds (it is open) shows, in the place of the tools.
+  if (foldedByWindow('side')) {
+    opened('side');
+    useCode.setState({ side: id });
+    return;
+  }
+  const open = !(useCode.getState().sidebar && useCode.getState().side === id);
+  if (open) opened('side');
+  useCode.setState(open ? { sidebar: true, side: id } : { sidebar: false });
 }
 
 /** Split the editor, or join the groups when it is split. */
@@ -821,7 +828,7 @@ export function StatusItems({
         </button>
       ) : null}
       {main && tab ? (
-        <span className="rumi-status-item">
+        <span className="rumi-status-item" data-drop="2.5">
           {tab.saving ? 'Saving…' : tab.dirty ? 'Not saved' : 'Saved'}
         </span>
       ) : null}
@@ -833,19 +840,31 @@ export function StatusItems({
       {main && tab ? <RequestStatus repoId={repoId} path={tab.path} /> : null}
       {more && tab ? (
         <>
-          <span className="rumi-status-item" data-testid="code-cursor">
+          <span className="rumi-status-item" data-testid="code-cursor" data-drop="3">
             Ln {c.line}, Col {c.col}
           </span>
-          <span className="rumi-status-item">Spaces 2</span>
-          <span className="rumi-status-item">UTF-8</span>
-          {omit.includes('eol') ? null : <span className="rumi-status-item">LF</span>}
+          {/* In a narrow status bar (useDropToFit), the facts drop out before the controls, and Save never. */}
+          <span className="rumi-status-item" data-drop="9">
+            Spaces 2
+          </span>
+          <span className="rumi-status-item" data-drop="8">
+            UTF-8
+          </span>
+          {omit.includes('eol') ? null : (
+            <span className="rumi-status-item" data-drop="7">
+              LF
+            </span>
+          )}
           {omit.includes('language') ? null : (
-            <span className="rumi-status-item">{languageName(tab.path)}</span>
+            <span className="rumi-status-item" data-drop="5">
+              {languageName(tab.path)}
+            </span>
           )}
           <button
             type="button"
             className="rumi-status-item"
             aria-pressed={formatOnSave}
+            data-drop="6"
             onClick={() => useCode.setState({ formatOnSave: !formatOnSave })}
             title="Format the file with its language server before each save"
           >
@@ -855,6 +874,7 @@ export function StatusItems({
             type="button"
             className="rumi-status-item"
             onClick={() => void format(tab.id)}
+            data-drop="4"
             disabled={!writable}
             title="Format the file now (Shift-Option-F)"
             aria-label="Format the file now"
@@ -868,6 +888,7 @@ export function StatusItems({
             onClick={() => useCode.setState({ blame: !blame })}
             title="Show the last commit of each line"
             data-testid="code-blame"
+            data-drop="2"
           >
             <Glyph name="commit" size={12} /> Blame
           </button>
@@ -878,6 +899,7 @@ export function StatusItems({
             onClick={() => toggleScrub(tab.id)}
             title="Drag through the history of this file"
             data-testid="moss-history"
+            data-drop="1"
           >
             <Glyph name="history" size={12} /> History
           </button>
@@ -898,6 +920,7 @@ export function StatusItems({
               onClick={() => void revokeAccess(repoId, 'write')}
               title="Take back the consent for changes. The files become read-only."
               aria-label="Take back the consent for changes"
+              data-drop="10"
             >
               <Glyph name="lock" size={12} />
             </button>

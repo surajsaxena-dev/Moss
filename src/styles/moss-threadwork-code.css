@@ -1134,6 +1134,34 @@ button.tw-pill:hover {
   filter: none;
 }
 
+/*
+ * The chip of the language server and the place of a request give way in a narrow window: their words
+ * end in "…" (the title has them all). So they never run under the items at the end of the bar.
+ */
+.tw-code .tw-status .pl-status-req {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-code .tw-status .pl-status-req .pl-req-dot {
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+
+.tw-code .tw-status .rumi-lsp-chip {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tw-code .tw-status button.rumi-status-item:hover:not(:disabled) {
   background: var(--tw-panel);
   box-shadow: none;
@@ -1582,9 +1610,40 @@ button.tw-pill:hover {
   font-size: 0;
 }
 
+/*
+ * The tools as a sheet over the editor, in a window where they do not fit even alone. The sheet is
+ * solid (no glass), so the code under it does not show through, and it comes in from the edge once.
+ */
+.tw-code-tools.is-sheet {
+  position: absolute;
+  z-index: 30;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(var(--tw-tools-w), calc(100% - var(--tw-rail-w) - 48px));
+  border-radius: 13px;
+  outline: none;
+  background: var(--tw-panel);
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.28),
+    0 0 0 1px var(--tw-line);
+  animation: tw-sheet-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes tw-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
 /* ---- Motion ---------------------------------------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
+  .tw-code-tools.is-sheet {
+    animation: tw-fade 160ms ease both;
+  }
+
   .tw-reach-picks > li {
     animation: tw-fade 160ms ease both;
     animation-delay: 0ms;

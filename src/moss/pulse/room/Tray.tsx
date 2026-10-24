@@ -3,7 +3,8 @@
  * wait, and a sheet that shows each one with its file and its lines. Write
  * writes them all (each file checks its sha); Drop takes one away.
  */
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import { useDialogFocus } from '../../focus.ts';
 import { drop, usePending, writeChanges } from '../pending.ts';
 import { Ico } from './icons.tsx';
 import { useRoomUi } from './state.ts';
@@ -33,13 +34,21 @@ export function TrayPill({ repoId }: { repoId: string }) {
 
 export function TraySheet({ repoId }: { repoId: string }) {
   const open = useRoomUi((s) => s.tray);
+  return open ? <Tray repoId={repoId} /> : null;
+}
+
+/** The open sheet: Write holds the focus; Esc gives it back to the pill. */
+function Tray({ repoId }: { repoId: string }) {
   const items = usePendingOf(repoId);
-  if (!open) return null;
+  const sheet = useRef<HTMLDivElement | null>(null);
+  const write = useRef<HTMLButtonElement | null>(null);
+  useDialogFocus(sheet, write);
   const close = () => useRoomUi.setState({ tray: false });
   return (
     <>
       <button type="button" className="pr-dim" aria-label="Close" onClick={close} />
       <div
+        ref={sheet}
         className="pr-sheet pr-glass pr-tsheet"
         role="dialog"
         aria-label="Changes to write"
@@ -91,9 +100,8 @@ export function TraySheet({ repoId }: { repoId: string }) {
           {items.length > 0 ? (
             <button
               type="button"
+              ref={write}
               className="pr-btn is-pri"
-              // biome-ignore lint/a11y/noAutofocus: the sheet opens to write; Write holds the focus
-              autoFocus
               onClick={() => void writeChanges(repoId).then(() => close())}
               data-testid="pulse-write-all"
             >

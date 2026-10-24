@@ -11,9 +11,10 @@
  *   in memory, with Clear. The cookies of the places too.
  */
 import { kernel } from '@rumi/app-sdk';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../../../ui/toast.ts';
 import { openFile } from '../../docs.ts';
+import { useDialogFocus } from '../../focus.ts';
 import { openRoom } from '../../moss.ts';
 import { useCode } from '../../store.ts';
 import { AssistProblem, allowClaude, askAssist, type PlaceProposal } from '../assist.ts';
@@ -22,6 +23,7 @@ import { usePulseUi } from '../front.ts';
 import { clearCookies, forgetTokens } from '../pipeline.ts';
 import { clearRunValues, useRunValues } from '../scripts.ts';
 import type { RepoRequests } from '../sets.ts';
+import { InRoom } from './InRoom.tsx';
 import { Ico } from './icons.tsx';
 import { canWrite, readFile, reload, say, writeFile } from './io.ts';
 
@@ -286,6 +288,9 @@ function AcceptSheet({
 }) {
   const live = c.env === 'prod';
   const path = `${dir ? `${dir}/` : ''}${c.env}.values`;
+  const sheet = useRef<HTMLDivElement | null>(null);
+  const ok = useRef<HTMLButtonElement | null>(null);
+  useDialogFocus(sheet, ok);
   const lines = [
     `# Found in ${c.source.path}:${c.source.line}${c.quote !== undefined ? ' (proposed by Claude)' : ''}`,
     `baseUrl = ${c.origin}`,
@@ -310,12 +315,16 @@ function AcceptSheet({
     }
   };
   return (
-    <>
+    <InRoom>
       <button type="button" className="pr-dim" aria-label="Cancel" onClick={onClose} />
       <div
+        ref={sheet}
         className="pr-sheet pr-glass pr-rsheet"
         role="dialog"
         aria-label="Accept a place"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onClose();
+        }}
         data-testid="pulse-accept"
       >
         <div className="pr-sh">
@@ -340,6 +349,7 @@ function AcceptSheet({
             Cancel
           </button>
           <button
+            ref={ok}
             type="button"
             className="pr-btn is-pri"
             onClick={() => void write()}
@@ -349,7 +359,7 @@ function AcceptSheet({
           </button>
         </div>
       </div>
-    </>
+    </InRoom>
   );
 }
 

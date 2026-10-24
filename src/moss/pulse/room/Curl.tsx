@@ -16,6 +16,7 @@
 import { KernelCallError, kernel } from '@rumi/app-sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../../../ui/toast.ts';
+import { useFocusBack } from '../../focus.ts';
 import { askAssist, contextOf } from '../assist.ts';
 import { parseVersionMeta, versionOf } from '../collections.ts';
 import {
@@ -73,6 +74,8 @@ function targetsOf(
 
 export function CurlSheet({ repoId }: { repoId: string }) {
   const open = usePulseUi((s) => s.curl);
+  // Esc gives the focus back to "Paste a cURL" (or to wherever the paste came from).
+  useFocusBack(open);
   const assist = useRoomUi((s) => s.assist);
   const repo = useRequests((s) => s.repos[repoId]);
   const places = usePulse((s) => s.places[repoId] ?? NO_PLACES) as string[];
@@ -96,6 +99,7 @@ export function CurlSheet({ repoId }: { repoId: string }) {
   const [sentPath, setSentPath] = useState<string | null>(null);
   const [stored, setStored] = useState<boolean[]>([]);
   const area = useRef<HTMLTextAreaElement | null>(null);
+  const sheet = useRef<HTMLDivElement | null>(null);
   const targets = useMemo(() => targetsOf(repo), [repo]);
   const run = usePulse((s) => (sentPath ? s.runs[runKey(repoId, sentPath)] : undefined));
 
@@ -122,6 +126,20 @@ export function CurlSheet({ repoId }: { repoId: string }) {
       void read(pasted, inFront?.dir ?? 'requests');
     } else requestAnimationFrame(() => area.current?.focus());
   }, [open]);
+
+  // The field of the paste goes when a paste is read: the sheet takes the focus. Esc closes the
+  // sheet wherever the focus is (a paste in an editor opens it, and Moss may take the focus then).
+  useEffect(() => {
+    if (!open) return;
+    if (parsed && !sheet.current?.contains(document.activeElement)) sheet.current?.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      usePulseUi.setState({ curl: false });
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [open, parsed]);
 
   // A paste: read it, find its place and its secrets.
   const read = async (text: string, dir = target) => {
@@ -398,9 +416,11 @@ export function CurlSheet({ repoId }: { repoId: string }) {
     <>
       <button type="button" className="pr-dim" aria-label="Close" onClick={close} />
       <div
+        ref={sheet}
         className="pr-sheet pr-glass pr-curl is-big"
         role="dialog"
         aria-label="A request from cURL"
+        tabIndex={-1}
         data-testid="pulse-curl"
       >
         <div className="pr-sh">

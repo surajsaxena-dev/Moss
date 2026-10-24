@@ -16,6 +16,8 @@ import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useAccess } from '../../kernel/access.ts';
 import { useWorld } from '../../kernel/world.ts';
 import { openFile } from '../docs.ts';
+import { useEscapeCloses, useFocusBack } from '../focus.ts';
+import { useWindowFit } from '../layout/fit.ts';
 import { openRoom, useMoss } from '../moss.ts';
 import { useBranch, useGitStatus } from '../soul.tsx';
 import { useCode } from '../store.ts';
@@ -62,6 +64,7 @@ import { Health, RelayPage, SetHead } from './room/Relay.tsx';
 import { RequestPage } from './room/RequestPage.tsx';
 import { SnapshotsLine } from './room/Snapshots.tsx';
 import { Studio } from './room/Studio.tsx';
+import { ROOM_FOLD, useRoomUi } from './room/state.ts';
 import { TrayPill, TraySheet } from './room/Tray.tsx';
 import {
   changeOf,
@@ -163,6 +166,16 @@ export function PulseRoom({
     }
   }, [openReq, repo, set, values]);
 
+  // A narrow window folds the collections rail: its button shows it as a sheet over the room.
+  const narrow = useWindowFit((s) => s.width) < ROOM_FOLD;
+  const railOpen = useRoomUi((s) => s.rail) && narrow;
+  const roomSet = usePulseUi((s) => s.roomSet);
+  // A set that you pick in the sheet, or another page, closes the sheet.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet closes on a change of the set or the page
+  useEffect(() => {
+    if (useRoomUi.getState().rail) useRoomUi.setState({ rail: false });
+  }, [roomSet, page, narrow]);
+
   return (
     <TwFrame
       room="pulse"
@@ -216,13 +229,33 @@ export function PulseRoom({
         </>
       }
     >
-      <div className="pl-scope pr-room" style={vars as CSSProperties} data-testid="pulse-room">
+      <div
+        className={`pl-scope pr-room ${narrow ? 'is-narrow' : ''}`}
+        style={vars as CSSProperties}
+        data-testid="pulse-room"
+      >
         {repo === null ? (
           <p className="pl-room-empty">Pulse reads the requests of {repoName}…</p>
         ) : (
           <>
-            <Rail repoId={repoId} repo={repo} />
+            {narrow ? (
+              <RailSheet repoId={repoId} repo={repo} open={railOpen} />
+            ) : (
+              <Rail repoId={repoId} repo={repo} />
+            )}
             <main className="pr-main">
+              {narrow ? (
+                <button
+                  type="button"
+                  className="pr-rail-open"
+                  aria-expanded={railOpen}
+                  onClick={() => useRoomUi.setState({ rail: !railOpen })}
+                  data-testid="pulse-rail-open"
+                >
+                  <Icon name="folder" size={14} />
+                  Collections
+                </button>
+              ) : null}
               {repo.requests.length === 0 ? (
                 <div className="pl-col">
                   <EmptyRoom repoName={repoName} />
@@ -1046,6 +1079,13 @@ function PlaceThreads({
       const C = rel(card.getBoundingClientRect());
       const left = C.x + C.w / 2 < box.width / 2;
       const out: Array<{ d: string; a: [number, number]; b: [number, number] }> = [];
+      // The margins stop at the edge of the part that clips the page: in a narrow window the
+      // lanes come closer together, so no thread runs past the column to the edge of the window.
+      const clip = clipOf(el);
+      const marginOf = (room: number, n: number) => {
+        const step = Math.max(3, Math.min(12, (room - 10) / Math.max(1, n)));
+        return (i: number) => Math.max(4, Math.min(26, room - 4 - n * step)) + i * step;
+      };
       const vals = [...from.querySelectorAll<HTMLElement>('.pl-val')];
       const secret = from.querySelector<HTMLElement>('.pl-secret');
       const starts: Array<{ el: HTMLElement; to: Element | null }> = vals.map((v) => ({
@@ -1061,6 +1101,8 @@ function PlaceThreads({
           to: el.querySelector(`.pl-srow[data-s="${CSS.escape(name)}"] .pl-secret`),
         });
       }
+      const rightLane = marginOf(clip.right - box.right, starts.length);
+      const leftLane = marginOf(box.left - clip.left, starts.length);
       starts.forEach((s, i) => {
         if (!s.to) return;
         const a = rel(s.el.getBoundingClientRect());
@@ -1070,7 +1112,7 @@ function PlaceThreads({
         const bus = line.y + line.h + 14 + (starts.length - 1 - i) * 9;
         // A secret goes to its row on the right; a value to the side of its file.
         const onLeft = left && s.el !== secret;
-        const xr = onLeft ? -26 - i * 12 : box.width + 26 + i * 12;
+        const xr = onLeft ? -leftLane(i) : box.width + rightLane(i);
         const yb = b.y + b.h / 2;
         const xe = onLeft ? b.x : b.x + b.w + (s.el === secret ? 8 : 0);
         out.push({
@@ -1124,4 +1166,52 @@ function route(pts: ReadonlyArray<readonly [number, number]>, r = 12): string {
   }
   const last = pts[pts.length - 1] as [number, number];
   return `${d} L${last[0]} ${last[1]}`;
+}
+
+/** The box of the nearest part around an element that clips it, or the window. */
+function clipOf(el: Element): { left: number; right: number } {
+  for (let at = el.parentElement; at; at = at.parentElement) {
+    if (getComputedStyle(at).overflowX !== 'visible') {
+      const r = at.getBoundingClientRect();
+      return { left: r.left, right: r.right };
+    }
+  }
+  return { left: 0, right: document.documentElement.clientWidth };
+}
+
+/** The collections rail as a sheet over the room, in a narrow window. It takes the focus; Esc closes it. */
+function RailSheet({ repoId, repo, open }: { repoId: string; repo: RepoRequests; open: boolean }) {
+  const box = useRef<HTMLDivElement | null>(null);
+  useFocusBack(open);
+  useEscapeCloses(open, () => useRoomUi.setState({ rail: false }));
+  useEffect(() => {
+    const el = box.current;
+    if (!open || !el) return;
+    el.focus({ preventScroll: true });
+    // A pick of a collection, a version or a set (a click or Enter) closes the sheet, after the pick runs.
+    const onPick = (e: MouseEvent) => {
+      const pick = (e.target as HTMLElement).closest(
+        '[data-testid^="pulse-coll-"], [data-testid^="pulse-ver-"], [data-testid^="pulse-set-"]',
+      );
+      // After the handler of React for the pick (it listens at the root, after this element).
+      if (pick) setTimeout(() => useRoomUi.setState({ rail: false }), 0);
+    };
+    el.addEventListener('click', onPick);
+    return () => el.removeEventListener('click', onPick);
+  }, [open]);
+  if (!open) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="pr-dim pr-rail-dim"
+        aria-label="Close the collections"
+        tabIndex={-1}
+        onClick={() => useRoomUi.setState({ rail: false })}
+      />
+      <div ref={box} className="pr-rail-sheet" tabIndex={-1} data-testid="pulse-rail-sheet">
+        <Rail repoId={repoId} repo={repo} />
+      </div>
+    </>
+  );
 }

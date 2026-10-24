@@ -44,8 +44,16 @@ import {
 } from './chrome.tsx';
 import { DebugCapsule } from './DebugCapsule.tsx';
 import { PathParts, SymbolButton } from './Editor.tsx';
+import { useEscapeCloses } from './focus.ts';
 import type { IdeId } from './ides.ts';
-import { Edge, panelFold, StackEdge, sideFold, useLayoutProps } from './layout/index.ts';
+import {
+  Edge,
+  panelFold,
+  StackEdge,
+  sideFold,
+  useDropToFit,
+  useLayoutProps,
+} from './layout/index.ts';
 import { MossMenu } from './MossMenu.tsx';
 import { togglePref } from './moss.ts';
 import { setRunCellTestId } from './polish.ts';
@@ -102,22 +110,6 @@ function Slab({
   );
 }
 
-/** Escape closes the slab that is not pinned. */
-function useEscapeCloses(open: boolean, close: () => void): void {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      const t = e.target as HTMLElement | null;
-      // Escape in a menu or a dialog closes that first.
-      if (t?.closest('[role="menu"], [role="dialog"], .rumi-palette')) return;
-      close();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, close]);
-}
-
 /** The lips of the panel on the bottom edge: Terminal, Problems and Output. */
 function PanelLips() {
   const panel = useCode((s) => s.panel);
@@ -169,6 +161,8 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
     });
   useEscapeCloses(back, closeSlabs);
   const layout = useLayoutProps(def.id);
+  const status = useRef<HTMLDivElement | null>(null);
+  useDropToFit(status);
 
   return (
     <div
@@ -266,7 +260,7 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
       <footer className="rumi-strata-foot">
         <PanelLips />
         <span className="flex-1" />
-        <div className="rumi-etched" data-testid="code-status">
+        <div ref={status} className="rumi-etched" data-testid="code-status">
           <StatusItems repoId={repoId} tab={tab} writable={access?.write === true} />
         </div>
       </footer>

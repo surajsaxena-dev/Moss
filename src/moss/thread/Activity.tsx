@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { Glyph } from '../../ui/icons.tsx';
 import { openGauge } from '../Gauge.tsx';
 import type { IdeDef } from '../ides.ts';
+import { useWindowFit } from '../layout/fit.ts';
 import { togglePref, usePrefs } from '../moss.ts';
 import { ManageMenu, toggleSide, useSoulActivity } from '../soul.tsx';
 import { type SoulSide, useCode } from '../store.ts';
@@ -77,7 +78,10 @@ export function ActivityRail({ def, repoId }: { def: IdeDef; repoId: string }) {
   const prefs = usePrefs(def.id);
   const panel = useCode((s) => s.panel);
   const panelTab = useCode((s) => s.panelTab);
-  const tools = useToolsOpen(def.id);
+  // A pane that the window folds is not on: its button shows it (in the place of the other pane).
+  const folded = useWindowFit((s) => s.folded);
+  const sheet = useWindowFit((s) => s.sheet === 'tools');
+  const tools = (useToolsOpen(def.id) && !folded.tools) || sheet;
   const java = def.flavor === 'java';
   const view = (id: SoulSide) => act.views.find((v) => v.id === id);
   const viewItem = (id: SoulSide, num?: string, label?: string): RailItem | null => {
@@ -87,7 +91,7 @@ export function ActivityRail({ def, repoId }: { def: IdeDef; repoId: string }) {
       id,
       label: label ?? v.label,
       icon: <Icon name={VIEW_ICONS[id]} size={java ? 15 : 17} />,
-      on: v.on,
+      on: v.on && !folded.side,
       testId: `code-side-${id}`,
       run: () => toggleSide(id),
       ...(num ? { num } : {}),

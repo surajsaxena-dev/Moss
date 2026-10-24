@@ -3,18 +3,25 @@
  * the focus to its first item, and a dialog keeps Tab inside it. When they
  * close, the focus goes back to where it was.
  */
-import { type RefObject, useEffect } from 'react';
+import { type RefObject, useEffect, useLayoutEffect } from 'react';
 
 const FOCUSABLE =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
-/** A dialog takes the focus, keeps Tab inside, and gives the focus back when it closes. */
-export function useDialogFocus(ref: RefObject<HTMLElement | null>): void {
-  useEffect(() => {
+/**
+ * A dialog takes the focus (its first control, or `first`), keeps Tab inside,
+ * and gives the focus back when it closes. It runs before the paint, so it
+ * keeps the control that opened the dialog before any focus of the dialog.
+ */
+export function useDialogFocus(
+  ref: RefObject<HTMLElement | null>,
+  first?: RefObject<HTMLElement | null>,
+): void {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const before = document.activeElement as HTMLElement | null;
-    (el.querySelector<HTMLElement>(FOCUSABLE) ?? el).focus();
+    (first?.current ?? el.querySelector<HTMLElement>(FOCUSABLE) ?? el).focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Tab') return;
       const list = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)];
@@ -35,7 +42,21 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>): void {
       el.removeEventListener('keydown', onKey);
       if (before?.isConnected) before.focus();
     };
-  }, [ref]);
+  }, [ref, first]);
+}
+
+/**
+ * A sheet that stays mounted and shows when `open`: when it closes, the focus
+ * goes back to where it was when it opened (the button that opened it).
+ */
+export function useFocusBack(open: boolean): void {
+  useLayoutEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    return () => {
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
+  }, [open]);
 }
 
 /**
@@ -70,4 +91,20 @@ export function useMenuFocus(
     el.addEventListener('keydown', onKey);
     return () => el.removeEventListener('keydown', onKey);
   }, [open, menu, trigger, close]);
+}
+
+/** Escape closes a part that is open (a slab that is not pinned, a sheet), unless a menu or a dialog has the focus. */
+export function useEscapeCloses(open: boolean, close: () => void): void {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      // Escape in a menu or a dialog closes that first.
+      if (t?.closest('[role="menu"], [role="dialog"], .rumi-palette')) return;
+      close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, close]);
 }

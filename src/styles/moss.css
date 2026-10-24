@@ -57,7 +57,8 @@
   --r-focus: var(--moss-accent);
   --r-shadow: var(--moss-shadow);
   position: relative;
-  overflow: hidden;
+  /* Clip, not hidden: a focus or a find never scrolls the whole window sideways. */
+  overflow: clip;
   background: var(--moss-bedrock);
   color: var(--moss-ink);
   font-size: 13px;

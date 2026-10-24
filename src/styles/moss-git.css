@@ -3135,6 +3135,15 @@ kbd.rgit-kbd {
   padding: 2px 0 8px;
   min-height: 30px;
 }
+.rgit-blk-stack {
+  display: grid;
+}
+.rgit-blk-stack > * {
+  grid-area: 1 / 1;
+}
+.rgit-blk-sizer {
+  visibility: hidden;
+}
 .rgit-blk-res .rgit-ph {
   padding: 6px 14px 10px;
   font-size: 12.5px;
@@ -3562,5 +3571,16 @@ html[data-git-dragging] .rgit-layer * {
 
   .rgit-bead.rgit-headmark.rgit-anim {
     transition: none;
+  }
+
+  /* A chip, a bead, a switch or a chevron takes its new place at once: nothing slides or turns. */
+  [class*="rgit-"],
+  [class*="rgit-"] *,
+  [class*="rgit-"]::before,
+  [class*="rgit-"] *::before,
+  [class*="rgit-"]::after,
+  [class*="rgit-"] *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: with "reduce motion" no transition of a part may move */
+    transition-duration: 1ms !important;
   }
 }

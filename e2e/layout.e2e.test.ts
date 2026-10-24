@@ -225,6 +225,59 @@ describe('Soul in Threadwork', () => {
     await context.close();
   });
 
+  it('folds a pane in a narrow window, shows the one that you open, and keeps your choice', async () => {
+    const context = await rumi.browser.newContext({ viewport: { width: 700, height: 900 } });
+    const page = await context.newPage();
+    const problems = await openDesktop(rumi, page, 'midnight', {
+      'rumi.moss.look.soul': 'threadwork',
+    });
+    const moss = await openMoss(page, 'soul');
+    const side = moss.locator('.tw-code-side');
+    const tools = moss.locator('.tw-code-tools');
+    // 700 px: the editor and one pane fit. The tools fold first, and their button is not on.
+    await side.waitFor();
+    await expect.poll(() => tools.count()).toBe(0);
+    const button = moss.getByTestId('code-rail-tools');
+    expect(await button.getAttribute('aria-pressed')).toBe('false');
+    // The button of the tools shows them in the place of the side view, and the side view comes back.
+    await button.click();
+    await tools.waitFor();
+    await expect.poll(() => side.count()).toBe(0);
+    await moss.getByTestId('code-side-files').click();
+    await side.waitFor();
+    await expect.poll(() => tools.count()).toBe(0);
+    // 640 px: the side view and the editor fit. Nothing scrolls sideways.
+    await page.setViewportSize({ width: 640, height: 900 });
+    await expect
+      .poll(() =>
+        moss.locator('.tw-code-grid').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      )
+      .toBe(true);
+    expect(await side.count()).toBe(1);
+    expect(await tools.count()).toBe(0);
+    await shot(page, 'layout-threadwork-640');
+    // The tools do not fit even alone: their button shows them as a sheet over the editor. The sheet
+    // takes the focus, and Esc closes it and gives the focus back to the button.
+    await button.click();
+    const sheet = moss.getByTestId('code-tools-sheet');
+    await sheet.waitFor();
+    expect(await button.getAttribute('aria-pressed')).toBe('true');
+    expect(await side.count()).toBe(1);
+    await expect.poll(() => sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+    await shot(page, 'layout-threadwork-640-sheet');
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'detached' });
+    await expect.poll(() => button.evaluate((el) => el === document.activeElement)).toBe(true);
+    expect(await button.getAttribute('aria-pressed')).toBe('false');
+    // The narrow window closed nothing: the tools of Soul are still open in the choices of this browser.
+    const hidden = await moss
+      .getByTestId('moss-app')
+      .evaluate(() => localStorage.getItem('rumi.moss.thread.tools'));
+    expect(JSON.parse(hidden ?? '{}').soul).not.toBe(true);
+    await noProblems(page, problems);
+    await context.close();
+  });
+
   it('changes the pointer on a border, shows a line while you drag, and dims a pane that a release closes', async () => {
     const { context, page, problems, moss } = await open('threadwork');
     const edge = moss.getByTestId('edge-side');
@@ -410,6 +463,85 @@ const CASES: Case[] = [
   { ide: 'zeal', look: 'folio', pane: 'side', selector: '.rumi-folio-margin', axis: 'x', grow: 40 },
   { ide: 'zeal', look: 'loom', pane: 'side', selector: '.rumi-loom-side', axis: 'x', grow: 40 },
 ];
+
+describe('The other looks in a narrow window', () => {
+  // Strata, Tide and Constellation: at 900 and 640 px each pane fits beside the editor, which keeps
+  // its room of 320 px. So no pane folds there, and nothing scrolls sideways.
+  const PANES: Array<[string, string, string]> = [
+    ['soul', 'tide', '.rumi-tide-sheet'],
+    ['soul', 'constellation', '.rumi-const-side'],
+    ['atman', 'tide', '.rumi-tide-pools'],
+    ['atman', 'strata', '.rumi-strata-panes'],
+    ['atman', 'constellation', '.rumi-const-panes'],
+  ];
+  for (const [ide, look, pane] of PANES)
+    it(`${ide} in ${look}: the pane and the editor fit at 900 and 640 px`, async () => {
+      const context = await rumi.browser.newContext({ viewport: { width: 900, height: 900 } });
+      const page = await context.newPage();
+      const problems = await openDesktop(rumi, page, 'midnight', {
+        [`rumi.moss.look.${ide}`]: look,
+      });
+      const moss = await openMoss(page, ide as 'soul' | 'atman');
+      await moss.locator(pane).first().waitFor();
+      for (const width of [900, 640]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect
+          .poll(
+            async () => {
+              const editor = await sizeOf(moss, '[data-moss-fill]');
+              const side = await sizeOf(moss, pane);
+              const inner = await moss.getByTestId('moss-app').evaluate(() => window.innerWidth);
+              return (
+                editor.w >= 319 &&
+                side.w >= 169 &&
+                Math.max(editor.x + editor.w, side.x + side.w) <= inner + 1
+              );
+            },
+            { message: `${ide} ${look} at ${width}` },
+          )
+          .toBe(true);
+      }
+      await noProblems(page, problems);
+      await context.close();
+    });
+
+  it('Strata drops the low items of its status bar whole, and keeps each control that shows reachable by Tab', async () => {
+    const context = await rumi.browser.newContext({ viewport: { width: 1278, height: 900 } });
+    const page = await context.newPage();
+    const problems = await openDesktop(rumi, page, 'midnight', { 'rumi.moss.look.soul': 'strata' });
+    const moss = await openMoss(page, 'soul');
+    await moss.getByTestId('code-dir-api').click();
+    await moss.getByTestId('code-file-api/orders.ts').click();
+    await moss.getByTestId('code-editor').locator('.cm-content').waitFor();
+    const bar = moss.getByTestId('code-status');
+    const inside = () =>
+      bar.evaluate((row) => {
+        const box = row.getBoundingClientRect();
+        return [...row.querySelectorAll<HTMLElement>('button, [tabindex="0"]')].map((b) => {
+          const r = b.getBoundingClientRect();
+          const shown = b.checkVisibility() && r.width > 0;
+          return {
+            text: b.textContent?.trim() ?? '',
+            shown,
+            within: !shown || r.right <= box.right + 1,
+          };
+        });
+      });
+    for (const width of [1278, 900]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(async () => (await inside()).every((b) => b.within), { message: `at ${width}` })
+        .toBe(true);
+      // A control that drops out has `hidden`: Tab skips it.
+      const shown = (await inside()).filter((b) => b.shown).map((b) => b.text);
+      expect(shown.some((t) => t.includes('Save'))).toBe(true);
+      if (width === 1278) expect(shown.join(' ')).toMatch(/Blame.*History.*Save/);
+      await shot(page, `layout-strata-status-${width}`);
+    }
+    await noProblems(page, problems);
+    await context.close();
+  });
+});
 
 describe('The other looks and IDEs', () => {
   const groups = new Map<string, Case[]>();

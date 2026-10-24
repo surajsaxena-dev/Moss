@@ -95,11 +95,12 @@ export function Rail({ room }: { room: Room }) {
             closeSettings();
             openRoom(r.id as Room);
           }}
+          title={r.name}
           data-testid={`tw-rail-${r.id}`}
           {...breath?.button(r.id)}
         >
           <Mark id={r.id} size={15} />
-          {r.name}
+          <span className="tw-rail-name">{r.name}</span>
         </button>
       ))}
       {settings ? <SettingsTab /> : null}

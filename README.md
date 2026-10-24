@@ -49,8 +49,8 @@ share their column, and you move the border between them. You change their size 
 
 - Point at the border of a pane. The pointer changes to the arrows of a resize. Drag, and the pane
   and the editor change size together. The text in them follows.
-- Drag a pane very small and let go. The pane closes, and a note with "Open" brings it back with
-  its first size.
+- Drag a pane below its fold size and let go. The pane closes, and a note with "Open" brings it
+  back with the size that it had.
 - Double-click a border to give the pane its first size.
 - A border with the focus moves with the arrow keys: 8 px, or 32 px with Shift. Home gives the first
   size back, and Enter closes the pane.
@@ -58,7 +58,19 @@ share their column, and you move the border between them. You change their size 
   front.
 - Moss saves the sizes for each IDE and each look.
 - In a small window, the panes get smaller than their size, down to their smallest size. The editor
-  keeps its room first. Your sizes stay as they are, and a larger window shows them again.
+  keeps its room (320 px) first. Your sizes stay as they are, and a larger window shows them again.
+- A narrow window folds a pane of Threadwork: the tools first, or the pane that you did not open
+  last. The button of a folded pane shows it in the place of the other one. A wider window shows
+  both again, and your choice does not change.
+- In a window where the tools do not fit even alone (about 640 px), their button shows them as a
+  sheet over the editor. Esc or the same button closes it, and the focus goes back to the button.
+- In the Pulse room, a window narrower than 760 px folds the collections rail. The "Collections"
+  button shows it as a sheet; Esc closes it, and a pick of a set closes it too.
+- In Strata, the status bar drops its low items whole in a narrow window ("Spaces 2", "UTF-8" and
+  "LF" first, History last). Save stays. A dropped item is out of the Tab order too.
+- With Reduce motion, the borders and the folds do not move, and the sheet of the tools only fades.
+  With Reduce transparency, the sheets are solid.
+- Moss 0.4 has no docking of panes and no presets of layouts.
 
 ## Languages
 
@@ -198,7 +210,14 @@ It also has "Forget the answers of this repo" and "Show on the rail" (or "Hide f
 - **Scripts.** The studio has two sides. A pre-request script sets the request up (values,
   headers, a signature with `pulse.sign`). A post-response script tests the answer
   (`pulse.test`, `pulse.expect`), draws it (`pulse.visualize`) and keeps values (`pulse.values.set`).
-  Rumi runs scripts in a sealed worker: no network, no files, no secrets, one second.
+  Rumi runs scripts in a sealed worker: no network, no files, no secrets, one second. Each app and
+  repo gets its own worker.
+- **Scripts copied from other API tools.** The global `pm` gives their common words:
+  `pm.environment`, `pm.variables` and `pm.collectionVariables` (`get`, `set`, `unset`, `has`, on
+  the values of `pulse.values`), `pm.request`, `pm.response` (`code`, `status`, `json()`, `text()`,
+  `responseTime`, `headers.get`, `to.have.status`), `pm.test` and `pm.expect`. Any other word, such
+  as `pm.sendRequest` or `pm.require`, stops the script with a plain error that lists the words
+  Pulse knows.
 - **Places found in the code.** The Places page lists the web addresses of the API that Rumi finds in
   the repo (configs, deploy files, .env files, the API description, the docs), each with its file
   and line. Accept writes one `<env>.values` file.
@@ -470,6 +489,15 @@ The tests use the mock driver of Rumi, not your Claude account.
 | `RUMI_DIR` | The checkout of Rumi to use. |
 | `MOSS_E2E_BUILD=0` | Uses the build in `dist/` as it is. |
 | `MOSS_E2E_SHOTS` | A folder for the screenshots of the tests. |
+| `MOSS_E2E_LOOK` | Runs the tests in other settings: a list of `pastel`, `reduce-motion`, `reduce-transparency` and `w<width>`, for example `pastel,reduce-motion,w900`. |
+| `MOSS_E2E_AUDIT=1` | With `MOSS_E2E_SHOTS`, each screenshot also writes `<name>.json`: text with low contrast, text that is cut, text out of the window, a sideways scroll, glass, and each motion. |
+
+For example, to check the Pulse room in the pastel theme at 640 px:
+
+```sh
+MOSS_E2E_LOOK=pastel,reduce-motion,reduce-transparency,w640 MOSS_E2E_AUDIT=1 \
+  MOSS_E2E_SHOTS=/tmp/moss-shots pnpm exec vitest run --config vitest.e2e.config.ts e2e/pulse.e2e.test.ts
+```
 
 ### Layout
 
@@ -498,7 +526,10 @@ The tests use the mock driver of Rumi, not your Claude account.
 - **Lock.** When Rumi locks, the kernel stops the calls of Moss, and the desktop removes its window. When Moss sees the lock first, it starts its page again. No file text, output or value stays in its memory.
 - **Drafts.** Moss keeps each unsaved change in the kernel of Rumi, encrypted, 2 seconds after the last key. After the unlock, Moss opens the files again with their changes. A save removes the draft.
 - **Messages.** Moss sends its messages only to the origin of the desktop. The desktop names Moss on its notes and tasks.
-- **Files.** Moss reads files only through the kernel. It has no `/files` address of the desktop.
+- **Files.** Moss reads files only through the kernel. It has no `/files` address of the desktop. A file from the Finder goes in through `fs.upload` (50 MB at most, never a secret file name, never a path out of the repo).
+- **Language servers.** "Get it" needs a dialog of Rumi. Rumi downloads only from a fixed list of hosts and checks the size and the SHA-256 that come with Rumi before it unpacks the file. An npm server installs from its lock file with no script.
+- **Merge preview.** The merge card asks `git.merge.preview`, which changes no file, no index and no branch.
+- **Scripts of Pulse.** A script runs in a sealed worker of Rumi for each app and repo. It never gets a secret value or the network, and its stacks name no file of Rumi.
 - **Signatures.** Two publisher keys sign the manifest: ed25519, and ML-DSA-65, which is quantum-safe. Rumi installs Moss only with both. The manifest holds the SHA-256 of each file.
 
 ## License

@@ -16,6 +16,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CodeBox, type CodeBoxHandle } from '../../../ui/CodeBox.tsx';
 import { toast } from '../../../ui/toast.ts';
+import { useFocusBack } from '../../focus.ts';
+import { onTabKeys } from '../../thread/parts.tsx';
 import { versionOf } from '../collections.ts';
 import { baseOf, parseRequest, pathFrom, setScript } from '../format.ts';
 import { parseJson } from '../json.ts';
@@ -277,6 +279,8 @@ interface StudioRun {
 export function Studio() {
   const studio = useRoomUi((s) => s.studio);
   const assist = useRoomUi((s) => s.assist);
+  // Esc gives the focus back to the chip that opened the studio.
+  useFocusBack(studio !== null);
   const box = useRef<HTMLDivElement | null>(null);
   const editor = useRef<CodeBoxHandle | null>(null);
   const [side, setSide] = useState<ScriptPhase>(studio?.side ?? 'pre');
@@ -495,13 +499,19 @@ export function Studio() {
               <h3>Scripts</h3>
               <span className="pr-cap">{info.title} · a sealed worker</span>
             </div>
-            <div className="pr-sides" role="tablist" aria-label="When the script runs">
+            <div
+              className="pr-sides"
+              role="tablist"
+              aria-label="When the script runs"
+              onKeyDown={onTabKeys}
+            >
               {(['pre', 'post'] as const).map((s) => (
                 <button
                   key={s}
                   type="button"
                   role="tab"
                   aria-selected={side === s}
+                  tabIndex={side === s ? 0 : -1}
                   onClick={() => switchSide(s)}
                   data-testid={`pulse-studio-${s}`}
                 >
@@ -630,7 +640,7 @@ export function Studio() {
                 <div className="pr-ol">
                   {order.map((o, i) => (
                     <span key={o.name} className={o.me ? 'is-me' : o.has ? 'is-has' : ''}>
-                      {i > 0 ? <i>›</i> : null}
+                      {i > 0 ? <i aria-hidden>›</i> : null}
                       {o.name}
                     </span>
                   ))}

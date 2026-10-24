@@ -355,13 +355,20 @@ export function Conflicts({ repoId }: { repoId: string }) {
                     </div>
                     <div className="rgit-blk-res">
                       <div className="rgit-blk-lbl">Result</div>
-                      {shown ? (
-                        <div className="rgit-blk-code">
-                          <Lines lines={resultLines(b, shown, operation)} />
+                      {/* The result keeps the height of "Keep both" (the longest): a peek on hover
+                          never moves the buttons away from the pointer. */}
+                      <div className="rgit-blk-stack">
+                        <div className="rgit-blk-code rgit-blk-sizer" aria-hidden>
+                          <Lines lines={resultLines(b, 'both', operation)} />
                         </div>
-                      ) : (
-                        <div className="rgit-ph">Choose a version. The result shows here.</div>
-                      )}
+                        {shown ? (
+                          <div className="rgit-blk-code">
+                            <Lines lines={resultLines(b, shown, operation)} />
+                          </div>
+                        ) : (
+                          <div className="rgit-ph">Choose a version. The result shows here.</div>
+                        )}
+                      </div>
                     </div>
                     <div className="rgit-blk-btns">
                       {(

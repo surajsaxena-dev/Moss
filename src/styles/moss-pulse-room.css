@@ -34,6 +34,9 @@
   --pr-hue-text: var(--pl-hue-text);
   --pr-ok: var(--pl-ok);
   --pr-err: var(--pl-bad);
+  /* Text on a tint of its own color: 30% of the ink makes it clear on the tint, in both themes. */
+  --pr-ok-ink: color-mix(in srgb, var(--pr-ok) 70%, var(--pr-ink));
+  --pr-err-ink: color-mix(in srgb, var(--pr-err) 70%, var(--pr-ink));
   --pr-warn: var(--pl-warn);
   --pr-live: #ff8a73;
   --pr-vio: #b4a2ff;
@@ -69,9 +72,58 @@
   font-family: var(--pr-ui);
 }
 
+/* A narrow window folds the collections rail: the room has one column, and the rail is a sheet. */
+.pr-room.is-narrow {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pr-rail-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 0 0 16px;
+  padding: 5px 11px;
+  border: 1px solid var(--pr-line);
+  border-radius: 9px;
+  background: var(--pr-r1);
+  color: var(--pr-ink2);
+  font: 500 12.5px var(--pr-ui);
+  cursor: pointer;
+}
+
+.pr-rail-open[aria-expanded="true"] {
+  background: var(--pr-r3);
+  color: var(--pr-ink);
+}
+
+.pr-rail-sheet {
+  position: absolute;
+  z-index: 31;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  width: min(260px, calc(100% - 48px));
+  outline: none;
+  box-shadow: var(--pr-shadow, 0 22px 50px rgba(0, 0, 0, 0.4));
+  animation: pr-rail-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.pr-rail-sheet > .pr-rail {
+  flex: 1;
+  min-width: 0;
+}
+
+@keyframes pr-rail-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
 .rumi-moss.is-light .pr-room {
   --pr-sunk: color-mix(in srgb, var(--moss-surface), var(--moss-ink) 4%);
-  --pr-live: #c4472a;
+  --pr-live: #a83a21;
   --pr-vio: #6650e2;
   --pr-shadow: 0 22px 50px color-mix(in srgb, var(--moss-ink) 18%, transparent);
 }
@@ -85,11 +137,18 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
+  /* Solid, in the tone that the glass has over the room. */
   .pr-glass,
   .pr-ask {
-    background: var(--pr-r2);
+    background: color-mix(in srgb, var(--pr-r2) 82%, var(--pr-bg));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+
+  /* The page does not show through the fade above a composer. */
+  .pr-composer,
+  .pr-dock::before {
+    background: var(--pr-bg);
   }
 }
 
@@ -103,12 +162,24 @@
   outline-offset: 2px;
 }
 
+/* A sheet takes the focus for its keys (Esc): its frame needs no ring. */
+.pr-room .pr-sheet:focus-visible {
+  outline: none;
+}
+
 .pr-cap {
   color: var(--pr-ink3);
   font: 500 10px / 1.4 var(--pr-mono);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+/* A caption that stands as a line of its own wraps in a narrow window. */
+.pr-settitle .pr-cap,
+.pr-vtop .pr-cap,
+.pr-stin .pr-cap {
+  white-space: normal;
 }
 
 .pr-cap b {
@@ -678,7 +749,8 @@
 
 .pr-caps.is-go .pr-ring,
 .pr-sentence.is-go .pr-ring {
-  animation: pr-ripple 0.9s var(--pr-ease) both;
+  /* Backwards only: at its end the ring is as it rests (scale 2.3 would stay, out of the room). */
+  animation: pr-ripple 0.9s var(--pr-ease) backwards;
 }
 
 .pr-streak {
@@ -1320,6 +1392,26 @@
 
 .pr-views {
   margin-top: 18px;
+  container: pr-views / inline-size;
+}
+
+/*
+ * A narrow answer: the other views show their icons, and only the view in
+ * front keeps its word. The name stays in the tooltip and for VoiceOver.
+ */
+@container pr-views (max-width: 640px) {
+  .pr-views .pr-slide button:not([aria-selected="true"]) {
+    padding: 0 9px;
+  }
+
+  .pr-views .pr-slide button:not([aria-selected="true"]) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .pr-vb {
@@ -1413,7 +1505,7 @@
 }
 
 .pr-jc {
-  color: var(--pr-ink4);
+  color: var(--pr-ink3);
   font-size: 11px;
 }
 
@@ -1982,6 +2074,8 @@
 
 .pr-dlg {
   display: grid;
+  /* One column as wide as the page: a long turn wraps or scrolls in itself. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 18px;
   margin-top: 16px;
@@ -1990,6 +2084,7 @@
 
 .pr-dpin {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -2015,6 +2110,7 @@
 
 .pr-turn {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -2963,7 +3059,7 @@
 }
 
 .pr-dl.is-add .pr-s {
-  color: var(--pr-ok);
+  color: var(--pr-ok-ink);
 }
 
 .pr-dl.is-del {
@@ -2972,7 +3068,7 @@
 }
 
 .pr-dl.is-del .pr-s {
-  color: var(--pr-err);
+  color: var(--pr-err-ink);
 }
 
 .pr-tgf .pr-dl:last-child {
@@ -2997,6 +3093,7 @@
 .pr-stin {
   display: flex;
   flex: 1;
+  min-width: 0;
   min-height: 0;
   flex-direction: column;
   padding: 16px 18px;
@@ -3008,8 +3105,9 @@
 
 .pr-sthd {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 10px 18px;
 }
 
 .pr-sthd h3 {
@@ -3033,7 +3131,8 @@
   display: grid;
   justify-items: start;
   gap: 1px;
-  width: 240px;
+  flex: 0 1 260px;
+  min-width: 0;
   padding: 7px 14px;
   border: 0;
   border-radius: 11px;
@@ -3052,11 +3151,20 @@
 }
 
 .pr-sides button small {
+  max-width: 100%;
+  overflow: hidden;
   color: var(--pr-ink3);
   font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* The side in front sits on a raised fill, like the pill of a bar of choices. */
 .pr-sides button[aria-selected="true"] {
+  background: var(--pr-bg);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.25),
+    0 0 0 1px var(--pr-line);
   color: var(--pr-ink);
 }
 
@@ -3344,6 +3452,7 @@
 
 .pr-stft {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-top: 12px;
@@ -3368,7 +3477,7 @@
 /* The cURL sheet */
 
 .pr-curl {
-  width: 640px;
+  width: min(640px, calc(100% - 40px));
 }
 
 .pr-curl.is-big {
@@ -3903,7 +4012,7 @@ button.pr-srb:hover {
 }
 
 .pr-dl4 .pr-g {
-  color: var(--pr-ink4);
+  color: var(--pr-ink3);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -4015,6 +4124,21 @@ button.pr-srb:hover {
 
 .pr-pr:hover {
   background: var(--pr-hover);
+}
+
+.pr-found {
+  container: pr-found / inline-size;
+}
+
+/* A narrow list: the address takes a line of its own, and the facts and Accept go under it. */
+@container pr-found (max-width: 520px) {
+  .pr-pr {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .pr-pr .pr-o {
+    grid-column: 1 / -1;
+  }
 }
 
 .pr-pr .pr-o {
@@ -4281,12 +4405,12 @@ select.pr-in {
 
 .pr-kn.is-ok {
   background: color-mix(in srgb, var(--pr-ok) 22%, transparent);
-  color: var(--pr-ok);
+  color: var(--pr-ok-ink);
 }
 
 .pr-kn.is-bad {
   background: color-mix(in srgb, var(--pr-err) 22%, transparent);
-  color: var(--pr-err);
+  color: var(--pr-err-ink);
 }
 
 .pr-pend {
@@ -4377,6 +4501,7 @@ select.pr-in {
   min-width: 0;
   padding: 0 7px;
   border-radius: 10px;
+  color: color-mix(in srgb, var(--pr-hue-text) 70%, var(--pr-ink));
   font-size: 10px;
 }
 
@@ -4743,6 +4868,10 @@ select.pr-in {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pr-rail-sheet {
+    animation: pr-fade 160ms linear both;
+  }
+
   .pr-room *,
   .pr-room *::before,
   .pr-room *::after {
@@ -4760,7 +4889,8 @@ select.pr-in {
   .pr-aur i,
   .pr-skel i::after,
   .pr-bub.is-wait i,
-  .pr-vlane.is-flow::after {
+  .pr-vlane.is-flow::after,
+  .pr-chip.is-shine::after {
     animation: none !important;
   }
 
@@ -4778,5 +4908,90 @@ select.pr-in {
 
   .pr-sheet {
     transform: translate(-50%, -50%);
+  }
+
+  /* Every other motion keeps its opacity and drops its move: a short fade, with the same end. */
+  @keyframes pr-rise {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pr-swap {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pr-pop {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pr-land {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pr-slidein {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pr-rowin {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pr-grow {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pr-bubin {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pr-tokin {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pr-scanbar {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pr-ripple {
+    from {
+      opacity: 0.8;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes pr-blink {
+    0%,
+    80%,
+    100% {
+      opacity: 0.25;
+    }
+    40% {
+      opacity: 1;
+    }
+  }
+  @keyframes pr-press {
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes pr-twinkle {
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes pr-vglow {
+    to {
+      opacity: 1;
+    }
   }
 }

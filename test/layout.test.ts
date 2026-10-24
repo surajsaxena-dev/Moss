@@ -24,6 +24,7 @@ vi.hoisted(() => {
   };
 });
 
+import { dropToFit, fitOf, fitsAlone } from '../src/moss/layout/fit.ts';
 import {
   cleanSizes,
   cssValue,
@@ -52,6 +53,90 @@ beforeEach(() => {
 
 afterEach(() => {
   storage.clear();
+});
+
+describe('the panes that fit in the window (Threadwork)', () => {
+  const both = { side: true, tools: true };
+  it('shows the panes that are open in a wide window', () => {
+    expect(fitOf(1300, both, 'side')).toEqual(both);
+    expect(fitOf(866, both, 'side')).toEqual(both);
+    expect(fitOf(1300, { side: false, tools: true }, 'side')).toEqual({ side: false, tools: true });
+  });
+
+  it('folds the tools first in a narrow window, or the pane that you did not open last', () => {
+    expect(fitOf(700, both, 'side')).toEqual({ side: true, tools: false });
+    expect(fitOf(700, both, 'tools')).toEqual({ side: false, tools: true });
+  });
+
+  it('folds a pane that has no room even alone, and never shows a closed pane', () => {
+    expect(fitOf(606, both, 'side')).toEqual({ side: true, tools: false });
+    expect(fitOf(606, { side: false, tools: true }, 'tools')).toEqual({
+      side: false,
+      tools: false,
+    });
+    expect(fitOf(500, both, 'side')).toEqual({ side: false, tools: false });
+    expect(fitOf(1300, { side: false, tools: false }, 'tools')).toEqual({
+      side: false,
+      tools: false,
+    });
+  });
+
+  it('knows the windows where a pane does not fit even alone: its button shows it as a sheet', () => {
+    // The frame (95), the room of the editor (320) and the tools (220 and a gap of 12).
+    expect(fitsAlone(647, 'tools')).toBe(true);
+    expect(fitsAlone(646, 'tools')).toBe(false);
+    expect(fitsAlone(606, 'tools')).toBe(false);
+    expect(fitsAlone(606, 'side')).toBe(true);
+  });
+});
+
+describe('the items of a status bar that drop out whole (dropToFit)', () => {
+  /** A row of items with widths: the row is too wide while its shown items are wider than it. */
+  function row(width: number, items: Array<[string, number, number | null]>) {
+    const els = items.map(([text, w, drop]) => ({
+      text,
+      w,
+      hidden: false,
+      dataset: drop === null ? {} : { drop: String(drop) },
+    }));
+    const el = {
+      clientWidth: width,
+      get scrollWidth() {
+        return els.filter((e) => !e.hidden).reduce((n, e) => n + e.w, 0);
+      },
+      querySelectorAll: () => els.filter((e) => 'drop' in e.dataset),
+    };
+    return {
+      el: el as unknown as HTMLElement,
+      shown: () => els.filter((e) => !e.hidden).map((e) => e.text),
+    };
+  }
+
+  it('drops the items with the highest rank first, and only while the row is too narrow', () => {
+    const r = row(260, [
+      ['main', 60, null],
+      ['Spaces 2', 60, 9],
+      ['UTF-8', 50, 8],
+      ['Blame', 60, 2],
+      ['Save', 50, null],
+    ]);
+    dropToFit(r.el);
+    expect(r.shown()).toEqual(['main', 'UTF-8', 'Blame', 'Save']);
+    // A wide row shows all its items again.
+    (r.el as unknown as { clientWidth: number }).clientWidth = 400;
+    dropToFit(r.el);
+    expect(r.shown()).toEqual(['main', 'Spaces 2', 'UTF-8', 'Blame', 'Save']);
+  });
+
+  it('never drops an item with no rank', () => {
+    const r = row(100, [
+      ['main', 60, null],
+      ['Blame', 60, 2],
+      ['Save', 50, null],
+    ]);
+    dropToFit(r.el);
+    expect(r.shown()).toEqual(['main', 'Save']);
+  });
 });
 
 describe('the limits of a pane', () => {

@@ -1367,6 +1367,11 @@ button.rumi-status-item[aria-pressed="true"] {
   }
 }
 
+/* An item that the status bar drops in a narrow window (useDropToFit) goes whole, and out of the Tab order. */
+.rumi-etched [data-drop][hidden] {
+  display: none;
+}
+
 .rumi-etched .rumi-status-item,
 .rumi-etched .rumi-lsp-chip {
   color: var(--moss-ink3);

@@ -19,22 +19,25 @@
  *   the sheet sends. ⌃⌘5 opens the room of Pulse.
  * - No CSP violation and no console error.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import type { Frame, FrameLocator, Locator, Page } from 'playwright-core';
+import type { Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { git, noProblems, openMoss, type Rumi, rumiModule, shot, startRumi } from './harness.ts';
 import {
-  git,
-  noProblems,
-  openDesktop,
-  openMoss,
-  type Rumi,
-  rumiModule,
-  shot,
-  startRumi,
-} from './harness.ts';
+  auditOf as auditIn,
+  closeRail,
+  filesWith,
+  goToFile,
+  inRail,
+  newPage as newPageOf,
+  noSecret as noSecretIn,
+  pickInRail,
+  railOf,
+  still,
+} from './pulse-kit.ts';
 
 /** The value of the secret. The test puts it in the vault; Moss must never see it. */
 const TOKEN = 'pulse-e2e-7c41d9a02f6b38e5';
@@ -91,131 +94,9 @@ function answer(req: IncomingMessage, res: ServerResponse): void {
   else send(404, { error: 'No such item.' });
 }
 
-/** Open a file with Go to File. */
-async function goToFile(moss: FrameLocator, name: string): Promise<void> {
-  await moss.getByTestId('moss-app').press('Meta+p');
-  await moss.getByTestId('code-palette-input').fill(name);
-  await moss
-    .getByTestId('code-palette')
-    .getByText(name.split('/').pop() as string)
-    .first()
-    .waitFor();
-  await moss.getByTestId('code-palette-input').press('Enter');
-}
-
-async function newPage(): Promise<{ page: Page; problems: string[]; close(): Promise<void> }> {
-  const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await context.newPage();
-  const problems = await openDesktop(rumi, page);
-  return { page, problems, close: () => context.close() };
-}
-
-/** Wait until the motion of a part ends (each animation of it is done). */
-async function still(part: Locator): Promise<void> {
-  await expect
-    .poll(
-      () =>
-        part.evaluate((el) =>
-          el.getAnimations({ subtree: true }).every((a) => a.playState === 'finished'),
-        ),
-      { timeout: 10_000 },
-    )
-    .toBe(true);
-}
-
-/** The page of Moss in its frame (not the frame that clears the storage of a removed app). */
-function mossPage(page: Page): Frame {
-  const frame = page
-    .frames()
-    .find((f) => /^http:\/\/moss\.localhost:\d+\//.test(f.url()) && !f.url().includes('/__rumi/'));
-  if (!frame) throw new Error('The page has no frame of Moss.');
-  return frame;
-}
-
-/**
- * All the text of a frame: its DOM with its attributes, the DOM in each
- * shadow root (the editor of Moss is in one), and the values of its fields.
- */
-function deepText(frame: Frame): Promise<string> {
-  return frame.evaluate(() => {
-    const out: string[] = [];
-    const walk = (root: Document | ShadowRoot) => {
-      out.push(root instanceof Document ? root.documentElement.outerHTML : root.innerHTML);
-      for (const el of root.querySelectorAll('*')) {
-        if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) out.push(el.value);
-        if (el.shadowRoot) walk(el.shadowRoot);
-      }
-    };
-    walk(document);
-    return out.join('\n');
-  });
-}
-
-/** The answers that Pulse keeps (IndexedDB) and the local storage of Moss, as text. */
-function mossStorage(frame: Frame): Promise<string> {
-  return frame.evaluate(
-    () =>
-      new Promise<string>((done, fail) => {
-        const open = indexedDB.open('moss-pulse');
-        open.onerror = () => fail(open.error);
-        open.onsuccess = () => {
-          const all = open.result
-            .transaction('answers', 'readonly')
-            .objectStore('answers')
-            .getAll();
-          all.onerror = () => fail(all.error);
-          all.onsuccess = () => {
-            open.result.close();
-            done(`${JSON.stringify(all.result)}\n${JSON.stringify({ ...localStorage })}`);
-          };
-        };
-      }),
-  );
-}
-
-/**
- * The secret value is in no frame of the page (Moss, the desktop and each
- * other frame), and not in the storage of Moss. The masked value is in the
- * kept answers (the test server put the token in its answer), and on the
- * screen when an answer with it shows (`shown`).
- */
-async function noSecret(page: Page, shown: boolean): Promise<void> {
-  const app = await deepText(mossPage(page));
-  expect(app).toContain('data-testid="moss-app"');
-  if (shown) expect(app).toContain(`Bearer ${MASK}`);
-  expect(app).not.toContain(TOKEN);
-  const desktop = await deepText(page.mainFrame());
-  expect(desktop).toContain('data-testid="appframe-frame-moss"');
-  expect(desktop).not.toContain(TOKEN);
-  for (const frame of page.frames())
-    if (!frame.isDetached()) expect(await deepText(frame)).not.toContain(TOKEN);
-  const kept = await mossStorage(mossPage(page));
-  expect(kept).toContain(`Bearer ${MASK}`);
-  expect(kept).not.toContain(TOKEN);
-}
-
-/** The files under a folder that have a text in them. */
-function filesWith(dir: string, text: string): string[] {
-  const out: string[] = [];
-  for (const e of readdirSync(dir, { withFileTypes: true, recursive: true })) {
-    if (!e.isFile()) continue;
-    const path = join(e.parentPath, e.name);
-    if (readFileSync(path).includes(text)) out.push(path);
-  }
-  return out;
-}
-
-interface AuditRecord {
-  call: string;
-  decision: string;
-  principal: { kind: string; id: string };
-  meta?: Record<string, unknown>;
-}
-
-async function auditOf(call: string): Promise<AuditRecord[]> {
-  const r = await rumi.cli.call<{ records: AuditRecord[] }>('audit.tail', { limit: 2000 });
-  return r.records.filter((x) => x.call === call);
-}
+const newPage = () => newPageOf(rumi);
+const auditOf = (call: string) => auditIn(rumi, call);
+const noSecret = (page: Page, shown: boolean) => noSecretIn(page, TOKEN, `Bearer ${MASK}`, shown);
 
 beforeAll(async () => {
   rumi = await startRumi({ name: 'pulse' });
@@ -533,7 +414,8 @@ describe('Pulse: the set, the sheet and the room', () => {
     await moss.getByTestId('moss-app').press('Control+Meta+5');
     const room = moss.getByTestId('moss-pulse');
     await room.waitFor();
-    await room.getByTestId('pulse-rail').getByTestId('pulse-set-api').waitFor();
+    await (await railOf(room)).getByTestId('pulse-set-api').waitFor();
+    await closeRail(room);
     expect(
       await room
         .locator('[data-testid^="pulse-station-"]')
@@ -682,7 +564,7 @@ describe('Pulse: the room', () => {
     const moss = await openMoss(page, 'soul');
     await moss.getByTestId('moss-app').press('Control+Meta+5');
     const room = moss.getByTestId('moss-pulse');
-    await room.getByTestId('pulse-paste-curl').click();
+    await (await railOf(room)).getByTestId('pulse-paste-curl').click();
     const sheet = room.getByTestId('pulse-curl');
     await sheet.waitFor();
     await shot(page, 'pulse-curl-paste');
@@ -802,8 +684,8 @@ describe('Pulse: the room', () => {
     const moss = await openMoss(page, 'soul');
     await moss.getByTestId('moss-app').press('Control+Meta+5');
     const room = moss.getByTestId('moss-pulse');
-    await room.getByTestId('pulse-set-api').click();
-    await room
+    await pickInRail(room, 'pulse-set-api');
+    await (await railOf(room))
       .getByTestId('pulse-make-collection')
       .filter({ hasText: 'Make api a collection' })
       .click();
@@ -813,7 +695,7 @@ describe('Pulse: the room', () => {
     await still(card);
     await shot(page, 'pulse-new-collection');
     await card.getByTestId('pulse-newcoll-create').click();
-    await room.getByTestId('pulse-ver-Shop-v1').waitFor({ timeout: 30_000 });
+    await inRail(room, 'pulse-ver-Shop-v1');
     const root = join(rumi.base, 'shop-api');
     expect(readFileSync(join(root, 'api', 'collection.pulse'), 'utf8')).toBe('name = Shop\n');
     expect(readFileSync(join(root, 'api', 'v1', 'get-item.http'), 'utf8')).toContain(
@@ -824,11 +706,11 @@ describe('Pulse: the room', () => {
     expect(existsSync(join(root, 'local.values'))).toBe(true);
     await room.getByTestId('pulse-station-get-item.http').waitFor();
     // A new version: a copy of v1, and v1 becomes previous.
-    await room.getByTestId('pulse-newver-Shop').click();
+    await (await inRail(room, 'pulse-newver-Shop')).click();
     await room.getByTestId('pulse-newver-card').waitFor();
     await shot(page, 'pulse-new-version');
     await room.getByTestId('pulse-newver-create').click();
-    await room.getByTestId('pulse-ver-Shop-v2').waitFor({ timeout: 30_000 });
+    await inRail(room, 'pulse-ver-Shop-v2');
     expect(readFileSync(join(root, 'api', 'v2', 'version.pulse'), 'utf8')).toContain(
       'basePath = /v2',
     );

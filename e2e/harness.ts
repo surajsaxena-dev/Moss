@@ -27,6 +27,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { type Browser, chromium, type FrameLocator, type Page } from 'playwright-core';
 import { expect, inject, onTestFailed } from 'vitest';
+import { AUDIT, audit, emulate, emulated, LOOK, recordMotion, withLook } from './media.ts';
 
 export const MOSS = fileURLToPath(new URL('..', import.meta.url));
 export const RUMI = resolve(process.env.RUMI_DIR ?? join(MOSS, '..', 'Rumi'));
@@ -141,6 +142,11 @@ export async function startRumi(options: StartOptions): Promise<Rumi> {
     headless: true,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   });
+  // MOSS_E2E_LOOK: each new context gets its settings (e2e/media.ts).
+  if (LOOK) {
+    const open = browser.newContext.bind(browser);
+    browser.newContext = (o) => open(withLook(o));
+  }
   return {
     base,
     user,
@@ -253,6 +259,15 @@ export async function openDesktop(
   mossStorage: Record<string, string> = {},
 ): Promise<string[]> {
   const problems: string[] = [];
+  if (LOOK && !emulated.has(page)) {
+    if (LOOK.pastel) theme = 'pastel';
+    await emulate(page, {
+      pastel: theme === 'pastel',
+      reduceMotion: LOOK.reduceMotion,
+      reduceTransparency: LOOK.reduceTransparency,
+    });
+  }
+  if (AUDIT) await page.addInitScript(recordMotion());
   onTestFailed(async () => {
     if (SHOTS && !page.isClosed()) {
       mkdirSync(SHOTS, { recursive: true });
@@ -395,8 +410,18 @@ export async function shot(
   await page.waitForTimeout(600);
   await page.screenshot({
     path: join(SHOTS, `${name}.png`),
-    ...(clip ? { clip: { x: 0, y: 0, width: clip.width ?? 1440, height: clip.height } } : {}),
+    ...(clip
+      ? {
+          clip: {
+            x: 0,
+            y: 0,
+            width: Math.min(clip.width ?? 1440, page.viewportSize()?.width ?? 1440),
+            height: clip.height,
+          },
+        }
+      : {}),
   });
+  if (AUDIT) writeFileSync(join(SHOTS, `${name}.json`), JSON.stringify(await audit(page), null, 1));
 }
 
 /** The value of a custom property on the root of Moss. */

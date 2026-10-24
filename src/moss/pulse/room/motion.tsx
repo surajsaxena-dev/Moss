@@ -10,6 +10,7 @@
  * - SlideBar: a bar of choices whose pill slides to the choice.
  */
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef } from 'react';
+import { onTabKeys } from '../../thread/parts.tsx';
 import { reducedMotion } from '../motion.ts';
 
 /** A number whose digits roll into place when `roll` is true (keyed by the answer). */
@@ -152,10 +153,18 @@ export function SlideBar<T extends string>({
   useLayoutEffect(() => {
     const host = bar.current;
     const p = pill.current;
-    const on = host?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!host || !p || !on) return;
-    p.style.width = `${on.offsetWidth}px`;
-    p.style.transform = `translateX(${on.offsetLeft}px)`;
+    if (!host || !p) return;
+    const place = () => {
+      const on = host.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!on) return;
+      p.style.width = `${on.offsetWidth}px`;
+      p.style.transform = `translateX(${on.offsetLeft}px)`;
+    };
+    place();
+    // A narrow bar shows only the icons of the other choices: the pill takes its new place.
+    const size = new ResizeObserver(place);
+    size.observe(host);
+    return () => size.disconnect();
   }, [value, items.length]);
   return (
     <div
@@ -163,6 +172,7 @@ export function SlideBar<T extends string>({
       className={`pr-slide ${className}`}
       role="tablist"
       aria-label={label}
+      onKeyDown={onTabKeys}
       data-testid={testId}
     >
       <i ref={pill} className="pr-slide-pill" aria-hidden />
@@ -172,6 +182,7 @@ export function SlideBar<T extends string>({
           type="button"
           role="tab"
           aria-selected={it.id === value}
+          tabIndex={it.id === value ? 0 : -1}
           title={it.title}
           onClick={() => onChange(it.id)}
           data-testid={testId ? `${testId}-${it.id}` : undefined}

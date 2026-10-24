@@ -227,6 +227,22 @@
   color: var(--tw-ink);
 }
 
+/* A narrow window: the rooms keep their marks; the names stay in the tooltip and for VoiceOver. */
+@media (max-width: 760px) {
+  .tw-rail button {
+    padding: 0 9px;
+  }
+
+  .tw-rail-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .tw-rail button[aria-current="page"] {
   color: var(--hue-ink);
 }
@@ -373,10 +389,17 @@ button.tw-chip:hover {
   font-weight: 500;
 }
 
+/* The end of the status: a hint that does not fit drops to a second line that does not show. */
 .tw-status-end {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 16px;
+  min-width: 0;
+  height: 1.5em;
   margin-left: auto;
+  overflow: hidden;
+  line-height: 1.5em;
 }
 
 /* ---- Small controls ------------------------------------------------------------------------------------ */

@@ -133,7 +133,7 @@ export async function tokenFor(
   if (answer.status >= 400)
     return { ok: false, problem: `The login request ${name} answered ${answer.status}.` };
   const root = answer.body !== undefined ? parseJson(answer.body) : null;
-  const parts = parsePath(setting.from.replace(/^body/, ''));
+  const parts = parsePath(setting.from.replace(/^body\.?/, ''));
   const node = root && parts ? nodeAt(root, parts) : undefined;
   if (!node || (node.t !== 'str' && node.t !== 'num'))
     return { ok: false, problem: `The answer of ${name} has no ${setting.from}.` };

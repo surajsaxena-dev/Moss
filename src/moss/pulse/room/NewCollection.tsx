@@ -7,6 +7,7 @@
  */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../../../ui/toast.ts';
+import { useDialogFocus } from '../../focus.ts';
 import { newCollectionPlan } from '../collections.ts';
 import { baseOf, dirOf, isRequestPath } from '../format.ts';
 import type { RepoRequests } from '../sets.ts';
@@ -42,12 +43,16 @@ export function NewCollection({
   const [busy, setBusy] = useState(false);
   const card = useRef<HTMLDivElement | null>(null);
   const first = useRef<HTMLInputElement | null>(null);
+  // Tab stays in the card; Esc gives the focus back to the button that opened it.
+  useDialogFocus(card, first);
   useLayoutEffect(() => {
     const el = card.current;
     const host = el?.offsetParent as HTMLElement | null;
     if (!el || !host) return;
     const box = host.getBoundingClientRect();
-    el.style.left = `${Math.min(at.right - box.left + 12, box.width - el.offsetWidth - 12)}px`;
+    // Beside its button, and always inside the room: a narrow room has the button in a sheet.
+    el.style.maxWidth = `${box.width - 24}px`;
+    el.style.left = `${Math.max(12, Math.min(at.right - box.left + 12, box.width - el.offsetWidth - 12))}px`;
     el.style.top = `${Math.max(12, at.top - box.top - 20)}px`;
     first.current?.focus();
     first.current?.select();
@@ -133,7 +138,8 @@ export function NewCollection({
         aria-label="New collection"
         onKeyDown={(e) => {
           if (e.key === 'Escape') onClose();
-          if (e.key === 'Enter') void create();
+          // ↩ in a field creates; on a button (Cancel) ↩ presses that button.
+          if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) void create();
         }}
         data-testid="pulse-newcoll-card"
       >

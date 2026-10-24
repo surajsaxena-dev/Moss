@@ -395,6 +395,13 @@ export interface Expected {
  * - `text`: a try with a changed request (from the tries, or an idea of
  *   Assist). It goes in place of the text of the file; the file stays.
  */
+/**
+ * The post-response scripts that run now, for each repo. A send waits for them
+ * first: a value that a script keeps reaches the next request, also when you
+ * send it at once.
+ */
+const settling = new Map<string, Promise<void>>();
+
 export async function sendRequest(
   repoId: string,
   path: string,
@@ -414,6 +421,7 @@ export async function sendRequest(
   const key = runKey(repoId, path);
   const now = runOf(repoId, path);
   if (now.phase === 'sending' || now.phase === 'waiting') return null;
+  await settling.get(repoId);
   if (!usePulse.getState().places[repoId]) await loadPlaces(repoId).catch(() => []);
   const place = opts.place !== undefined ? opts.place : placeOf(repoId);
   const fail = (text: string, host?: string) => {
@@ -681,6 +689,12 @@ export async function sendRequest(
   const sources = await scriptSources(repoId, path, prep.doc, 'post');
   if (sources.length > 0) {
     const values = new Map([...prep.values, ...runValuesOf(repoId)]);
+    let settled = () => {};
+    const done = new Promise<void>((resolve) => {
+      settled = resolve;
+    });
+    const before = settling.get(repoId);
+    settling.set(repoId, before ? before.then(() => done) : done);
     try {
       post = await runScripts({
         repoId,
@@ -716,6 +730,9 @@ export async function sendRequest(
         error: { level: 'request', path, message: scriptCallText(error) },
         ms: 0,
       });
+    } finally {
+      settled();
+      if (settling.get(repoId) === done) settling.delete(repoId);
     }
   }
 

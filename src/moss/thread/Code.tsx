@@ -21,6 +21,7 @@
  */
 import {
   type CSSProperties,
+  type ReactNode,
   type RefObject,
   useEffect,
   useLayoutEffect,
@@ -34,8 +35,18 @@ import { EditorArea, type LayoutProps, sideTitle, useLook } from '../chrome.tsx'
 import { DebugCapsule } from '../DebugCapsule.tsx';
 import { useDev } from '../devtools.ts';
 import { SymbolButton } from '../Editor.tsx';
+import { useEscapeCloses, useFocusBack } from '../focus.ts';
 import { groupsOf, type IdeDef } from '../ides.ts';
-import { Edge, EdgeSlot, panelFold, sideFold, toolsFold, useLayoutProps } from '../layout/index.ts';
+import { fitsAlone, useWindowFit } from '../layout/fit.ts';
+import {
+  Edge,
+  EdgeSlot,
+  panelFold,
+  sideFold,
+  toolsFold,
+  useFit,
+  useLayoutProps,
+} from '../layout/index.ts';
 import { Orbit } from '../Orbit.tsx';
 // Pulse: the place and Send of a request page in the tab bar, its history in the panel of the tools.
 import { isRequestPath } from '../pulse/format.ts';
@@ -362,6 +373,46 @@ function useStatusLine(def: IdeDef, repoId: string, writable: boolean) {
  * threads. It exists only while the panel shows: hidden, it asks the
  * language server for nothing and does no work on a move of the caret.
  */
+/**
+ * The place of the tools: a pane with a border that you drag, or a sheet over the editor in a
+ * window where they do not fit. The sheet takes the focus, and Esc gives it back to the button.
+ */
+function ToolsBox({
+  ide,
+  sheet,
+  style,
+  children,
+}: {
+  ide: IdeDef['id'];
+  sheet: boolean;
+  style: CSSProperties;
+  children: ReactNode;
+}) {
+  const box = useRef<HTMLDivElement | null>(null);
+  useFocusBack(sheet);
+  useEffect(() => {
+    if (sheet) box.current?.focus({ preventScroll: true });
+  }, [sheet]);
+  if (!sheet)
+    return (
+      <div className="tw-code-tools" style={style}>
+        <Edge ide={ide} pane="tools" at="start" {...toolsFold(ide)} />
+        {children}
+      </div>
+    );
+  return (
+    <section
+      ref={box}
+      className="tw-code-tools is-sheet"
+      aria-label="Reach and Blueprint"
+      tabIndex={-1}
+      data-testid="code-tools-sheet"
+    >
+      {children}
+    </section>
+  );
+}
+
 function ToolsLayer({
   def,
   repoId,
@@ -369,6 +420,7 @@ function ToolsLayer({
   grid,
   panel,
   panelTab,
+  sheet,
   style,
 }: {
   def: IdeDef;
@@ -377,6 +429,7 @@ function ToolsLayer({
   grid: RefObject<HTMLDivElement | null>;
   panel: boolean;
   panelTab: PanelTab;
+  sheet: boolean;
   style: CSSProperties;
 }) {
   const java = def.flavor === 'java';
@@ -420,10 +473,9 @@ function ToolsLayer({
 
   return (
     <>
-      <div className="tw-code-tools" style={style}>
-        <Edge ide={def.id} pane="tools" at="start" {...toolsFold(def.id)} />
+      <ToolsBox ide={def.id} sheet={sheet} style={style}>
         <ToolsPanel def={def} repoId={repoId} model={model} view={view} />
-      </div>
+      </ToolsBox>
       <LensAnchor root={grid} tab={tab} lensKey={lensKey} />
       <Threads root={grid} threads={threads} />
     </>
@@ -452,7 +504,14 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
   const layout = useLayoutProps(def.id);
   useBlueprintPlace(def);
 
-  const showSide = sidebar && side !== 'blueprint';
+  // A window too narrow for the tools even alone shows them as a sheet over the editor (their button).
+  const sheetOn = useWindowFit((s) => s.sheet === 'tools');
+  const width = useWindowFit((s) => s.width);
+  const sheet = sheetOn && !fitsAlone(width, 'tools');
+  useEscapeCloses(sheet, () => toggleToolsPanel(def.id));
+  // A narrow window folds a pane: the tools first, or the one that you did not open last.
+  const fit = useFit({ side: sidebar && side !== 'blueprint', tools: tools && !sheet });
+  const showTools = fit.tools || sheet;
   let i = 0;
   const step = () => ({ '--i': i++ }) as CSSProperties;
   return (
@@ -476,14 +535,14 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
     >
       <div
         ref={grid}
-        className={`tw-code-grid tw-cascade ${showSide ? 'has-side' : ''} ${tools ? 'has-tools' : ''}`}
+        className={`tw-code-grid tw-cascade ${fit.side ? 'has-side' : ''} ${fit.tools ? 'has-tools' : ''}`}
         data-tw-root
         {...layout}
       >
         <div className="tw-code-rail" style={step()}>
           <ActivityRail def={def} repoId={repoId} />
         </div>
-        {showSide ? (
+        {fit.side ? (
           <div className="tw-code-side" style={step()}>
             <Edge ide={def.id} pane="side" at="end" {...sideFold} />
             <SidePanel
@@ -513,14 +572,13 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
             </>
           ) : null}
         </div>
-        {pulseHistory && tab ? (
-          <div className="tw-code-tools" style={step()}>
-            <Edge ide={def.id} pane="tools" at="start" {...toolsFold(def.id)} />
+        {showTools && pulseHistory && tab ? (
+          <ToolsBox ide={def.id} sheet={sheet} style={step()}>
             <section className="tw-panel pl-scope" style={pulseVars}>
               <HistoryPanel tab={tab} panel />
             </section>
-          </div>
-        ) : tools ? (
+          </ToolsBox>
+        ) : showTools ? (
           <ToolsLayer
             def={def}
             repoId={repoId}
@@ -528,6 +586,7 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
             grid={grid}
             panel={panel}
             panelTab={panelTab}
+            sheet={sheet}
             style={step()}
           />
         ) : null}
