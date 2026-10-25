@@ -239,7 +239,7 @@ export function Conflicts({ repoId }: { repoId: string }) {
             <span className="rgit-note">Looking for the conflicts…</span>
           ) : null}
           {problem ? (
-            <span className="rgit-note">Rumi could not read the conflicts. {problem}</span>
+            <span className="rgit-note">Moss could not read the conflicts. {problem}</span>
           ) : null}
           {list.map((f, i) => {
             const p = progress.find((x) => x.path === f.path) ?? {

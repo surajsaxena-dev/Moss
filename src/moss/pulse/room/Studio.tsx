@@ -117,7 +117,7 @@ function setupRows(
   const sign = (v: string) =>
     v.replace(
       /\{\{sign:(\d)\}\}/g,
-      (_m, i: string) => `•••••• Rumi signs it with ${r.signs[Number(i)]?.secret ?? 'a secret'}`,
+      (_m, i: string) => `•••••• Moss signs it with ${r.signs[Number(i)]?.secret ?? 'a secret'}`,
     );
   const after = r.request;
   if (after) {

@@ -216,7 +216,7 @@ export async function applyRename(): Promise<void> {
     toast(`Renamed ${s.old} to ${s.name} in ${words}. ${done.problem}`, { tone: 'error' });
   } else if (done.missed > 0) {
     toast(
-      `Renamed ${s.old} to ${s.name} in ${words}. Rumi could not open ${done.missed} more: their changes did not apply.`,
+      `Renamed ${s.old} to ${s.name} in ${words}. Moss could not open ${done.missed} more: their changes did not apply.`,
       { tone: 'error' },
     );
   } else if (done.renamed.length > 0) {

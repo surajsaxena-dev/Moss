@@ -213,7 +213,7 @@ function EnvBody({ repoId }: { repoId: string }) {
           {anyFix ? (
             <p className="rumi-env-never">
               <Glyph name="terminal" size={12} />
-              Each fix is a command for you. Copy it and run it in a terminal: Rumi never runs it.
+              Each fix is a command for you. Copy it and run it in a terminal: Moss never runs it.
             </p>
           ) : null}
           {checks.length > 0 ? (
@@ -250,7 +250,7 @@ function EnvBody({ repoId }: { repoId: string }) {
         </div>
         <footer className="rumi-sheet-foot is-note">
           <p className="rumi-sheet-note">
-            Rumi runs only the version command of each tool, in the root folder. It downloads and
+            Moss runs only the version command of each tool, in the root folder. It downloads and
             installs nothing.
           </p>
           <button type="button" className="rumi-moss-button is-primary" onClick={close}>

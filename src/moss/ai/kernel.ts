@@ -51,7 +51,7 @@ export function problemOf(error: unknown): AiProblem {
     const consent = error.code === 'E_DENIED' && error.details?.consent === 'needed';
     if (error.code === 'E_DENIED' && /capabilit|panels/i.test(error.message) && !consent)
       return new AiProblem(
-        'This version of Rumi has no assistant panels yet. Update Rumi.',
+        'The kernel of Moss has no assistant panels yet. Update it.',
         error.code,
       );
     return new AiProblem(error.message, error.code, consent);

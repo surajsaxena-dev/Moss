@@ -103,7 +103,7 @@ export function MimeView({ data }: { data: Mime }) {
   if (typeof text === 'string') return <Ansi text={text} />;
   return (
     <p className="text-[12px] text-[color:var(--r-ink-muted)]">
-      This output has no kind that Rumi shows.
+      This output has no kind that Moss shows.
     </p>
   );
 }

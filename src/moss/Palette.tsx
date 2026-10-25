@@ -152,7 +152,7 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
         id: 'auto',
         label: 'Auto',
         mode: desktop === 'dark' ? 'dark' : 'light',
-        idea: 'Dark or Pastel, as the Rumi desktop is.',
+        idea: 'Dark or Pastel.',
         swatch: threadTheme(ide, desktop),
       },
       ...themesFor(ide).map((id) => {

@@ -304,7 +304,7 @@ function FullCard({
         {headers ? <HeadersList answer={shot.answer} /> : null}
         <AnswerBody answer={shot.answer} change={change} folds={folds} onFold={onFold} />
         {shot.answer.truncated ? (
-          <p className="pl-more">Rumi kept the first 10 MB of this answer.</p>
+          <p className="pl-more">Moss kept the first 10 MB of this answer.</p>
         ) : null}
       </div>
       <FailThread shot={shot} card={card} />

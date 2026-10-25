@@ -9,12 +9,12 @@ import { Glyph } from './icons.tsx';
 const TEXT: Record<AccessScope, { title: string; body: string; action: string }> = {
   write: {
     title: 'Read only',
-    body: 'Rumi mounts each repo read-only. Allow changes to edit files, use the language servers and make commits. Each change goes into the audit log.',
+    body: 'Moss mounts each repo read-only. Allow changes to edit files, use the language servers and make commits. Each change goes into the audit log.',
     action: 'Allow changes',
   },
   shell: {
     title: 'Terminals are off for this repo',
-    body: 'A terminal runs any command as you. Rumi hides the values of your vault secrets in its output. Allow terminals to open one.',
+    body: 'A terminal runs any command as you. Moss hides the values of your vault secrets in its output. Allow terminals to open one.',
     action: 'Allow terminals',
   },
 };

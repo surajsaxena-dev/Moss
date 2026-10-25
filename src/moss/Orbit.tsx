@@ -325,7 +325,7 @@ export function Orbit({
     setError(null);
     loadGraph(repoId).then(
       (g) => live && setGraph(g),
-      () => live && setError('Rumi could not read the links of the files.'),
+      () => live && setError('Moss could not read the links of the files.'),
     );
     return () => {
       live = false;

@@ -311,10 +311,10 @@ export function sayWords(say: Say, rest: string): { icon: string; words: string;
   if (say.kind === 'waiting')
     return {
       icon: 'wait',
-      words: 'Waiting for your answer in the Rumi dialog',
+      words: 'Waiting for your answer in the dialog',
       tone: 'is-waiting',
     };
-  if (say.kind === 'working') return { icon: 'check', words: 'Rumi said yes.', tone: 'is-yes' };
+  if (say.kind === 'working') return { icon: 'check', words: 'You said yes.', tone: 'is-yes' };
   if (say.kind === 'answer') {
     const k = say.answer.kind;
     return {
@@ -328,7 +328,7 @@ export function sayWords(say: Say, rest: string): { icon: string; words: string;
 
 /** The line that says what Rumi does now: "Rumi asks you first", the dialog, the answer. */
 export function SayLine({
-  rest = 'Rumi asks you first.',
+  rest = 'Moss asks you first.',
   className = '',
   only,
 }: {

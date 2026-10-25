@@ -204,7 +204,7 @@ export function DialoguePage({
               </div>
               <span className="pr-who">
                 {run?.phase === 'waiting'
-                  ? 'Waiting for your answer in the Rumi dialog'
+                  ? 'Waiting for your answer in the dialog'
                   : `Out to ${run?.host ?? 'the host'}`}
               </span>
             </div>

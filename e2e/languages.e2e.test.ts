@@ -235,7 +235,7 @@ describe('the Languages sheet in Soul', () => {
     await expect.poll(() => java.getAttribute('data-state')).toBe('busy');
     expect(await moss.getByTestId('language-java-status').textContent()).toMatch(/^Java 21: /);
     await expect.poll(() => java.getAttribute('data-state'), { timeout: 30_000 }).toBe('ready');
-    expect(await java.textContent()).toContain('Installed by Rumi');
+    expect(await java.textContent()).toContain('Installed by Moss');
     // The repo does not allow changes yet: the row has the button for the consent.
     expect(await moss.getByTestId('language-java-action').textContent()).toBe('Allow changes');
 

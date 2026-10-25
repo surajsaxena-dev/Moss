@@ -503,7 +503,7 @@ export function ConsoleStart({
       {specs && specs.length === 0 ? (
         <p className="rumi-moss-note">
           This computer has no Python kernel. Install ipykernel for your Python (pip install
-          ipykernel), then look again. Rumi installs nothing itself.
+          ipykernel), then look again. Moss installs nothing itself.
         </p>
       ) : (
         <>

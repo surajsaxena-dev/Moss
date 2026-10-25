@@ -137,7 +137,7 @@ export function useFileOutline(repoId: string, path: string | null): OutlineStat
           status: 'error',
           outline: null,
           preview: null,
-          message: (error as Error).message || 'Rumi could not read this file.',
+          message: (error as Error).message || 'Moss could not read this file.',
         }),
     );
     return () => {

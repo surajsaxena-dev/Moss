@@ -199,7 +199,7 @@ function NextLine({ n, parent, home }: { n: number; parent: string | null; home:
               {clone.said && !clone.done ? (
                 <span className="mst-lr-said">
                   <StartIcon name="check" size={12} weight={1.8} />
-                  Rumi said yes
+                  You said yes
                 </span>
               ) : say.kind !== 'rest' ? (
                 <span className={`mst-lr-said ${words.tone}`} data-testid="moss-start-say">
@@ -336,7 +336,7 @@ function NextLine({ n, parent, home }: { n: number; parent: string | null; home:
               />
             </span>
             <SayLine
-              rest={hint ?? 'Rumi asks you first.'}
+              rest={hint ?? 'Moss asks you first.'}
               only={['clone', 'choose']}
               className={hint && url.trim() ? 'is-hint' : ''}
             />
@@ -454,7 +454,7 @@ function MakeRow({ parent, home }: { parent: string | null; home: string | null 
             'Choose the folder for the project.'
           ) : (
             <>
-              Git starts in <code>{shortPlace(parent, name.trim() || '…', home)}</code>. Rumi asks
+              Git starts in <code>{shortPlace(parent, name.trim() || '…', home)}</code>. Moss asks
               you first. It opens in <b>{ideDef(start.ide).name}</b>.
             </>
           )}
@@ -559,7 +559,7 @@ export function Ledger({ projects, home, parent, frame, failed }: StyleProps) {
             <b>Projects</b>
           </span>
           {projects ? <span className="tw-key">{projects.length}</span> : null}
-          <span className="mst-cap mst-end">Rumi knows these</span>
+          <span className="mst-cap mst-end">Moss knows these</span>
         </p>
         <div className="mst-ledger">
           <div className="mst-lr is-heads" aria-hidden>

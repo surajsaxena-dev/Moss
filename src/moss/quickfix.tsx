@@ -192,7 +192,7 @@ export async function applyQuickFix(index = useQuickFix.getState().index): Promi
     if (!editOf(useQuickFix.getState(), index)) {
       useQuickFix.setState({
         note: action.command
-          ? 'This action runs a command of the language server. Rumi does not run it.'
+          ? 'This action runs a command of the language server. Moss does not run it.'
           : 'This action has no change to apply.',
       });
       return;
@@ -222,7 +222,7 @@ export async function applyQuickFix(index = useQuickFix.getState().index): Promi
     useQuickFix.setState({
       note:
         parts.fileOps > 0
-          ? 'This fix makes, renames or deletes files. Rumi does not apply it.'
+          ? 'This fix makes, renames or deletes files. Moss does not apply it.'
           : 'This fix has no change for the files of the repo.',
     });
     return;
@@ -234,7 +234,7 @@ export async function applyQuickFix(index = useQuickFix.getState().index): Promi
     const words = `${done.files} ${done.files === 1 ? 'file' : 'files'}`;
     toast(
       done.missed > 0
-        ? `The fix changed ${words}. Rumi could not open ${done.missed} more: their changes did not apply.`
+        ? `The fix changed ${words}. Moss could not open ${done.missed} more: their changes did not apply.`
         : `The fix changed ${words}. Save them to keep the change.`,
       done.missed > 0 ? { tone: 'error' } : {},
     );
@@ -453,7 +453,7 @@ export function QuickFixLayer(_props: { repoId: string }) {
               <p className="gusto-fix-note">{active.disabled}</p>
             ) : commandOnly ? (
               <p className="gusto-fix-note">
-                This action runs a command of the language server. Rumi does not run it.
+                This action runs a command of the language server. Moss does not run it.
               </p>
             ) : loadingEdit ? (
               <p className="gusto-fix-note">Asking for the change…</p>
@@ -542,8 +542,8 @@ export function PreviewView({
         <div className="gusto-fix-others">
           <p className="gusto-fix-sub">
             {parts.others.length === 1
-              ? `This ${noun} changes 1 other file. Rumi opens it and applies the change.`
-              : `This ${noun} changes ${parts.others.length} other files. Rumi opens them and applies the change.`}
+              ? `This ${noun} changes 1 other file. Moss opens it and applies the change.`
+              : `This ${noun} changes ${parts.others.length} other files. Moss opens them and applies the change.`}
           </p>
           <ul>
             {parts.others.map((o) => {
@@ -564,8 +564,8 @@ export function PreviewView({
         <div className="gusto-fix-others">
           <p className="gusto-fix-sub">
             {parts.renames.length === 1
-              ? `This ${noun} also renames a file. Rumi saves the files first.`
-              : `This ${noun} also renames ${parts.renames.length} files. Rumi saves the files first.`}
+              ? `This ${noun} also renames a file. Moss saves the files first.`
+              : `This ${noun} also renames ${parts.renames.length} files. Moss saves the files first.`}
           </p>
           <ul>
             {parts.renames.map((r) => (
@@ -580,7 +580,7 @@ export function PreviewView({
       ) : null}
       {parts.outside + parts.fileOps - (renames ? parts.renames.length : 0) > 0 ? (
         <p className="gusto-fix-note is-warn">
-          Rumi does not apply the parts of this {noun} that{' '}
+          Moss does not apply the parts of this {noun} that{' '}
           {renames ? 'make or delete files' : 'make, rename or delete files'}, or that change files
           outside the repo.
         </p>

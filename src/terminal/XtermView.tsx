@@ -264,7 +264,7 @@ export const XtermView = forwardRef<
         for (const q of queue) write(q.seq, q.data);
       } catch (error) {
         if (live)
-          t.write(`\r\n[Rumi could not show this terminal: ${(error as Error).message}]\r\n`);
+          t.write(`\r\n[Moss could not show this terminal: ${(error as Error).message}]\r\n`);
       } finally {
         attaching = false;
         queue.length = 0;
