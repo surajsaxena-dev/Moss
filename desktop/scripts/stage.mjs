@@ -22,8 +22,13 @@
  * - The copy leaves out what the runtime does not use: tests, docs, source
  *   maps, type files, and the files of node-pty for other systems.
  *
+ * The runtime comes from one fixed commit of Rumi, the one in runtime.lock.json,
+ * and never from the files of your checkout: a change in Rumi reaches Moss only
+ * when you move the lock. The build exports that commit into dist/cache, installs
+ * its packages from the lockfile and builds its viewer there.
+ *
  * Use: node scripts/stage.mjs [--rumi <checkout>] [--moss-installer <file>] [--no-shell-build]
- * RUMI_DIR also gives the checkout of Rumi (default: ../../Rumi).
+ * RUMI_DIR also gives the git checkout of Rumi to take the commit from (default: ../../Rumi).
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -42,7 +47,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { compareVersions } from '../src/versions.js';
 
@@ -73,6 +78,7 @@ const WORKSPACE = [
   { dir: 'services/gauge', parts: ['package.json', 'src'] },
   { dir: 'services/gitkit', parts: ['package.json', 'src'] },
   { dir: 'services/maps', parts: ['package.json', 'src', 'data'] },
+  { dir: 'services/relay', parts: ['package.json', 'src'] },
   { dir: 'design', parts: ['package.json', 'src', 'fonts'] },
   // The kernel reads the built viewer and its stylesheet for the HTML export of a map.
   { dir: 'viewer', parts: ['package.json', 'dist', 'src/viewer.css'] },
@@ -364,6 +370,54 @@ export function stageShell(stage, rumi, build) {
     throw new Error('The desktop of the checkout has no solo mode. Use a newer checkout of Rumi.');
 }
 
+/** The commit of Rumi that the runtime comes from (runtime.lock.json). */
+export function runtimeLock() {
+  const lock = JSON.parse(readFileSync(join(DESKTOP, 'runtime.lock.json'), 'utf8'));
+  if (!/^[0-9a-f]{40}$/.test(String(lock.commit)))
+    throw new Error('runtime.lock.json needs the full commit of Rumi.');
+  return { tag: String(lock.tag ?? ''), commit: String(lock.commit) };
+}
+
+/**
+ * The Rumi of the lock, in dist/cache/rumi-<commit>: the files of that commit
+ * from `git archive`, its packages from its lockfile and its built viewer. A
+ * finished copy stays for the next build.
+ */
+export function pinnedRumi(checkout, cache, commit) {
+  const dir = join(cache, `rumi-${commit}`);
+  const done = join(dir, '.runtime-commit');
+  if (existsSync(done) && readFileSync(done, 'utf8').trim() === commit) return dir;
+  try {
+    execFileSync('git', ['-C', checkout, 'cat-file', '-e', `${commit}^{commit}`], {
+      stdio: 'ignore',
+    });
+  } catch {
+    throw new Error(`${checkout} does not have the Rumi commit ${commit}. Fetch Rumi first.`);
+  }
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const tar = `${dir}.tar`;
+  execFileSync('git', ['-C', checkout, 'archive', '--format=tar', '-o', tar, commit]);
+  execFileSync('tar', ['-xf', tar, '-C', dir]);
+  rmSync(tar, { force: true });
+  const quiet = { cwd: dir, stdio: ['ignore', 'ignore', 'inherit'] };
+  execFileSync('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], quiet);
+  execFileSync('pnpm', ['--filter', '@rumi/viewer', 'run', 'build'], quiet);
+  writeFileSync(done, `${commit}\n`);
+  return dir;
+}
+
+/** The Rumi of the lock, from the checkout that you give (--rumi, RUMI_DIR or ../../Rumi). */
+export function lockedRumi(options = {}) {
+  const checkout = resolve(options.rumi ?? process.env.RUMI_DIR ?? join(MOSS, '..', 'Rumi'));
+  if (!existsSync(join(checkout, '.git')))
+    throw new Error(`${checkout} is not a git checkout of Rumi. Give --rumi or RUMI_DIR.`);
+  const lock = runtimeLock();
+  const dir = pinnedRumi(checkout, join(DESKTOP, 'dist', 'cache'), lock.commit);
+  console.log(`lock: Rumi ${lock.tag} (${lock.commit.slice(0, 12)})`);
+  return dir;
+}
+
 /** The newest installer of Moss in Moss/release, or the one that you give. */
 export function findMossInstaller(given) {
   if (given) return resolve(given);
@@ -390,26 +444,38 @@ export function stageMoss(stage, installer) {
   return info;
 }
 
-/** A short check of the stage: the official Node.js runs the rumi command. */
+/**
+ * A short check of the stage: the official Node.js runs the rumi command, and
+ * loads every module that the kernel imports, so a Rumi package missing from
+ * WORKSPACE fails the build and not the start of the app.
+ */
 export function checkStage(stage) {
   const node = join(stage, 'node', 'bin', 'node');
   const cli = join(stage, 'rumi', 'cli', 'bin', 'rumi.mjs');
-  const version = execFileSync(node, [cli, '--version'], {
-    encoding: 'utf8',
-    env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME ?? '/' },
-  }).trim();
+  const env = { PATH: '/usr/bin:/bin', HOME: process.env.HOME ?? '/' };
+  const version = execFileSync(node, [cli, '--version'], { encoding: 'utf8', env }).trim();
+  const boot = pathToFileURL(resolve(stage, 'rumi', 'kernel', 'src', 'boot.ts')).href;
+  execFileSync(
+    node,
+    [
+      '--disable-warning=ExperimentalWarning',
+      '--input-type=module',
+      '-e',
+      'await import(process.argv[1])',
+      boot,
+    ],
+    { encoding: 'utf8', env, stdio: ['ignore', 'ignore', 'pipe'] },
+  );
   return version;
 }
 
 export async function stage(options = {}) {
-  const rumi = resolve(options.rumi ?? process.env.RUMI_DIR ?? join(MOSS, '..', 'Rumi'));
-  if (!existsSync(join(rumi, 'kernel', 'src', 'boot.ts')))
-    throw new Error(`${rumi} is not a checkout of Rumi. Give --rumi or RUMI_DIR.`);
   const dir = join(DESKTOP, 'dist', 'stage');
   const cache = join(DESKTOP, 'dist', 'cache');
   mkdirSync(dir, { recursive: true });
   const started = Date.now();
   await stageNode(dir, cache);
+  const rumi = lockedRumi(options);
   const { packages } = stageRumi(dir, rumi);
   console.log(`rumi: ${WORKSPACE.length} Rumi packages and ${packages} packages`);
   stageShell(dir, rumi, options.shellBuild !== false);

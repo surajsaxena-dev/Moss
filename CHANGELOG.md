@@ -1,5 +1,18 @@
 # Changes
 
+## 0.4.1
+
+- **Moss Desktop starts again.** The 0.4.0 app left out a part that its kernel needs, so the
+  kernel did not start. The build now loads the whole kernel before it packs the app, so a missing
+  part stops the build and never reaches your Mac.
+- **A fixed runtime.** Moss Desktop builds its kernel from one fixed release (runtime.lock.json),
+  never from the newest code, so a change elsewhere cannot break Moss.
+- **The opening screen.** The mark of Moss opens the app: the leaves unfurl, then sway while Moss
+  starts, over the name and "Opening Moss". When the start fails, the mark rests and the reason
+  shows under it. Reduce motion keeps the leaves still.
+- **Moss speaks for itself.** The text of Moss names Moss and its kernel, in its own window and
+  in each host.
+
 ## 0.4.0
 
 Moss 0.4.0 needs Rumi 0.4.0 or later: the assistant panels use the group of calls "panels".
