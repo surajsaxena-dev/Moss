@@ -121,12 +121,12 @@ describe('Soul in Threadwork', () => {
     // The side view: a drag to the right makes it wider, and the editor narrower.
     const w0 = (await sizeOf(moss, side)).w;
     const editor0 = (await sizeOf(moss, '.tw-editor')).w;
-    const edge = moss.getByTestId('edge-side');
+    const edge = moss.getByTestId('edge-left');
     await edge.waitFor();
     await drag(page, edge, 60, 0);
     await expect.poll(async () => (await sizeOf(moss, side)).w).toBeCloseTo(w0 + 60, -1);
     expect((await sizeOf(moss, '.tw-editor')).w).toBeCloseTo(editor0 - 60, -1);
-    expect((await saved(moss, 'soul', 'threadwork'))?.sizes.side).toBeCloseTo(w0 + 60, -1);
+    expect((await saved(moss, 'soul', 'threadwork'))?.sizes.left).toBeCloseTo(w0 + 60, -1);
     await shot(page, 'layout-threadwork-side');
 
     // A double-click gives the first size back, and the storage forgets it.
@@ -151,7 +151,7 @@ describe('Soul in Threadwork', () => {
     await expect.poll(async () => (await sizeOf(moss, side)).w).toBeCloseTo(w0 + 90, -1);
     await drag(page, edge, -300, 0);
     await moss.locator(side).waitFor({ state: 'detached' });
-    await moss.getByText('The side view closed.').waitFor();
+    await moss.getByText('Side view closed.').waitFor();
     await shot(page, 'layout-threadwork-folded');
     // The button of the note (the branch chip also has "Open" in its name).
     await moss.getByTestId('toasts').getByRole('button', { name: 'Open' }).click();
@@ -163,10 +163,12 @@ describe('Soul in Threadwork', () => {
     await page.keyboard.press('Meta+j');
     const panel = moss.getByTestId('code-panel');
     await panel.waitFor();
-    const h0 = (await sizeOf(moss, '.tw-bottom')).h;
-    await drag(page, moss.getByTestId('edge-panel'), 0, -90);
-    await expect.poll(async () => (await sizeOf(moss, '.tw-bottom')).h).toBeCloseTo(h0 + 90, -1);
-    expect((await saved(moss, 'soul', 'threadwork'))?.sizes.panel).toBeCloseTo(h0 + 90, -1);
+    // The place at the foot has the size (the panel has the bar of the place above it).
+    const foot = '[data-testid="berth-bottom"]';
+    const h0 = (await sizeOf(moss, foot)).h;
+    await drag(page, moss.getByTestId('edge-bottom'), 0, -90);
+    await expect.poll(async () => (await sizeOf(moss, foot)).h).toBeCloseTo(h0 + 90, -1);
+    expect((await saved(moss, 'soul', 'threadwork'))?.sizes.bottom).toBeCloseTo(h0 + 90, -1);
     await shot(page, 'layout-threadwork-panel');
 
     // The two groups of the editor: a drag to the right gives the first group more of the row.
@@ -193,8 +195,8 @@ describe('Soul in Threadwork', () => {
     const side = '.tw-code-side';
     const tools = '.tw-code-tools';
     // Large panes: the side view and the tools take as much as the editor allows.
-    await drag(page, moss.getByTestId('edge-side'), 400, 0);
-    await drag(page, moss.getByTestId('edge-tools'), -400, 0);
+    await drag(page, moss.getByTestId('edge-left'), 400, 0);
+    await drag(page, moss.getByTestId('edge-right'), -400, 0);
     const wide = {
       side: (await sizeOf(moss, side)).w,
       tools: (await sizeOf(moss, tools)).w,
@@ -218,8 +220,8 @@ describe('Soul in Threadwork', () => {
     expect(small.side + small.tools).toBeLessThan(wide.side + wide.tools);
     // The saved sizes do not change: they are what you chose, and a larger window shows them again.
     const kept = (await saved(moss, 'soul', 'threadwork'))?.sizes;
-    expect(kept?.side).toBeCloseTo(wide.side, -1);
-    expect(kept?.tools).toBeCloseTo(wide.tools, -1);
+    expect(kept?.left).toBeCloseTo(wide.side, -1);
+    expect(kept?.right).toBeCloseTo(wide.tools, -1);
     await shot(page, 'layout-threadwork-small-window');
     await noProblems(page, problems);
     await context.close();
@@ -280,10 +282,10 @@ describe('Soul in Threadwork', () => {
 
   it('changes the pointer on a border, shows a line while you drag, and dims a pane that a release closes', async () => {
     const { context, page, problems, moss } = await open('threadwork');
-    const edge = moss.getByTestId('edge-side');
+    const edge = moss.getByTestId('edge-left');
     // Point at the border: the pointer is the arrows of a resize, and nothing else is drawn.
     expect(await edge.evaluate((el) => getComputedStyle(el).cursor)).toBe('col-resize');
-    expect(await moss.getByTestId('edge-panel').count()).toBe(0);
+    expect(await moss.getByTestId('edge-bottom').count()).toBe(0);
     expect(await edge.evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('0');
     const box = await edge.boundingBox();
     if (!box) throw new Error('The border is not on the screen.');
@@ -314,7 +316,7 @@ describe('Soul in Threadwork', () => {
   it('keeps the sizes of a look when you go to another room and come back', async () => {
     const { context, page, problems, moss } = await open('threadwork');
     const w0 = (await sizeOf(moss, '.tw-code-side')).w;
-    await drag(page, moss.getByTestId('edge-side'), 70, 0);
+    await drag(page, moss.getByTestId('edge-left'), 70, 0);
     await expect.poll(async () => (await sizeOf(moss, '.tw-code-side')).w).toBeCloseTo(w0 + 70, -1);
     // To Moss Home and back: the look draws again from the store.
     await moss.getByTestId('moss-menu').first().click();
@@ -336,7 +338,7 @@ describe('Soul in Threadwork', () => {
 interface Case {
   ide: 'soul' | 'atman' | 'zeal';
   look: string;
-  pane: 'side' | 'tools' | 'panel' | 'stack';
+  pane: 'left' | 'right' | 'bottom' | 'stack';
   selector: string;
   /** For a pane that is a share of two: the pane next to it. */
   partner?: string;
@@ -347,11 +349,11 @@ interface Case {
 }
 
 const CASES: Case[] = [
-  { ide: 'soul', look: 'tide', pane: 'side', selector: '.rumi-tide-sheet', axis: 'x', grow: 40 },
+  { ide: 'soul', look: 'tide', pane: 'left', selector: '.rumi-tide-sheet', axis: 'x', grow: 40 },
   {
     ide: 'soul',
     look: 'tide',
-    pane: 'panel',
+    pane: 'bottom',
     selector: '.rumi-tide-drawer',
     axis: 'y',
     grow: -40,
@@ -360,7 +362,7 @@ const CASES: Case[] = [
   {
     ide: 'soul',
     look: 'strata',
-    pane: 'side',
+    pane: 'left',
     selector: '.rumi-slab.is-left',
     axis: 'x',
     grow: 40,
@@ -368,7 +370,7 @@ const CASES: Case[] = [
   {
     ide: 'soul',
     look: 'strata',
-    pane: 'panel',
+    pane: 'bottom',
     selector: '.rumi-slab.is-bottom',
     axis: 'y',
     grow: -40,
@@ -377,7 +379,7 @@ const CASES: Case[] = [
   {
     ide: 'soul',
     look: 'constellation',
-    pane: 'side',
+    pane: 'left',
     selector: '.rumi-const-side',
     axis: 'x',
     grow: 40,
@@ -385,7 +387,7 @@ const CASES: Case[] = [
   {
     ide: 'soul',
     look: 'constellation',
-    pane: 'panel',
+    pane: 'bottom',
     selector: '.rumi-const-panel',
     axis: 'y',
     grow: -40,
@@ -394,7 +396,7 @@ const CASES: Case[] = [
   {
     ide: 'atman',
     look: 'threadwork',
-    pane: 'tools',
+    pane: 'right',
     selector: '.tw-sci-side',
     axis: 'x',
     grow: -40,
@@ -402,16 +404,16 @@ const CASES: Case[] = [
   {
     ide: 'atman',
     look: 'threadwork',
-    pane: 'panel',
+    pane: 'bottom',
     selector: '.tw-sci-low',
     axis: 'y',
     grow: -40,
   },
-  { ide: 'atman', look: 'tide', pane: 'tools', selector: '.rumi-tide-pools', axis: 'x', grow: -40 },
+  { ide: 'atman', look: 'tide', pane: 'right', selector: '.rumi-tide-pools', axis: 'x', grow: -40 },
   {
     ide: 'atman',
     look: 'strata',
-    pane: 'tools',
+    pane: 'right',
     selector: '.rumi-strata-panes',
     axis: 'x',
     grow: -40,
@@ -419,7 +421,7 @@ const CASES: Case[] = [
   {
     ide: 'atman',
     look: 'constellation',
-    pane: 'tools',
+    pane: 'right',
     selector: '.rumi-const-panes',
     axis: 'x',
     grow: -40,
@@ -427,7 +429,7 @@ const CASES: Case[] = [
   {
     ide: 'zeal',
     look: 'threadwork',
-    pane: 'side',
+    pane: 'left',
     selector: '.tw-nb-contents',
     axis: 'x',
     grow: 40,
@@ -445,8 +447,8 @@ const CASES: Case[] = [
     ide: 'atman',
     look: 'strata',
     pane: 'stack',
-    selector: '.rumi-slab.is-right',
-    partner: '.rumi-slab.is-right:last-child',
+    selector: '.rumi-slab.is-pool',
+    partner: '.rumi-slab.is-pool:last-child',
     axis: 'y',
     grow: 40,
   },
@@ -459,14 +461,15 @@ const CASES: Case[] = [
     axis: 'y',
     grow: 40,
   },
-  { ide: 'zeal', look: 'threadwork', pane: 'tools', selector: '.tw-nb-loom', axis: 'x', grow: -40 },
-  { ide: 'zeal', look: 'folio', pane: 'side', selector: '.rumi-folio-margin', axis: 'x', grow: 40 },
-  { ide: 'zeal', look: 'loom', pane: 'side', selector: '.rumi-loom-side', axis: 'x', grow: 40 },
+  { ide: 'zeal', look: 'threadwork', pane: 'right', selector: '.tw-nb-loom', axis: 'x', grow: -40 },
+  { ide: 'zeal', look: 'folio', pane: 'left', selector: '.rumi-folio-margin', axis: 'x', grow: 40 },
+  { ide: 'zeal', look: 'loom', pane: 'left', selector: '.rumi-loom-side', axis: 'x', grow: 40 },
 ];
 
 describe('The other looks in a narrow window', () => {
-  // Strata, Tide and Constellation: at 900 and 640 px each pane fits beside the editor, which keeps
-  // its room of 320 px. So no pane folds there, and nothing scrolls sideways.
+  // Strata, Tide and Constellation: at 900 px each pane fits beside the editor, which keeps its room
+  // of 320 px, and nothing scrolls sideways. At 640 px the side view still fits; the panes of Atman
+  // (220 px) do not: they fold, and their chip in the status bar shows them as a sheet.
   const PANES: Array<[string, string, string]> = [
     ['soul', 'tide', '.rumi-tide-sheet'],
     ['soul', 'constellation', '.rumi-const-side'],
@@ -475,7 +478,7 @@ describe('The other looks in a narrow window', () => {
     ['atman', 'constellation', '.rumi-const-panes'],
   ];
   for (const [ide, look, pane] of PANES)
-    it(`${ide} in ${look}: the pane and the editor fit at 900 and 640 px`, async () => {
+    it(`${ide} in ${look}: the pane and the editor fit at 900 and 640 px, or the pane folds to its chip`, async () => {
       const context = await rumi.browser.newContext({ viewport: { width: 900, height: 900 } });
       const page = await context.newPage();
       const problems = await openDesktop(rumi, page, 'midnight', {
@@ -485,6 +488,16 @@ describe('The other looks in a narrow window', () => {
       await moss.locator(pane).first().waitFor();
       for (const width of [900, 640]) {
         await page.setViewportSize({ width, height: 900 });
+        if (width === 640 && ide === 'atman') {
+          await expect.poll(() => moss.locator(pane).count()).toBe(0);
+          await moss.getByTestId('fold-tools').click();
+          await moss.getByTestId('code-tools-sheet').locator(pane).waitFor();
+          await page.keyboard.press('Escape');
+          await expect.poll(() => moss.getByTestId('code-tools-sheet').count()).toBe(0);
+          const editor = await sizeOf(moss, '[data-moss-fill]');
+          expect(editor.w).toBeGreaterThanOrEqual(319);
+          continue;
+        }
         await expect
           .poll(
             async () => {
@@ -578,7 +591,9 @@ describe('The other looks and IDEs', () => {
         }
         const edge = moss.getByTestId(`edge-${c.pane}`).first();
         await edge.waitFor({ state: 'attached' });
-        const size = async () => (await sizeOf(moss, c.selector))[c.axis === 'x' ? 'w' : 'h'];
+        // A place has the size, not the pane in it (the pane has the bar of the place above it).
+        const measured = c.pane === 'stack' ? c.selector : `[data-testid="berth-${c.pane}"]`;
+        const size = async () => (await sizeOf(moss, measured))[c.axis === 'x' ? 'w' : 'h'];
         const before = await size();
         // A share of two panes is saved as a number from 0 to 1: the share of the first pane.
         const together = c.partner

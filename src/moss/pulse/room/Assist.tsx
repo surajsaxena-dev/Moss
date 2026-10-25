@@ -6,6 +6,8 @@
  * to write". Assist never writes a file and never sends a request by itself.
  */
 import { type CSSProperties, useState } from 'react';
+// Assistant panels: ask from anywhere.
+import { askAbout } from '../../ai/index.tsx';
 import {
   AssistProblem,
   allowClaude,
@@ -495,6 +497,23 @@ export function AssistDock({ repoId, info }: { repoId: string; info: RequestInfo
               onClick={() => void askFor(repoId, info, 'fix')}
             >
               Why it failed
+            </button>
+          ) : null}
+          {/* Assistant panels: ask from anywhere, with the code of the repo. */}
+          {bad ? (
+            <button
+              type="button"
+              className="pr-sug"
+              onClick={() =>
+                void askAbout(
+                  repoId,
+                  'pulse',
+                  info.path,
+                  `The request ${info.path} got the status ${status}.`,
+                )
+              }
+            >
+              Find the code
             </button>
           ) : (
             <>

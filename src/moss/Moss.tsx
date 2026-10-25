@@ -26,6 +26,8 @@ import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from '
 import { loadAccess, revokeAccess, useAccess } from '../kernel/access.ts';
 import { useWorld } from '../kernel/world.ts';
 import { toast } from '../ui/toast.ts';
+// Assistant panels: the dock, the presence in the editor and the commands.
+import { AiPanes, aiCommands, PresenceLayer } from './ai/index.tsx';
 import { ConstellationScience, ConstellationWorkbench } from './Constellation.tsx';
 import { CallsLayer, openCalls } from './calls.tsx';
 import type { LayoutProps } from './chrome.tsx';
@@ -63,7 +65,7 @@ import { RoomLight } from './Light.tsx';
 import { LanguagesSheet } from './languages/Sheet.tsx';
 import { openLanguages } from './languages/ui.ts';
 // Pulse: the runner of web requests (its room, its sheet, its keys and commands).
-import { resetLayout } from './layout/index.ts';
+import { layoutCommands } from './layout/index.ts';
 import { LIGHT_COLOR_NAMES, LIGHT_STYLE_NAMES } from './light.ts';
 import { type LookId, looksOf } from './looks.ts';
 import { loadLspStatus } from './lsp.ts';
@@ -316,11 +318,8 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
         title: 'Languages: Show the Language Servers of This Repo',
         run: () => openLanguages(null),
       },
-      {
-        id: 'layout-reset',
-        title: 'View: Give the Panes Their First Sizes',
-        run: () => resetLayout(def.id, lookOf(def.id)),
-      },
+      // Layouts: Focus, Balanced, Wide, yours, and Reset (layout/Layouts.tsx).
+      ...layoutCommands(def.id),
       {
         id: 'terminal',
         title: 'Terminal: Show the Terminal',
@@ -482,6 +481,8 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
     list.push(...fileCommands(repoId));
     // Pulse: send, run the set, the sheet, a new request, its room and the rail.
     list.push(...pulseCommands(repoId, pulseRail));
+    // Assistant panels: open, sessions, changes, Relay, Duet and the rest.
+    list.push(...aiCommands(repoId));
     if (def.flavor === 'java') list.push(...gustoCommands(def, repoId));
     // Rename, implementations, type definitions and callers and callees (a language server answers).
     if (repoId && def.engine !== 'notebook') {
@@ -842,7 +843,12 @@ export function MossApp({ params }: { params: Record<string, string> }) {
       data-theme-id={theme ?? 'moss'}
       tabIndex={-1}
     >
-      {body}
+      {/* Assistant panels: a pane of each IDE that docks like the others (⌃⌘A). */}
+      {repoId && def && look && !showStart && !settings ? (
+        <AiPanes repoId={repoId}>{body}</AiPanes>
+      ) : (
+        body
+      )}
       {repoId && paletteDef && !showStart && !settings ? (
         <Palette
           repoId={repoId}
@@ -883,6 +889,8 @@ export function MossApp({ params }: { params: Record<string, string> }) {
           <GaugeLayer repoId={repoId} def={def} />
           <EnvSheet repoId={repoId} />
           <QuickFixLayer repoId={repoId} />
+          {/* Assistant panels: the band and the suggestion card in the editor. */}
+          <PresenceLayer repoId={repoId} />
           <RenameLayer />
           <PickLayer />
           <CallsLayer />

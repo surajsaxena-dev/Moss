@@ -43,34 +43,28 @@ Esc goes back to the room before.
 
 ## Panes
 
-Each IDE has panes: the side view, the tools on the right, the panel at the foot, and the two
-groups of the editor. In Atman, the two panes on the right (the variables above, the console below)
-share their column, and you move the border between them. You change their size with the mouse.
+Each IDE has four panes that you can move: the side view, the tools, the panel and the assistant.
+Each pane docks at a place: the left, the right or the foot. Two panes at one place share it as tabs.
 
-- Point at the border of a pane. The pointer changes to the arrows of a resize. Drag, and the pane
-  and the editor change size together. The text in them follows.
-- Drag a pane below its fold size and let go. The pane closes, and a note with "Open" brings it
-  back with the size that it had.
-- Double-click a border to give the pane its first size.
-- A border with the focus moves with the arrow keys: 8 px, or 32 px with Shift. Home gives the first
-  size back, and Enter closes the pane.
-- The command "View: Give the Panes Their First Sizes" does this for all the panes of the IDE in
-  front.
-- Moss saves the sizes for each IDE and each look.
-- In a small window, the panes get smaller than their size, down to their smallest size. The editor
-  keeps its room (320 px) first. Your sizes stay as they are, and a larger window shows them again.
-- A narrow window folds a pane of Threadwork: the tools first, or the pane that you did not open
-  last. The button of a folded pane shows it in the place of the other one. A wider window shows
-  both again, and your choice does not change.
-- In a window where the tools do not fit even alone (about 640 px), their button shows them as a
-  sheet over the editor. Esc or the same button closes it, and the focus goes back to the button.
-- In the Pulse room, a window narrower than 760 px folds the collections rail. The "Collections"
-  button shows it as a sheet; Esc closes it, and a pick of a set closes it too.
-- In Strata, the status bar drops its low items whole in a narrow window ("Spaces 2", "UTF-8" and
-  "LF" first, History last). Save stays. A dropped item is out of the Tab order too.
-- With Reduce motion, the borders and the folds do not move, and the sheet of the tools only fades.
-  With Reduce transparency, the sheets are solid.
-- Moss 0.4 has no docking of panes and no presets of layouts.
+- **Move a pane.** Drag its grip (its colour and its name). Three berths rise at the left, the
+  right and the foot; let go on one. The ⋯ menu of the place does the same ("Move to Left", "Move
+  to Right", "Move to Foot"), and so does ⌃⌥ with an arrow on a grip.
+- **Change the size.** Drag the border of a place. A place keeps its size when you switch its tabs.
+  Drag it below its fold size and let go: the pane in front closes, and "Open" brings it back.
+  Double-click a border, or press Home on it, to give the first size back. The arrow keys move a
+  border by 8 px, or 32 px with Shift.
+- **Layouts.** The Layouts button of the status bar (the top bar in Zeal) opens the cards: Focus,
+  Balanced, Wide and your own. Each card draws its layout. Save keeps the layout of now under a
+  name; Reset gives every pane its first place and size. The palette has "Layout: …" for each, and
+  the sheet of each IDE in Settings has the same cards.
+- Moss keeps the places, the sizes and your layouts for each IDE and each look.
+- **A narrow window** folds a side: the right first, or the side where you did not open a pane
+  last. A chip next to Layouts shows a folded pane, in the place of the other side or as a sheet
+  over the editor. Below 640 px, the assistant opens over the whole width. Esc closes a sheet.
+- The status bars drop their low items whole when they are too narrow; Save always stays.
+- In the Pulse room, a window narrower than 760 px folds the collections rail into a sheet.
+- With Reduce motion, the window does not draw back and the berths and sheets only fade. With
+  Reduce transparency, the berths and the sheets are solid.
 
 ## Languages
 
@@ -303,6 +297,39 @@ Authorization: Bearer {{secret:shop.token}}
   An image larger than 8 MB does not show.
 - The history of a request (History in the status line) shows its versions in git.
   It also shows the lines that each version changed, and the change that is not in a commit yet.
+
+## The assistant panels
+
+Moss has a panel for three assistants that you install yourself: Claude (Claude Code), ChatGPT
+(Codex) and Antigravity (the Antigravity CLI of Google). Moss bundles none of them.
+⌃⌘A opens or closes the panel; it is a pane, so it docks like the others.
+
+- Each assistant needs its own consent for each repo. The dialog says where the code goes.
+- An assistant never writes a file. Each change comes as a card; you keep it or skip it.
+- A command waits for your answer, and only a repo with the consent "shell" can have one.
+- Antigravity reads only the repo and never a secret file: Rumi checks each of its tool calls. It
+  does not start in a repo that has its own settings for the CLI (`.agents` and the like).
+- **Sessions** keep each conversation. **Relay** plans, writes and reviews with up to three assistants;
+  **Duet** asks two at once. **Proof runs** start the app and a browser to check a change.
+- **Accounts** keeps a profile for each sign-in, and a budget for each session and each day.
+  "By model today" shows the usage of each model.
+- Skills and MCP servers stay off until you turn one on for a session, and each use asks first.
+- Select code and ask: "Ask about the selection", "Explain", "Fix" and "Write a test". A failed
+  test, a conflict, a Pulse error and a failed command each have "Ask" too.
+- "What leaves your Mac" lists what each assistant sent.
+
+### The security check
+
+The security check of the panel looks at the packages of the repo with OSV.dev, at the updates of
+the assistant tools, and at the assistant extensions of the room. A dialog shows what goes to
+OSV.dev first: only the names and versions of the packages. The check never changes the repo; it
+shows the command of each fix.
+
+## The mark of Moss
+
+The mark of Moss is a block of glass that holds the two leaves of Moss. It shows on the start
+screen, while Moss opens, in the Moss menu, in the Dock and the Store of Rumi, and as the icon of
+Moss Desktop.
 
 ## Install Moss into Rumi
 

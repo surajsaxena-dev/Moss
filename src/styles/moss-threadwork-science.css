@@ -18,38 +18,108 @@
 }
 
 .tw-sci-grid {
+  /*
+   * The first size of a place is the first size of the pane in front of it (moss/layout/Dock.tsx);
+   * a size that you set by a drag (--moss-size-*, moss/layout) takes its place. The code keeps its
+   * room first: the places get smaller than their size, down to their smallest size (a "minmax").
+   */
+  --tw-first-tools: clamp(300px, 31%, 470px);
+  --tw-first-panel: clamp(300px, 31%, 470px);
+  --tw-first-ai: clamp(320px, 28vw, 400px);
+  --tw-first-panel-h: clamp(186px, 33%, 250px);
+  /* The values over the plots need more height at the foot than one row of the console. */
+  --tw-first-tools-h: clamp(240px, 44%, 380px);
+  --tw-first-ai-h: clamp(200px, 36vh, 320px);
+  --tw-left-w: var(--moss-size-left, var(--moss-first-left));
+  --tw-right-w: var(--moss-size-right, var(--moss-first-right));
+  --tw-low-h: var(--moss-size-bottom, var(--moss-first-bottom));
+  --tw-left-min: 170px;
+  --tw-right-min: 220px;
+  --tw-low-min: 110px;
+  --tw-center-min: 320px;
   position: relative;
   display: grid;
-  /* A size that you set by a drag (--moss-size-*, moss/layout) takes the place of the first size. */
-  /* The editor keeps its room first: the panes get smaller than their size, down to their smallest size. */
-  grid-template-columns: minmax(320px, 1fr) minmax(
-      240px,
-      var(--moss-size-tools, clamp(300px, 31%, 470px))
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tw-sci-grid.has-left {
+  grid-template-columns: minmax(var(--tw-left-min), var(--tw-left-w)) minmax(
+      var(--tw-center-min),
+      1fr
     );
-  grid-template-rows: minmax(150px, 1fr) minmax(
-      110px,
-      var(--moss-size-panel, clamp(186px, 33%, 250px))
+}
+
+.tw-sci-grid.has-right {
+  grid-template-columns: minmax(var(--tw-center-min), 1fr) minmax(
+      var(--tw-right-min),
+      var(--tw-right-w)
     );
-  grid-template-areas:
-    "code side"
-    "low side";
+}
+
+.tw-sci-grid.has-left.has-right {
+  grid-template-columns:
+    minmax(var(--tw-left-min), var(--tw-left-w)) minmax(var(--tw-center-min), 1fr)
+    minmax(var(--tw-right-min), var(--tw-right-w));
+}
+
+/* A place in the grid: its track has its size. */
+.tw-sci-grid > .moss-berth.is-left,
+.tw-sci-grid > .moss-berth.is-right {
+  width: auto;
+}
+
+/* The assistant needs its room: the track of its place grows to it. */
+.tw-sci-grid > .moss-berth:is(.is-left, .is-right)[data-front="ai"] {
+  min-width: 0;
+}
+
+.tw-sci-grid.has-left:has(> .moss-berth.is-left[data-front="ai"]) {
+  --tw-left-min: 320px;
+}
+
+.tw-sci-grid.has-right:has(> .moss-berth.is-right[data-front="ai"]) {
+  --tw-right-min: 320px;
+}
+
+/* The code over the place at the foot. */
+.tw-sci-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
   min-width: 0;
   min-height: 0;
 }
 
 .tw-sci-code {
-  --i: 0;
-  grid-area: code;
+  flex: 1;
+  min-height: 150px;
   /* The menus open over the panels next to it. */
   overflow: visible;
 }
 
+/* The place at the foot gets lower when the window is low, down to its smallest size. */
+.tw-sci-center > .moss-berth.is-bottom {
+  flex: 0 1 var(--tw-low-h);
+  height: auto;
+  min-height: var(--tw-low-min);
+}
+
+/* A pane as a sheet over the code: solid, so the code under it does not show through. */
+.tw-sci-grid > .moss-berth.is-sheet:not(.is-full) {
+  background: var(--tw-panel);
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.28),
+    0 0 0 1px var(--tw-line);
+}
+
 .tw-sci-side {
-  --i: 1;
   position: relative;
   display: grid;
-  grid-area: side;
   /* With no plot yet, the pane above takes the room; the plots keep their caption and a line. */
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 10px;
@@ -66,9 +136,9 @@
   grid-template-rows: var(--tw-rows-stack, fit-content(58%) minmax(150px, 1fr));
 }
 
-.tw-sci-low {
-  --i: 2;
-  grid-area: low;
+/* At the foot the place is low: the values and the plots share it evenly. */
+.moss-berth.is-bottom .tw-sci-side.has-plots {
+  grid-template-rows: var(--tw-rows-stack, minmax(80px, 1fr) minmax(110px, 1fr));
 }
 
 /* The threads and the tag of the caret float over the panels; they never rise with the cascade. */
@@ -852,6 +922,32 @@
   align-items: center;
   gap: 16px;
   min-width: 0;
+}
+
+/*
+ * A narrow window drops the least needed items of the status line whole (useStatusDrop in
+ * Window.tsx), in Atman, Zeal and the code of Threadwork. For that its parts keep their width and
+ * the end stays on one line: a line that is too long overflows the footer, and the drop sees it.
+ * The end shows what overflows it, so the card of Layouts can rise over the window.
+ */
+.tw-sci .tw-status > *,
+.tw-nb .tw-status > *,
+.tw-code .tw-status > * {
+  flex: none;
+}
+
+.tw-sci .tw-status-end,
+.tw-nb .tw-status-end,
+.tw-code .tw-status-end {
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow: visible;
+}
+
+.tw-sci .tw-status [data-drop][hidden],
+.tw-nb .tw-status [data-drop][hidden],
+.tw-code .tw-status [data-drop][hidden] {
+  display: none;
 }
 
 .tw .tw-status .rumi-lsp-chip {

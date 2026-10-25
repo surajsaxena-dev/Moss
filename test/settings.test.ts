@@ -398,13 +398,13 @@ describe('the finish of Moss', () => {
     expect(finishOf()).toBe('dark');
   });
 
-  it('as the system: Dark or Pastel, as the desktop is', () => {
+  it('as the system: Dark or Pastel, as macOS is, whatever the desktop is', () => {
+    const mac = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'pastel';
     setFinish('system');
-    useThemeStore.setState({ theme: 'pastel' });
-    expect(useMoss.getState().desktop).toBe('pastel');
-    expect(themeOf('atman')).toBe('atman-pastel');
-    useThemeStore.setState({ theme: 'midnight' });
-    expect(useMoss.getState().desktop).toBe('dark');
+    expect(useMoss.getState().desktop).toBe(mac);
+    expect(themeOf('atman')).toBe(`atman-${mac}`);
+    useThemeStore.setState({ theme: mac === 'pastel' ? 'midnight' : 'pastel' });
+    expect(useMoss.getState().desktop).toBe(mac);
     expect(rowOf('finish')?.now()).toBe('system');
   });
 });

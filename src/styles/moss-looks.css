@@ -778,7 +778,24 @@ button.rumi-status-item[aria-pressed="true"] {
 
 /* ---- Tide ------------------------------------------------------------------------------- */
 
+/*
+ * The first size of each place is the first size of the pane in front of it (moss/layout/Dock.tsx):
+ * a width at the left and the right, a height (-h) at the foot. A size that you set by a drag
+ * (--moss-size-left, -right, -bottom) takes the place of the first size.
+ */
+.rumi-tide {
+  --tide-first-side: 296px;
+  --tide-first-tools: min(580px, 44%);
+  --tide-first-panel: 360px;
+  --tide-first-ai: clamp(320px, 28vw, 400px);
+  --tide-first-side-h: 34%;
+  --tide-first-tools-h: 44%;
+  --tide-first-panel-h: 38%;
+  --tide-first-ai-h: 40%;
+}
+
 .rumi-tide-body {
+  position: relative;
   display: flex;
   min-height: 0;
   flex: 1;
@@ -803,19 +820,63 @@ button.rumi-status-item[aria-pressed="true"] {
   flex: none;
 }
 
-.rumi-tide-sheet {
-  display: flex;
-  /* A size that you set by a drag (--moss-size-*, moss/layout) takes the place of the first size. */
-  width: var(--moss-size-side, 296px);
+/* A place of Tide: a sheet that floats over the bedrock, with the same radius at each place. */
+.rumi-tide-berth {
   min-width: 170px;
-  min-height: 0;
-  flex-shrink: 1;
-  flex-direction: column;
-  margin-top: 4px;
-  overflow: hidden;
+  border: 1px solid var(--moss-line);
   border-radius: var(--moss-radius);
   background: var(--moss-raised);
-  backdrop-filter: none;
+  box-shadow: var(--moss-shadow);
+  transition: opacity 260ms var(--moss-ease);
+}
+
+.rumi-moss.is-light .rumi-tide-berth {
+  border-color: var(--moss-line2);
+}
+
+.rumi-tide-berth > .moss-berth-body {
+  border-radius: 0 0 var(--moss-radius) var(--moss-radius);
+}
+
+/* The panel and the panes of Atman need more room than a list of files. */
+.rumi-tide-berth[data-front="panel"],
+.rumi-tide-berth[data-front="tools"] {
+  min-width: 220px;
+}
+
+/* The sheets beside the code get narrower than their size when the window is small: the code keeps its room first. */
+.rumi-tide-body > .moss-berth.is-left,
+.rumi-tide-body > .moss-berth.is-right,
+.rumi-tide-science > .moss-berth.is-left,
+.rumi-tide-science > .moss-berth.is-right {
+  flex: 0 1 auto;
+  margin-top: 4px;
+}
+
+/* The drawer at the foot rises under the code. */
+.rumi-tide-main > .moss-berth.is-bottom {
+  flex: 0 1 auto;
+  min-height: min(180px, var(--moss-size-bottom, 180px));
+  margin-top: 10px;
+  animation: rumi-drawer-up 340ms var(--moss-ease) both;
+}
+
+/* The two pools of Atman float on their own: the place around them has no sheet. */
+.rumi-tide-berth[data-front="tools"] {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+.rumi-tide-berth[data-front="tools"] > .moss-berth-body {
+  overflow: visible;
+}
+
+.rumi-tide-sheet,
+.rumi-tide-drawer {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
 }
 
 .rumi-tide-main {
@@ -843,35 +904,52 @@ button.rumi-status-item[aria-pressed="true"] {
   border-radius: 16px;
 }
 
-.rumi-tide-drawer {
-  display: flex;
-  height: var(--moss-size-panel, 38%);
-  min-height: min(180px, var(--moss-size-panel, 180px));
-  flex-shrink: 1;
-  flex-direction: column;
-  margin-top: 10px;
-  overflow: hidden;
-  border-radius: var(--moss-radius);
-  background: var(--moss-raised);
-  backdrop-filter: none;
-  animation: rumi-drawer-up 340ms var(--moss-ease) both;
-}
-
 .rumi-tide-foot {
   display: flex;
+  min-width: 0;
   height: 50px;
   flex-shrink: 0;
   align-items: flex-end;
   gap: 10px;
 }
 
+/* In a narrow window the tray gives up its room first: it scrolls, and its files keep their size. */
+.rumi-tide-tray {
+  display: flex;
+  min-width: 0;
+  flex: 0 100 auto;
+}
+
+.rumi-tide-tray .rumi-tray {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.rumi-tide-tray .rumi-tray-chip {
+  flex-shrink: 0;
+}
+
 .rumi-pebble {
   position: relative;
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 1px;
   padding: 4px 5px;
   border-radius: 17px;
+}
+
+/* The items of the pebble that drop out whole in a narrow window (useDropToFit). */
+.rumi-pebble-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 1px;
+  overflow: hidden;
+}
+
+.rumi-pebble > .moss-lay {
+  margin-left: 3px;
 }
 
 .rumi-pebble-more {
@@ -890,15 +968,16 @@ button.rumi-status-item[aria-pressed="true"] {
   transform-origin: 100% 100%;
 }
 
-/* The ebb: while you type, the controls fade (opacity only). */
+/* The ebb: while you type, the controls fade (opacity only). The bars of the places fade too. */
 .rumi-tide .rumi-ebb,
-.rumi-tide .rumi-ebb-sheet,
+.rumi-tide .moss-berth-bar,
 .rumi-tide .rumi-capsule {
   transition: opacity 260ms var(--moss-ease);
 }
 
 .rumi-tide.is-ebb .rumi-ebb,
-.rumi-tide.is-ebb:not(.is-pinned) .rumi-ebb-sheet {
+.rumi-tide.is-ebb .moss-berth-bar,
+.rumi-tide.is-ebb:not(.is-pinned) .rumi-tide-berth[data-front="side"] {
   opacity: 0;
   pointer-events: none;
   transition-duration: 180ms;
@@ -909,8 +988,9 @@ button.rumi-status-item[aria-pressed="true"] {
   transition-duration: 180ms;
 }
 
-/* Tide for Atman: the code on the left, the two pools on the right. */
+/* Tide for Atman: the code in the middle, the two pools on the right at first. */
 .rumi-tide-science {
+  position: relative;
   display: flex;
   min-height: 0;
   flex: 1;
@@ -923,15 +1003,10 @@ button.rumi-status-item[aria-pressed="true"] {
 }
 
 .rumi-tide-pools {
-  position: relative;
   display: flex;
-  width: var(--moss-size-tools, min(580px, 44%));
-  min-width: 240px;
   min-height: 0;
-  flex-shrink: 1;
   flex-direction: column;
   gap: 12px;
-  padding-top: 4px;
 }
 
 .rumi-pool {
@@ -1030,6 +1105,15 @@ button.rumi-status-item[aria-pressed="true"] {
 .rumi-strata {
   /* The parts of Strata fit their look to the width of the window (the lips of the panel). */
   container: strata / inline-size;
+  /* The first size of each place: the first size of the slab in front of it (-h: at the foot). */
+  --strata-first-side: 300px;
+  --strata-first-tools: min(600px, 45%);
+  --strata-first-panel: 380px;
+  --strata-first-ai: clamp(320px, 28vw, 400px);
+  --strata-first-side-h: 36%;
+  --strata-first-tools-h: 46%;
+  --strata-first-panel-h: 38%;
+  --strata-first-ai-h: 42%;
   background: var(--moss-bedrock);
 }
 
@@ -1117,11 +1201,21 @@ button.rumi-status-item[aria-pressed="true"] {
   margin-left: 12px;
 }
 
-/* The page: the code on the bedrock. A slab in front moves it back. */
-.rumi-page {
+/* The page and the place at its foot. A slab at the foot that is not pinned lies over the page. */
+.rumi-strata-column {
   position: relative;
   display: flex;
   /* The page keeps its room first: the slabs next to it get smaller than their size. */
+  min-width: 320px;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* The page: the code on the bedrock. A slab in front moves it back, away from the slab. */
+.rumi-page {
+  position: relative;
+  display: flex;
   min-width: 320px;
   min-height: 0;
   flex: 1;
@@ -1136,7 +1230,15 @@ button.rumi-status-item[aria-pressed="true"] {
   transition: transform 420ms var(--moss-spring);
 }
 
-.rumi-strata.is-back .rumi-page {
+.rumi-strata-stage.from-right .rumi-page {
+  transform-origin: 0 50%;
+}
+
+.rumi-strata-stage.from-bottom .rumi-page {
+  transform-origin: 50% 0;
+}
+
+.rumi-strata-stage.is-back .rumi-page {
   transform: scale(0.97);
 }
 
@@ -1156,7 +1258,7 @@ button.rumi-status-item[aria-pressed="true"] {
   background: rgba(30, 24, 18, 0.22);
 }
 
-.rumi-strata.is-back .rumi-page-dim {
+.rumi-strata-stage.is-back .rumi-page-dim {
   opacity: 1;
   pointer-events: auto;
 }
@@ -1210,7 +1312,7 @@ button.rumi-status-item[aria-pressed="true"] {
   transform: translateY(3px);
 }
 
-/* A slab: a solid layer. */
+/* A slab: a solid layer. Each place of Strata is one; the panes of Atman are two in one place. */
 .rumi-slab {
   display: flex;
   min-height: 0;
@@ -1220,6 +1322,21 @@ button.rumi-status-item[aria-pressed="true"] {
   border-radius: 16px;
   background: var(--moss-raised);
   box-shadow: var(--moss-shadow);
+}
+
+/* A place clips nothing (its border and its menu reach out of it): its body has the round corners. */
+.rumi-slab.moss-berth {
+  overflow: visible;
+}
+
+.rumi-slab.moss-berth > .moss-berth-body {
+  border-radius: 0 0 15px 15px;
+}
+
+.rumi-slab-face {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
 }
 
 .rumi-slab-pin {
@@ -1233,48 +1350,73 @@ button.rumi-status-item[aria-pressed="true"] {
   padding-right: 40px;
 }
 
-.rumi-slab.is-left {
+/* A slab beside the page gets narrower than its size when the window is small, down to its smallest size. */
+.rumi-strata-stage > .rumi-slab.moss-berth {
+  min-width: 170px;
+}
+
+.rumi-strata-stage > .rumi-slab.moss-berth:is([data-front="panel"], [data-front="tools"]) {
+  min-width: 220px;
+}
+
+/* A slab that is not pinned lies over the page, and slides in from the edge where it docks. */
+.rumi-strata-stage > .rumi-slab.moss-berth:not(.is-pinned) {
   position: absolute;
   z-index: 6;
   top: 46px;
   bottom: 0;
+}
+
+.rumi-strata-stage > .rumi-slab.moss-berth.is-left:not(.is-pinned) {
   left: 0;
-  width: min(var(--moss-size-side, 360px), 85%);
+  width: min(var(--moss-size-left, var(--moss-first-left)), 85%);
   animation: rumi-slab-left 440ms var(--moss-spring) both;
 }
 
-.rumi-slab.is-left.is-pinned {
-  position: relative;
-  width: var(--moss-size-side, 300px);
-  min-width: 170px;
-  flex-shrink: 1;
-  margin-top: 40px;
-  animation: none;
-  box-shadow: none;
+.rumi-strata-stage > .rumi-slab.moss-berth.is-right:not(.is-pinned) {
+  right: 0;
+  width: min(var(--moss-size-right, var(--moss-first-right)), 85%);
+  animation: rumi-slab-right 440ms var(--moss-spring) both;
 }
 
-.rumi-slab.is-bottom {
+.rumi-strata-column > .rumi-slab.moss-berth.is-bottom:not(.is-pinned) {
   position: absolute;
   z-index: 7;
-  right: 14px;
-  bottom: 46px;
-  left: 72px;
-  height: min(var(--moss-size-panel, 42%), 85%);
-  min-height: min(200px, var(--moss-size-panel, 200px));
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: min(var(--moss-size-bottom, var(--moss-first-bottom)), 85%);
+  min-height: min(200px, var(--moss-size-bottom, 200px));
   animation: rumi-slab-up 440ms var(--moss-spring) both;
 }
 
-.rumi-slab.is-bottom.is-pinned {
-  position: relative;
-  right: auto;
-  bottom: auto;
-  left: auto;
-  height: var(--moss-size-panel, 36%);
-  min-height: 110px;
-  flex-shrink: 1;
-  margin: 10px 14px 0 72px;
-  animation: none;
+/* A pinned slab stands in the flow beside the page or under it, so the page moves aside. */
+.rumi-strata-stage > .rumi-slab.moss-berth.is-pinned {
+  flex: 0 1 auto;
+  margin-top: 40px;
   box-shadow: none;
+}
+
+.rumi-strata-column > .rumi-slab.moss-berth.is-bottom.is-pinned {
+  flex: 0 1 auto;
+  min-height: 110px;
+  margin-top: 10px;
+  box-shadow: none;
+}
+
+/* The place of the panes of Atman is no slab itself: the two slabs in it stand on the bedrock. */
+.rumi-slab.moss-berth[data-front="tools"] {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+.rumi-strata-stage > .rumi-slab.moss-berth.is-pinned[data-front="tools"] {
+  margin-top: 6px;
+}
+
+.rumi-slab.moss-berth[data-front="tools"] > .moss-berth-body {
+  overflow: visible;
 }
 
 .rumi-slab-title {
@@ -1368,8 +1510,23 @@ button.rumi-status-item[aria-pressed="true"] {
 }
 
 /* An item that the status bar drops in a narrow window (useDropToFit) goes whole, and out of the Tab order. */
-.rumi-etched [data-drop][hidden] {
+.rumi-etched [data-drop][hidden],
+.rumi-pebble-row [data-drop][hidden],
+.rumi-horizon-row [data-drop][hidden] {
   display: none;
+}
+
+/* A group of items that drops out as one. */
+.rumi-drop {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 1px;
+}
+
+.rumi-strata-foot > .moss-lay {
+  align-self: center;
+  margin-left: 8px;
 }
 
 .rumi-etched .rumi-status-item,
@@ -1390,24 +1547,23 @@ button.rumi-status-item[aria-pressed="true"] {
   padding: 0 0 0 14px;
 }
 
-.rumi-strata-panes {
-  position: relative;
-  display: flex;
-  width: var(--moss-size-tools, min(600px, 45%));
-  min-width: 240px;
-  min-height: 0;
-  flex-shrink: 1;
-  flex-direction: column;
-  gap: 12px;
-  padding: 6px 0 0;
+.rumi-strata-floor.is-science > .rumi-strata-stage {
+  padding-top: 0;
 }
 
-.rumi-slab.is-right {
+.rumi-strata-panes {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rumi-strata-panes > .rumi-slab {
   position: relative;
   flex: var(--moss-size-stack, 0.465) 1 0%;
 }
 
-.rumi-slab.is-right:last-child {
+.rumi-strata-panes > .rumi-slab:last-child {
   flex: calc(1 - var(--moss-size-stack, 0.465)) 1 0%;
 }
 
@@ -1463,7 +1619,20 @@ button.rumi-status-item[aria-pressed="true"] {
   background: var(--moss-hover);
 }
 
+.rumi-const {
+  /* The first size of each place: the first size of the pane in front of it (-h: at the foot). */
+  --const-first-side: 290px;
+  --const-first-tools: min(700px, 47%);
+  --const-first-panel: 360px;
+  --const-first-ai: clamp(320px, 28vw, 400px);
+  --const-first-side-h: 34%;
+  --const-first-tools-h: 46%;
+  --const-first-panel-h: 36%;
+  --const-first-ai-h: 40%;
+}
+
 .rumi-const-main {
+  position: relative;
   display: flex;
   min-height: 0;
   flex: 1;
@@ -1477,16 +1646,48 @@ button.rumi-status-item[aria-pressed="true"] {
   background: var(--moss-bedrock);
 }
 
-.rumi-const-side {
-  position: relative;
-  display: flex;
-  width: var(--moss-size-side, 290px);
+/*
+ * A place of Constellation touches the code: a hairline on the side that faces it. The border of
+ * the place sits on that line (is-straddle).
+ */
+.rumi-const-berth {
   min-width: 170px;
-  min-height: 0;
-  flex-shrink: 1;
-  flex-direction: column;
-  border-right: 1px solid var(--moss-line);
   background: var(--moss-bedrock);
+}
+
+.rumi-const-berth:is([data-front="panel"], [data-front="tools"]) {
+  min-width: 220px;
+}
+
+.rumi-const-berth.is-left {
+  border-right: 1px solid var(--moss-line);
+}
+
+.rumi-const-berth.is-right {
+  border-left: 1px solid var(--moss-line);
+}
+
+/* The places beside the code get narrower than their size when the window is small: the code keeps its room first. */
+.rumi-const-main > .moss-berth.is-left,
+.rumi-const-main > .moss-berth.is-right,
+.rumi-const-science > .moss-berth.is-left,
+.rumi-const-science > .moss-berth.is-right {
+  flex: 0 1 auto;
+}
+
+.rumi-const-center > .moss-berth.is-bottom {
+  flex: 0 1 auto;
+  min-height: min(170px, var(--moss-size-bottom, 170px));
+  border-top: 1px solid var(--moss-line);
+  background: var(--moss-raised);
+  animation: rumi-drawer-up 320ms var(--moss-ease) both;
+}
+
+.rumi-const-side,
+.rumi-const-panel {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
 }
 
 .rumi-links-note {
@@ -1528,20 +1729,9 @@ button.rumi-status-item[aria-pressed="true"] {
   width: 360px;
 }
 
-.rumi-const-panel {
-  position: relative;
-  display: flex;
-  height: var(--moss-size-panel, 36%);
-  min-height: min(170px, var(--moss-size-panel, 170px));
-  flex-shrink: 1;
-  flex-direction: column;
-  border-top: 1px solid var(--moss-line);
-  background: var(--moss-raised);
-  animation: rumi-drawer-up 320ms var(--moss-ease) both;
-}
-
 .rumi-horizon {
   display: flex;
+  min-width: 0;
   height: 34px;
   flex-shrink: 0;
   align-items: center;
@@ -1549,6 +1739,21 @@ button.rumi-status-item[aria-pressed="true"] {
   padding: 0 10px;
   border-top: 1px solid var(--moss-line);
   background: var(--moss-bedrock);
+}
+
+/* The items of the horizon that drop out whole in a narrow window (useDropToFit). */
+.rumi-horizon-row {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  align-items: center;
+  gap: 1px;
+  overflow: hidden;
+}
+
+.rumi-horizon > .moss-lay {
+  margin-left: 6px;
 }
 
 .rumi-horizon .rumi-tray {
@@ -1570,24 +1775,15 @@ button.rumi-status-item[aria-pressed="true"] {
 
 /* Constellation for Atman: the code, the panes, and the river under them. */
 .rumi-const-science {
+  position: relative;
   display: flex;
   min-height: 0;
   flex: 1;
 }
 
-.rumi-const-science .rumi-const-code {
-  min-width: 320px;
-  flex: 1.15;
-  border-right: 1px solid var(--moss-line);
-}
-
 .rumi-const-panes {
-  position: relative;
   display: flex;
-  width: var(--moss-size-tools, min(700px, 47%));
-  min-width: 240px;
   min-height: 0;
-  flex-shrink: 1;
   flex-direction: column;
 }
 
@@ -1630,6 +1826,13 @@ button.rumi-status-item[aria-pressed="true"] {
   }
 }
 
+@keyframes rumi-slab-right {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
 @keyframes rumi-slab-up {
   from {
     opacity: 0;
@@ -1657,15 +1860,15 @@ button.rumi-status-item[aria-pressed="true"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rumi-slab.is-left,
-  .rumi-slab.is-bottom,
-  .rumi-tide-drawer,
-  .rumi-const-panel {
+  .rumi-strata-stage > .rumi-slab.moss-berth:not(.is-pinned),
+  .rumi-strata-column > .rumi-slab.moss-berth:not(.is-pinned),
+  .rumi-tide-main > .moss-berth.is-bottom,
+  .rumi-const-center > .moss-berth.is-bottom {
     animation: rumi-moss-fade 160ms linear both;
   }
 
   .rumi-page,
-  .rumi-strata.is-back .rumi-page {
+  .rumi-strata-stage.is-back .rumi-page {
     transform: none;
     transition: none;
   }

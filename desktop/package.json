@@ -1,7 +1,7 @@
 {
   "name": "moss-desktop",
   "productName": "Moss",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Moss for the Mac: Moss in its own window, with its own Rumi kernel.",
   "license": "LicenseRef-Proprietary",
@@ -19,7 +19,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
-    "electron": "44.8.0",
+    "electron": "44.9.3",
     "electron-builder": "26.15.3"
   }
 }

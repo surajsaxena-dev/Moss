@@ -49,6 +49,7 @@ describe('the manifest template', () => {
     // "projects": the start screen opens, gets and makes projects (Rumi asks each time).
     // "net": Pulse sends web requests through Rumi, only to the hosts that you allow.
     // "assist": Pulse asks Claude small things about a request (each repo asks first).
+    // "panels": the assistant panels (Claude, ChatGPT, Antigravity), proof runs and the security check.
     expect(manifest.capabilities).toEqual([
       'read',
       'write',
@@ -58,6 +59,7 @@ describe('the manifest template', () => {
       'projects',
       'net',
       'assist',
+      'panels',
     ]);
     expect(manifest.window).toEqual({ title: 'Moss', w: 1280, h: 800, frame: 'unified' });
     expect(new Set(manifest.opens).size).toBe(manifest.opens.length);

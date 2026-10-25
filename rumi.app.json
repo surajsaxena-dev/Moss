@@ -2,7 +2,7 @@
   "spec": "rumi.app/1",
   "id": "moss",
   "name": "Moss",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Four workspaces in one app. It changes shape to fit your work.",
   "publisher": {
     "name": "Suraj Saxena"
@@ -18,37 +18,58 @@
     "shapes": [
       {
         "kind": "path",
-        "d": "M530 792C548 640 612 470 760 330C792 520 734 690 530 792Z",
+        "d": "M512 213 L768 348 L768 652 L512 787 L256 652 L256 348Z",
+        "paint": "ink",
+        "opacity": 0.16,
+        "round": 22
+      },
+      {
+        "kind": "path",
+        "d": "M522 641C532 556 568 461 651 383C669 489 636 584 522 641Z",
         "paint": "ink",
         "opacity": 0.6,
-        "round": 40
+        "round": 22
       },
       {
         "kind": "path",
-        "d": "M496 792C372 712 284 566 286 286C444 346 548 466 566 626C574 696 548 752 496 792Z",
+        "d": "M503 641C434 596 385 514 386 358C474 391 532 458 542 548C546 587 532 618 503 641Z",
         "paint": "ink",
         "opacity": 0.97,
-        "round": 40
+        "round": 22
       },
       {
         "kind": "path",
-        "d": "M494 752C452 640 396 500 318 338",
+        "d": "M502 618C478 556 447 477 404 387",
         "paint": "accent",
         "opacity": 0.85,
-        "stroke": 26
+        "stroke": 15
       },
       {
         "kind": "path",
-        "d": "M556 760C610 640 664 520 738 372",
+        "d": "M537 623C567 556 597 489 638 406",
         "paint": "accent",
         "opacity": 0.55,
-        "stroke": 22
+        "stroke": 12
       },
       {
         "kind": "circle",
-        "v": [512, 812, 34],
+        "v": [512, 652, 19],
         "paint": "accent",
         "opacity": 0.9
+      },
+      {
+        "kind": "path",
+        "d": "M512 213 L768 348 L768 652 L512 787 L256 652 L256 348Z",
+        "paint": "ink",
+        "opacity": 0.9,
+        "stroke": 17
+      },
+      {
+        "kind": "path",
+        "d": "M256 348 L512 484 L768 348 M512 484 L512 787",
+        "paint": "ink",
+        "opacity": 0.45,
+        "stroke": 11
       }
     ]
   },
@@ -58,7 +79,17 @@
     "h": 800,
     "frame": "unified"
   },
-  "capabilities": ["read", "write", "run", "code", "consent", "projects", "net", "assist"],
+  "capabilities": [
+    "read",
+    "write",
+    "run",
+    "code",
+    "consent",
+    "projects",
+    "net",
+    "assist",
+    "panels"
+  ],
   "opens": [
     ".ts",
     ".mts",

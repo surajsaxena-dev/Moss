@@ -8,6 +8,8 @@
  * - Nothing is written until you press Finish. Stop puts everything back.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+// Assistant panels: ask from anywhere.
+import { askAbout } from '../ai/index.tsx';
 import { type ConflictFile, finishOperation, loadConflicts, resolveFile } from './actions.ts';
 import {
   bannerWords,
@@ -189,6 +191,23 @@ export function Conflicts({ repoId }: { repoId: string }) {
               Skip this commit
             </button>
           ) : null}
+          {/* Assistant panels: ask from anywhere. */}
+          <button
+            type="button"
+            className="rgit-gbtn"
+            disabled={busy || !files?.length}
+            onClick={() => {
+              const paths = (files ?? []).map((f) => f.path);
+              void askAbout(
+                repoId,
+                'conflict',
+                current ?? paths[0] ?? 'the repo',
+                paths.join('\n'),
+              );
+            }}
+          >
+            Resolve with the assistant
+          </button>
           <button
             type="button"
             className="rgit-gbtn"

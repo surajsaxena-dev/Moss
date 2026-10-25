@@ -259,12 +259,13 @@ export async function openDesktop(
   mossStorage: Record<string, string> = {},
 ): Promise<string[]> {
   const problems: string[] = [];
-  if (LOOK && !emulated.has(page)) {
-    if (LOOK.pastel) theme = 'pastel';
+  // The Mac of a test has the look of its desktop: Moss follows the appearance of macOS ("Follow the system").
+  if (!emulated.has(page)) {
+    if (LOOK?.pastel) theme = 'pastel';
     await emulate(page, {
       pastel: theme === 'pastel',
-      reduceMotion: LOOK.reduceMotion,
-      reduceTransparency: LOOK.reduceTransparency,
+      reduceMotion: LOOK?.reduceMotion ?? false,
+      reduceTransparency: LOOK?.reduceTransparency ?? false,
     });
   }
   if (AUDIT) await page.addInitScript(recordMotion());

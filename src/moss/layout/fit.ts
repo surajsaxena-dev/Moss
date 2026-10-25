@@ -1,92 +1,156 @@
 /**
- * The panes of Threadwork that fit in the window. A narrow window has no
- * room for the side view, the editor and the tools together: a pane folds,
- * the tools first. Your choice stays as it is (the stores keep it), and a
- * wider window shows the pane again. When only one of the two fits, the one
- * that you opened last shows: open the tools, and the side view folds.
+ * The places of an IDE that fit in the window. A narrow window has no room
+ * for the left side, the editor and the right side together: a side folds.
+ * Your choice stays as it is (the stores keep it), and a wider window shows
+ * the pane again. When only one of the two fits, the one where you opened a
+ * pane last shows: open the tools on the right, and the left side folds.
+ * The foot never folds by the width.
  *
- * The pure part (`fitOf`) has the rule; the store keeps the width of the
- * window, the pane that you opened last, and the panes that the window
- * folds now (the toggles read them: a toggle of a folded pane shows it).
+ * A pane that does not fit beside the editor even alone opens as a sheet over
+ * the editor; below 640 px the sheet of the assistant takes the whole width.
+ *
+ * The pure part (`fitOf`, `fitsAlone`) has the rules; the store keeps the
+ * width of the window, the side where you opened a pane last, the panes that
+ * the window folds now (the toggles read them: a toggle of a folded pane
+ * shows it), the sheet, and where the panes of the IDE in front dock.
  */
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { PANES } from './model.ts';
+import { type Dock, type DockPane, PANES, placeOf } from './model.ts';
 
 /** The rail of the views and the margins around the panes, in px. */
 const FRAME = 95;
 /** The gap between two panes, in px. */
 const GAP = 12;
 
-export type FitPane = 'side' | 'tools';
-export type Fit = Record<FitPane, boolean>;
+export type Side = 'left' | 'right';
+export type Fit = Record<Side, boolean>;
 
-/** The panes that show in a window of this width, of the panes that are open. */
-export function fitOf(width: number, open: Fit, last: FitPane): Fit {
-  const room = width - FRAME - PANES.side.keep;
-  const side = PANES.side.min + GAP;
-  const tools = PANES.tools.min + GAP;
-  const fitsSide = open.side && room >= side;
-  const fitsTools = open.tools && room >= tools;
-  if (fitsSide && fitsTools && room < side + tools)
-    return last === 'tools' ? { side: false, tools: true } : { side: true, tools: false };
-  return { side: fitsSide, tools: fitsTools };
+/** The smallest width of each pane beside the editor, in px. */
+export const PANE_MIN: Record<DockPane, number> = {
+  side: PANES.left.min,
+  tools: PANES.right.min,
+  panel: PANES.right.min,
+  ai: 320,
+};
+
+const FIRST_MIN: Record<Side, number> = {
+  left: PANES.left.min,
+  right: PANES.right.min,
+};
+
+/** The sides that show in a window of this width, of the sides that have an open pane. */
+export function fitOf(
+  width: number,
+  open: Fit,
+  last: Side,
+  mins: Record<Side, number> = FIRST_MIN,
+): Fit {
+  const room = width - FRAME - PANES.left.keep;
+  const left = mins.left + GAP;
+  const right = mins.right + GAP;
+  const fitsLeft = open.left && room >= left;
+  const fitsRight = open.right && room >= right;
+  if (fitsLeft && fitsRight && room < left + right)
+    return last === 'right' ? { left: false, right: true } : { left: true, right: false };
+  return { left: fitsLeft, right: fitsRight };
 }
 
 /** True when the pane fits beside the editor alone. Else its button shows it as a sheet over the editor. */
-export function fitsAlone(width: number, pane: FitPane): boolean {
-  return width - FRAME - PANES.side.keep >= PANES[pane].min + GAP;
+export function fitsAlone(width: number, pane: DockPane): boolean {
+  return width - FRAME - PANES.left.keep >= PANE_MIN[pane] + GAP;
 }
 
-const NONE: Fit = { side: false, tools: false };
+/** Below this width the sheet of the assistant takes the whole width of the window. */
+export const FULL_SHEET = 640;
+
+/** The form of a sheet: beside the edge of the window, or the whole width. */
+export function sheetForm(pane: DockPane, width: number): 'sheet' | 'full' {
+  return pane === 'ai' && width < FULL_SHEET ? 'full' : 'sheet';
+}
 
 interface WindowFit {
   width: number;
-  last: FitPane;
+  last: Side;
+  /** Where the panes of the IDE in front dock (the dock of its look sets it). */
+  dock: Dock;
   /** The panes that are open but that the window folds now. */
-  folded: Fit;
-  /** The pane that shows as a sheet over the editor, in a window where it does not fit alone. */
-  sheet: FitPane | null;
+  folded: Partial<Record<DockPane, boolean>>;
+  /** The pane that shows as a sheet over the editor, in a window where it does not fit. */
+  sheet: DockPane | null;
+  /** True when the sheet opened with its pane (Esc then closes the pane), not by its button. */
+  sheetAuto: boolean;
 }
 
 export const useWindowFit = create<WindowFit>(() => ({
   width: typeof window === 'undefined' ? Number.POSITIVE_INFINITY : window.innerWidth,
-  last: 'side',
-  folded: NONE,
+  last: 'left',
+  dock: {},
+  folded: {},
   sheet: null,
+  sheetAuto: false,
 }));
+
+const sideOf = (pane: DockPane): Side | null => {
+  const place = placeOf(useWindowFit.getState().dock, pane);
+  return place === 'bottom' ? null : place;
+};
 
 if (typeof window !== 'undefined')
   window.addEventListener('resize', () => {
     const width = window.innerWidth;
     const { sheet } = useWindowFit.getState();
     // A window that has room for the pane again ends the sheet: the pane shows if you left it open.
-    useWindowFit.setState(
-      sheet && fitsAlone(width, sheet) ? { width, sheet: null, last: sheet } : { width },
-    );
+    if (sheet && fitsAlone(width, sheet))
+      useWindowFit.setState({
+        width,
+        sheet: null,
+        sheetAuto: false,
+        last: sideOf(sheet) ?? useWindowFit.getState().last,
+      });
+    else useWindowFit.setState({ width });
   });
 
-/** A pane that you open: in a narrow window it is the one that shows. */
-export function opened(pane: FitPane): void {
-  if (useWindowFit.getState().last !== pane) useWindowFit.setState({ last: pane });
+/** A pane that you open: in a narrow window its side is the one that shows. */
+export function opened(pane: DockPane): void {
+  const side = sideOf(pane);
+  if (side && useWindowFit.getState().last !== side) useWindowFit.setState({ last: side });
 }
 
 /** True when the pane is open but the window folds it now. */
-export function foldedByWindow(pane: FitPane): boolean {
-  return useWindowFit.getState().folded[pane];
+export function foldedByWindow(pane: DockPane): boolean {
+  return useWindowFit.getState().folded[pane] === true;
 }
 
-/** The panes of Threadwork that show, of the panes that are open. */
-export function useFit(open: Fit): Fit {
+/** Show a pane as a sheet over the editor, or end the sheet (null). `auto`: it opened with its pane. */
+export function setSheet(pane: DockPane | null, auto = false): void {
+  useWindowFit.setState({ sheet: pane, sheetAuto: pane !== null && auto });
+}
+
+const NONE: WindowFit['folded'] = {};
+
+/**
+ * The sides that show, of the sides with an open pane. `panes` are the open panes on each side:
+ * the panes of a side that folds are folded by the window.
+ */
+export function useFit(
+  open: Fit,
+  panes: Record<Side, readonly DockPane[]>,
+  mins?: Record<Side, number>,
+): Fit {
   const width = useWindowFit((s) => s.width);
   const last = useWindowFit((s) => s.last);
-  const fit = fitOf(width, open, last);
-  const side = open.side && !fit.side;
-  const tools = open.tools && !fit.tools;
+  const fit = fitOf(width, open, last, mins);
+  const key = [
+    ...(open.left && !fit.left ? panes.left : []),
+    ...(open.right && !fit.right ? panes.right : []),
+  ].join(',');
   useEffect(() => {
-    useWindowFit.setState({ folded: { side, tools } });
+    const folded: WindowFit['folded'] = {};
+    for (const p of key ? (key.split(',') as DockPane[]) : []) folded[p] = true;
+    useWindowFit.setState({ folded });
     return () => useWindowFit.setState({ folded: NONE });
-  }, [side, tools]);
+  }, [key]);
   return fit;
 }
 

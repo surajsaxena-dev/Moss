@@ -9,19 +9,32 @@
  *   run control "Run file · Cell · Line". Each cell ("# %%") has a square in
  *   the gutter and a line over it; the line of the caret takes the soft hue
  *   (cellMarks.ts).
- * - The right column: the values of the console (or the files, the outline,
- *   find and the debugger: the tabs of its panel), and the plots under it.
- * - The bottom panel: the console, its history, the help, a terminal, the
- *   tests and the debug output, with the dots of the river of the last runs.
+ * - The column of the values (first on the right): the values of the console
+ *   (or the files, the outline, find and the debugger: the tabs of its
+ *   panel), and the plots under it.
+ * - The console (first at the foot): the console, its history, the help, a
+ *   terminal, the tests and the debug output, with the dots of the river of
+ *   the last runs. Both dock at any place (moss/layout/Dock.tsx) and never
+ *   close.
  * - A thread links the cell that ran last to the values that it changed:
  *   from the line that set each value to its row.
  * - The status line: the branch, the cell of the caret and the save; at its
- *   end the language server, the line and the column, and the kernel.
+ *   end the language server, the line and the column, the kernel and Layouts.
+ *   A narrow window drops the least needed items whole.
  *
  * The parts, the keys and the test ids come from the engine (atman.tsx), so
  * the other looks of Atman and this one work the same.
  */
-import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { create } from 'zustand';
 import { allowAccess, type RepoAccess } from '../../kernel/access.ts';
 import { useWorld } from '../../kernel/world.ts';
@@ -47,7 +60,16 @@ import { LspChip, useCaret } from '../Editor.tsx';
 import { BranchChip } from '../git/BranchChip.tsx';
 import type { IdeDef } from '../ides.ts';
 import { interrupt, restart, type Session, useJupyter } from '../jupyter.ts';
-import { Edge, useLayoutProps } from '../layout/index.ts';
+import {
+  Berth,
+  Docking,
+  Edge,
+  LayoutsButton,
+  type Panes,
+  useBerths,
+  useDocking,
+  useLayoutProps,
+} from '../layout/index.ts';
 import { SearchPanel } from '../Panels.tsx';
 import { tintOf } from '../Paper.tsx';
 import { setRunCellTestId } from '../polish.ts';
@@ -74,7 +96,7 @@ import {
 } from './sci.ts';
 import { type Thread, Threads } from './Threads.tsx';
 import { PlotsBody, PlotTools, VarRows } from './Vars.tsx';
-import { ConsentSwitch, TwFrame } from './Window.tsx';
+import { ConsentSwitch, TwFrame, useStatusDrop } from './Window.tsx';
 
 /** The glyphs of the tabs of the right column. */
 const SIDE_GLYPH: Record<SidePane, 'variable' | 'files' | 'outline' | 'seek' | 'bug'> = {
@@ -655,6 +677,8 @@ function cellStarts(doc: { iterLines(): Iterable<string> }): number[] {
 
 /** The start of the status line: the branch, the cell of the caret and the save. */
 function Status({ repoId, tab }: { repoId: string; tab: CodeTab | null }) {
+  const own = useRef<HTMLSpanElement | null>(null);
+  useStatusDrop(own);
   const head = useCaret((s) => s.pos[0].head);
   const cell = useMemo(() => {
     const st = tab ? stateOf(tab.id) : undefined;
@@ -668,39 +692,59 @@ function Status({ repoId, tab }: { repoId: string; tab: CodeTab | null }) {
     }
     return { n: Math.max(1, n), of: starts.length };
   }, [tab, head]);
+  // The save and the branch stay longest; the facts of the caret go first.
   return (
-    <span className="tw-sci-status" data-testid="code-status">
-      <BranchChip repoId={repoId} />
+    <span ref={own} className="tw-sci-status" data-testid="code-status">
+      <span data-drop="3">
+        <BranchChip repoId={repoId} />
+      </span>
       {cell ? (
-        <span>
+        <span data-drop="5">
           cell {cell.n} of {cell.of}
         </span>
       ) : null}
-      {tab ? <span>{tab.saving ? 'Saving…' : tab.dirty ? 'Not saved' : 'Saved'}</span> : null}
+      {tab ? (
+        <span data-drop="2">{tab.saving ? 'Saving…' : tab.dirty ? 'Not saved' : 'Saved'}</span>
+      ) : null}
     </span>
   );
 }
 
-/** The end of the status line: the language server, the line and the column, and the kernel. */
-function StatusEnd({ repoId, model }: { repoId: string; model: AtmanModel }) {
+/**
+ * The end of the status line: the language server, the line and the column, the kernel, and
+ * Layouts. The kernel also shows in the top bar, so it drops early; Layouts never drops.
+ */
+function StatusEnd({
+  repoId,
+  model,
+  ide,
+}: {
+  repoId: string;
+  model: AtmanModel;
+  ide: IdeDef['id'];
+}) {
   const c = useCaret((s) => s.pos[0]);
   const { tab, session } = model;
   return (
     <>
-      {tab ? <LspChip repoId={repoId} tab={tab} /> : null}
       {tab ? (
-        <span data-testid="code-cursor">
+        <span data-drop="7">
+          <LspChip repoId={repoId} tab={tab} />
+        </span>
+      ) : null}
+      {tab ? (
+        <span data-testid="code-cursor" data-drop="4">
           Ln {c.line}, Col {c.col}
         </span>
       ) : null}
-      <span>{kernelStatus(session)}</span>
+      <span data-drop="6">{kernelStatus(session)}</span>
+      <LayoutsButton ide={ide} />
     </>
   );
 }
 
 export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
   const root = useRef<HTMLDivElement | null>(null);
-  const layout = useLayoutProps(def.id);
   const { prefs } = useLook(def.id);
   const model = useAtman(def, repoId, access);
   const { session, tab } = model;
@@ -727,49 +771,12 @@ export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
         }))
       : [];
 
-  return (
-    <TwFrame
-      room={def.id}
-      hue={def.id}
-      testId={`moss-${def.id}`}
-      crumb={[repoName, ...(tab ? tab.path.split('/') : [])]}
-      className="tw-sci"
-      bodyClassName="tw-sci-body"
-      chips={
-        <>
-          <DebugCapsule repoId={repoId} def={def} />
-          <KernelChip
-            session={session}
-            onInterrupt={() => session && void interrupt(session)}
-            onRestart={() => session && void restart(session)}
-            testId="atman-kernel"
-            interruptTestId="atman-interrupt"
-          />
-          <ConsentSwitch repoId={repoId} access={access} scope="write" />
-          <ConsentSwitch repoId={repoId} access={access} scope="shell" />
-        </>
-      }
-      status={<Status repoId={repoId} tab={tab} />}
-      statusEnd={<StatusEnd repoId={repoId} model={model} />}
-    >
-      <RunLinksWatcher session={session} tab={tab} />
-      <div ref={root} className="tw-sci-grid tw-cascade" data-tw-root {...layout}>
-        <CodePanel def={def} repoId={repoId} model={model} links={links} />
-        {/* The borders stand in the gaps of the grid: the area of a pane is their frame of reference. */}
-        <Edge
-          ide={def.id}
-          pane="tools"
-          at="start"
-          style={{ gridArea: 'side' }}
-          measure={(edge) => edge.parentElement?.querySelector<HTMLElement>('.tw-sci-side') ?? null}
-        />
-        <Edge
-          ide={def.id}
-          pane="panel"
-          at="start"
-          style={{ gridArea: 'low' }}
-          measure={(edge) => edge.parentElement?.querySelector<HTMLElement>('.tw-sci-low') ?? null}
-        />
+  // The values and the plots, and the console: both always show, at the place where you docked them.
+  const docked: Panes = {
+    tools: {
+      name: 'Variables and plots',
+      open: true,
+      node: (
         <SidePanels
           def={def}
           repoId={repoId}
@@ -778,6 +785,12 @@ export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
           onPane={panes.pickSide}
           changed={changed}
         />
+      ),
+    },
+    panel: {
+      name: 'Console',
+      open: true,
+      node: (
         <LowPanel
           repoId={repoId}
           access={access}
@@ -786,10 +799,97 @@ export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
           onPane={panes.pickLow}
           consoleView={prefs.consoleView}
         />
-        <Threads root={root} threads={threads} />
-        {prefs.caretTag ? <CaretTag root={root} cells /> : null}
+      ),
+    },
+  };
+
+  return (
+    <Docking ide={def.id} panes={docked}>
+      <TwFrame
+        room={def.id}
+        hue={def.id}
+        testId={`moss-${def.id}`}
+        crumb={[repoName, ...(tab ? tab.path.split('/') : [])]}
+        className="tw-sci"
+        bodyClassName="tw-sci-body"
+        chips={
+          <>
+            <DebugCapsule repoId={repoId} def={def} />
+            <KernelChip
+              session={session}
+              onInterrupt={() => session && void interrupt(session)}
+              onRestart={() => session && void restart(session)}
+              testId="atman-kernel"
+              interruptTestId="atman-interrupt"
+            />
+            <ConsentSwitch repoId={repoId} access={access} scope="write" />
+            <ConsentSwitch repoId={repoId} access={access} scope="shell" />
+          </>
+        }
+        status={<Status repoId={repoId} tab={tab} />}
+        statusEnd={<StatusEnd repoId={repoId} model={model} ide={def.id} />}
+      >
+        <RunLinksWatcher session={session} tab={tab} />
+        <SciGrid ide={def.id} root={root} threads={threads} caretTag={prefs.caretTag}>
+          <CodePanel def={def} repoId={repoId} model={model} links={links} />
+        </SciGrid>
+        <AtmanDialogs model={model} def={def} />
+      </TwFrame>
+    </Docking>
+  );
+}
+
+/**
+ * The grid of Atman: the left place, the code over the foot, the right place. The first size of a
+ * place is the first size of the pane in front of it. The threads and the tag of the caret draw over
+ * the whole grid, so they stand in the grid, never in a berth (a berth hides what overflows it).
+ */
+function SciGrid({
+  ide,
+  root,
+  threads,
+  caretTag,
+  children,
+}: {
+  ide: IdeDef['id'];
+  root: RefObject<HTMLDivElement | null>;
+  threads: Thread[];
+  caretTag: boolean;
+  children: ReactNode;
+}) {
+  const layout = useLayoutProps(ide);
+  const has = useBerths();
+  const d = useDocking();
+  const front = d?.front;
+  const lead = d?.lead;
+  // A thread runs from the end of a line of code to its value, so it shows when the values stand
+  // to the right of the code, in their place. On the left or at the foot it would cross the code.
+  const toRight =
+    has.right && d?.dock.tools === 'right' && front?.right === 'tools' && d.sheet !== 'tools';
+  let i = 0;
+  const step = () => ({ '--i': i++ }) as CSSProperties;
+  const style = {
+    ...layout.style,
+    '--moss-first-left': `var(--tw-first-${lead?.left ?? 'tools'})`,
+    '--moss-first-right': `var(--tw-first-${lead?.right ?? 'tools'})`,
+    '--moss-first-bottom': `var(--tw-first-${lead?.bottom ?? 'panel'}-h)`,
+  } as CSSProperties;
+  return (
+    <div
+      ref={root}
+      className={`tw-sci-grid tw-cascade ${has.left ? 'has-left' : ''} ${has.right ? 'has-right' : ''}`}
+      data-tw-root
+      data-moss-layout={layout['data-moss-layout']}
+      style={style}
+    >
+      <Berth place="left" className="tw-sci-west" style={step()} />
+      <div className="tw-sci-center" style={step()}>
+        {children}
+        <Berth place="bottom" className="tw-sci-foot" />
       </div>
-      <AtmanDialogs model={model} def={def} />
-    </TwFrame>
+      <Berth place="right" className="tw-sci-east" style={step()} />
+      <Threads root={root} threads={toRight ? threads : []} />
+      {caretTag ? <CaretTag root={root} cells /> : null}
+    </div>
   );
 }

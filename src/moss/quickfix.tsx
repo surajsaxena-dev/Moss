@@ -22,6 +22,8 @@ import { create } from 'zustand';
 import { useAccess } from '../kernel/access.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
+// Assistant panels: the actions on the line or the selection.
+import { actOnSelection, SELECTION_ITEMS } from './ai/index.tsx';
 import { applyEditParts } from './applyedit.ts';
 import { positionOf } from './convert.ts';
 import { flushChange, viewOf } from './docs.ts';
@@ -429,6 +431,22 @@ export function QuickFixLayer(_props: { repoId: string }) {
             ))}
           </div>
         ) : null}
+        {/* Assistant panels: Explain, Fix, Write a test, or ask about the line or the selection. */}
+        <section className="gusto-fix-ai" aria-label="Ask the assistant">
+          {SELECTION_ITEMS.map((x) => (
+            <button
+              type="button"
+              key={x.act}
+              className="gusto-fix-ai-btn"
+              onClick={() => {
+                closeQuickFix(false);
+                actOnSelection(x.act);
+              }}
+            >
+              {x.title}
+            </button>
+          ))}
+        </section>
         {active ? (
           <section className="gusto-fix-preview" aria-label="Preview of the change">
             {active.disabled ? (

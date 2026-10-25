@@ -25,6 +25,8 @@ import {
 import { useAccess } from '../kernel/access.ts';
 import { ConsentBar } from '../ui/ConsentBar.tsx';
 import { Glyph, type GlyphName } from '../ui/icons.tsx';
+// Assistant panels: ask from anywhere.
+import { askAbout } from './ai/index.tsx';
 import { CrashText, useResolver } from './CrashText.tsx';
 import { failurePlace, lastLine, type Resolver } from './crashlinks.ts';
 import {
@@ -334,6 +336,18 @@ function LaneRow({
         >
           <CrashText repoId={repoId} text={lane.message} />
         </pre>
+      ) : null}
+      {/* Assistant panels: ask from anywhere. */}
+      {open && lane.message && tone === 'failed' ? (
+        <button
+          type="button"
+          className="gusto-fix-ai-btn rumi-lane-ask"
+          onClick={() =>
+            void askAbout(repoId, 'tests', lane.file ?? lane.name, `${lane.name}\n${lane.message}`)
+          }
+        >
+          Fix it with the assistant
+        </button>
       ) : null}
     </li>
   );

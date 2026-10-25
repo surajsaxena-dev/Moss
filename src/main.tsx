@@ -32,12 +32,16 @@ import './styles/moss-start.css';
 import './styles/moss-light.css';
 import './styles/moss-switcher.css';
 import './styles/moss-layout.css';
+import './styles/moss-dock.css';
 import './styles/moss-blueprint.css';
 import './styles/moss-files.css';
 import './styles/moss-git.css';
 import './styles/moss-pulse-room.css';
 import './styles/moss-languages.css';
 import './styles/moss-lsp.css';
+import './styles/moss-ai.css';
+import './styles/moss-glint.css';
+import './styles/moss-mark.css';
 import { App } from './App.tsx';
 // The stores that load when the link goes online. They listen before the start:
 // the IDEs load later (App.tsx), after the first "online".

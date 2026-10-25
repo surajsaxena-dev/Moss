@@ -273,14 +273,17 @@ function useFit(
     if (!el || !cap) return;
     let live = true;
     const fit = () => {
-      el.classList.remove('is-tight', 'is-tighter', 'is-tightest');
+      el.classList.remove('is-tight', 'is-tighter', 'is-tightest', 'is-bare');
       const name = cap.querySelector<HTMLElement>('.gusto-config-name');
       const cut = () => !!name && name.scrollWidth > name.clientWidth + 1;
       for (const level of ['is-tight', 'is-tighter', 'is-tightest'])
         if (cut()) el.classList.add(level);
+      // A name with room for a letter or two says nothing: the capsule keeps Run and Debug, and the
+      // name stays in the tooltip and for VoiceOver.
+      if (name && cut() && name.clientWidth < 48) el.classList.add('is-bare');
     };
     const measure = () => {
-      el.classList.remove('is-tight', 'is-tighter', 'is-tightest');
+      el.classList.remove('is-tight', 'is-tighter', 'is-tightest', 'is-bare');
       // The width with all the words: no limit of the room while it measures.
       cap.style.width = 'max-content';
       cap.style.maxWidth = 'none';

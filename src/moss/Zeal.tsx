@@ -18,7 +18,7 @@
  * a script. Code runs only with the consent for terminals; the file changes
  * only with the consent for changes, when you save.
  */
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useAccess } from '../kernel/access.ts';
 import { useWorld } from '../kernel/world.ts';
 import { ConsentBar } from '../ui/ConsentBar.tsx';
@@ -26,8 +26,18 @@ import { Glyph } from '../ui/icons.tsx';
 import { type LayoutProps, TopBar } from './chrome.tsx';
 import { PathParts } from './Editor.tsx';
 import { BranchChip } from './git/BranchChip.tsx';
+import type { IdeId } from './ides.ts';
 import { useJupyter, watchVariables } from './jupyter.ts';
-import { Edge, EdgeSlot, useLayoutProps } from './layout/index.ts';
+import {
+  Berth,
+  Docking,
+  LayoutsButton,
+  type Panes,
+  useBerths,
+  useDocking,
+  useLayoutProps,
+} from './layout/index.ts';
+import { PLACES } from './layout/model.ts';
 import type { LookId } from './looks.ts';
 import { MossMenu } from './MossMenu.tsx';
 import { themeOf, useMoss } from './moss.ts';
@@ -108,10 +118,12 @@ function KernelPebble({ doc }: { doc: NbDoc | null }) {
 }
 
 function ZealTop({
+  ide,
   doc,
   repoId,
   repoName,
 }: {
+  ide: IdeId;
   doc: NbDoc | null;
   repoId: string;
   repoName: string;
@@ -206,6 +218,8 @@ function ZealTop({
         </>
       ) : null}
       <KernelPebble doc={doc} />
+      {/* Zeal has no status bar: the layouts are at the end of the top bar. */}
+      <LayoutsButton ide={ide} />
     </TopBar>
   );
 }
@@ -290,6 +304,8 @@ export function useCommandKeys(
       const target = e.target as HTMLElement;
       if (inEditor || target.closest('.rumi-zc-editor')) return;
       if (target.closest('input, textarea, select, [role="menu"], .rumi-palette')) return;
+      // Keys in a docked pane (the assistant, the grips of a berth) belong to that pane.
+      if (target.closest('.moss-berth')) return;
       if (e.ctrlKey && e.shiftKey && e.key === 'Enter') {
         e.preventDefault();
         runAll(key);
@@ -677,14 +693,15 @@ function KernelCard({ doc }: { doc: NbDoc }) {
   );
 }
 
-function Folio({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: boolean }) {
-  const nb = doc.nb;
-  if (!nb) return null;
-  const language = nbLanguage(nb);
-  const heads = headingsOf(nb.cells);
+/**
+ * The margin of Folio: the contents, the values and the kernel. It is the side pane of the look, so
+ * it docks at a place (left first); at the foot its three parts stand in a row.
+ */
+function FolioMargin({ doc }: { doc: NbDoc }) {
+  const heads = headingsOf(doc.nb?.cells ?? []);
   return (
-    <div className="rumi-folio">
-      <aside className="rumi-folio-margin" aria-label="Contents, values and kernel">
+    <aside className="rumi-folio-margin" aria-label="Contents, values and kernel">
+      <section className="rumi-folio-toc">
         <p className="rumi-folio-kicker">Contents</p>
         <ul className="rumi-folio-contents">
           {heads.length === 0 ? (
@@ -701,22 +718,22 @@ function Folio({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: 
             </li>
           ))}
         </ul>
-        <section className="rumi-folio-card">
-          <p className="rumi-folio-kicker">Variables</p>
-          <NotebookVariables doc={doc} />
-        </section>
-        <KernelCard doc={doc} />
-      </aside>
-      <EdgeSlot axis="x">
-        <Edge
-          ide="zeal"
-          pane="side"
-          at="end"
-          name="The margin"
-          className="is-straddle"
-          measure={(edge) => edge.parentElement?.previousElementSibling as HTMLElement | null}
-        />
-      </EdgeSlot>
+      </section>
+      <section className="rumi-folio-card">
+        <p className="rumi-folio-kicker">Variables</p>
+        <NotebookVariables doc={doc} />
+      </section>
+      <KernelCard doc={doc} />
+    </aside>
+  );
+}
+
+function Folio({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: boolean }) {
+  const nb = doc.nb;
+  if (!nb) return null;
+  const language = nbLanguage(nb);
+  return (
+    <div className="rumi-folio">
       <div className="rumi-folio-page" data-moss-fill>
         {nb.cells.map((cell, i) => (
           <CellShell
@@ -788,11 +805,9 @@ function useThreads(doc: NbDoc) {
   }, [nb, doc.runs]);
 }
 
-function Loom({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: boolean }) {
-  const nb = doc.nb;
+/** The threads of a notebook, with a color for each value (the lane and the legend share them). */
+function useLoomThreads(doc: NbDoc, theme: string) {
   const threads = useThreads(doc);
-  const page = useRef<HTMLDivElement | null>(null);
-  const [marks, setMarks] = useState<Record<string, number>>({});
   const palette = themeDef(theme).cells;
   const names = useMemo(
     () =>
@@ -802,6 +817,34 @@ function Loom({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: b
     [threads],
   );
   const colors = useMemo(() => threadColors(names, palette), [names, palette]);
+  return { threads, lanes: names.slice(0, 12), colors };
+}
+
+/** The legend of the threads: the side pane of Loom, at a place (left first). */
+function LoomSide({ doc, theme }: { doc: NbDoc; theme: string }) {
+  const { lanes, colors } = useLoomThreads(doc, theme);
+  return (
+    <aside className="rumi-loom-side" aria-label="Threads">
+      <p className="rumi-folio-kicker">Threads: values</p>
+      <ul className="rumi-loom-legend">
+        {lanes.map((n) => (
+          <li key={n}>
+            <i style={{ background: colors.get(n) }} /> {n}
+          </li>
+        ))}
+        {lanes.length === 0 ? (
+          <li className="rumi-moss-note">The values of the code cells show here.</li>
+        ) : null}
+      </ul>
+    </aside>
+  );
+}
+
+function Loom({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: boolean }) {
+  const nb = doc.nb;
+  const { threads, lanes, colors } = useLoomThreads(doc, theme);
+  const page = useRef<HTMLDivElement | null>(null);
+  const [marks, setMarks] = useState<Record<string, number>>({});
 
   // The places of the cells, for the threads of the lane (measured after each layout change).
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of the cells measures them again
@@ -832,34 +875,10 @@ function Loom({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: b
   });
   const staleCells = stale.map(([id]) => id);
   const indexOf = (id: string) => nb.cells.findIndex((c) => c.id === id) + 1;
-  const lanes = names.slice(0, 12);
   const laneX = (i: number) => 22 + i * 18;
   const height = Math.max(...Object.values(marks), 0) + 120;
   return (
     <div className="rumi-loom">
-      <aside className="rumi-loom-side" aria-label="Threads">
-        <p className="rumi-folio-kicker">Threads: values</p>
-        <ul className="rumi-loom-legend">
-          {lanes.map((n) => (
-            <li key={n}>
-              <i style={{ background: colors.get(n) }} /> {n}
-            </li>
-          ))}
-          {lanes.length === 0 ? (
-            <li className="rumi-moss-note">The values of the code cells show here.</li>
-          ) : null}
-        </ul>
-      </aside>
-      <EdgeSlot axis="x">
-        <Edge
-          ide="zeal"
-          pane="side"
-          at="end"
-          name="The threads"
-          className="is-straddle"
-          measure={(edge) => edge.parentElement?.previousElementSibling as HTMLElement | null}
-        />
-      </EdgeSlot>
       <div ref={page} className="rumi-loom-page" data-moss-fill>
         <svg
           className="rumi-loom-lane"
@@ -1000,7 +1019,7 @@ function Lens({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: b
   const language = nbLanguage(nb);
   return (
     <div className="rumi-lens">
-      <div className="rumi-lens-page">
+      <div className="rumi-lens-page" data-moss-fill>
         {nb.cells.map((cell, i) => {
           const isLens = doc.focus === cell.id || doc.lens2 === cell.id;
           const run = doc.runs[cell.id];
@@ -1172,6 +1191,33 @@ function Lens({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: b
 // ---------------------------------------------------------------------------
 // The layout.
 
+/**
+ * The body of Zeal: the page between the places. The left and the right are beside it, the foot is
+ * under it. The first size of a place is the first size of the pane in front of it. `data-side`
+ * tells where the side pane shows now (or "none"), so the page turns its lane and its room to it.
+ */
+function ZealBody({ children }: { children: ReactNode }) {
+  const has = useBerths();
+  const front = useDocking()?.front;
+  const lead = useDocking()?.lead;
+  const side = PLACES.find((p) => has[p] && front?.[p] === 'side') ?? 'none';
+  const style = {
+    '--moss-first-left': `var(--zeal-first-${lead?.left ?? 'side'})`,
+    '--moss-first-right': `var(--zeal-first-${lead?.right ?? 'ai'})`,
+    '--moss-first-bottom': `var(--zeal-first-${lead?.bottom ?? 'side'}-h)`,
+  } as CSSProperties;
+  return (
+    <div className="rumi-zeal-body" data-side={side} style={style}>
+      <Berth place="left" className="rumi-zeal-berth" edgeClassName="is-straddle" />
+      <div className="rumi-zeal-center">
+        <div className="rumi-zeal-main">{children}</div>
+        <Berth place="bottom" className="rumi-zeal-berth" edgeClassName="is-straddle" />
+      </div>
+      <Berth place="right" className="rumi-zeal-berth" edgeClassName="is-straddle" />
+    </div>
+  );
+}
+
 export function ZealLayout({ def, repoId, access, look }: LayoutProps & { look: LookId }) {
   const layout = useLayoutProps(def.id);
   const root = useRef<HTMLDivElement | null>(null);
@@ -1195,6 +1241,23 @@ export function ZealLayout({ def, repoId, access, look }: LayoutProps & { look: 
   const shell = access?.shell === true;
 
   const request = useZealRequest(repoId);
+  // The margin of Folio and the threads of Loom are the side pane: they show with an open
+  // notebook, and they never close. Lens has no pane of its own; its places take the assistant.
+  const ready = !request && doc && !doc.loading && !doc.error && doc.nb ? doc : null;
+  const panes: Panes = {};
+  if (look === 'folio')
+    panes.side = {
+      name: 'Margin',
+      open: ready !== null,
+      node: ready ? <FolioMargin doc={ready} /> : null,
+    };
+  else if (look === 'loom')
+    panes.side = {
+      name: 'Threads',
+      open: ready !== null,
+      node: ready ? <LoomSide doc={ready} theme={theme} /> : null,
+    };
+
   let body: ReactNode;
   if (request) body = <ZealRequestPage tab={request} />;
   else if (!doc) body = <NoNotebook repoId={repoId} />;
@@ -1206,48 +1269,50 @@ export function ZealLayout({ def, repoId, access, look }: LayoutProps & { look: 
   else body = <Folio doc={doc} theme={theme} readOnly={readOnly} />;
 
   return (
-    <div
-      ref={root}
-      className={`rumi-look rumi-zeal is-${look}`}
-      data-testid={`moss-${def.id}`}
-      data-look={look}
-      {...layout}
-    >
-      <ZealTop doc={doc} repoId={repoId} repoName={repoName} />
-      {doc?.conflict ? (
-        <div className="rumi-code-conflict" role="alert">
-          <p className="flex-1 text-[12px]">
-            This notebook changed on disk after you opened it. Reload it (your changes go away), or
-            keep yours and save it over the file.
-          </p>
-          <button
-            type="button"
-            className="rumi-mini-button"
-            onClick={() => void reloadNotebook(doc.key)}
-          >
-            Reload
-          </button>
-          <button
-            type="button"
-            className="rumi-mini-button"
-            onClick={() => void saveNotebook(doc.key, true)}
-          >
-            Keep mine
-          </button>
-        </div>
-      ) : null}
-      {doc && !shell && access ? (
-        <div className="rumi-zeal-consent">
-          <ConsentBar
-            repoId={repoId}
-            scope="shell"
-            variant="chip"
-            note="Each notebook runs a kernel of this computer: your code runs as you, in the folder of the repo."
-          />
-        </div>
-      ) : null}
-      <div className="rumi-zeal-body">{body}</div>
-      {help ? <KeysSheet onClose={() => setHelp(false)} /> : null}
-    </div>
+    <Docking ide={def.id} panes={panes}>
+      <div
+        ref={root}
+        className={`rumi-look rumi-zeal is-${look}`}
+        data-testid={`moss-${def.id}`}
+        data-look={look}
+        {...layout}
+      >
+        <ZealTop ide={def.id} doc={doc} repoId={repoId} repoName={repoName} />
+        {doc?.conflict ? (
+          <div className="rumi-code-conflict" role="alert">
+            <p className="flex-1 text-[12px]">
+              This notebook changed on disk after you opened it. Reload it (your changes go away),
+              or keep yours and save it over the file.
+            </p>
+            <button
+              type="button"
+              className="rumi-mini-button"
+              onClick={() => void reloadNotebook(doc.key)}
+            >
+              Reload
+            </button>
+            <button
+              type="button"
+              className="rumi-mini-button"
+              onClick={() => void saveNotebook(doc.key, true)}
+            >
+              Keep mine
+            </button>
+          </div>
+        ) : null}
+        {doc && !shell && access ? (
+          <div className="rumi-zeal-consent">
+            <ConsentBar
+              repoId={repoId}
+              scope="shell"
+              variant="chip"
+              note="Each notebook runs a kernel of this computer: your code runs as you, in the folder of the repo."
+            />
+          </div>
+        ) : null}
+        <ZealBody>{body}</ZealBody>
+        {help ? <KeysSheet onClose={() => setHelp(false)} /> : null}
+      </div>
+    </Docking>
   );
 }
