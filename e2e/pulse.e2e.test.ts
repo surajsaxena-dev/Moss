@@ -172,7 +172,7 @@ describe('Pulse: a request to a new host', () => {
     await editor.locator('.pl-inlay', { hasText: `${origin}/items/42` }).waitFor();
     // The host is new: Rumi asks first. No host is allowed yet.
     await moss.getByTestId('pulse-answer-hold').getByText(`${host} is a new host`).waitFor();
-    await moss.getByTestId('pulse-hold-words').filter({ hasText: 'Rumi asks you first' }).waitFor();
+    await moss.getByTestId('pulse-hold-words').filter({ hasText: 'Moss asks you first' }).waitFor();
     await moss.getByTestId('pulse-hosts').getByText('None yet').waitFor();
     expect(await moss.getByTestId('pulse-hosts-chip').count()).toBe(0);
     await shot(page, 'pulse-new-host');

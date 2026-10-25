@@ -1,8 +1,8 @@
 {
   "name": "moss",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
-  "description": "Moss: four workspaces in one app (Soul, Atman, Zeal and Gusto) for the Rumi desktop.",
+  "description": "Moss: four workspaces in one app (Soul, Atman, Zeal and Gusto).",
   "license": "LicenseRef-Proprietary",
   "author": "Suraj Saxena",
   "repository": {
@@ -29,7 +29,7 @@
     "e2e": "vitest run --config vitest.e2e.config.ts",
     "key": "node --import ./scripts/strip-types.ts node_modules/@rumi/app-sdk/bin/rumi-app.ts key $HOME/.config/moss/publisher.key",
     "key:quantum": "node --import ./scripts/strip-types.ts node_modules/@rumi/app-sdk/bin/rumi-app.ts key --quantum $HOME/.config/moss/publisher.key",
-    "pack:app": "pnpm build && mkdir -p release && node --import ./scripts/strip-types.ts node_modules/@rumi/app-sdk/bin/rumi-app.ts pack dist rumi.app.json $HOME/.config/moss/publisher.key release/Moss-0.4.0.rumiapp package.json",
+    "pack:app": "pnpm build && mkdir -p release && node --import ./scripts/strip-types.ts node_modules/@rumi/app-sdk/bin/rumi-app.ts pack dist rumi.app.json $HOME/.config/moss/publisher.key release/Moss-0.4.1.rumiapp package.json",
     "vendor": "sh scripts/update-vendor.sh"
   },
   "dependencies": {

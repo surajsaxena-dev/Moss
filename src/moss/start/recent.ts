@@ -160,7 +160,7 @@ export function loadProjects(): Promise<void> {
       },
       (e: unknown) =>
         useRecent.setState({
-          failed: (e as Error).message || 'Moss could not read the projects of Rumi.',
+          failed: (e as Error).message || 'Moss could not read its projects.',
         }),
     )
     .finally(() => {

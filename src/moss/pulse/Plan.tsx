@@ -123,7 +123,7 @@ export function PlanCard({ plan, where }: { plan: SetPlan; where: PlanWhere }) {
         <span className="pl-plan-rule">
           {plan.single
             ? 'It goes to this host only. A script can sign it, but no secret goes to another host.'
-            : 'The set stops at the first “no” in a Rumi dialog, and when a request with a secret fails.'}
+            : 'The set stops at the first “no” in a dialog, and when a request with a secret fails.'}
         </span>
         <span className="pl-plan-acts">
           <button
@@ -181,9 +181,9 @@ function PlanRow({ item, n }: { item: PlanItem; n: number }) {
         </span>
       )}
       {item.ask ? (
-        <span className="pl-plan-ask" title="Rumi asks you in its dialog before this request goes">
+        <span className="pl-plan-ask" title="Moss asks you in a dialog before this request goes">
           <PIcon name="clock" size={11} />
-          Rumi asks first
+          Moss asks first
         </span>
       ) : (
         <span className="pl-plan-ask" />

@@ -850,14 +850,14 @@ export function useVsCodeWords(): { title: string; missing: boolean } {
         ? 'Moss looks for a VS Code server on this computer…'
         : found.length > 0
           ? `Found: ${found.join(', ')}. It runs in a frame of its own.`
-          : 'No VS Code server on this computer. Rumi downloads nothing.',
+          : 'No VS Code server on this computer. Moss downloads nothing.',
     missing: programs !== null && found.length === 0,
   };
 }
 
 /** The title of the env doctor. */
 export const envWords = (repoName: string) =>
-  `The tools that ${repoName} asks for, and the versions on this computer. Rumi installs nothing.`;
+  `The tools that ${repoName} asks for, and the versions on this computer. Moss installs nothing.`;
 
 /** Your VS Code and the env doctor: what else Moss opens for the repo, in a quiet place. */
 export function AlsoTiles({ repoName }: { repoName: string }) {

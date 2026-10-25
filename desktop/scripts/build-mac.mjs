@@ -18,7 +18,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
@@ -35,7 +35,7 @@ import {
   writeManifest,
 } from './harden.mjs';
 import { makeIcon } from './icon.mjs';
-import { stage } from './stage.mjs';
+import { lockedRumi, stage } from './stage.mjs';
 
 const DESKTOP = dirname(dirname(fileURLToPath(import.meta.url)));
 const MOSS = dirname(DESKTOP);
@@ -133,7 +133,8 @@ async function setFuses(app) {
 
 /** The settings of the hardened build: its own app folder and runtime, and the steps after the pack. */
 async function hardenConfig(config, options) {
-  const rumi = resolve(options.rumi ?? process.env.RUMI_DIR ?? join(MOSS, '..', 'Rumi'));
+  // The seal and the keys come from the same Rumi commit as the staged runtime.
+  const rumi = lockedRumi(options);
   const keys = await publisherKeys(rumi);
   const sealedStage = join(DESKTOP, 'dist', 'stage-sealed');
   const appDir = join(DESKTOP, 'dist', 'app-hardened');

@@ -269,7 +269,7 @@ function FactsLine({ data }: { data: HomeData }) {
         </span>
       </span>
       <span
-        title={f.notRead > 0 ? `${count(f.notRead, 'folder')} that Rumi does not read` : undefined}
+        title={f.notRead > 0 ? `${count(f.notRead, 'folder')} that Moss does not read` : undefined}
       >
         <span className="tw-margin-fl">Files</span>
         <span className="tw-margin-fv">
@@ -350,8 +350,8 @@ function ProjectList({
         className="tw-margin-row is-skipped"
         style={{ gridRow: line++ }}
         role="img"
-        aria-label={`${data.skipped.join(', ')}: not read. Rumi does not read folders of tools and downloads.`}
-        title="Rumi does not read folders of tools and downloads."
+        aria-label={`${data.skipped.join(', ')}: not read. Moss does not read folders of tools and downloads.`}
+        title="Moss does not read folders of tools and downloads."
       >
         <span className="tw-margin-slot" />
         <span className="tw-margin-nm">

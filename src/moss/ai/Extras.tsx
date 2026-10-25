@@ -401,7 +401,7 @@ export function OutboxView({ repoId }: { repoId: string }) {
         <div>
           <strong>Secret shield</strong>
           <p>
-            .env files, keys and the vault are never read by Claude or Antigravity: Rumi checks each
+            .env files, keys and the vault are never read by Claude or Antigravity: Moss checks each
             read. Codex reads files with its own tools, so the shield is weaker for it. Values of
             the vault are masked in dropped files.
           </p>

@@ -316,8 +316,8 @@ function Ledger({
         className="tw-stage-row is-skipped"
         style={{ gridRow: line++ }}
         role="img"
-        aria-label={`${data.skipped.join(', ')}: not read. Rumi does not read folders of tools and downloads.`}
-        title="Rumi does not read folders of tools and downloads."
+        aria-label={`${data.skipped.join(', ')}: not read. Moss does not read folders of tools and downloads.`}
+        title="Moss does not read folders of tools and downloads."
       >
         <span className="tw-stage-eye">
           <i className="tw-stage-ring is-dashed" />

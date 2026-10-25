@@ -140,7 +140,7 @@ export function AnswerPanel({
         <div className="pr-problem is-wait" role="status">
           <Ico name={run.phase === 'waiting' ? 'lock' : 'globe'} />
           {run.phase === 'waiting'
-            ? (run.text ?? 'Waiting for your answer in the Rumi dialog')
+            ? (run.text ?? 'Waiting for your answer in the dialog')
             : `Out to ${run.host ?? 'the host'}`}
         </div>
       </section>

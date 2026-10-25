@@ -24,12 +24,15 @@ const MossApp = lazy(() => import('./moss/Moss.tsx').then((m) => ({ default: m.M
 type Waiting = Exclude<KernelState, 'online'> | 'outside' | 'loading';
 
 const WORDS: Record<Waiting, { title: string; text: string }> = {
-  connecting: { title: 'Moss', text: 'Moss connects to Rumi.' },
+  connecting: { title: 'Moss', text: 'Moss connects to its kernel.' },
   loading: { title: 'Moss', text: 'Moss opens.' },
-  offline: { title: 'Rumi does not answer', text: 'Moss tries again.' },
-  locked: { title: 'Rumi is locked', text: 'Unlock Rumi to go on.' },
-  closed: { title: 'Moss stopped', text: 'Rumi closed or changed Moss. Open Moss again in Rumi.' },
-  outside: { title: 'Moss runs in Rumi', text: 'Install Moss in Rumi, then open it there.' },
+  offline: { title: 'The kernel does not answer', text: 'Moss tries again.' },
+  locked: { title: 'Moss is locked', text: 'Unlock Moss to go on.' },
+  closed: { title: 'Moss stopped', text: 'The kernel closed or changed Moss. Open Moss again.' },
+  outside: {
+    title: 'Moss opens in its own window',
+    text: 'Open the Moss app, then open Moss there.',
+  },
 };
 
 /** True after Moss was online on this page: then it has data of the repos in its memory. */

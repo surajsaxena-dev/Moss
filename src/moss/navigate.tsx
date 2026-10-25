@@ -95,7 +95,7 @@ export async function goTo(
       toast(
         all.length > 0
           ? `The ${words.one} is in a file outside the repo.`
-          : `Rumi found no ${words.one} here.`,
+          : `Moss found no ${words.one} here.`,
       );
       return;
     }

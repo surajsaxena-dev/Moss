@@ -120,7 +120,7 @@ function Details({
           onClick={() => {
             void navigator.clipboard.writeText(commit.hash).then(
               () => toast('Copied the hash.'),
-              () => toast('Rumi could not copy the hash.', { tone: 'error' }),
+              () => toast('Moss could not copy the hash.', { tone: 'error' }),
             );
           }}
         >
@@ -157,7 +157,7 @@ function Details({
           {info === null ? 'Reading the files…' : `Changed files · ${files.length}`}
         </span>
         {info === 'error' ? (
-          <span className="rgit-note">Rumi could not read this commit.</span>
+          <span className="rgit-note">Moss could not read this commit.</span>
         ) : null}
         {files.map((f) => (
           <div key={f.path}>

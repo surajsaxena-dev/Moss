@@ -405,8 +405,8 @@ function AuthCard({ repoId, info }: CardProps) {
             />
           </div>
           <p className="pr-note">
-            The file names the secret. Rumi puts in its value from the vault, only for a host that
-            you allow with it.
+            The file names the secret. The kernel puts in its value from the vault, only for a host
+            that you allow with it.
           </p>
         </>
       ) : null}
@@ -542,7 +542,7 @@ function HeadersCard({ repoId, info }: CardProps) {
       </button>
       <Foot
         dirty={dirty}
-        note="Rumi adds Host and Content-Length when it sends. Auth has its own chip."
+        note="Moss adds Host and Content-Length when it sends. Auth has its own chip."
         onTry={() => void sendTry(repoId, info.path, ops)}
         onSave={() => void saveEdit(repoId, info.path, (t) => applyOps(t, ops))}
       />

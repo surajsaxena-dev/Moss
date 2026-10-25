@@ -470,7 +470,7 @@ const clip = (names: readonly string[], n = 3) =>
 
 export function mergeWords(p: MergePreview, current: string | null): MergeWords {
   const title = `Bring ${p.from} into ${p.into}`;
-  const switches = current !== p.into ? [`Rumi goes to ${p.into} first.`] : [];
+  const switches = current !== p.into ? [`Moss goes to ${p.into} first.`] : [];
   switch (p.kind) {
     case 'up-to-date':
       return {
@@ -580,7 +580,7 @@ export function shareOf(
     !remote && 'This repo has no remote.',
     !access.write && 'Allow changes first.',
     !access.shell && 'Allow terminals first.',
-    busy && 'Wait: Rumi is busy.',
+    busy && 'Wait: Moss is busy.',
     stopped && 'Finish the merge first.',
   );
   const fetchWhy = common;

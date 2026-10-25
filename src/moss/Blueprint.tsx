@@ -93,7 +93,7 @@ export function useNote(
       : `a language server for ${languageLabel(lang)}`;
     if (offer)
       return note(
-        `Blueprint needs ${words}. Rumi can get it for you: ${offer.sizeMB} MB, from the publisher.`,
+        `Blueprint needs ${words}. Moss can get it for you: ${offer.sizeMB} MB, from the publisher.`,
         null,
         { id: offer.id, label: offer.label, button: `Get it · ${offer.sizeMB} MB`, language: lang },
       );
@@ -108,7 +108,7 @@ export function useNote(
         status.runtime.have
           ? `This computer has Java ${status.runtime.have}.`
           : 'No Java is on this computer.'
-      }${need ? ` Rumi can get Java ${status.runtime.min} for the server only: ${need.sizeMB} MB.` : ''}`,
+      }${need ? ` Moss can get Java ${status.runtime.min} for the server only: ${need.sizeMB} MB.` : ''}`,
       null,
       need
         ? {

@@ -180,7 +180,7 @@ describe('Moss in a window of Rumi', () => {
     await page.getByTestId('appframe-moss').waitFor({ state: 'detached' });
     await page.getByTestId('dock-app-moss').click();
     await again.getByTestId('moss-start').waitFor({ timeout: 30_000 });
-    await again.getByText('Rumi knows 1 project').waitFor();
+    await again.getByText('Moss knows 1 project').waitFor();
     await again.getByTestId('moss-start-row-0').filter({ hasText: 'shop' }).waitFor();
     await shot(page, 'moss-start');
     await again.getByTestId('moss-start').press('Enter');

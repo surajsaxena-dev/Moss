@@ -315,7 +315,11 @@ function RequestHem({
   const parts: HemPart[] =
     shot && run.phase !== 'waiting' && run.phase !== 'sending' ? hemParts(shot.answer) : [];
   const hold =
-    run.phase === 'waiting' ? 'Held until you answer Rumi' : run.phase === 'sending' ? '' : null;
+    run.phase === 'waiting'
+      ? 'Held until you answer the dialog'
+      : run.phase === 'sending'
+        ? ''
+        : null;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the edge draws for a new answer only
   useLayoutEffect(() => {

@@ -58,11 +58,11 @@ export interface HostInfo {
 
 /** The words of Pulse for the states of a consent: exact and true. */
 export const WORDS = {
-  ask: 'Rumi asks you first',
-  waiting: 'Waiting for your answer in the Rumi dialog',
+  ask: 'Moss asks you first',
+  waiting: 'Waiting for your answer in the dialog',
   no: 'You said no. Nothing was sent.',
-  old: 'This Rumi cannot send web requests yet. Update Rumi.',
-  blocked: 'Rumi does not let this Moss send web requests.',
+  old: 'The kernel of Moss cannot send web requests yet. Update it.',
+  blocked: 'The kernel does not let this Moss send web requests.',
 } as const;
 
 /** What went wrong with a call of the group "net". */

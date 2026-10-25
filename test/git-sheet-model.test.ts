@@ -135,7 +135,7 @@ describe('Fetch, Pull and Push', () => {
     expect(shareOf(status({ operation: 'merge' }), 1, on, false).fetchTitle).toBe(
       'Finish the merge first.',
     );
-    expect(shareOf(status({ ahead: 1 }), 1, on, true).pushTitle).toBe('Wait: Rumi is busy.');
+    expect(shareOf(status({ ahead: 1 }), 1, on, true).pushTitle).toBe('Wait: Moss is busy.');
   });
   it('does nothing before the status is known', () => {
     const v = shareOf(null, 0, on, false);

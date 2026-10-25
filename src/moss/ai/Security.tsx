@@ -189,7 +189,7 @@ export function SecurityView({ repoId }: { repoId: string }) {
             <p className="ai-note">No package of this repo has a known problem.</p>
           ) : null}
           <p className="ai-note">
-            Only the names and versions of packages go to OSV.dev. Rumi asks you once for each repo.
+            Only the names and versions of packages go to OSV.dev. Moss asks you once for each repo.
           </p>
         </>
       ) : null}

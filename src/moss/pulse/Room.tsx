@@ -966,14 +966,14 @@ function PlacesPage({
       <section className="pl-psec">
         <div className="pl-phd">
           <Cap>
-            <b>Secrets</b> · from the Rumi vault
+            <b>Secrets</b> · from the vault
           </Cap>
           <Cap>never in the repo, never in Moss</Cap>
         </div>
         {secrets.length === 0 ? (
           <p className="pl-hist-empty" style={{ padding: '14px 0' }}>
-            No request names a secret. Write {'{{secret:name}}'} where a token goes: Rumi puts in
-            its value.
+            No request names a secret. Write {'{{secret:name}}'} where a token goes: the kernel puts
+            in its value.
           </p>
         ) : (
           secrets.map((s, i) => (
@@ -986,7 +986,7 @@ function PlacesPage({
                 {s.hosts.length > 0
                   ? `Allowed for ${s.hosts.join(', ')}`
                   : i === 0
-                    ? 'Rumi puts it in when it sends, and masks it in the answer'
+                    ? 'The kernel puts it in when it sends, and masks it in the answer'
                     : ''}
               </span>
               <SecretChip name={s.name} />
@@ -997,12 +997,12 @@ function PlacesPage({
       <section className="pl-psec" style={{ paddingBottom: 40 }}>
         <div className="pl-phd">
           <Cap>
-            <b>Hosts you allowed</b> · for this repo · Rumi asks once for each host
+            <b>Hosts you allowed</b> · for this repo · Moss asks once for each host
           </Cap>
         </div>
         {(hosts ?? []).length === 0 ? (
           <p className="pl-hist-empty" style={{ padding: '14px 0' }}>
-            None yet. The first send to a host asks you in a dialog of Rumi.
+            None yet. The first send to a host asks you in a dialog of Moss.
           </p>
         ) : (
           (hosts ?? []).map((h) => (
@@ -1017,7 +1017,7 @@ function PlacesPage({
                 className="pl-end"
                 disabled={ending !== null}
                 onClick={() => void endHost(h.host, repoId)}
-                title={`End the web requests of Moss to ${hostName(h)} for this repo. Rumi asks you first.`}
+                title={`End the web requests of Moss to ${hostName(h)} for this repo. Moss asks you first.`}
               >
                 {ending === endingKey(repoId, h.host) ? WORDS.waiting : 'End'}
               </button>

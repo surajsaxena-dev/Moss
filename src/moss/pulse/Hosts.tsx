@@ -68,8 +68,8 @@ export function HostsChip() {
             Hosts you allowed for <span className="pl-hs-repo">{repoName}</span>
           </p>
           <p className="pl-hs-note">
-            Moss sends a request only when you send it or run a set, and only to these hosts. Rumi
-            puts in the values of secrets and masks them in answers; the host gets them.
+            Moss sends a request only when you send it or run a set, and only to these hosts. The
+            kernel puts in the values of secrets and masks them in answers; the host gets them.
           </p>
           {hosts.map((h) => (
             <div key={h.host} className="pl-hs-row">
@@ -83,7 +83,7 @@ export function HostsChip() {
                 className="pl-end"
                 disabled={ending !== null}
                 onClick={() => void endHost(h.host, repoId)}
-                title={`End the web requests of Moss to ${hostName(h)} for ${repoName}. Rumi asks you first.`}
+                title={`End the web requests of Moss to ${hostName(h)} for ${repoName}. Moss asks you first.`}
               >
                 {ending === endingKey(repoId, h.host) ? WORDS.waiting : 'End'}
               </button>

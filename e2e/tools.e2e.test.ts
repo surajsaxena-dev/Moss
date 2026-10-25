@@ -144,7 +144,7 @@ describe('Moss: Gauge', () => {
     await gauge.getByText('1,333').first().waitFor();
     await moss
       .getByTestId('gauge-clouds')
-      .getByText(/From a price table in Rumi/)
+      .getByText(/From a price table in Moss/)
       .waitFor();
     await shot(page, 'tools-gauge-load');
     // Code: the risks under load, with their places.

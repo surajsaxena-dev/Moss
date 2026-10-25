@@ -1101,7 +1101,7 @@ function CloudsCard({
         </div>
       </div>
       <p className="rumi-gauge-foot">
-        From a price table in Rumi ({dated}). Gauge does not get prices from the network.
+        From a price table in Moss ({dated}). Gauge does not get prices from the network.
       </p>
       {code ? <AppsNote code={code} /> : null}
       <button
@@ -1641,7 +1641,7 @@ function DeployView({ repoId }: { repoId: string }) {
               if (!shown) return;
               void navigator.clipboard.writeText(shown.text).then(
                 () => toast(`Copied ${shown.path.split('/').pop()}.`),
-                () => toast('Rumi could not copy the text.', { tone: 'error' }),
+                () => toast('Moss could not copy the text.', { tone: 'error' }),
               );
             }}
           >

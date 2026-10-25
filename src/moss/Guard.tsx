@@ -161,7 +161,7 @@ export function CopyCommand({ command, testId }: { command: string; testId: stri
               setCopied(true);
               window.setTimeout(() => setCopied(false), 1600);
             },
-            () => toast('Rumi could not copy the command.', { tone: 'error' }),
+            () => toast('Moss could not copy the command.', { tone: 'error' }),
           );
         }}
         data-testid={testId}
@@ -236,7 +236,7 @@ function Finding({
         {command ? (
           <>
             <p className="rumi-guard-hint">
-              Rumi does not touch a secret file. Take it out of the commit in a terminal:
+              Moss does not touch a secret file. Take it out of the commit in a terminal:
             </p>
             <CopyCommand command={command} testId={`guard-copy-${n}`} />
           </>
@@ -412,7 +412,7 @@ function GuardBody() {
         </div>
         <footer className="rumi-sheet-foot">
           {verdict === 'block' ? (
-            <p className="rumi-sheet-note">Rumi never shows the value of a secret.</p>
+            <p className="rumi-sheet-note">Moss never shows the value of a secret.</p>
           ) : null}
           {mode === 'check' || files === 0 ? (
             <button

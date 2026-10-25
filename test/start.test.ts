@@ -478,9 +478,7 @@ describe('the answers of Rumi, in plain words', () => {
         code: 'E_UNKNOWN_CALL',
         message: 'The kernel has no syscall "repo.open".',
       }).words,
-    ).toBe(
-      'This Rumi cannot open folders from Moss yet. Update Rumi, or use rumi connect in a terminal.',
-    );
+    ).toBe('The kernel of Moss cannot open folders yet. Update it.');
     expect(answerOf('clone', { code: 'E_DENIED', message: 'no' })).toMatchObject({
       kind: 'old',
       words: OLD_RUMI.clone,
@@ -512,7 +510,7 @@ describe('the answers of Rumi, in plain words', () => {
       words: 'The clone stopped. Its unfinished folder is gone.',
     });
     expect(answerOf('new', { code: 'E_TIMEOUT', message: 'x' }).words).toBe(
-      'Rumi did not answer in time.',
+      'The kernel did not answer in time.',
     );
     expect(
       answerOf('clone', {

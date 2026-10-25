@@ -94,7 +94,7 @@ export function FoundPlaces({ repoId, repo }: { repoId: string; repo: RepoReques
     setAsking(true);
     try {
       const context = [
-        'The places that Rumi found in the code of the repo (env, origin, file:line):',
+        'The places that Moss found in the code of the repo (env, origin, file:line):',
         ...found
           .slice(0, 60)
           .map((c) => `${c.env} ${c.origin}${c.basePath ?? ''} ${c.source.path}:${c.source.line}`),
@@ -169,7 +169,7 @@ export function FoundPlaces({ repoId, repo }: { repoId: string; repo: RepoReques
           </span>
         </div>
       ) : state === 'old' ? (
-        <p className="pr-empty">This Rumi does not find places yet. Update Rumi.</p>
+        <p className="pr-empty">The kernel of Moss does not find places yet. Update it.</p>
       ) : groups.length === 0 ? (
         <p className="pr-empty">Pulse found no web address of this API in the code.</p>
       ) : (

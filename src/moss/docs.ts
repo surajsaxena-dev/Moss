@@ -495,7 +495,7 @@ export async function save(id: string, overwrite = false): Promise<boolean> {
     const e = error as KernelCallError;
     logOutput(`The save of ${tab.path} stopped: ${e.message}`);
     if (e.code === 'E_CONFLICT' && tab.isNew) {
-      toast(`${tab.path} is on disk now. Rumi did not write over it.`, { tone: 'error' });
+      toast(`${tab.path} is on disk now. Moss did not write over it.`, { tone: 'error' });
     } else if (e.code === 'E_CONFLICT') {
       patchTab(id, {
         conflict: { sha: (e.details?.sha as string | undefined) ?? null, gone: false },
@@ -655,7 +655,7 @@ export async function definition(id: string, pos: number): Promise<void> {
   try {
     const place = await lspDefinition(tab.repoId, tab.path, s, pos, () => flushChange(id));
     if (!place) {
-      toast('Rumi found no definition here.');
+      toast('Moss found no definition here.');
       return;
     }
     if (place.path) await openFile(tab.repoId, place.path, place.line + 1, place.character + 1);
@@ -833,7 +833,7 @@ export async function applySuggestion(
   change: { path: string; isNew: boolean; edits: Array<{ old: string; new: string }> },
 ): Promise<void> {
   const id = tabId(repoId, change.path);
-  const exists = `${change.path} is on disk now, so Rumi does not replace it. Ask Claude again.`;
+  const exists = `${change.path} is on disk now, so Moss does not replace it. Ask Claude again.`;
   // A tab of a file on disk is not the new file that Claude suggested.
   if (change.isNew && getTab(id) && !getTab(id)?.isNew) throw new Error(exists);
   if (change.isNew && !getTab(id)) {
@@ -855,7 +855,7 @@ export async function applySuggestion(
   const tab = getTab(id);
   const s = stateOf(id);
   if (!tab || !s || tab.binary || tab.error) {
-    throw new Error(tab?.error ?? `Rumi cannot open ${change.path} as text.`);
+    throw new Error(tab?.error ?? `Moss cannot open ${change.path} as text.`);
   }
   const before = s.doc.toString();
   let after = before;

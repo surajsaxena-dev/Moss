@@ -299,7 +299,7 @@ describe('the words of a merge', () => {
 
   it('says when Rumi goes to the other branch first', () => {
     expect(mergeWords(base, 'main').lines).toHaveLength(1);
-    expect(mergeWords(base, 'dev').lines[1]).toBe('Rumi goes to main first.');
+    expect(mergeWords(base, 'dev').lines[1]).toBe('Moss goes to main first.');
   });
 
   it('names the files that conflict, and a long list is cut', () => {

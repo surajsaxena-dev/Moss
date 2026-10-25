@@ -259,14 +259,7 @@ export async function buildHardenedApp(out, rumi, settings) {
       legalComments: 'none',
     }).code,
   );
-  const icon = readFileSync(join(DESKTOP, 'src', 'moss-icon.svg')).toString('base64');
-  writeFileSync(
-    join(out, 'src', 'splash.html'),
-    readFileSync(join(DESKTOP, 'src', 'splash.html'), 'utf8').replace(
-      'src="moss-icon.svg"',
-      `src="data:image/svg+xml;base64,${icon}"`,
-    ),
-  );
+  writeFileSync(join(out, 'src', 'splash.html'), readFileSync(join(DESKTOP, 'src', 'splash.html')));
 }
 
 /** The loader of the bytecode. It holds no code of Moss. */

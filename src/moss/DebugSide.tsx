@@ -92,9 +92,9 @@ const MODES: Array<[RunMode, string, string]> = [
 ];
 
 const MISSING_TOOL: Partial<Record<DebugLanguage, string>> = {
-  python: 'Python needs Python 3 on this computer. Rumi installs nothing.',
-  go: 'To debug Go, this computer needs Go and Delve (dlv). Rumi installs nothing.',
-  java: 'Java needs a JDK on this computer. Rumi installs nothing.',
+  python: 'Python needs Python 3 on this computer. Moss installs nothing.',
+  go: 'To debug Go, this computer needs Go and Delve (dlv). Moss installs nothing.',
+  java: 'Java needs a JDK on this computer. Moss installs nothing.',
 };
 
 const EXCEPTIONS: Array<[ExceptionMode, string, string]> = [

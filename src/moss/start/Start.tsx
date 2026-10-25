@@ -66,8 +66,8 @@ export interface StyleProps {
 
 /** "Rumi knows 4 projects". */
 function knowsText(n: number): string {
-  if (n === 0) return 'Rumi knows no project yet';
-  return `Rumi knows ${n} ${n === 1 ? 'project' : 'projects'}`;
+  if (n === 0) return 'Moss knows no project yet';
+  return `Moss knows ${n} ${n === 1 ? 'project' : 'projects'}`;
 }
 
 /** The keys of the status line, for the mode now. */

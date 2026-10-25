@@ -67,7 +67,7 @@ async function attempt<T>(
   fn: () => Promise<T>,
 ): Promise<Outcome<T>> {
   const busy = useGit.getState().working;
-  if (busy) return { ok: false, message: `Wait: Rumi is still ${busy.toLowerCase()}.`, need: null };
+  if (busy) return { ok: false, message: `Wait: Moss is still ${busy.toLowerCase()}.`, need: null };
   useGit.setState({ working: label, notice: null });
   try {
     const value = await fn();
@@ -199,7 +199,7 @@ async function undoCommit(repoId: string): Promise<void> {
     ),
   );
   if (r.ok && r.value?.ok) say('The commit is undone. Its changes are staged again.');
-  else if (r.ok) say(r.value?.summary || 'Rumi could not undo the commit.', 'error');
+  else if (r.ok) say(r.value?.summary || 'Moss could not undo the commit.', 'error');
 }
 
 /**

@@ -257,11 +257,11 @@ export function VsCodeRoom({
               <p>Looking for VS Code…</p>
             ) : programs.length === 0 ? (
               <div className="tw-vs-note">
-                <p className="tw-vs-title">Rumi found no VS Code server on this computer.</p>
+                <p className="tw-vs-title">Moss found no VS Code server on this computer.</p>
                 <p>
                   Install one of these, then open this room again: OpenVSCode Server (the command
                   "openvscode-server"), code-server (the command "code-server"), or the VS Code app
-                  with its command "code". Rumi downloads nothing itself. The four IDEs of Moss work
+                  with its command "code". Moss downloads nothing itself. The four IDEs of Moss work
                   with no VS Code.
                 </p>
               </div>

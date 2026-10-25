@@ -114,12 +114,18 @@ function busyRow(base: SheetRow, p: InstallProgress, prefix: string): SheetRow {
     status: prefix ? `${prefix}${words.charAt(0).toLowerCase()}${words.slice(1)}` : words,
     detail:
       p.phase === 'download'
-        ? 'Rumi checks the file against the SHA-256 that comes with it.'
+        ? 'Moss checks the file against the SHA-256 that comes with it.'
         : 'Nothing is installed until the check passes.',
     pct: pctOf(p),
     primary: null,
     remove: null,
   };
+}
+
+/** The words for where a server came from: the kernel names itself "Rumi"; the row says Moss. */
+function fromWords(from: string): string {
+  if (from === 'built into Rumi') return 'built in';
+  return from === 'Rumi' ? 'Moss' : from;
 }
 
 /**
@@ -147,7 +153,7 @@ export function rowOf(
   // A server is here.
   if (s.server && s.found) {
     const name = serverWords(s.label);
-    const from = s.found.from;
+    const from = fromWords(s.found.from);
     const version = s.found.version ? ` · ${s.found.version}` : '';
     // A server that Rumi installed can go away, also while it runs: the kernel stops it first.
     const remove = s.found.recipe ? { id: s.found.recipe } : null;
@@ -188,8 +194,8 @@ export function rowOf(
         status: 'Ready',
         detail:
           s.found.from === 'built into Rumi'
-            ? `${name} · built into Rumi`
-            : `Installed by Rumi${version}${consent}`,
+            ? `${name} · built in`
+            : `Installed by Moss${version}${consent}`,
         remove,
         primary: allowOf(s),
       };
@@ -343,7 +349,7 @@ export function othersOf(
       name: s.languageLabel || languageLabel(s.language),
       state: s.found
         ? s.found.source === 'installed'
-          ? 'Rumi'
+          ? 'Moss'
           : 'found'
         : s.install
           ? 'can get'

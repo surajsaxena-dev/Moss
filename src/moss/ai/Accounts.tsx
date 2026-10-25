@@ -81,7 +81,7 @@ export function Accounts({ repoId, provider }: { repoId: string; provider: Provi
   const who = PROVIDER_NAME[provider];
   // Antigravity signs in with Google only: it takes no API key.
   const google = provider === 'antigravity';
-  if (!info) return <p className="ai-note">Moss asks Rumi which assistants are on this Mac…</p>;
+  if (!info) return <p className="ai-note">Moss looks for the assistants on this Mac…</p>;
   if (!info.installed)
     return (
       <div className="ai-body-in">

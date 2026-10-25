@@ -159,7 +159,7 @@ export function planDrop(
     const bad = badName(f.name);
     if (bad) return { ...base, status: 'skip', reason: bad };
     const secret = secretName(f.name);
-    if (secret) return { ...base, status: 'skip', reason: `${secret} Rumi does not upload it.` };
+    if (secret) return { ...base, status: 'skip', reason: `${secret} Moss does not upload it.` };
     if (f.size > MAX_UPLOAD)
       return {
         ...base,

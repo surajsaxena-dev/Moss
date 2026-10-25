@@ -46,7 +46,7 @@ const CLONE_MS = 27 * 60_000;
 /** A short pause after the end of a clone, so its last step shows. */
 const DONE_PAUSE_MS = 360;
 
-const WAITING = 'Waiting for your answer in the Rumi dialog';
+const WAITING = 'Waiting for your answer in the dialog';
 
 function answer(action: StartAction, a: Answer): void {
   useStart.setState({ say: { kind: 'answer', action, answer: a } });
@@ -350,7 +350,7 @@ export async function removeProject(repoId: string): Promise<void> {
   try {
     const r = await kernel.call<{ removed: boolean }>('repo.unmount', { repoId }, DIALOG_MS);
     if (!r.removed) {
-      useStart.setState({ removing: { repoId, words: 'Rumi did not have it any more.' } });
+      useStart.setState({ removing: { repoId, words: 'Moss did not have it any more.' } });
       return;
     }
     forgetUsed(repoId);

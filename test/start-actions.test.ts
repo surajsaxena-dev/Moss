@@ -142,7 +142,7 @@ describe('get a project from an address', () => {
     const id = String(args.progressId);
     expect(id).toMatch(/^[a-z0-9-]{1,64}$/);
     expect(sayWords(useStart.getState().say, '').words).toBe(
-      'Waiting for your answer in the Rumi dialog',
+      'Waiting for your answer in the dialog',
     );
 
     // Rumi said yes: the steps of git come on the bus. A step of another clone changes nothing.
@@ -365,9 +365,7 @@ describe('open a folder and choose a folder', () => {
 
   it('says that an older Rumi cannot open folders, in the words of the owner', async () => {
     await actions.openFolder();
-    expect(said()?.words).toBe(
-      'This Rumi cannot open folders from Moss yet. Update Rumi, or use rumi connect in a terminal.',
-    );
+    expect(said()?.words).toBe('The kernel of Moss cannot open folders yet. Update it.');
   });
 });
 
@@ -381,7 +379,7 @@ describe('remove a project from the list', () => {
     await flush();
     expect(useStart.getState().removing).toEqual({
       repoId: 'r_shop000001',
-      words: 'Waiting for your answer in the Rumi dialog',
+      words: 'Waiting for your answer in the dialog',
     });
     unmount.resolve({ removed: true });
     await run;
