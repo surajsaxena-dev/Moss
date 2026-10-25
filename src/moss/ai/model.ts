@@ -1,7 +1,7 @@
 /**
  * The assistant panels: the pure model.
  *
- * - The kernel runs Claude Code, Codex or the Gemini CLI for a session
+ * - The kernel runs Claude Code, Codex or the Antigravity CLI for a session
  *   (assist.session.start) and sends the events of each turn as
  *   "assist.event". `reduceEvent` folds them into the turns of a thread.
  * - A change of an assistant is a list of edits: each edit is one hunk that
@@ -13,23 +13,23 @@
  * Text from a model is data: the views render it as text, never as HTML.
  */
 
-export const PROVIDERS = ['claude', 'chatgpt', 'gemini'] as const;
+export const PROVIDERS = ['claude', 'chatgpt', 'antigravity'] as const;
 export type ProviderId = (typeof PROVIDERS)[number];
 
 export const PROVIDER_NAME: Record<ProviderId, string> = {
   claude: 'Claude',
   chatgpt: 'ChatGPT',
-  gemini: 'Gemini',
+  antigravity: 'Antigravity',
 };
 
 /** The program that the kernel runs for each provider. */
 export const PROGRAM: Record<ProviderId, string> = {
   claude: 'Claude Code',
   chatgpt: 'Codex',
-  gemini: 'the Gemini CLI',
+  antigravity: 'the Antigravity CLI',
 };
 
-/** A name of a program at the start of a sentence: "The Gemini CLI is missing." */
+/** A name of a program at the start of a sentence: "The Antigravity CLI is missing." */
 export const programTitle = (p: ProviderId) => {
   const name = PROGRAM[p];
   return name.charAt(0).toUpperCase() + name.slice(1);

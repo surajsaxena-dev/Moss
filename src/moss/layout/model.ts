@@ -1,13 +1,20 @@
 /**
- * The size of the panes of an IDE. A pane is the side view, the tools on the
- * right, the panel at the foot, one of the two groups of the editor, or one of
- * the two panes that stand on each other in the column of Atman. You drag the
- * border of a pane and it changes its size. A drag that makes the
- * pane too small closes it. A double-click on the border brings back the
- * first size.
+ * The layout of an IDE: where each pane docks, and the size of each place.
  *
- * Every function here is pure. The store (store.ts) keeps the sizes in this
- * browser, one set for each IDE and each look. The border (Edge.tsx) drags.
+ * - A pane (the side view, the tools, the panel, the assistant) docks at a
+ *   place: the left, the right or the foot. Two panes at one place share it
+ *   as tabs. A pane that you never moved stays at its first place.
+ * - A place has a size, not the pane in it: a tab that comes to the front
+ *   keeps the size of the place. The groups of the editor ("split") and the
+ *   two panes that stand on each other ("stack") have a share.
+ * - You drag the border of a place and it changes its size. A drag that makes
+ *   it too small closes the pane in front. A double-click brings back the
+ *   first size.
+ * - A layout (a preset) keeps the places, the sizes and the panes that are
+ *   open. Focus, Balanced and Wide come with Moss; you can save your own.
+ *
+ * Every function here is pure. The store (store.ts) keeps the layout in this
+ * browser, one for each IDE and each look. The border (Edge.tsx) drags.
  *
  * A size that you never changed is not saved: the look keeps its own first
  * size, which follows the size of the window.
@@ -15,7 +22,7 @@
 import type { IdeId } from '../ides.ts';
 import type { LookId } from '../looks.ts';
 
-export const PANE_IDS = ['side', 'tools', 'panel', 'split', 'stack'] as const;
+export const PANE_IDS = ['left', 'right', 'bottom', 'split', 'stack'] as const;
 export type PaneId = (typeof PANE_IDS)[number];
 
 export function isPane(value: unknown): value is PaneId {
@@ -40,7 +47,7 @@ export interface PaneSpec {
 }
 
 export const PANES: Record<PaneId, PaneSpec> = {
-  side: {
+  left: {
     axis: 'x',
     unit: 'px',
     min: 170,
@@ -48,9 +55,9 @@ export const PANES: Record<PaneId, PaneSpec> = {
     fold: 110,
     keep: 320,
     floor: 0,
-    name: 'The side view',
+    name: 'The left side',
   },
-  tools: {
+  right: {
     axis: 'x',
     unit: 'px',
     min: 220,
@@ -58,9 +65,9 @@ export const PANES: Record<PaneId, PaneSpec> = {
     fold: 150,
     keep: 320,
     floor: 0,
-    name: 'The tools',
+    name: 'The right side',
   },
-  panel: {
+  bottom: {
     axis: 'y',
     unit: 'px',
     min: 110,
@@ -68,7 +75,7 @@ export const PANES: Record<PaneId, PaneSpec> = {
     fold: 70,
     keep: 150,
     floor: 0,
-    name: 'The panel',
+    name: 'The foot',
   },
   split: {
     axis: 'x',
@@ -172,29 +179,244 @@ export function cleanSizes(value: unknown): Sizes {
   return out;
 }
 
-const VERSION = 1;
+/** The places where a pane docks. */
+export const PLACES = ['left', 'right', 'bottom'] as const;
+export type Place = (typeof PLACES)[number];
 
-/** The text that the storage keeps. */
-export function encodeSizes(sizes: Sizes): string {
-  return JSON.stringify({ v: VERSION, sizes });
+/** The panes that dock. */
+export const DOCK_PANES = ['side', 'tools', 'panel', 'ai'] as const;
+export type DockPane = (typeof DOCK_PANES)[number];
+
+/** The place of each pane that you never moved. */
+export const FIRST_PLACE: Record<DockPane, Place> = {
+  side: 'left',
+  tools: 'right',
+  panel: 'bottom',
+  ai: 'right',
+};
+
+/** The name of each place for people: "Move to the foot". */
+export const PLACE_NAMES: Record<Place, string> = { left: 'Left', right: 'Right', bottom: 'Foot' };
+
+/** The place of each pane that you moved. A pane that is not here is at its first place. */
+export type Dock = Partial<Record<DockPane, Place>>;
+
+export const isPlace = (value: unknown): value is Place =>
+  (PLACES as readonly unknown[]).includes(value);
+
+export function placeOf(dock: Dock, pane: DockPane): Place {
+  return dock[pane] ?? FIRST_PLACE[pane];
 }
 
-/** The sizes of a text of the storage. A text that is wrong or from a newer version gives no sizes. */
-export function decodeSizes(raw: string | null): Sizes {
-  if (!raw) return {};
-  try {
-    const v = JSON.parse(raw) as { v?: unknown; sizes?: unknown } | null;
-    if (!v || v.v !== VERSION) return {};
-    return cleanSizes(v.sizes);
-  } catch {
-    return {};
+/** The dock after a pane moves to a place. A pane back at its first place leaves the record. */
+export function docked(dock: Dock, pane: DockPane, place: Place): Dock {
+  const next: Dock = { ...dock };
+  if (place === FIRST_PLACE[pane]) delete next[pane];
+  else next[pane] = place;
+  return next;
+}
+
+/** The panes at a place, of the panes that show, in a fixed order. */
+export function panesAt(dock: Dock, place: Place, shown: readonly DockPane[]): DockPane[] {
+  return DOCK_PANES.filter((p) => shown.includes(p) && placeOf(dock, p) === place);
+}
+
+/** The places that a store may hold: known panes at known places, not at their first place. */
+export function cleanDock(value: unknown): Dock {
+  if (!value || typeof value !== 'object') return {};
+  let out: Dock = {};
+  for (const p of DOCK_PANES) {
+    const v = (value as Record<string, unknown>)[p];
+    if (isPlace(v)) out = docked(out, p, v);
   }
+  return out;
+}
+
+/** What the storage keeps for an IDE in a look. */
+export interface Layout {
+  sizes: Sizes;
+  dock: Dock;
+}
+
+const VERSION = 2;
+
+/** The sizes of version 1 were kept by pane; the panes were at their first places. */
+const V1: Record<string, PaneId> = {
+  side: 'left',
+  tools: 'right',
+  panel: 'bottom',
+  split: 'split',
+  stack: 'stack',
+};
+
+/** The text that the storage keeps. */
+export function encodeLayout(layout: Layout): string {
+  return JSON.stringify({ v: VERSION, sizes: layout.sizes, dock: layout.dock });
+}
+
+/** The layout of a text of the storage. A text that is wrong or from a newer version gives the first layout. */
+export function decodeLayout(raw: string | null): Layout {
+  const none: Layout = { sizes: {}, dock: {} };
+  if (!raw) return none;
+  try {
+    const v = JSON.parse(raw) as { v?: unknown; sizes?: unknown; dock?: unknown } | null;
+    if (!v) return none;
+    if (v.v === 1 && v.sizes && typeof v.sizes === 'object') {
+      const moved: Record<string, unknown> = {};
+      for (const [k, size] of Object.entries(v.sizes)) if (V1[k]) moved[V1[k]] = size;
+      return { sizes: cleanSizes(moved), dock: {} };
+    }
+    if (v.v !== VERSION) return none;
+    return { sizes: cleanSizes(v.sizes), dock: cleanDock(v.dock) };
+  } catch {
+    return none;
+  }
+}
+
+/** The panes that a layout opens (true) or closes (false). A pane that is not here stays as it is. */
+export type Open = Partial<Record<DockPane, boolean>>;
+
+/** A layout with a name: Focus, Balanced and Wide come with Moss, the others are yours. */
+export interface Preset extends Layout {
+  id: string;
+  name: string;
+  open: Open;
+  /** True for a layout that comes with Moss: it has no sizes or places of its own. */
+  builtIn?: boolean;
+}
+
+export const BUILT_IN: readonly Preset[] = [
+  {
+    id: 'focus',
+    name: 'Focus',
+    builtIn: true,
+    sizes: {},
+    dock: {},
+    open: { side: false, tools: false, panel: false, ai: false },
+  },
+  {
+    id: 'balanced',
+    name: 'Balanced',
+    builtIn: true,
+    sizes: {},
+    dock: {},
+    open: { side: true, tools: true, panel: true, ai: false },
+  },
+  {
+    id: 'wide',
+    name: 'Wide',
+    builtIn: true,
+    sizes: {},
+    dock: {},
+    open: { side: true, tools: false, panel: true, ai: false },
+  },
+];
+
+/** At most this many layouts of your own, for each IDE in each look. */
+export const MAX_PRESETS = 8;
+export const PRESET_NAME_MAX = 24;
+
+/** A name that people can read: one line, no longer than the limit. Empty when nothing is left. */
+export function presetName(raw: string): string {
+  return raw.replace(/\s+/g, ' ').trim().slice(0, PRESET_NAME_MAX).trim();
+}
+
+function cleanOpen(value: unknown): Open {
+  const out: Open = {};
+  if (!value || typeof value !== 'object') return out;
+  for (const p of DOCK_PANES) {
+    const v = (value as Record<string, unknown>)[p];
+    if (typeof v === 'boolean') out[p] = v;
+  }
+  return out;
+}
+
+/** Your layouts that a store may hold: each with an id and a name, no more than the limit. */
+export function cleanPresets(value: unknown): Preset[] {
+  if (!Array.isArray(value)) return [];
+  const out: Preset[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Record<string, unknown>;
+    const name = typeof r.name === 'string' ? presetName(r.name) : '';
+    if (typeof r.id !== 'string' || !/^[a-z0-9-]{1,40}$/.test(r.id) || !name) continue;
+    if (out.some((p) => p.id === r.id) || BUILT_IN.some((p) => p.id === r.id)) continue;
+    out.push({
+      id: r.id,
+      name,
+      sizes: cleanSizes(r.sizes),
+      dock: cleanDock(r.dock),
+      open: cleanOpen(r.open),
+    });
+    if (out.length === MAX_PRESETS) break;
+  }
+  return out;
+}
+
+export function encodePresets(presets: readonly Preset[]): string {
+  return JSON.stringify({ v: 1, presets });
+}
+
+export function decodePresets(raw: string | null): Preset[] {
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw) as { v?: unknown; presets?: unknown } | null;
+    return v && v.v === 1 ? cleanPresets(v.presets) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Your list after you save the layout of now under a name. A layout with the same name gets the
+ * new one; else it comes at the end, and the oldest goes when the list is full.
+ */
+export function savePreset(
+  presets: readonly Preset[],
+  name: string,
+  layout: Layout,
+  open: Open,
+  id: string,
+): Preset[] {
+  const clean = presetName(name);
+  if (!clean) return [...presets];
+  const same = presets.find((p) => p.name.toLowerCase() === clean.toLowerCase());
+  const next: Preset = {
+    id: same?.id ?? id,
+    name: clean,
+    sizes: { ...layout.sizes },
+    dock: { ...layout.dock },
+    open: { ...open },
+  };
+  if (same) return presets.map((p) => (p === same ? next : p));
+  return [...presets, next].slice(-MAX_PRESETS);
+}
+
+function sameRecord(a: object, b: object): boolean {
+  const ka = Object.keys(a).filter((k) => (a as Record<string, unknown>)[k] !== undefined);
+  const kb = Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined);
+  return (
+    ka.length === kb.length &&
+    ka.every((k) => (a as Record<string, unknown>)[k] === (b as Record<string, unknown>)[k])
+  );
+}
+
+/**
+ * True when the layout of now is the layout of the preset: the same places, sizes and open panes.
+ * `open` has the panes of the look; a pane that the look does not have does not count.
+ */
+export function isPreset(preset: Preset, layout: Layout, open: Open): boolean {
+  if (!sameRecord(preset.dock, layout.dock) || !sameRecord(preset.sizes, layout.sizes))
+    return false;
+  return DOCK_PANES.every(
+    (p) => preset.open[p] === undefined || open[p] === undefined || preset.open[p] === open[p],
+  );
 }
 
 export const layoutKey = (ide: IdeId, look: LookId): string => `${ide}:${look}`;
 export const storageKey = (ide: IdeId, look: LookId): string => `rumi.moss.layout.${ide}.${look}`;
 
-/** The name of the CSS property of a pane: `--moss-size-side`. A look reads it with a fallback. */
+/** The name of the CSS property of a place: `--moss-size-left`. A look reads it with a fallback. */
 export const sizeVar = (id: PaneId): string => `--moss-size-${id}`;
 
 /** The value of the CSS property: "300px", or "0.4" for a ratio. */

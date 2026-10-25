@@ -60,9 +60,18 @@
    * The side view and the tools may get narrower than their size when the window is small, but
    * not narrower than their smallest size: the editor keeps its room first (a track "minmax").
    */
-  --tw-side-w: var(--moss-size-side, clamp(208px, 19vw, 262px));
-  --tw-tools-w: var(--moss-size-tools, clamp(264px, 24vw, 330px));
-  --tw-panel-h: var(--moss-size-panel, clamp(150px, 26vh, 232px));
+  /* The first size of a place is the first size of the pane in front of it (moss/layout/Dock.tsx). */
+  --tw-first-side: clamp(208px, 19vw, 262px);
+  --tw-first-tools: clamp(264px, 24vw, 330px);
+  --tw-first-panel: clamp(264px, 24vw, 330px);
+  --tw-first-ai: clamp(320px, 28vw, 400px);
+  --tw-first-panel-h: clamp(150px, 26vh, 232px);
+  --tw-first-side-h: clamp(170px, 30vh, 260px);
+  --tw-first-tools-h: clamp(170px, 30vh, 260px);
+  --tw-first-ai-h: clamp(200px, 36vh, 320px);
+  --tw-side-w: var(--moss-size-left, var(--moss-first-left));
+  --tw-tools-w: var(--moss-size-right, var(--moss-first-right));
+  --tw-panel-h: var(--moss-size-bottom, var(--moss-first-bottom));
   --tw-side-min: 170px;
   --tw-tools-min: 220px;
   --tw-panel-min: 110px;
@@ -79,9 +88,9 @@
 
 .tw-code.is-java .tw-code-grid {
   --tw-rail-w: 40px;
-  --tw-side-w: var(--moss-size-side, clamp(200px, 18vw, 250px));
-  --tw-tools-w: var(--moss-size-tools, clamp(264px, 23vw, 320px));
-  --tw-panel-h: var(--moss-size-panel, clamp(150px, 24vh, 210px));
+  --tw-first-side: clamp(200px, 18vw, 250px);
+  --tw-first-tools: clamp(264px, 23vw, 320px);
+  --tw-first-panel-h: clamp(150px, 24vh, 210px);
 }
 
 .tw-code-grid.has-side {
@@ -113,18 +122,31 @@
   flex-direction: column;
 }
 
-.tw-code-side > .tw-panel,
-.tw-code-tools > .tw-panel {
-  flex: 1;
+/* A place in the grid: its track has its size. */
+.tw-code-grid > .moss-berth.is-left,
+.tw-code-grid > .moss-berth.is-right {
+  width: auto;
+}
+.tw-code-grid > .moss-berth.is-right[data-front="ai"] {
+  min-width: 0;
+}
+.tw-code-grid.has-tools:has(> .moss-berth.is-right[data-front="ai"]) {
+  --tw-tools-min: 320px;
+}
+
+/* The place at the foot gets lower when the window is low, down to its smallest size. */
+.tw-code-center > .moss-berth.is-bottom {
+  flex: 0 1 var(--tw-panel-h);
+  height: auto;
+  min-height: var(--tw-panel-min);
+}
+/* The pauses of a run and its output, or a flame view, need more room than a list. */
+.tw-code-center > .moss-berth.is-bottom:has(.tw-bottom.is-tall) {
+  flex-basis: var(--moss-size-bottom, clamp(190px, 34vh, 300px));
 }
 
 .tw-code-center {
   gap: 10px;
-}
-
-/* The place of the border of the panel: in the gap of 10 px above it, with no room of its own. */
-.tw-code-center > .rumi-edge-slot {
-  margin-top: -10px;
 }
 
 /* The anchor of the thread from the lens in the code: it takes the place of the lens. */
@@ -1197,6 +1219,16 @@ button.tw-pill:hover {
   max-width: calc(50% - 172px);
 }
 
+/* A narrow window: the rail stands in the row (moss-threadwork.css), so the chips take the rest. */
+@media (max-width: 760px) {
+  .tw-code .tw-chips,
+  .tw-code:has(.rumi-debug-capsule) .tw-top .tw-chips {
+    flex: 1;
+    justify-content: flex-end;
+    max-width: none;
+  }
+}
+
 .tw-code .tw-chips .tw-chip {
   flex-shrink: 0;
 }
@@ -1343,15 +1375,8 @@ button.tw-pill:hover {
 /* ---- The panel at the foot ----------------------------------------------------------------------- */
 
 .tw-bottom {
-  /* The panel gets lower when the window is low, down to its smallest size; the editor keeps its room first. */
-  flex: 0 1 var(--tw-panel-h);
-  min-height: var(--tw-panel-min);
+  min-height: 0;
   container: tw-bottom / inline-size;
-}
-
-/* The pauses of a run and its output, or a flame view, need more room than a list. */
-.tw-bottom.is-tall {
-  flex-basis: var(--moss-size-panel, clamp(190px, 34vh, 300px));
 }
 
 .tw-bottom > .tw-panel-head {
@@ -1610,40 +1635,18 @@ button.tw-pill:hover {
   font-size: 0;
 }
 
-/*
- * The tools as a sheet over the editor, in a window where they do not fit even alone. The sheet is
- * solid (no glass), so the code under it does not show through, and it comes in from the edge once.
- */
-.tw-code-tools.is-sheet {
-  position: absolute;
-  z-index: 30;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(var(--tw-tools-w), calc(100% - var(--tw-rail-w) - 48px));
+/* A pane as a sheet over the editor: solid, so the code under it does not show through. */
+.tw-code-grid > .moss-berth.is-sheet:not(.is-full) {
   border-radius: 13px;
-  outline: none;
   background: var(--tw-panel);
   box-shadow:
     0 18px 40px rgba(0, 0, 0, 0.28),
     0 0 0 1px var(--tw-line);
-  animation: tw-sheet-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes tw-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
 }
 
 /* ---- Motion ---------------------------------------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .tw-code-tools.is-sheet {
-    animation: tw-fade 160ms ease both;
-  }
-
   .tw-reach-picks > li {
     animation: tw-fade 160ms ease both;
     animation-delay: 0ms;

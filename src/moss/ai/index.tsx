@@ -1,15 +1,25 @@
 /**
- * The assistant panels in Moss: the dock in the right slot, the presence
+ * The assistant panels in Moss: a pane of every look (it docks like the others), the presence
  * in the editor, the commands of the palette (⌃⌘A opens the panel), and the
  * actions on a selection (Ask about the selection, Explain, Fix, Write a test).
  */
-import { useEffect } from 'react';
+import { type ReactNode, useEffect, useMemo } from 'react';
 import { viewOf } from '../docs.ts';
+import { ExtraPanes } from '../layout/Dock.tsx';
 import type { Command } from '../Palette.tsx';
 import { getTab, useCode } from '../store.ts';
 import { AiPanel } from './AiPanel.tsx';
 import { PresenceLayer } from './Presence.tsx';
-import { type AiView, ask, newSession, openAi, setSelection, toggleAi, useAi } from './store.ts';
+import {
+  type AiView,
+  ask,
+  closeAi,
+  newSession,
+  openAi,
+  setSelection,
+  toggleAi,
+  useAi,
+} from './store.ts';
 
 export { askAbout, openAi } from './store.ts';
 export { AssistantSettings } from './Usage.tsx';
@@ -97,8 +107,11 @@ export function aiCommands(repoId: string | null): Command[] {
   ];
 }
 
-/** The right slot of an IDE: the panel when it is open, and ⌃⌘A. */
-export function AiDock({ repoId }: { repoId: string }) {
+/**
+ * The assistant as a pane of every look: it docks at the right at first, and you can move it
+ * like any pane (layout/Dock.tsx). ⌃⌘A opens or closes it.
+ */
+export function AiPanes({ repoId, children }: { repoId: string; children: ReactNode }) {
   const open = useAi((s) => s.open);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -110,7 +123,19 @@ export function AiDock({ repoId }: { repoId: string }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  return open ? <AiPanel repoId={repoId} /> : null;
+  const panes = useMemo(
+    () => ({
+      ai: {
+        node: <AiPanel repoId={repoId} />,
+        open,
+        name: 'Assistant',
+        close: closeAi,
+        reopen: () => openAi(),
+      },
+    }),
+    [repoId, open],
+  );
+  return <ExtraPanes.Provider value={panes}>{children}</ExtraPanes.Provider>;
 }
 
 export { PresenceLayer };

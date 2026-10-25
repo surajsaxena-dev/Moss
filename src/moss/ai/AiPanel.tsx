@@ -8,7 +8,7 @@
  *   the whole width. Esc closes the sheet.
  */
 import { useEffect, useRef, useState } from 'react';
-import { useWindowFit } from '../layout/fit.ts';
+import { useBerthForm } from '../layout/Dock.tsx';
 import { Accounts } from './Accounts.tsx';
 import { Composer } from './Composer.tsx';
 import { BriefView, ChangesView, DuetView, OutboxView, ProofView, RelayView } from './Extras.tsx';
@@ -33,10 +33,6 @@ import {
   useThread,
   useWaiting,
 } from './store.ts';
-
-/** The window widths where the pane folds: a sheet below 900 px, the whole width below 640 px. */
-export const AI_SHEET = 900;
-export const AI_FULL = 640;
 
 function Beads({ repoId }: { repoId: string }) {
   const provider = useAi((s) => s.provider);
@@ -252,10 +248,10 @@ export function AiPanel({ repoId }: { repoId: string }) {
   const problem = useAi((s) => s.problem);
   const thread = useThread(repoId);
   const waiting = useWaiting(repoId).length;
-  const width = useWindowFit((s) => s.width);
   const [menu, setMenu] = useState(false);
   const body = useRef<HTMLDivElement | null>(null);
-  const fold = width < AI_FULL ? 'full' : width < AI_SHEET ? 'sheet' : 'pane';
+  // A pane at its place, or a sheet over the editor in a window where it does not fit (layout/fit.ts).
+  const fold = useBerthForm();
 
   useEffect(() => {
     listen();
@@ -274,14 +270,6 @@ export function AiPanel({ repoId }: { repoId: string }) {
     if (!el) return;
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight;
   }, [grown]);
-  useEffect(() => {
-    if (fold === 'pane') return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeAi();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [fold]);
 
   const fresh = thread !== null && thread.turns.length === 0;
   const title =

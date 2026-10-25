@@ -20,6 +20,7 @@ import {
 import { allowAccess, type RepoAccess, revokeAccess, useAccess } from '../../kernel/access.ts';
 import { Glyph } from '../../ui/icons.tsx';
 import { IDES } from '../ides.ts';
+import { useDropToFit } from '../layout/index.ts';
 import { MossMenu } from '../MossMenu.tsx';
 import { openRoom, pulseOnRailOf, type Room, useMoss } from '../moss.ts';
 // Pulse: its room on the rail, and the hosts that you allowed next to the consents.
@@ -324,4 +325,19 @@ export function TwFrame({
       </footer>
     </div>
   );
+}
+
+/**
+ * The status line of a narrow window keeps its most needed items: the others drop out whole
+ * (useDropToFit), the highest `data-drop` first. The row is the footer of the frame, around `inside`.
+ * Its items keep their width (moss-threadwork-science.css, moss-threadwork-code.css), so a row that is too narrow overflows
+ * and the drop sees it.
+ */
+export function useStatusDrop(inside: RefObject<HTMLElement | null>): void {
+  const row = useRef<HTMLElement | null>(null);
+  // A layout effect: the row is known before the drop starts to watch it.
+  useLayoutEffect(() => {
+    row.current = inside.current?.closest<HTMLElement>('.tw-status') ?? null;
+  }, [inside]);
+  useDropToFit(row);
 }

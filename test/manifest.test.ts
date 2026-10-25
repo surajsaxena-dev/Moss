@@ -49,7 +49,7 @@ describe('the manifest template', () => {
     // "projects": the start screen opens, gets and makes projects (Rumi asks each time).
     // "net": Pulse sends web requests through Rumi, only to the hosts that you allow.
     // "assist": Pulse asks Claude small things about a request (each repo asks first).
-    // "panels": the assistant panels (Claude, ChatGPT, Gemini), proof runs and the security check.
+    // "panels": the assistant panels (Claude, ChatGPT, Antigravity), proof runs and the security check.
     expect(manifest.capabilities).toEqual([
       'read',
       'write',

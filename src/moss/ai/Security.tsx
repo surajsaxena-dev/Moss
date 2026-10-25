@@ -24,7 +24,8 @@ const SEV_ORDER: Record<k.Severity, number> = {
 function providerOfTool(tool: string): ProviderId | null {
   if (/claude/i.test(tool)) return 'claude';
   if (/codex|chatgpt|openai/i.test(tool)) return 'chatgpt';
-  if (/gemini/i.test(tool)) return 'gemini';
+  // The Antigravity CLI, and the companion extension of the room from Google.
+  if (/antigravity|gemini/i.test(tool)) return 'antigravity';
   return null;
 }
 
@@ -242,6 +243,18 @@ export function SecurityView({ repoId }: { repoId: string }) {
         <>
           {updates.map((u) => {
             const p = providerOfTool(u.tool);
+            // A program that updates itself: its version and its command, and no "latest".
+            if (u.source === 'self')
+              return (
+                <div className="ai-tool2" key={u.id}>
+                  <strong>{u.tool}</strong>
+                  <small>
+                    {u.installed ?? 'not installed'}
+                    {u.installed && u.command ? ` · ${u.command}` : null}
+                  </small>
+                  <span className="ai-note">Updates itself</span>
+                </div>
+              );
             return (
               <div className="ai-tool2" key={u.id}>
                 <strong>{u.tool}</strong>
@@ -278,7 +291,8 @@ export function SecurityView({ repoId }: { repoId: string }) {
           })}
           <p className="ai-note">
             Update opens a terminal with the official command and needs the shell consent. The names
-            of the tools went to npm and Open VSX to find new versions.
+            of the tools went to npm and Open VSX to find new versions. The Antigravity CLI updates
+            itself: run its command in a terminal to check.
           </p>
         </>
       ) : null}

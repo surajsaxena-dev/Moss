@@ -12,16 +12,51 @@
 }
 
 .tw-nb-grid {
+  /*
+   * The first size of a place is the first size of the pane in front of it (moss/layout/Dock.tsx);
+   * a size that you set by a drag (--moss-size-*, moss/layout) takes its place. The page keeps its
+   * room first: the places get smaller than their size, down to their smallest size (a "minmax").
+   */
+  --tw-first-side: clamp(186px, 17%, 230px);
+  --tw-first-tools: clamp(236px, 22%, 300px);
+  --tw-first-ai: clamp(320px, 28vw, 400px);
+  --tw-first-side-h: clamp(150px, 26%, 220px);
+  --tw-first-tools-h: clamp(170px, 30%, 260px);
+  --tw-first-ai-h: clamp(200px, 36vh, 320px);
+  --tw-left-w: var(--moss-size-left, var(--moss-first-left));
+  --tw-right-w: var(--moss-size-right, var(--moss-first-right));
+  --tw-low-h: var(--moss-size-bottom, var(--moss-first-bottom));
+  --tw-left-min: 170px;
+  --tw-right-min: 220px;
+  --tw-low-min: 110px;
+  --tw-center-min: 320px;
   position: relative;
   display: grid;
-  /* A size that you set by a drag (--moss-size-*, moss/layout) takes the place of the first size. */
-  /* The page keeps its room first: the two sides get smaller than their size, down to their smallest size. */
-  grid-template-columns:
-    minmax(170px, var(--moss-size-side, clamp(186px, 17%, 230px))) minmax(320px, 1fr)
-    minmax(220px, var(--moss-size-tools, clamp(236px, 22%, 300px)));
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 10px;
   min-width: 0;
   min-height: 0;
+}
+
+.tw-nb-grid.has-left {
+  grid-template-columns: minmax(var(--tw-left-min), var(--tw-left-w)) minmax(
+      var(--tw-center-min),
+      1fr
+    );
+}
+
+.tw-nb-grid.has-right {
+  grid-template-columns: minmax(var(--tw-center-min), 1fr) minmax(
+      var(--tw-right-min),
+      var(--tw-right-w)
+    );
+}
+
+.tw-nb-grid.has-left.has-right {
+  grid-template-columns:
+    minmax(var(--tw-left-min), var(--tw-left-w)) minmax(var(--tw-center-min), 1fr)
+    minmax(var(--tw-right-min), var(--tw-right-w));
 }
 
 /* The parts come in one after the other; after that they keep no transform (menus stay on top). */
@@ -32,16 +67,48 @@
   animation-fill-mode: backwards;
 }
 
-.tw-nb-contents {
-  --i: 0;
+/* A place in the grid: its track has its size. */
+.tw-nb-grid > .moss-berth.is-left,
+.tw-nb-grid > .moss-berth.is-right {
+  width: auto;
 }
 
-.tw-nb-page {
-  --i: 1;
+/* The assistant needs its room: the track of its place grows to it. */
+.tw-nb-grid > .moss-berth:is(.is-left, .is-right)[data-front="ai"] {
+  min-width: 0;
 }
 
-.tw-nb-loom {
-  --i: 2;
+.tw-nb-grid.has-left:has(> .moss-berth.is-left[data-front="ai"]) {
+  --tw-left-min: 320px;
+}
+
+.tw-nb-grid.has-right:has(> .moss-berth.is-right[data-front="ai"]) {
+  --tw-right-min: 320px;
+}
+
+/* The page over the place at the foot. */
+.tw-nb-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The place at the foot gets lower when the window is low, down to its smallest size. */
+.tw-nb-center > .moss-berth.is-bottom {
+  flex: 0 1 var(--tw-low-h);
+  height: auto;
+  min-height: var(--tw-low-min);
+}
+
+/* A pane as a sheet over the page: solid, so the cells under it do not show through. */
+.tw-nb-grid > .moss-berth.is-sheet:not(.is-full) {
+  background: var(--tw-panel);
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.28),
+    0 0 0 1px var(--tw-line);
 }
 
 .tw-nb button:focus-visible {
@@ -162,6 +229,8 @@
 
 .tw-nb-page {
   position: relative;
+  /* The page takes the room over the place at the foot. */
+  flex: 1;
   min-width: 0;
   min-height: 0;
   overflow: auto;

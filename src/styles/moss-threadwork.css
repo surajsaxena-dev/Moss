@@ -227,10 +227,27 @@
   color: var(--tw-ink);
 }
 
-/* A narrow window: the rooms keep their marks; the names stay in the tooltip and for VoiceOver. */
+/*
+ * A narrow window: the rooms keep their marks; the names stay in the tooltip and for VoiceOver.
+ * The rail of the rooms stands in the row (not over its middle), so the chips on the right get the
+ * room that is left, not half of the bar.
+ */
 @media (max-width: 760px) {
+  .tw-rail {
+    position: relative;
+    left: auto;
+    top: auto;
+    flex: none;
+    transform: none;
+  }
+
   .tw-rail button {
-    padding: 0 9px;
+    padding: 0 5px;
+  }
+
+  /* The field of the path keeps its mark; ⌘P stays in its tooltip and in the menus. */
+  .tw-crumb .tw-kbd {
+    display: none;
   }
 
   .tw-rail-name {

@@ -10,6 +10,19 @@
 
 .rumi-zeal {
   background: var(--moss-bedrock);
+  /*
+   * The first size of a place is the first size of the pane in front of it (moss/layout/Dock.tsx).
+   * The side pane is the margin of Folio or the threads of Loom; "-h" is the height at the foot.
+   */
+  --zeal-first-side: 250px;
+  --zeal-first-ai: clamp(320px, 28vw, 400px);
+  --zeal-first-side-h: clamp(150px, 26vh, 220px);
+  --zeal-first-ai-h: clamp(200px, 36vh, 320px);
+}
+
+.rumi-zeal.is-loom {
+  --zeal-first-side: 200px;
+  --zeal-first-side-h: clamp(110px, 18vh, 160px);
 }
 
 .rumi-zeal-top {
@@ -22,6 +35,8 @@
   align-items: center;
   gap: 1px;
   margin-left: 14px;
+  /* A full top bar makes the path shorter: its words never run under the chips after it. */
+  overflow: hidden;
   color: var(--moss-ink3);
   font-size: 12.5px;
   white-space: nowrap;
@@ -33,12 +48,18 @@
 }
 
 .rumi-zeal-saved {
+  min-width: 0;
   margin-left: 6px;
+  overflow: hidden;
   color: var(--moss-ink3);
+  text-overflow: ellipsis;
 }
 
+/* The buttons of the top bar keep their words on one line; the path gives way first. */
 .rumi-zeal-add {
   display: inline-flex;
+  flex: none;
+  white-space: nowrap;
   height: 30px;
   align-items: center;
   gap: 6px;
@@ -55,6 +76,8 @@
 }
 
 .rumi-zeal-runall {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   height: 30px;
   align-items: center;
@@ -83,6 +106,52 @@
   display: flex;
   min-height: 0;
   flex: 1;
+}
+
+/* The page and the place at its foot. The page keeps its room of 320 px first. */
+.rumi-zeal-center {
+  display: flex;
+  min-width: 320px;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.rumi-zeal-main {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+}
+
+/* The side pane gets narrower in a small window, down to its smallest size. */
+.rumi-zeal-body > .moss-berth.is-left[data-front="side"],
+.rumi-zeal-body > .moss-berth.is-right[data-front="side"] {
+  min-width: 170px;
+  flex-shrink: 1;
+}
+
+/* A line parts the side pane from the page on the side of the page (the assistant has its own). */
+.rumi-zeal.is-loom .rumi-zeal-body > .moss-berth.is-left[data-front="side"] {
+  border-right: 1px solid var(--moss-line);
+}
+
+.rumi-zeal.is-loom .rumi-zeal-body > .moss-berth.is-right[data-front="side"] {
+  border-left: 1px solid var(--moss-line);
+}
+
+.rumi-zeal-center > .moss-berth.is-bottom[data-front="side"] {
+  border-top: 1px solid var(--moss-line);
+}
+
+/* Zeal has no status bar: the layouts sit in the top bar, as its other buttons, and open down. */
+.rumi-zeal-top .moss-lay-button {
+  flex: none;
+  height: 30px;
+  padding: 0 12px 0 10px;
+  border-radius: 15px;
+  font-size: 12.5px;
 }
 
 .rumi-zeal-empty {
@@ -178,13 +247,39 @@
 
 .rumi-folio-margin {
   display: flex;
-  width: var(--moss-size-side, 250px);
-  min-width: 170px;
-  flex-shrink: 1;
   flex-direction: column;
   gap: 14px;
   overflow-y: auto;
   padding: 18px 12px 18px 18px;
+}
+
+.rumi-folio-toc {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* The margin is nearer the page on the side of the page: that side follows the place of the margin. */
+.moss-berth.is-right .rumi-folio-margin {
+  padding: 18px 18px 18px 12px;
+}
+
+.moss-berth.is-sheet .rumi-folio-margin {
+  padding: 18px;
+}
+
+/* At the foot, the contents, the values and the kernel stand in a row. */
+.moss-berth.is-bottom .rumi-folio-margin {
+  flex-direction: row;
+  align-items: flex-start;
+  overflow: auto;
+  padding: 12px 18px 16px;
+}
+
+.moss-berth.is-bottom .rumi-folio-margin > * {
+  min-width: 200px;
+  max-width: 360px;
+  flex: 1 1 0;
 }
 
 .rumi-folio-kicker {
@@ -442,11 +537,19 @@
 }
 
 .rumi-loom-side {
-  width: var(--moss-size-side, 200px);
-  min-width: 170px;
-  flex-shrink: 1;
+  overflow-y: auto;
   padding: 16px 14px;
-  border-right: 1px solid var(--moss-line);
+}
+
+/* At the foot, the legend runs in rows. */
+.moss-berth.is-bottom .rumi-loom-side {
+  padding: 12px 18px;
+}
+
+.moss-berth.is-bottom .rumi-loom-legend {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
 }
 
 .rumi-loom-legend li {
@@ -470,7 +573,7 @@
   min-width: 320px;
   flex: 1;
   overflow-y: auto;
-  padding: 14px 18px 60px 0;
+  padding: 14px 18px 60px 8px;
 }
 
 .rumi-loom-lane {
@@ -484,6 +587,26 @@
   flex-direction: column;
   gap: 14px;
   padding-left: 8px;
+}
+
+/* The lane of the threads touches the legend: it sits on the side of the page where the threads are. */
+.rumi-zeal-body[data-side="left"] .rumi-loom-page {
+  padding-left: 0;
+}
+
+.rumi-zeal-body[data-side="right"] .rumi-loom-page {
+  flex-direction: row-reverse;
+  padding: 14px 0 60px 18px;
+}
+
+/* On the right the lane is a mirror: the first thread is still the one next to the legend. */
+.rumi-zeal-body[data-side="right"] .rumi-loom-lane {
+  transform: scaleX(-1);
+}
+
+.rumi-zeal-body[data-side="right"] .rumi-loom-cells {
+  padding-right: 8px;
+  padding-left: 0;
 }
 
 .rumi-loom-note {

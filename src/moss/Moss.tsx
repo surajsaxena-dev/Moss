@@ -27,7 +27,7 @@ import { loadAccess, revokeAccess, useAccess } from '../kernel/access.ts';
 import { useWorld } from '../kernel/world.ts';
 import { toast } from '../ui/toast.ts';
 // Assistant panels: the dock, the presence in the editor and the commands.
-import { AiDock, aiCommands, PresenceLayer } from './ai/index.tsx';
+import { AiPanes, aiCommands, PresenceLayer } from './ai/index.tsx';
 import { ConstellationScience, ConstellationWorkbench } from './Constellation.tsx';
 import { CallsLayer, openCalls } from './calls.tsx';
 import type { LayoutProps } from './chrome.tsx';
@@ -65,7 +65,7 @@ import { RoomLight } from './Light.tsx';
 import { LanguagesSheet } from './languages/Sheet.tsx';
 import { openLanguages } from './languages/ui.ts';
 // Pulse: the runner of web requests (its room, its sheet, its keys and commands).
-import { resetLayout } from './layout/index.ts';
+import { layoutCommands } from './layout/index.ts';
 import { LIGHT_COLOR_NAMES, LIGHT_STYLE_NAMES } from './light.ts';
 import { type LookId, looksOf } from './looks.ts';
 import { loadLspStatus } from './lsp.ts';
@@ -318,11 +318,8 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
         title: 'Languages: Show the Language Servers of This Repo',
         run: () => openLanguages(null),
       },
-      {
-        id: 'layout-reset',
-        title: 'View: Give the Panes Their First Sizes',
-        run: () => resetLayout(def.id, lookOf(def.id)),
-      },
+      // Layouts: Focus, Balanced, Wide, yours, and Reset (layout/Layouts.tsx).
+      ...layoutCommands(def.id),
       {
         id: 'terminal',
         title: 'Terminal: Show the Terminal',
@@ -846,9 +843,12 @@ export function MossApp({ params }: { params: Record<string, string> }) {
       data-theme-id={theme ?? 'moss'}
       tabIndex={-1}
     >
-      {body}
-      {/* Assistant panels: the right slot of each IDE (⌃⌘A). */}
-      {repoId && def && look && !showStart && !settings ? <AiDock repoId={repoId} /> : null}
+      {/* Assistant panels: a pane of each IDE that docks like the others (⌃⌘A). */}
+      {repoId && def && look && !showStart && !settings ? (
+        <AiPanes repoId={repoId}>{body}</AiPanes>
+      ) : (
+        body
+      )}
       {repoId && paletteDef && !showStart && !settings ? (
         <Palette
           repoId={repoId}

@@ -17,8 +17,12 @@
  * - "L Loom · values": the values that the cells set, the cell of each one,
  *   the cells that use it ("→ 2") or "old". The values of the cell in front
  *   are in the pastel fill of the hue. A click goes to the cell.
+ * - The contents start on the left and the loom on the right; both dock at
+ *   any place (moss/layout/Dock.tsx) and never close. The foot under the page
+ *   is a place too.
  * - The status line: the branch, the code cells and the old ones, the save;
- *   at its end the kernel and its state.
+ *   at its end the kernel and its state, and Layouts. A narrow window drops
+ *   the least needed items whole.
  *
  * The cells, their keys (⇧↩, A, B, D D, M, Y…) and their test ids are the
  * cells of Zeal (Zeal.tsx, notebook/), so the looks of Zeal work the same.
@@ -37,8 +41,17 @@ import { useWorld } from '../../kernel/world.ts';
 import { Glyph } from '../../ui/icons.tsx';
 import type { LayoutProps } from '../chrome.tsx';
 import { BranchChip } from '../git/BranchChip.tsx';
+import type { IdeId } from '../ides.ts';
 import { useJupyter } from '../jupyter.ts';
-import { Edge, useLayoutProps } from '../layout/index.ts';
+import {
+  Berth,
+  Docking,
+  LayoutsButton,
+  type Panes,
+  useBerths,
+  useDocking,
+  useLayoutProps,
+} from '../layout/index.ts';
 import { themeOf, useMoss } from '../moss.ts';
 import {
   addCell,
@@ -81,7 +94,7 @@ import {
   loomValues,
 } from './nb.ts';
 import { Panel } from './parts.tsx';
-import { ConsentSwitch, TwFrame } from './Window.tsx';
+import { ConsentSwitch, TwFrame, useStatusDrop } from './Window.tsx';
 
 /** The threads of the values of a notebook (notebook/threads.ts), or null with no notebook. */
 function useNbThreads(doc: NbDoc | null): Threads | null {
@@ -424,13 +437,18 @@ function Page({
 
 /** The start of the status line: the branch, the code cells and the old ones, the save. */
 function Status({ repoId, doc, old }: { repoId: string; doc: NbDoc | null; old: number }) {
+  const own = useRef<HTMLSpanElement | null>(null);
+  useStatusDrop(own);
   const code = doc?.nb ? doc.nb.cells.filter((c) => c.type === 'code').length : 0;
+  // In a narrow window the save stays longest; the kernel at the end goes first (the top bar has it).
   return (
-    <span className="tw-nb-status">
-      <BranchChip repoId={repoId} />
-      {doc?.nb ? <span>{cellSummary(code, old)}</span> : null}
+    <span ref={own} className="tw-nb-status">
+      <span data-drop="2">
+        <BranchChip repoId={repoId} />
+      </span>
+      {doc?.nb ? <span data-drop="3">{cellSummary(code, old)}</span> : null}
       {doc?.nb ? (
-        <span>
+        <span data-drop="1">
           {doc.saving
             ? 'Saving…'
             : doc.conflict
@@ -447,7 +465,6 @@ function Status({ repoId, doc, old }: { repoId: string; doc: NbDoc | null; old: 
 export function ThreadworkNotebook({ def, repoId, access }: LayoutProps) {
   // The keys of the notebook work in the whole room: also after a click on the top bar.
   const root = useRef<HTMLDivElement | null>(null);
-  const layout = useLayoutProps(def.id);
   const doc = useFrontDoc(repoId);
   const theme = useMoss((s) => themeOf(def.id, s));
   const repoName = useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name ?? 'repo');
@@ -495,87 +512,123 @@ export function ThreadworkNotebook({ def, repoId, access }: LayoutProps) {
     page = <p className="tw-empty is-error">{doc.error ?? 'This notebook did not open.'}</p>;
   else page = <Page doc={doc} theme={theme} readOnly={readOnly} threads={threads} arcs={arcs} />;
 
+  // The contents and the loom always show, at the place where you docked them.
+  const panes: Panes = {
+    side: {
+      name: 'Contents',
+      open: true,
+      node: <Contents doc={ready ? doc : null} threads={threads} />,
+    },
+    tools: {
+      name: 'Loom',
+      open: true,
+      node: <Loom doc={ready ? doc : null} values={values} />,
+    },
+  };
+
   return (
-    <TwFrame
-      room={def.id}
-      hue={def.id}
-      testId={`moss-${def.id}`}
-      crumb={[repoName, ...(doc ? doc.path.split('/') : [])]}
-      className="tw-nb"
-      bodyClassName="tw-nb-body"
-      rootRef={root}
-      chips={
-        <>
-          <KernelChip
-            session={session}
-            onInterrupt={() => doc && void interruptKernel(doc.key)}
-            onRestart={() => doc && void restartKernel(doc.key)}
-            testId="zeal-kernel"
-          />
-          <button
-            type="button"
-            className="tw-chip tw-runall"
-            onClick={() => doc && runAll(doc.key)}
-            disabled={!ready}
-            aria-label="Run all the cells (Control-Shift-Enter)"
-            title="Run all (⌃⇧↩)"
-            data-testid="zeal-run-all"
-          >
-            <Glyph name="play" size={11} />
-            Run all
-          </button>
-          <ConsentSwitch repoId={repoId} access={access} scope="write" />
-          <ConsentSwitch repoId={repoId} access={access} scope="shell" />
-        </>
-      }
-      status={<Status repoId={repoId} doc={doc} old={threads?.stale.size ?? 0} />}
-      statusEnd={<span>{kernelStatus(session)}</span>}
+    <Docking ide={def.id} panes={panes}>
+      <TwFrame
+        room={def.id}
+        hue={def.id}
+        testId={`moss-${def.id}`}
+        crumb={[repoName, ...(doc ? doc.path.split('/') : [])]}
+        className="tw-nb"
+        bodyClassName="tw-nb-body"
+        rootRef={root}
+        chips={
+          <>
+            <KernelChip
+              session={session}
+              onInterrupt={() => doc && void interruptKernel(doc.key)}
+              onRestart={() => doc && void restartKernel(doc.key)}
+              testId="zeal-kernel"
+            />
+            <button
+              type="button"
+              className="tw-chip tw-runall"
+              onClick={() => doc && runAll(doc.key)}
+              disabled={!ready}
+              aria-label="Run all the cells (Control-Shift-Enter)"
+              title="Run all (⌃⇧↩)"
+              data-testid="zeal-run-all"
+            >
+              <Glyph name="play" size={11} />
+              Run all
+            </button>
+            <ConsentSwitch repoId={repoId} access={access} scope="write" />
+            <ConsentSwitch repoId={repoId} access={access} scope="shell" />
+          </>
+        }
+        status={<Status repoId={repoId} doc={doc} old={threads?.stale.size ?? 0} />}
+        statusEnd={
+          <>
+            <span data-drop="4">{kernelStatus(session)}</span>
+            <LayoutsButton ide={def.id} />
+          </>
+        }
+      >
+        <NbGrid ide={def.id}>
+          <main className="tw-nb-page" aria-label={doc ? doc.path : 'Notebook'} data-moss-fill>
+            {doc?.conflict ? (
+              <div className="tw-nb-conflict" role="alert">
+                <p>
+                  This notebook changed on disk after you opened it. Reload it (your changes go
+                  away), or keep yours and save it over the file.
+                </p>
+                <button
+                  type="button"
+                  className="tw-btn"
+                  onClick={() => void reloadNotebook(doc.key)}
+                >
+                  Reload
+                </button>
+                <button
+                  type="button"
+                  className="tw-btn"
+                  onClick={() => void saveNotebook(doc.key, true)}
+                >
+                  Keep mine
+                </button>
+              </div>
+            ) : null}
+            {page}
+          </main>
+        </NbGrid>
+        {help ? <KeysSheet onClose={() => setHelp(false)} /> : null}
+      </TwFrame>
+    </Docking>
+  );
+}
+
+/**
+ * The grid of the notebook: the left place, the page over the foot, the right place. The first
+ * size of a place is the first size of the pane in front of it.
+ */
+function NbGrid({ ide, children }: { ide: IdeId; children: ReactNode }) {
+  const layout = useLayoutProps(ide);
+  const has = useBerths();
+  const lead = useDocking()?.lead;
+  let i = 0;
+  const step = () => ({ '--i': i++ }) as CSSProperties;
+  const style = {
+    ...layout.style,
+    '--moss-first-left': `var(--tw-first-${lead?.left ?? 'side'})`,
+    '--moss-first-right': `var(--tw-first-${lead?.right ?? 'tools'})`,
+    '--moss-first-bottom': `var(--tw-first-${lead?.bottom ?? 'tools'}-h)`,
+  } as CSSProperties;
+  return (
+    <div
+      className={`tw-nb-grid tw-cascade ${has.left ? 'has-left' : ''} ${has.right ? 'has-right' : ''}`}
+      data-moss-layout={layout['data-moss-layout']}
+      style={style}
     >
-      <div className="tw-nb-grid tw-cascade" {...layout}>
-        <Contents doc={ready ? doc : null} threads={threads} />
-        {/* The borders stand in the gaps of the grid: the column of a pane is their frame of reference. */}
-        <Edge
-          ide={def.id}
-          pane="side"
-          at="end"
-          name="The contents"
-          style={{ gridColumn: '1 / 2' }}
-          measure={(edge) =>
-            edge.parentElement?.querySelector<HTMLElement>('.tw-nb-contents') ?? null
-          }
-        />
-        <Edge
-          ide={def.id}
-          pane="tools"
-          at="start"
-          name="The loom"
-          style={{ gridColumn: '3 / 4' }}
-          measure={(edge) => edge.parentElement?.querySelector<HTMLElement>('.tw-nb-loom') ?? null}
-        />
-        <main className="tw-nb-page" aria-label={doc ? doc.path : 'Notebook'} data-moss-fill>
-          {doc?.conflict ? (
-            <div className="tw-nb-conflict" role="alert">
-              <p>
-                This notebook changed on disk after you opened it. Reload it (your changes go away),
-                or keep yours and save it over the file.
-              </p>
-              <button type="button" className="tw-btn" onClick={() => void reloadNotebook(doc.key)}>
-                Reload
-              </button>
-              <button
-                type="button"
-                className="tw-btn"
-                onClick={() => void saveNotebook(doc.key, true)}
-              >
-                Keep mine
-              </button>
-            </div>
-          ) : null}
-          {page}
-        </main>
-        <Loom doc={ready ? doc : null} values={values} />
+      <Berth place="left" className="tw-nb-west" style={step()} />
+      <div className="tw-nb-center" style={step()}>
+        {children}
+        <Berth place="bottom" className="tw-nb-foot" />
       </div>
-      {help ? <KeysSheet onClose={() => setHelp(false)} /> : null}
-    </TwFrame>
+      <Berth place="right" className="tw-nb-east" style={step()} />
+    </div>
   );
 }

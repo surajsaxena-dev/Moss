@@ -48,17 +48,17 @@ describe('the info cards of the tools', () => {
 
 /**
  * Assistant panels: the text of the panels may name the three assistants
- * (Claude, ChatGPT, Gemini) and the programs that Rumi runs for them, but
+ * (Claude, ChatGPT, Antigravity) and the programs that Rumi runs for them, but
  * no other product.
  */
 describe('the words of the assistant panels', () => {
-  it('name Claude, ChatGPT and Gemini, and no other product', () => {
+  it('name Claude, ChatGPT and Antigravity, and no other product', () => {
     const dir = join(__dirname, '../src/moss/ai');
     const text = readdirSync(dir)
       .filter((f) => f.endsWith('.tsx') || f.endsWith('.ts'))
       .map((f) => readFileSync(join(dir, f), 'utf8'))
       .join('\n');
-    for (const name of ['Claude', 'ChatGPT', 'Gemini']) expect(text).toContain(name);
+    for (const name of ['Claude', 'ChatGPT', 'Antigravity']) expect(text).toContain(name);
     expect(text).not.toMatch(
       /VS Code|Spyder|Jupyter|IntelliJ|PyCharm|JetBrains|Eclipse|Copilot|Cursor|Windsurf|Cody\b/,
     );

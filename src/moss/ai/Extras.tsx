@@ -77,7 +77,7 @@ export function RelayView({ repoId }: { repoId: string }) {
   const [roles, setRoles] = useState<Record<Role, ProviderId>>({
     plan: 'claude',
     write: 'chatgpt',
-    review: 'gemini',
+    review: 'antigravity',
   });
   const [wait, setWait] = useState(true);
   if (!relay)
@@ -401,9 +401,9 @@ export function OutboxView({ repoId }: { repoId: string }) {
         <div>
           <strong>Secret shield</strong>
           <p>
-            .env files, keys and the vault are never read by Claude. Codex and Gemini read files
-            with their own tools, so the shield is weaker for them. Values of the vault are masked
-            in dropped files.
+            .env files, keys and the vault are never read by Claude or Antigravity: Rumi checks each
+            read. Codex reads files with its own tools, so the shield is weaker for it. Values of
+            the vault are masked in dropped files.
           </p>
         </div>
       </div>
@@ -685,8 +685,8 @@ export function BriefView({ repoId }: { repoId: string }) {
     <div className="ai-body-in">
       <h2 className="ai-h2">One brief for all</h2>
       <p className="ai-note">
-        Claude reads CLAUDE.md, Codex reads AGENTS.md, and Gemini reads GEMINI.md. Write the brief
-        once; Moss writes the same text to the three files after the write consent.
+        Claude reads CLAUDE.md, Codex reads AGENTS.md, and Antigravity reads GEMINI.md. Write the
+        brief once; Moss writes the same text to the three files after the write consent.
       </p>
       <textarea
         className="ai-field ai-area is-tall"

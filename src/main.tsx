@@ -32,6 +32,7 @@ import './styles/moss-start.css';
 import './styles/moss-light.css';
 import './styles/moss-switcher.css';
 import './styles/moss-layout.css';
+import './styles/moss-dock.css';
 import './styles/moss-blueprint.css';
 import './styles/moss-files.css';
 import './styles/moss-git.css';

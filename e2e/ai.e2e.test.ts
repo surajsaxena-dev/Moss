@@ -231,11 +231,11 @@ describe('the assistant panel', () => {
       await page.waitForTimeout(450);
       await shot(page, `ai-view-${name}-${tag}`);
     }
-    await panel.getByTestId('ai-bead-gemini').click();
+    await panel.getByTestId('ai-bead-antigravity').click();
     await panel.locator('.ai-ttl').click();
     await moss.getByRole('menuitemradio', { name: 'Accounts' }).click();
     await page.waitForTimeout(450);
-    await shot(page, `ai-gemini-accounts-${tag}`);
+    await shot(page, `ai-antigravity-accounts-${tag}`);
     await context.close();
   });
 });

@@ -252,7 +252,8 @@ export interface SecretFinding {
 export interface ToolUpdate {
   id: string;
   tool: string;
-  source: 'npm' | 'open-vsx';
+  /** "self": the program updates itself; Rumi tells its version and command, no latest. */
+  source: 'npm' | 'open-vsx' | 'self';
   installed: string | null;
   latest: string | null;
   update: boolean;

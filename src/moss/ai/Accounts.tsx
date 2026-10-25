@@ -1,8 +1,8 @@
 /**
  * Profiles and sign-in of an assistant: "My account on this Mac" (a
  * terminal of Rumi runs the sign-in of the program) and "API key" (kept in
- * the vault; Moss never reads it back). Gemini takes a paid key or a
- * business plan of Google only. A missing program gets its official install.
+ * the vault; Moss never reads it back). Antigravity signs in with Google
+ * only, so it has no key row. A missing program gets its official install.
  */
 import { useState } from 'react';
 import * as k from './kernel.ts';
@@ -25,7 +25,6 @@ function KeyCard({
 }) {
   const [value, setValue] = useState('');
   const [note, setNote] = useState<string | null>(null);
-  const gemini = provider === 'gemini';
   return (
     <div className="ai-acct">
       <h3>
@@ -69,12 +68,7 @@ function KeyCard({
           </Glint>
         ) : null}
       </div>
-      <p className="ai-note">
-        {note ??
-          (gemini
-            ? 'A paid key of Google AI Studio or Vertex AI. Kept in the vault. Moss never reads it back.'
-            : 'Kept in the vault. Moss never reads it back.')}
-      </p>
+      <p className="ai-note">{note ?? 'Kept in the vault. Moss never reads it back.'}</p>
     </div>
   );
 }
@@ -85,6 +79,8 @@ export function Accounts({ repoId, provider }: { repoId: string; provider: Provi
   const [name, setName] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const who = PROVIDER_NAME[provider];
+  // Antigravity signs in with Google only: it takes no API key.
+  const google = provider === 'antigravity';
   if (!info) return <p className="ai-note">Moss asks Rumi which assistants are on this Mac…</p>;
   if (!info.installed)
     return (
@@ -116,22 +112,7 @@ export function Accounts({ repoId, provider }: { repoId: string; provider: Provi
   const profile = info.profiles.find((p) => p.id === chosen) ?? info.profiles[0];
   return (
     <div className="ai-body-in">
-      <h2 className="ai-h2">
-        {provider === 'gemini' ? 'Sign in to Gemini' : `Profiles for ${who}`}
-      </h2>
-      {provider === 'gemini' ? (
-        <div className="ai-limit" role="note">
-          <span className="ai-ni is-i">
-            <Icon name="ask" />
-          </span>
-          <div>
-            <strong>A personal Google account does not work here</strong>
-            <p>
-              Since June 2026 the Gemini CLI serves a paid API key or a Google business plan only.
-            </p>
-          </div>
-        </div>
-      ) : null}
+      <h2 className="ai-h2">Profiles for {who}</h2>
       {info.profiles.map((p) => (
         <button
           type="button"
@@ -160,7 +141,7 @@ export function Accounts({ repoId, provider }: { repoId: string; provider: Provi
           <div className="ai-acct">
             <h3>
               <Icon name="mac" size={18} />
-              {provider === 'gemini' ? 'Business plan' : 'My account on this Mac'}
+              {google ? 'Google account' : 'My account on this Mac'}
             </h3>
             <Glint
               tone={profile.auth.signedIn ? 'q' : 'p'}
@@ -168,19 +149,17 @@ export function Accounts({ repoId, provider }: { repoId: string; provider: Provi
                 void k.login(provider, profile.id, repoId).catch((e) => setNote(say(e)))
               }
             >
-              {profile.auth.signedIn
-                ? 'Sign in again'
-                : provider === 'gemini'
-                  ? 'Sign in with the work account'
-                  : 'Sign in'}
+              {profile.auth.signedIn ? 'Sign in again' : google ? 'Sign in with Google' : 'Sign in'}
             </Glint>
             <p className="ai-note">
-              {provider === 'gemini'
-                ? 'Gemini Code Assist Standard or Enterprise. Opens a terminal in this repo. Needs the shell consent. Your own ~/.gemini stays as it is.'
+              {google
+                ? 'Opens Antigravity in a terminal of this repo, with a link to sign in with Google. Needs the shell consent. Each profile keeps its own Google account. Antigravity takes no API key.'
                 : 'Opens a terminal in this repo. Needs the shell consent. Your sessions stay when you switch.'}
             </p>
           </div>
-          <KeyCard provider={provider} profileId={profile.id} hasKey={profile.hasKey} />
+          {google ? null : (
+            <KeyCard provider={provider} profileId={profile.id} hasKey={profile.hasKey} />
+          )}
           <div className="ai-acct">
             <h3>
               <Icon name="shield" size={18} />
@@ -188,7 +167,7 @@ export function Accounts({ repoId, provider }: { repoId: string; provider: Provi
             </h3>
             <Budget provider={provider} profileId={profile.id} usd={profile.budget.dailyUsd} />
             <p className="ai-note">
-              {provider === 'gemini' || (provider === 'chatgpt' && profile.hasKey)
+              {provider === 'chatgpt' && profile.hasKey
                 ? `${who} tells its usage only at the end of a turn, so a turn with a budget gets a time limit from it.`
                 : `${who} tells its usage while it works, so a turn stops as soon as it passes the budget.`}
             </p>

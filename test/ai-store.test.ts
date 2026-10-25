@@ -287,7 +287,13 @@ describe('Relay, receipts and proof runs', () => {
     const v = usageView(
       [
         { ...row, date: '2026-10-25', profileId: 'default', costUsd: 0.5 },
-        { ...row, date: '2026-10-25', profileId: 'pf_work123', costUsd: null, provider: 'gemini' },
+        {
+          ...row,
+          date: '2026-10-25',
+          profileId: 'pf_work123',
+          costUsd: null,
+          provider: 'antigravity',
+        },
         { ...row, date: '2026-10-24', profileId: 'default', costUsd: 0.25 },
       ],
       '2026-10-25',

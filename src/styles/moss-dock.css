@@ -1,0 +1,697 @@
+/*
+ * Docking and layouts (moss/layout/Dock.tsx, Layouts.tsx).
+ *
+ * A berth is a place of a look (the left, the right, the foot). Its size is a
+ * CSS property of the root of the look: --moss-size-left, --moss-size-right,
+ * --moss-size-bottom. A look gives each place its first size as a fallback
+ * (--moss-first-left, --moss-first-right, --moss-first-bottom on its root).
+ * Each pane has a colour: its chip in the bar, the berth that rises while you
+ * drag it, and its part in the picture of a layout.
+ *
+ * Motion: the berths rise with a spring and the look draws back a little,
+ * both with transform and opacity. Reduce motion keeps the fades only.
+ */
+
+.rumi-moss {
+  --dock-side: #ddd6f6;
+  --dock-side-ink: #3d2f86;
+  --dock-tools: #cfe3ff;
+  --dock-tools-ink: #183f73;
+  --dock-panel: #c9eedf;
+  --dock-panel-ink: #14503e;
+  --dock-ai: #ffd6c2;
+  --dock-ai-ink: #6a2a10;
+  --dock-glass: color-mix(in srgb, var(--moss-raised2, #fbfafe) 88%, transparent);
+  --dock-scrim: rgba(42, 38, 64, 0.16);
+}
+.rumi-moss.is-dark {
+  --dock-side: #2e2852;
+  --dock-side-ink: #d2caff;
+  --dock-tools: #1e3352;
+  --dock-tools-ink: #bcd7ff;
+  --dock-panel: #1f4a3d;
+  --dock-panel-ink: #b4f0d9;
+  --dock-ai: #4b3139;
+  --dock-ai-ink: #ffc9b0;
+  --dock-scrim: rgba(5, 4, 10, 0.4);
+}
+
+[data-pane="side"] {
+  --dock-tint: var(--dock-side);
+  --dock-ink: var(--dock-side-ink);
+}
+[data-pane="tools"] {
+  --dock-tint: var(--dock-tools);
+  --dock-ink: var(--dock-tools-ink);
+}
+[data-pane="panel"] {
+  --dock-tint: var(--dock-panel);
+  --dock-ink: var(--dock-panel-ink);
+}
+[data-pane="ai"] {
+  --dock-tint: var(--dock-ai);
+  --dock-ink: var(--dock-ai-ink);
+}
+
+/* ---- a berth ---- */
+.moss-berth {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.moss-berth.is-left {
+  flex: none;
+  width: var(--moss-size-left, var(--moss-first-left, 280px));
+}
+.moss-berth.is-right {
+  flex: none;
+  width: var(--moss-size-right, var(--moss-first-right, 380px));
+}
+.moss-berth.is-bottom {
+  flex: none;
+  height: var(--moss-size-bottom, var(--moss-first-bottom, 36%));
+  min-height: min(110px, var(--moss-size-bottom, 110px));
+}
+/* The assistant needs its room: a narrower place grows to it. */
+.moss-berth.is-left[data-front="ai"],
+.moss-berth.is-right[data-front="ai"] {
+  min-width: 320px;
+}
+.moss-berth-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.moss-berth-body > * {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* The border of a place stands over its bar: a border that straddles the line of the place must win. */
+.moss-berth > .rumi-edge {
+  z-index: 4;
+}
+
+/* ---- the bar: grips, tabs and the menu ---- */
+.moss-berth-bar {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 4px 0 6px;
+  min-width: 0;
+}
+.moss-grip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 22px;
+  padding: 0 9px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--moss-ink2);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition:
+    background-color 0.18s var(--moss-ease),
+    color 0.18s var(--moss-ease);
+}
+.moss-grip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.moss-grip:active {
+  cursor: grabbing;
+}
+.moss-grip:hover {
+  color: var(--moss-ink);
+  background: var(--moss-hover);
+}
+.moss-berth-bar:not([role="tablist"]) .moss-grip {
+  color: var(--moss-ink);
+}
+.moss-berth-bar[role="tablist"] .moss-grip[aria-selected="true"] {
+  background: var(--dock-tint);
+  color: var(--dock-ink);
+}
+.moss-grip-chip {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--dock-tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dock-ink) 28%, transparent);
+}
+.moss-grip:focus-visible,
+.moss-berth-more:focus-visible,
+.moss-lay-button:focus-visible,
+.moss-lay-card:focus-visible,
+.moss-lay-forget:focus-visible,
+.moss-lay-reset:focus-visible {
+  outline: 2px solid var(--moss-accent);
+  outline-offset: 1px;
+}
+.moss-berth-gap {
+  flex: 1;
+}
+.moss-berth-more {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--moss-ink2);
+  cursor: pointer;
+  fill: currentColor;
+}
+.moss-berth-more:hover,
+.moss-berth-more[aria-expanded="true"] {
+  background: var(--moss-hover);
+  color: var(--moss-ink);
+}
+.moss-berth-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 2px);
+  right: 4px;
+  min-width: 190px;
+  padding: 5px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 11px;
+  background: var(--moss-raised2);
+  box-shadow: var(--moss-shadow);
+  animation: moss-dock-pop 0.22s var(--moss-ease) both;
+}
+.moss-berth-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--moss-ink);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+.moss-berth-menu button:hover,
+.moss-berth-menu button:focus-visible {
+  background: var(--moss-hover);
+  outline: none;
+}
+.moss-berth-menu button[role="menuitemradio"]::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.moss-berth-menu button[aria-checked="true"]::before {
+  background: var(--moss-accent);
+}
+.moss-berth-menu kbd {
+  margin-left: auto;
+  color: var(--moss-ink2);
+  font-family: inherit;
+  font-size: 11px;
+}
+.moss-berth-menu hr {
+  margin: 4px 6px;
+  border: 0;
+  border-top: 1px solid var(--moss-line);
+}
+
+/* ---- a sheet over the editor ---- */
+.moss-berth.is-sheet {
+  position: absolute;
+  z-index: 30;
+  top: 0;
+  bottom: 0;
+  width: min(420px, 100%);
+  background: var(--moss-raised);
+  box-shadow: var(--moss-shadow);
+  outline: none;
+  overflow: hidden;
+  animation: moss-dock-in-right 0.36s var(--moss-ease) both;
+}
+.moss-berth.is-sheet.at-right {
+  right: 0;
+  border-radius: 16px 0 0 16px;
+}
+.moss-berth.is-sheet.at-left {
+  left: 0;
+  border-radius: 0 16px 16px 0;
+  animation-name: moss-dock-in-left;
+}
+.moss-berth.is-sheet.is-full {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  border-radius: 0;
+}
+
+/* ---- the berths that rise while you drag a pane ---- */
+[data-moss-layout] {
+  transition: transform 0.32s var(--moss-ease);
+}
+[data-moss-layout].is-docking {
+  transform: scale(0.988);
+}
+.moss-docking {
+  position: fixed;
+  z-index: 70;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s var(--moss-ease);
+}
+.moss-docking.is-on {
+  opacity: 1;
+}
+.moss-docking::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: var(--dock-scrim);
+}
+.moss-dock-zone {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1.5px solid var(--moss-line2);
+  border-radius: 16px;
+  background: var(--dock-glass);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  color: var(--moss-ink2);
+  transform: scale(0.94);
+  transition:
+    transform 0.34s var(--moss-spring),
+    background-color 0.2s var(--moss-ease);
+}
+.moss-dock-zone b {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.moss-dock-zone small {
+  min-height: 1em;
+  font-size: 11px;
+}
+.moss-dock-zone.is-left {
+  left: 12px;
+  top: 12px;
+  bottom: 12px;
+  width: 22%;
+}
+.moss-dock-zone.is-right {
+  right: 12px;
+  top: 12px;
+  bottom: 12px;
+  width: 22%;
+}
+.moss-dock-zone.is-bottom {
+  left: calc(22% + 24px);
+  right: calc(22% + 24px);
+  bottom: 12px;
+  height: 32%;
+}
+.moss-dock-zone.is-over {
+  transform: scale(1);
+  border-color: transparent;
+  background: var(--dock-tint);
+  color: var(--dock-ink);
+  box-shadow: var(--moss-shadow);
+}
+.moss-dock-ghost {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px 6px 9px;
+  border-radius: 10px;
+  background: var(--moss-raised2);
+  color: var(--moss-ink);
+  box-shadow: var(--moss-shadow);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translate(-50%, -135%) rotate(-1.5deg);
+}
+
+/* ---- layouts: the button, the cards ---- */
+.moss-lay {
+  position: relative;
+  display: inline-flex;
+}
+.moss-lay-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding: 0 9px 0 6px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 999px;
+  background: var(--moss-raised);
+  color: var(--moss-ink2);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.moss-lay-button:hover,
+.moss-lay-button[aria-expanded="true"] {
+  color: var(--moss-ink);
+  background: var(--moss-hover);
+}
+.moss-lay-mini {
+  width: 16px;
+  height: 11px;
+  border: 1.2px solid currentColor;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--dock-side) 0 32%,
+    transparent 32% 68%,
+    var(--dock-ai) 68% 100%
+  );
+}
+.moss-lay-sheet {
+  position: fixed;
+  z-index: 80;
+  width: min(440px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 16px;
+  background: var(--moss-raised2);
+  box-shadow: var(--moss-shadow);
+  color: var(--moss-ink);
+  text-align: left;
+  transform-origin: bottom right;
+  animation: moss-dock-rise 0.3s var(--moss-spring) both;
+}
+.moss-lay-sheet.is-down {
+  transform-origin: top right;
+  animation-name: moss-dock-pop;
+}
+.moss-fold-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  margin-right: 6px;
+  padding: 0 9px 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--dock-tint);
+  color: var(--dock-ink);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.moss-fold-chip[aria-pressed="true"] {
+  box-shadow: 0 0 0 1.5px var(--dock-ink);
+}
+.moss-fold-chip:focus-visible {
+  outline: 2px solid var(--moss-accent);
+  outline-offset: 1px;
+}
+.moss-lay-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.moss-lay-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+.moss-lay-head span {
+  color: var(--moss-ink2);
+  font-size: 11.5px;
+}
+.moss-lay-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 10px;
+}
+.moss-lay-item {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.moss-lay-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--moss-ink2);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.moss-lay-card[aria-current="true"] {
+  color: var(--moss-ink);
+}
+.moss-lay-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.moss-lay-pic {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  max-width: 100%;
+  border: 1px solid var(--moss-line2);
+  border-radius: 9px;
+  background: var(--moss-raised);
+  overflow: hidden;
+  transition: transform 0.24s var(--moss-spring);
+}
+.moss-lay-card:hover .moss-lay-pic {
+  transform: translateY(-2px);
+}
+.moss-lay-card[aria-current="true"] .moss-lay-pic {
+  box-shadow: 0 0 0 2px var(--moss-accent);
+}
+.moss-lay-pic i {
+  position: absolute;
+  border-radius: 3px;
+  background: var(--dock-tint);
+}
+.moss-lay-pic .is-left {
+  left: 6%;
+  top: 9%;
+  bottom: 9%;
+  width: 20%;
+}
+.moss-lay-pic .is-right {
+  right: 6%;
+  top: 9%;
+  bottom: 9%;
+  width: 22%;
+}
+.moss-lay-pic .is-editor,
+.moss-lay-pic .is-bottom {
+  left: var(--l, 6%);
+  right: var(--r, 6%);
+}
+.moss-lay-pic .is-editor {
+  top: 9%;
+  bottom: 9%;
+  background: color-mix(in srgb, var(--moss-ink) 9%, transparent);
+}
+.moss-lay-pic .is-bottom {
+  bottom: 9%;
+  height: 30%;
+}
+.moss-lay-pic.has-left {
+  --l: 30%;
+}
+.moss-lay-pic.has-right {
+  --r: 32%;
+}
+.moss-lay-pic.has-bottom .is-editor {
+  bottom: 44%;
+}
+.moss-lay-forget {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--moss-line2);
+  border-radius: 50%;
+  background: var(--moss-raised2);
+  color: var(--moss-ink2);
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.18s var(--moss-ease);
+}
+.moss-lay-item:hover .moss-lay-forget,
+.moss-lay-forget:focus-visible {
+  opacity: 1;
+}
+.moss-lay-save {
+  display: flex;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--moss-line);
+}
+.moss-lay-save input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 8px;
+  background: var(--moss-raised);
+  color: var(--moss-ink);
+  font-family: inherit;
+  font-size: 12.5px;
+}
+.moss-lay-save button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--moss-ink);
+  color: var(--moss-raised);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.moss-lay-save button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.moss-lay-reset {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--moss-ink2);
+  font-family: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.moss-lay-reset:disabled {
+  text-decoration: none;
+  opacity: 0.6;
+  cursor: default;
+}
+
+@keyframes moss-dock-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@keyframes moss-dock-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+@keyframes moss-dock-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes moss-dock-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes moss-dock-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-moss-layout],
+  [data-moss-layout].is-docking {
+    transform: none;
+    transition: none;
+  }
+  .moss-dock-zone,
+  .moss-dock-zone.is-over {
+    transform: none;
+    transition:
+      opacity 0.2s,
+      background-color 0.2s;
+  }
+  .moss-dock-ghost {
+    transform: translate(-50%, -135%);
+  }
+  .moss-berth-menu,
+  .moss-lay-sheet,
+  .moss-lay-sheet.is-down,
+  .moss-berth.is-sheet {
+    animation-name: moss-dock-fade;
+  }
+  .moss-lay-card:hover .moss-lay-pic {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .moss-dock-zone {
+    background: var(--moss-raised2);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .moss-dock-zone.is-over {
+    background: var(--dock-tint);
+  }
+}

@@ -31,7 +31,8 @@ import { useWorld } from '../../kernel/world.ts';
 // Assistant panels: Settings › Assistants.
 import { AssistantSettings } from '../ai/index.tsx';
 import { IDES, type IdeId, ideDef, isIde } from '../ides.ts';
-import { lookDef } from '../looks.ts';
+import { LayoutCards } from '../layout/index.ts';
+import { type LookId, lookDef } from '../looks.ts';
 import { type Room, useMoss } from '../moss.ts';
 import { IDE_THEMES, THREAD_HUES, type ThreadMode, threadTheme } from '../themes.ts';
 import { Icon, Mark } from '../thread/art.tsx';
@@ -744,6 +745,10 @@ function IdeSheet({
         className="is-sheet-looks"
         testId={`moss-settings-sheet-look-${ide}`}
       />
+      <h3 className="tw-cap">
+        <b>Layout</b>
+      </h3>
+      <LayoutCards ide={ide} look={look as LookId} d={null} />
       <h3 className="tw-cap">
         <b>Colors</b>
       </h3>

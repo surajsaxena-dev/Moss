@@ -24,60 +24,98 @@ vi.hoisted(() => {
   };
 });
 
-import { dropToFit, fitOf, fitsAlone } from '../src/moss/layout/fit.ts';
+import { dropToFit, fitOf, fitsAlone, sheetForm } from '../src/moss/layout/fit.ts';
 import {
+  BUILT_IN,
+  cleanDock,
+  cleanPresets,
   cleanSizes,
   cssValue,
-  decodeSizes,
+  decodeLayout,
+  decodePresets,
   directionOf,
+  docked,
   dragged,
-  encodeSizes,
+  encodeLayout,
+  encodePresets,
+  isPreset,
   keyStep,
+  type Layout,
   layoutKey,
   limitsOf,
+  MAX_PRESETS,
   PANE_IDS,
   PANES,
+  PRESET_NAME_MAX,
+  type Preset,
+  panesAt,
+  placeOf,
+  presetName,
   resolve,
+  type Sizes,
+  savePreset,
   sizeVar,
   storageKey,
   varsOf,
 } from '../src/moss/layout/model.ts';
-import { resetLayout, setSize, sizesOf, useLayout } from '../src/moss/layout/store.ts';
+import {
+  deleteLayout,
+  layoutOf,
+  movePane,
+  presetsKey,
+  presetsOf,
+  resetLayout,
+  saveLayoutAs,
+  setSize,
+  sizesOf,
+  useLayout,
+} from '../src/moss/layout/store.ts';
+
+const sizesOnly = (sizes: Sizes): Layout => ({ sizes, dock: {} });
 
 const storage = (globalThis as unknown as { __layoutMemory: Map<string, string> }).__layoutMemory;
 
 beforeEach(() => {
   storage.clear();
-  useLayout.setState({ sizes: {} });
+  useLayout.setState({ layouts: {}, presets: {} });
 });
 
 afterEach(() => {
   storage.clear();
 });
 
-describe('the panes that fit in the window (Threadwork)', () => {
-  const both = { side: true, tools: true };
-  it('shows the panes that are open in a wide window', () => {
-    expect(fitOf(1300, both, 'side')).toEqual(both);
-    expect(fitOf(866, both, 'side')).toEqual(both);
-    expect(fitOf(1300, { side: false, tools: true }, 'side')).toEqual({ side: false, tools: true });
+describe('the sides that fit in the window', () => {
+  const both = { left: true, right: true };
+  it('shows the sides that have an open pane in a wide window', () => {
+    expect(fitOf(1300, both, 'left')).toEqual(both);
+    expect(fitOf(866, both, 'left')).toEqual(both);
+    expect(fitOf(1300, { left: false, right: true }, 'left')).toEqual({ left: false, right: true });
   });
 
-  it('folds the tools first in a narrow window, or the pane that you did not open last', () => {
-    expect(fitOf(700, both, 'side')).toEqual({ side: true, tools: false });
-    expect(fitOf(700, both, 'tools')).toEqual({ side: false, tools: true });
+  it('folds the right first in a narrow window, or the side where you did not open a pane last', () => {
+    expect(fitOf(700, both, 'left')).toEqual({ left: true, right: false });
+    expect(fitOf(700, both, 'right')).toEqual({ left: false, right: true });
   });
 
-  it('folds a pane that has no room even alone, and never shows a closed pane', () => {
-    expect(fitOf(606, both, 'side')).toEqual({ side: true, tools: false });
-    expect(fitOf(606, { side: false, tools: true }, 'tools')).toEqual({
-      side: false,
-      tools: false,
+  it('folds a side that has no room even alone, and never shows a side with no open pane', () => {
+    expect(fitOf(606, both, 'left')).toEqual({ left: true, right: false });
+    expect(fitOf(606, { left: false, right: true }, 'right')).toEqual({
+      left: false,
+      right: false,
     });
-    expect(fitOf(500, both, 'side')).toEqual({ side: false, tools: false });
-    expect(fitOf(1300, { side: false, tools: false }, 'tools')).toEqual({
-      side: false,
-      tools: false,
+    expect(fitOf(500, both, 'left')).toEqual({ left: false, right: false });
+    expect(fitOf(1300, { left: false, right: false }, 'right')).toEqual({
+      left: false,
+      right: false,
+    });
+  });
+
+  it('counts the smallest width of the pane in front: the assistant needs more room', () => {
+    // 900: the frame (95) and the editor (320) leave 485, not enough for the side view and the assistant.
+    expect(fitOf(900, both, 'right', { left: 170, right: 220 })).toEqual(both);
+    expect(fitOf(900, both, 'right', { left: 170, right: 320 })).toEqual({
+      left: false,
+      right: true,
     });
   });
 
@@ -87,6 +125,103 @@ describe('the panes that fit in the window (Threadwork)', () => {
     expect(fitsAlone(646, 'tools')).toBe(false);
     expect(fitsAlone(606, 'tools')).toBe(false);
     expect(fitsAlone(606, 'side')).toBe(true);
+    expect(fitsAlone(746, 'ai')).toBe(false);
+    expect(fitsAlone(747, 'ai')).toBe(true);
+  });
+
+  it('gives the assistant the whole width below 640 px; other sheets stay at the edge', () => {
+    expect(sheetForm('ai', 639)).toBe('full');
+    expect(sheetForm('ai', 640)).toBe('sheet');
+    expect(sheetForm('tools', 400)).toBe('sheet');
+  });
+});
+
+describe('docking', () => {
+  it('puts each pane at its first place until you move it', () => {
+    expect(placeOf({}, 'side')).toBe('left');
+    expect(placeOf({}, 'ai')).toBe('right');
+    expect(placeOf({ side: 'bottom' }, 'side')).toBe('bottom');
+  });
+
+  it('keeps only the panes that are not at their first place', () => {
+    const d = docked({}, 'panel', 'right');
+    expect(d).toEqual({ panel: 'right' });
+    expect(docked(d, 'panel', 'bottom')).toEqual({});
+  });
+
+  it('lists the panes at a place in a fixed order, of the panes that show', () => {
+    const dock = docked({}, 'tools', 'bottom');
+    expect(panesAt(dock, 'bottom', ['panel', 'tools', 'side'])).toEqual(['tools', 'panel']);
+    expect(panesAt(dock, 'right', ['ai', 'tools'])).toEqual(['ai']);
+  });
+
+  it('drops a pane or a place that it does not know', () => {
+    expect(
+      cleanDock({ side: 'right', tools: 'top', other: 'left', ai: 'right', panel: 7 }),
+    ).toEqual({
+      side: 'right',
+    });
+    expect(cleanDock('left')).toEqual({});
+  });
+});
+
+describe('layouts', () => {
+  const now: Layout = { sizes: { left: 300 }, dock: { ai: 'left' } };
+
+  it('saves the layout of now under a name, and a same name replaces it', () => {
+    const one = savePreset([], '  Review  ', now, { ai: true }, 'mine-1');
+    expect(one).toEqual([{ id: 'mine-1', name: 'Review', ...now, open: { ai: true } }]);
+    const two = savePreset(one, 'review', { sizes: {}, dock: {} }, {}, 'mine-2');
+    expect(two).toHaveLength(1);
+    expect(two[0]).toMatchObject({ id: 'mine-1', name: 'review', sizes: {}, dock: {} });
+  });
+
+  it('saves nothing without a name, and keeps the newest when the list is full', () => {
+    expect(savePreset([], '   ', now, {}, 'x')).toEqual([]);
+    let list: Preset[] = [];
+    for (let i = 0; i < MAX_PRESETS + 2; i++)
+      list = savePreset(list, `L${i}`, now, {}, `mine-${i}`);
+    expect(list).toHaveLength(MAX_PRESETS);
+    expect(list[0]?.name).toBe('L2');
+  });
+
+  it('cuts a long name, and keeps it on one line', () => {
+    expect(presetName('a\nb'.repeat(20))).toHaveLength(PRESET_NAME_MAX);
+    expect(presetName('one\ttwo')).toBe('one two');
+  });
+
+  it('knows the layout that is on now; a pane that the look does not have does not count', () => {
+    const balanced = BUILT_IN.find((p) => p.id === 'balanced') as Preset;
+    const first = { sizes: {}, dock: {} };
+    expect(isPreset(balanced, first, { side: true, tools: true, panel: true, ai: false })).toBe(
+      true,
+    );
+    // Tide has no tools.
+    expect(isPreset(balanced, first, { side: true, panel: true, ai: false })).toBe(true);
+    expect(isPreset(balanced, first, { side: false, panel: true })).toBe(false);
+    expect(isPreset(balanced, now, { side: true, tools: true, panel: true, ai: false })).toBe(
+      false,
+    );
+  });
+
+  it('reads back what it wrote, and drops what is wrong', () => {
+    const list = savePreset([], 'Review', now, { ai: true }, 'mine-1');
+    expect(decodePresets(encodePresets(list))).toEqual(list);
+    expect(decodePresets('{')).toEqual([]);
+    expect(
+      cleanPresets([
+        { id: 'BAD ID', name: 'x' },
+        { id: 'focus', name: 'Mine' },
+        { id: 'ok', name: '' },
+        {
+          id: 'ok',
+          name: 'Fine',
+          sizes: { left: 1 },
+          dock: { ai: 'nowhere' },
+          open: { ai: 'yes' },
+        },
+      ]),
+    ).toEqual([{ id: 'ok', name: 'Fine', sizes: {}, dock: {}, open: {} }]);
   });
 });
 
@@ -141,27 +276,27 @@ describe('the items of a status bar that drop out whole (dropToFit)', () => {
 
 describe('the limits of a pane', () => {
   it('lets a pane grow until the editor keeps only its room', () => {
-    const l = limitsOf('side', { start: 260, fill: 700 });
+    const l = limitsOf('left', { start: 260, fill: 700 });
     // 260 now, and the editor may go from 700 to 320: 380 more.
-    expect(l.max).toBe(Math.min(PANES.side.max, 260 + (700 - PANES.side.keep)));
-    expect(l.min).toBe(PANES.side.min);
+    expect(l.max).toBe(Math.min(PANES.left.max, 260 + (700 - PANES.left.keep)));
+    expect(l.min).toBe(PANES.left.min);
   });
 
   it('never makes the largest size smaller than the pane is now', () => {
     // The editor is already below its room (a small window): the pane keeps its size and does not grow.
-    const l = limitsOf('tools', { start: 300, fill: 200 });
+    const l = limitsOf('right', { start: 300, fill: 200 });
     expect(l.max).toBe(300);
     expect(l.min).toBeLessThanOrEqual(l.max);
   });
 
   it('keeps the largest size inside the range of the pane', () => {
-    const l = limitsOf('panel', { start: 200, fill: 5000 });
-    expect(l.max).toBe(PANES.panel.max);
+    const l = limitsOf('bottom', { start: 200, fill: 5000 });
+    expect(l.max).toBe(PANES.bottom.max);
   });
 
   it('works when the room is not measured (no editor in the look)', () => {
-    const l = limitsOf('side', { start: 250, fill: Number.POSITIVE_INFINITY });
-    expect(l.max).toBe(PANES.side.max);
+    const l = limitsOf('left', { start: 250, fill: Number.POSITIVE_INFINITY });
+    expect(l.max).toBe(PANES.left.max);
   });
 
   it('keeps each group of a split as wide as its floor', () => {
@@ -201,14 +336,14 @@ describe('resolve: the size that a drag gives', () => {
   const limits = { min: 170, max: 500 };
 
   it('clamps to the limits', () => {
-    expect(resolve('side', 300, limits)).toEqual({ size: 300, folds: false });
-    expect(resolve('side', 900, limits)).toEqual({ size: 500, folds: false });
-    expect(resolve('side', 140, limits)).toEqual({ size: 170, folds: false });
+    expect(resolve('left', 300, limits)).toEqual({ size: 300, folds: false });
+    expect(resolve('left', 900, limits)).toEqual({ size: 500, folds: false });
+    expect(resolve('left', 140, limits)).toEqual({ size: 170, folds: false });
   });
 
   it('closes a pane that is dragged below its fold size, and holds the smallest size meanwhile', () => {
-    expect(resolve('side', 100, limits)).toEqual({ size: 170, folds: true });
-    expect(resolve('side', PANES.side.fold as number, limits).folds).toBe(false);
+    expect(resolve('left', 100, limits)).toEqual({ size: 170, folds: true });
+    expect(resolve('left', PANES.left.fold as number, limits).folds).toBe(false);
   });
 
   it('never closes the groups of a split', () => {
@@ -218,7 +353,7 @@ describe('resolve: the size that a drag gives', () => {
   });
 
   it('rounds a size in px and keeps a ratio fine', () => {
-    expect(resolve('side', 301.4, limits).size).toBe(301);
+    expect(resolve('left', 301.4, limits).size).toBe(301);
     expect(resolve('split', 0.43217, { min: 0.2, max: 0.8 }).size).toBeCloseTo(0.432, 3);
   });
 });
@@ -230,7 +365,7 @@ describe('the direction of a border', () => {
   });
 
   it('makes a pane on the right larger when the pointer goes left', () => {
-    // The tools: the border is at their start. A move of -40 px gives 40 px more.
+    // The right: the border is at their start. A move of -40 px gives 40 px more.
     expect(dragged(300, -40, directionOf('start'))).toBe(340);
     // The side view: the border is at its end. A move of +40 px gives 40 px more.
     expect(dragged(260, 40, directionOf('end'))).toBe(300);
@@ -243,8 +378,8 @@ describe('the direction of a border', () => {
 
 describe('the step of a key', () => {
   it('is 8 px, and 32 px with Shift', () => {
-    expect(keyStep('side', false, 0)).toBe(8);
-    expect(keyStep('side', true, 0)).toBe(32);
+    expect(keyStep('left', false, 0)).toBe(8);
+    expect(keyStep('left', true, 0)).toBe(32);
   });
 
   it('is the same distance for a ratio, as a share of the two parts', () => {
@@ -260,10 +395,10 @@ describe('the step of a key', () => {
 
 describe('the saved sizes', () => {
   it('keeps the known panes that are in their range', () => {
-    expect(cleanSizes({ side: 300, tools: 400, panel: 200, split: 0.4, stack: 0.55 })).toEqual({
-      side: 300,
-      tools: 400,
-      panel: 200,
+    expect(cleanSizes({ left: 300, right: 400, bottom: 200, split: 0.4, stack: 0.55 })).toEqual({
+      left: 300,
+      right: 400,
+      bottom: 200,
       split: 0.4,
       stack: 0.55,
     });
@@ -271,7 +406,7 @@ describe('the saved sizes', () => {
 
   it('drops what is out of range, not a number, or not a pane', () => {
     expect(
-      cleanSizes({ side: 20, tools: 99999, panel: Number.NaN, split: '0.4', other: 100 }),
+      cleanSizes({ left: 20, right: 99999, bottom: Number.NaN, split: '0.4', other: 100 }),
     ).toEqual({});
   });
 
@@ -282,26 +417,37 @@ describe('the saved sizes', () => {
   });
 
   it('writes and reads a text with a version', () => {
-    const text = encodeSizes({ side: 280, split: 0.35 });
-    expect(JSON.parse(text).v).toBe(1);
-    expect(decodeSizes(text)).toEqual({ side: 280, split: 0.35 });
+    const text = encodeLayout({ sizes: { left: 280, split: 0.35 }, dock: { ai: 'bottom' } });
+    expect(JSON.parse(text).v).toBe(2);
+    expect(decodeLayout(text)).toEqual({
+      sizes: { left: 280, split: 0.35 },
+      dock: { ai: 'bottom' },
+    });
+  });
+
+  it('reads the sizes of version 1, which were kept by pane at its first place', () => {
+    const v1 = JSON.stringify({ v: 1, sizes: { side: 280, tools: 400, panel: 200, stack: 0.4 } });
+    expect(decodeLayout(v1)).toEqual({
+      sizes: { left: 280, right: 400, bottom: 200, stack: 0.4 },
+      dock: {},
+    });
   });
 
   it('gives no sizes for a text that is empty, wrong, or from another version', () => {
-    expect(decodeSizes(null)).toEqual({});
-    expect(decodeSizes('')).toEqual({});
-    expect(decodeSizes('{')).toEqual({});
-    expect(decodeSizes('{"v":2,"sizes":{"side":280}}')).toEqual({});
-    expect(decodeSizes('[1,2]')).toEqual({});
+    expect(decodeLayout(null).sizes).toEqual({});
+    expect(decodeLayout('').sizes).toEqual({});
+    expect(decodeLayout('{').sizes).toEqual({});
+    expect(decodeLayout('{"v":3,"sizes":{"left":280}}').sizes).toEqual({});
+    expect(decodeLayout('[1,2]').sizes).toEqual({});
   });
 
   it('has a name for the property of each pane, and a value with the right unit', () => {
-    expect(sizeVar('side')).toBe('--moss-size-side');
-    expect(cssValue('side', 280)).toBe('280px');
+    expect(sizeVar('left')).toBe('--moss-size-left');
+    expect(cssValue('left', 280)).toBe('280px');
     expect(cssValue('split', 0.4)).toBe('0.4');
     expect(cssValue('stack', 0.55)).toBe('0.55');
-    expect(varsOf({ tools: 360, split: 0.6, stack: 0.3 })).toEqual({
-      '--moss-size-tools': '360px',
+    expect(varsOf({ right: 360, split: 0.6, stack: 0.3 })).toEqual({
+      '--moss-size-right': '360px',
       '--moss-size-split': '0.6',
       '--moss-size-stack': '0.3',
     });
@@ -319,53 +465,55 @@ describe('the saved sizes', () => {
 
 describe('the store', () => {
   it('saves a size for an IDE in a look, and reads it again', () => {
-    setSize('soul', 'threadwork', 'side', 300);
-    expect(sizesOf('soul', 'threadwork')).toEqual({ side: 300 });
-    expect(storage.get(storageKey('soul', 'threadwork'))).toBe(encodeSizes({ side: 300 }));
+    setSize('soul', 'threadwork', 'left', 300);
+    expect(sizesOf('soul', 'threadwork')).toEqual({ left: 300 });
+    expect(storage.get(storageKey('soul', 'threadwork'))).toBe(
+      encodeLayout(sizesOnly({ left: 300 })),
+    );
   });
 
   it('keeps each IDE and each look apart', () => {
-    setSize('soul', 'threadwork', 'side', 300);
-    setSize('soul', 'tide', 'side', 240);
-    setSize('gusto', 'threadwork', 'tools', 420);
-    expect(sizesOf('soul', 'threadwork')).toEqual({ side: 300 });
-    expect(sizesOf('soul', 'tide')).toEqual({ side: 240 });
-    expect(sizesOf('gusto', 'threadwork')).toEqual({ tools: 420 });
+    setSize('soul', 'threadwork', 'left', 300);
+    setSize('soul', 'tide', 'left', 240);
+    setSize('gusto', 'threadwork', 'right', 420);
+    expect(sizesOf('soul', 'threadwork')).toEqual({ left: 300 });
+    expect(sizesOf('soul', 'tide')).toEqual({ left: 240 });
+    expect(sizesOf('gusto', 'threadwork')).toEqual({ right: 420 });
     expect(sizesOf('atman', 'threadwork')).toEqual({});
     expect(layoutKey('soul', 'tide')).toBe('soul:tide');
   });
 
   it('adds a pane and keeps the others', () => {
-    setSize('soul', 'strata', 'side', 320);
-    setSize('soul', 'strata', 'panel', 260);
-    expect(sizesOf('soul', 'strata')).toEqual({ side: 320, panel: 260 });
+    setSize('soul', 'strata', 'left', 320);
+    setSize('soul', 'strata', 'bottom', 260);
+    expect(sizesOf('soul', 'strata')).toEqual({ left: 320, bottom: 260 });
   });
 
   it('reads the sizes that the storage kept in an earlier visit', () => {
-    storage.set(storageKey('zeal', 'folio'), encodeSizes({ side: 300 }));
-    expect(sizesOf('zeal', 'folio')).toEqual({ side: 300 });
+    storage.set(storageKey('zeal', 'folio'), encodeLayout(sizesOnly({ left: 300 })));
+    expect(sizesOf('zeal', 'folio')).toEqual({ left: 300 });
   });
 
   it('forgets a size that goes back to its first value, and the whole key when it is empty', () => {
-    setSize('soul', 'threadwork', 'side', 300);
-    setSize('soul', 'threadwork', 'panel', 240);
-    setSize('soul', 'threadwork', 'side', null);
-    expect(sizesOf('soul', 'threadwork')).toEqual({ panel: 240 });
-    setSize('soul', 'threadwork', 'panel', null);
+    setSize('soul', 'threadwork', 'left', 300);
+    setSize('soul', 'threadwork', 'bottom', 240);
+    setSize('soul', 'threadwork', 'left', null);
+    expect(sizesOf('soul', 'threadwork')).toEqual({ bottom: 240 });
+    setSize('soul', 'threadwork', 'bottom', null);
     expect(sizesOf('soul', 'threadwork')).toEqual({});
     expect(storage.has(storageKey('soul', 'threadwork'))).toBe(false);
   });
 
   it('brings all the panes of a look back to their first sizes', () => {
-    setSize('gusto', 'tide', 'side', 300);
-    setSize('gusto', 'tide', 'tools', 400);
+    setSize('gusto', 'tide', 'left', 300);
+    setSize('gusto', 'tide', 'right', 400);
     resetLayout('gusto', 'tide');
     expect(sizesOf('gusto', 'tide')).toEqual({});
     expect(storage.has(storageKey('gusto', 'tide'))).toBe(false);
   });
 
   it('gives the same object for the same sizes, so a screen does not draw again', () => {
-    setSize('soul', 'threadwork', 'side', 300);
+    setSize('soul', 'threadwork', 'left', 300);
     expect(sizesOf('soul', 'threadwork')).toBe(sizesOf('soul', 'threadwork'));
     expect(sizesOf('atman', 'strata')).toBe(sizesOf('atman', 'strata'));
   });
@@ -377,10 +525,45 @@ describe('the store', () => {
       throw new Error('full');
     };
     try {
-      setSize('soul', 'constellation', 'panel', 220);
-      expect(sizesOf('soul', 'constellation')).toEqual({ panel: 220 });
+      setSize('soul', 'constellation', 'bottom', 220);
+      expect(sizesOf('soul', 'constellation')).toEqual({ bottom: 220 });
     } finally {
       g.localStorage.setItem = set;
     }
+  });
+});
+
+describe('the store of docking and layouts', () => {
+  it('keeps a pane that you moved, with the sizes, in one text', () => {
+    setSize('soul', 'tide', 'left', 300);
+    movePane('soul', 'tide', 'ai', 'bottom');
+    expect(layoutOf('soul', 'tide')).toEqual({ sizes: { left: 300 }, dock: { ai: 'bottom' } });
+    expect(decodeLayout(storage.get(storageKey('soul', 'tide')) ?? null)).toEqual({
+      sizes: { left: 300 },
+      dock: { ai: 'bottom' },
+    });
+  });
+
+  it('brings every pane back to its first place and size on Reset', () => {
+    movePane('soul', 'strata', 'side', 'right');
+    resetLayout('soul', 'strata');
+    expect(layoutOf('soul', 'strata')).toEqual({ sizes: {}, dock: {} });
+    expect(storage.has(storageKey('soul', 'strata'))).toBe(false);
+  });
+
+  it('saves your layouts for each IDE in each look, and forgets one', () => {
+    movePane('atman', 'threadwork', 'panel', 'right');
+    const id = saveLayoutAs('atman', 'threadwork', 'Wide panel', { panel: true });
+    expect(id).toMatch(/^mine-/);
+    expect(presetsOf('atman', 'threadwork')).toHaveLength(1);
+    expect(presetsOf('soul', 'threadwork')).toHaveLength(0);
+    expect(storage.get(presetsKey('atman', 'threadwork'))).toContain('Wide panel');
+    deleteLayout('atman', 'threadwork', id as string);
+    expect(presetsOf('atman', 'threadwork')).toEqual([]);
+    expect(storage.has(presetsKey('atman', 'threadwork'))).toBe(false);
+  });
+
+  it('saves nothing under an empty name', () => {
+    expect(saveLayoutAs('atman', 'tide', '   ', {})).toBeNull();
   });
 });
