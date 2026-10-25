@@ -1,0 +1,5 @@
+# Build-script allowlist. No dependency runs an install script. esbuild and workerd
+# find their binaries in their platform packages, so their install scripts are not needed.
+allowBuilds:
+  esbuild: false
+  workerd: false

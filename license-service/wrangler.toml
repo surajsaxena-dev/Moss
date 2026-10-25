@@ -1,0 +1,35 @@
+# The license service of Moss. See README.md for each step.
+name = "moss-license"
+main = "src/index.ts"
+compatibility_date = "2026-10-15"
+workers_dev = true
+
+# The daily clean-up of old sessions, sign-in requests and rate rows (03:17 UTC).
+[triggers]
+crons = ["17 3 * * *"]
+
+[vars]
+# The base URL of this Worker, https, with no slash at the end. It goes in the sign-in links.
+PUBLIC_URL = "https://moss-license.REPLACE-WITH-YOUR-SUBDOMAIN.workers.dev"
+# The apps that may get a license, as a comma list.
+APP_IDS = "moss"
+# "invite": only an account that exists may sign in. "open": a new email makes an account.
+SIGNUP = "invite"
+# The sender of each email. Its domain must be verified in Resend.
+MAIL_FROM = "Moss <license@REPLACE-WITH-YOUR-DOMAIN>"
+# Where the alerts go.
+PUBLISHER_EMAIL = "REPLACE-WITH-YOUR-EMAIL"
+
+# RESEND_API_KEY is a Worker secret: `npx wrangler secret put RESEND_API_KEY`. Never put it here.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "moss-license"
+database_id = "REPLACE-WITH-THE-ID-FROM-wrangler-d1-create"
+migrations_dir = "migrations"
+
+# The license key: the base64 seed of an Ed25519 key, in the Cloudflare Secrets Store.
+[[secrets_store_secrets]]
+binding = "LICENSE_KEY"
+store_id = "REPLACE-WITH-THE-STORE-ID"
+secret_name = "moss-license-key"

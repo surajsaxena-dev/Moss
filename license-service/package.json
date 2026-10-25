@@ -1,0 +1,29 @@
+{
+  "name": "moss-license",
+  "version": "0.5.0",
+  "private": true,
+  "description": "The license service of Moss: a Cloudflare Worker with D1. It signs the licenses and runs the admin API.",
+  "license": "LicenseRef-Proprietary",
+  "author": "Suraj Saxena",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@11.11.0",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "keygen": "node scripts/keygen.mjs",
+    "db:local": "wrangler d1 migrations apply moss-license --local",
+    "db:remote": "wrangler d1 migrations apply moss-license --remote"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261019.1",
+    "@types/node": "26.6.4",
+    "typescript": "7.0.2",
+    "vitest": "5.0.3",
+    "wrangler": "4.151.3"
+  }
+}
