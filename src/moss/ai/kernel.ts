@@ -76,6 +76,10 @@ export const providers = (deep = false) =>
 export const consent = (repoId: string, provider: ProviderId) =>
   call('assist.consent', { repoId, provider }, 180_000);
 
+/** Take back the consent of a provider for a repo: no dialog; its turns in the repo stop. */
+export const revokeConsent = (repoId: string, provider: ProviderId) =>
+  call<{ granted: boolean }>('assist.consent', { repoId, provider, allow: false });
+
 export const setKey = (provider: ProviderId, profileId: string, value: string | null) =>
   call<{ hasKey: boolean }>('assist.auth.key', { provider, profileId, value }, 180_000);
 

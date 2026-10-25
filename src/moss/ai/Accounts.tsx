@@ -187,6 +187,11 @@ export function Accounts({ repoId, provider }: { repoId: string; provider: Provi
               Budget for each day
             </h3>
             <Budget provider={provider} profileId={profile.id} usd={profile.budget.dailyUsd} />
+            <p className="ai-note">
+              {provider === 'gemini' || (provider === 'chatgpt' && profile.hasKey)
+                ? `${who} tells its usage only at the end of a turn, so a turn with a budget gets a time limit from it.`
+                : `${who} tells its usage while it works, so a turn stops as soon as it passes the budget.`}
+            </p>
           </div>
         </>
       ) : null}
@@ -228,6 +233,20 @@ export function Accounts({ repoId, provider }: { repoId: string; provider: Provi
           Remove the profile {profile.name}
         </button>
       ) : null}
+      <button
+        type="button"
+        className="ai-lnk"
+        onClick={async () => {
+          try {
+            await k.revokeConsent(repoId, provider);
+            setNote(`${who} can no longer read this repo. The next question asks again.`);
+          } catch (error) {
+            setNote(say(error));
+          }
+        }}
+      >
+        Stop {who} reading this repo
+      </button>
       {note ? (
         <p className="ai-note" role="status">
           {note}
