@@ -3,6 +3,7 @@
  * change, Duet, Relay reviews, receipts and the failures of a proof run.
  */
 import { describe, expect, it } from 'vitest';
+import { extraNote, toolsOn } from '../src/moss/ai/Composer.tsx';
 import {
   type AssistEvent,
   type Change,
@@ -108,6 +109,41 @@ describe('the reducer of assist.event', () => {
     expect(reduceEvent(t, text)).toBe(t);
     t = reduceEvent(t, { ...ev('text', { delta: 'x' }), sessionId: 'as_other1' });
     expect(t.turns[0]?.text).toBe('Yes');
+  });
+
+  it('holds the ask of a skill or of a tool of a server until it is answered', () => {
+    seq = 0;
+    let t = run([
+      ev('turn', { prompt: 'Look it up', at: '' }),
+      ev('tool', {
+        requestId: 'rq_tool11',
+        source: 'mcp',
+        name: 'web',
+        tool: 'search',
+        input: '{"q":"x"}',
+      }),
+    ]);
+    expect(t.turns[0]?.waiting).toEqual({
+      kind: 'tool',
+      requestId: 'rq_tool11',
+      source: 'mcp',
+      name: 'web',
+      tool: 'search',
+      input: '{"q":"x"}',
+    });
+    t = reduceEvent(t, ev('answered', { requestId: 'rq_tool11', allow: false }));
+    expect(t.turns[0]?.waiting).toBeNull();
+    t = reduceEvent(
+      t,
+      ev('tool', {
+        requestId: 'rq_tool22',
+        source: 'skill',
+        name: 'review',
+        tool: null,
+        input: '',
+      }),
+    );
+    expect(t.turns[0]?.waiting).toMatchObject({ kind: 'tool', source: 'skill', tool: null });
   });
 
   it('holds an approval or a question until it is answered', () => {
@@ -261,7 +297,35 @@ describe('Relay, receipts and proof runs', () => {
     expect(v.today).toEqual({ costUsd: 0.5, tokens: 105, cachedShare: 90, turns: 2 });
     expect(v.days.map((d) => d.date)).toEqual(['2026-10-23', '2026-10-24', '2026-10-25']);
     expect(v.byProvider).toEqual([{ provider: 'claude', tokens: 105, costUsd: 0.5 }]);
+    expect(v.byModel).toEqual([{ provider: 'claude', model: null, tokens: 105, costUsd: 0.5 }]);
     expect(usageView([], '2026-10-25', 1, null).today.costUsd).toBeNull();
+  });
+
+  it('gives the usage of each model today, most tokens first', () => {
+    const row = {
+      provider: 'claude' as const,
+      date: '2026-10-25',
+      profileId: 'default',
+      turns: 1,
+      inputTokens: 10,
+      cachedTokens: 0,
+      outputTokens: 0,
+    };
+    const v = usageView(
+      [
+        { ...row, model: 'claude-opus-5-5', costUsd: 0.25 },
+        { ...row, model: 'claude-sonnet-5-5', inputTokens: 30, costUsd: null },
+        { ...row, model: 'claude-opus-5-5', costUsd: 0.5 },
+        { ...row, model: 'claude-opus-5-5', date: '2026-10-24', costUsd: 9 },
+      ],
+      '2026-10-25',
+      2,
+      null,
+    );
+    expect(v.byModel).toEqual([
+      { provider: 'claude', model: 'claude-sonnet-5-5', tokens: 30, costUsd: null },
+      { provider: 'claude', model: 'claude-opus-5-5', tokens: 20, costUsd: 0.75 },
+    ]);
   });
 
   it('finds the failed tests in the output of a run', () => {
@@ -277,5 +341,23 @@ describe('Relay, receipts and proof runs', () => {
     expect(f.map((x) => x.name)).toEqual(['keeps the last line end', 'joins CRLF parts']);
     expect(f[0]?.where).toBe('test/docs.test.ts:42');
     expect(f[0]?.detail).toContain('AssertionError');
+  });
+});
+
+describe('the switches of the skills and the MCP servers', () => {
+  it('counts the tools that are on and says what each one reads, runs or reaches', () => {
+    expect(toolsOn(undefined)).toBe(0);
+    const base = { commands: true, skills: ['review'], mcp: ['web', 'gh'] };
+    expect(toolsOn(base as never)).toBe(4);
+    expect(toolsOn({ ...base, skills: undefined, mcp: undefined, commands: false } as never)).toBe(
+      0,
+    );
+    expect(extraNote({ files: 0, source: 'user' })).toBe('Skill · text only');
+    expect(extraNote({ files: 1, source: 'user' })).toBe('Skill · text and 1 file');
+    expect(extraNote({ files: 3, source: 'repo' })).toBe(
+      'Skill · text and 3 files · from the repo',
+    );
+    expect(extraNote({ command: 'npx -y gh-mcp', host: null })).toBe('Runs npx -y gh-mcp');
+    expect(extraNote({ command: null, host: 'mcp.example.test' })).toBe('Reaches mcp.example.test');
   });
 });

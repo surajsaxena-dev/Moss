@@ -1610,6 +1610,7 @@ button.ai-src {
 }
 .ai-tog div {
   flex: 1;
+  min-width: 0;
 }
 .ai-tog strong {
   display: block;
@@ -1621,6 +1622,8 @@ button.ai-src {
 .ai-tog small {
   font-size: 12px;
   color: var(--ink3);
+  /* A command or a path has no spaces: it breaks where it must, never sideways. */
+  overflow-wrap: anywhere;
 }
 .ai-sw {
   position: relative;

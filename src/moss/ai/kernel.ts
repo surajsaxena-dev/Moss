@@ -4,7 +4,7 @@
  * kernel checks every argument again.
  */
 import { KernelCallError, kernel } from '@rumi/app-sdk';
-import type { Effort, ProviderId, SessionInfo } from './model.ts';
+import type { Effort, Extras, ProviderId, SessionInfo } from './model.ts';
 
 export interface ProfileInfo {
   id: string;
@@ -114,8 +114,17 @@ export const startSession = (args: {
 
 export const updateSession = (
   sessionId: string,
-  patch: { model?: string | null; effort?: Effort | null; commands?: boolean },
+  patch: {
+    model?: string | null;
+    effort?: Effort | null;
+    commands?: boolean;
+    skills?: string[];
+    mcp?: string[];
+  },
 ) => call<{ session: SessionInfo }>('assist.session.update', { sessionId, ...patch });
+
+/** The skills and the MCP servers that a session can turn on. */
+export const extras = (sessionId: string) => call<Extras>('assist.extras', { sessionId });
 
 export const forkSession = (sessionId: string, turnId: string) =>
   call<{ session: SessionInfo }>('assist.session.fork', { sessionId, turnId });

@@ -34,6 +34,12 @@ export function AssistantSettings({ repoId }: { repoId: string | null }) {
   const profiles = [...new Set((days ?? []).map((d) => d.profileId))];
   const v = usageView(days ?? [], todayKey(), 14, profile);
   const top = Math.max(1, ...v.days.map((d) => d.input + d.cached + d.output));
+  // The name of a model from the list of its assistant, else its id.
+  const modelName = (provider: ProviderId, model: string | null) =>
+    !model || model === 'default'
+      ? `${PROVIDER_NAME[provider]}, usual model`
+      : (providers?.find((p) => p.id === provider)?.models.find((x) => x.value === model)?.name ??
+        model);
   const scale = (n: number) => `${Math.round((n / top) * 72)}px`;
   return (
     <section
@@ -150,6 +156,18 @@ export function AssistantSettings({ repoId }: { repoId: string | null }) {
               <strong>{b.costUsd === null ? '—' : `≈ ${fmtUsd(b.costUsd)}`}</strong>
             </div>
           ))}
+          {v.byModel.length > 0 ? (
+            <>
+              <h3 className="ai-sect">BY MODEL TODAY</h3>
+              {v.byModel.map((m) => (
+                <div className="ai-trow" key={`${m.provider}|${m.model ?? ''}`}>
+                  <span>{modelName(m.provider, m.model)}</span>
+                  <em>{fmtTokens(m.tokens)} tokens</em>
+                  <strong>{m.costUsd === null ? '—' : `≈ ${fmtUsd(m.costUsd)}`}</strong>
+                </div>
+              ))}
+            </>
+          ) : null}
           <p className="ai-note">
             A plan limit shows only when the program reports it. An API key has no limit to show, so
             Moss shows your spend. A budget for each day is in the accounts of each assistant.

@@ -16,6 +16,7 @@ import {
   type Step,
   type Thread,
   type Turn,
+  type Waiting,
 } from './model.ts';
 import { Glint, Icon, ModelText } from './parts.tsx';
 import { answer, ask, forkAt, newSession, useAi } from './store.ts';
@@ -120,6 +121,47 @@ function Receipt({ turn, plan }: { turn: Turn; plan: boolean }) {
         </span>
         {plan ? <span className="ai-pill">Included</span> : null}
       </div>
+    </section>
+  );
+}
+
+/** A skill or a tool of an MCP server that the user turned on asks before each use. */
+function ToolCard({
+  sessionId,
+  w,
+  who,
+}: {
+  sessionId: string;
+  w: Extract<Waiting, { kind: 'tool' }>;
+  who: string;
+}) {
+  const what =
+    w.source === 'skill'
+      ? `${who} wants to use the skill ${w.name}`
+      : `${who} wants to call ${w.tool ?? 'a tool'} of ${w.name}`;
+  return (
+    <section className="ai-ask" aria-label={what} data-testid="ai-tool-ask">
+      <header>
+        <Icon name="tools" />
+        {what}
+      </header>
+      {w.input && w.input !== 'null' ? <div className="ai-cmd">{w.input}</div> : null}
+      <div className="ai-row2">
+        <Glint onClick={() => void answer(sessionId, w.requestId, 'deny')}>Deny</Glint>
+        <Glint
+          tone="p"
+          data-testid="ai-tool-allow"
+          onClick={() => void answer(sessionId, w.requestId, 'allow')}
+        >
+          Allow once
+        </Glint>
+      </div>
+      <p className="ai-note">
+        Each use asks you.{' '}
+        {w.source === 'skill'
+          ? `The text of the skill goes to ${who}.`
+          : `What ${w.name} gives back goes to ${who}.`}
+      </p>
     </section>
   );
 }
@@ -352,6 +394,9 @@ function TurnView({
               questions={waiting.questions}
               who={who}
             />
+          ) : null}
+          {waiting?.kind === 'tool' ? (
+            <ToolCard sessionId={thread.session.id} w={waiting} who={who} />
           ) : null}
           {waiting?.kind === 'approval' ? (
             <div className="ai-tool">

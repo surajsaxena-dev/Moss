@@ -7,7 +7,7 @@
  * - A question: the question card, a choice, and the answer reaches Claude.
  * - The looks of the new surfaces (MOSS_E2E_SHOTS, in the theme of the run).
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FrameLocator, Locator } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -155,6 +155,56 @@ describe('the assistant panel', () => {
     expect(words).toContain('The tests ran.');
     expect(words).toContain('22');
     await shot(page, `ai-done-${tag}`);
+    await context.close();
+  });
+
+  it('turns on a skill and an MCP server, and asks before each use', async () => {
+    mkdirSync(join(root, '.claude', 'skills', 'review'), { recursive: true });
+    writeFileSync(
+      join(root, '.claude', 'skills', 'review', 'SKILL.md'),
+      '---\nname: review\ndescription: Review a change.\n---\nRead the diff first.\n',
+    );
+    writeFileSync(
+      join(root, '.mcp.json'),
+      JSON.stringify({
+        mcpServers: { docs: { type: 'http', url: 'https://docs.example.test/mcp' } },
+      }),
+    );
+    script(async (ctx) => {
+      const skill = await ctx.use('Skill', { skill: 'rumi-skills:review' });
+      const tool = await ctx.use('mcp__docs__search', { q: 'limits' });
+      ctx.text(`Skill ${skill.allowed}, search ${tool.allowed}.`);
+      return 'Done.';
+    });
+    const { page, panel, context } = await openPanel();
+    await panel.getByTestId('ai-new').click();
+    await panel.getByTestId('ai-hello').waitFor();
+    await panel.getByRole('button', { name: /^Model / }).click();
+    const skill = panel.getByRole('switch', { name: 'Skill review' });
+    const server = panel.getByRole('switch', { name: 'MCP server docs' });
+    await skill.waitFor();
+    expect(await panel.locator('.ai-pop').innerText()).toContain('Reaches docs.example.test');
+    await skill.click();
+    await expect.poll(() => skill.getAttribute('aria-checked')).toBe('true');
+    await server.click();
+    await expect.poll(() => server.getAttribute('aria-checked')).toBe('true');
+    await shot(page, `ai-tools-${tag}`);
+    await panel.locator('.ai-scrim').first().click();
+    expect(await panel.getByRole('button', { name: 'Tools, 2 on' }).count()).toBe(1);
+
+    await ask(panel, 'Review the limits.');
+    const card = panel.getByTestId('ai-tool-ask');
+    await card.waitFor({ timeout: 30_000 });
+    expect(await card.innerText()).toContain('the skill review');
+    await card.getByTestId('ai-tool-allow').click();
+    await expect.poll(() => card.innerText(), { timeout: 30_000 }).toContain('search of docs');
+    await shot(page, `ai-tool-${tag}`);
+    await card.getByRole('button', { name: 'Deny' }).click();
+    await expect
+      .poll(() => panel.getByTestId('ai-stream').innerText(), { timeout: 30_000 })
+      .toContain('Skill true, search false.');
+    rmSync(join(root, '.claude'), { recursive: true, force: true });
+    rmSync(join(root, '.mcp.json'), { force: true });
     await context.close();
   });
 

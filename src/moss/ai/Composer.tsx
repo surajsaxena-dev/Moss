@@ -3,15 +3,18 @@
  * @files), the text, and a bar with attach, the model and thinking chip,
  * the tools, and Send (Stop while a turn runs; new words wait in a queue).
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { allowAccess, useAccess } from '../../kernel/access.ts';
 import { useCode } from '../store.ts';
+import * as k from './kernel.ts';
 import {
   type Effort,
+  type Extras,
   effortBars,
   fmtTokens,
   PROVIDER_NAME,
   runningTurn,
+  type SessionInfo,
   type Thread,
 } from './model.ts';
 import { Icon } from './parts.tsx';
@@ -37,6 +40,87 @@ const THINK: Array<[string, Effort | null]> = [
 /** The paths that the text names with @. */
 export function mentionsOf(text: string): string[] {
   return [...new Set([...text.matchAll(/(?:^|\s)@([\w./-]+[\w-])/g)].map((m) => m[1] as string))];
+}
+
+/** How many tools are on: commands, skills and MCP servers. */
+export const toolsOn = (s: SessionInfo | undefined): number =>
+  s ? (s.commands ? 1 : 0) + (s.skills?.length ?? 0) + (s.mcp?.length ?? 0) : 0;
+
+/** The words under the name of a skill or a server: what it reads, runs or reaches. */
+export function extraNote(
+  x: { files: number; source: 'user' | 'repo' } | { command: string | null; host: string | null },
+): string {
+  if ('files' in x)
+    return `Skill · ${x.files > 0 ? `text and ${x.files} ${x.files === 1 ? 'file' : 'files'}` : 'text only'}${x.source === 'repo' ? ' · from the repo' : ''}`;
+  return x.command ? `Runs ${x.command}` : `Reaches ${x.host}`;
+}
+
+/**
+ * The skills and the MCP servers of the session, each off until you turn it
+ * on. Rumi asks you in a dialog first; a server that runs a program on the Mac
+ * needs the shell consent of the repo too.
+ */
+function ExtraSwitches({ s }: { s: SessionInfo }) {
+  const [list, setList] = useState<Extras | null>(null);
+  const skills = s.skills ?? [];
+  const mcp = s.mcp ?? [];
+  const key = `${skills.join()}|${mcp.join()}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list loads again when the set changes.
+  useEffect(() => {
+    let live = true;
+    k.extras(s.id)
+      .then((r) => live && setList(r))
+      .catch(() => live && setList(null));
+    return () => {
+      live = false;
+    };
+  }, [s.id, key]);
+  if (!list) return null;
+  const flip = <T,>(xs: readonly T[], x: T) =>
+    xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x];
+  return (
+    <>
+      {list.skills.map((x) => (
+        <div className="ai-tog" key={`skill-${x.name}`}>
+          <div>
+            <strong>{x.name}</strong>
+            <small>{extraNote(x)}</small>
+          </div>
+          <button
+            type="button"
+            className={`ai-sw${x.on ? ' is-on' : ''}`}
+            role="switch"
+            aria-checked={x.on}
+            aria-label={`Skill ${x.name}`}
+            onClick={() => void setModel(s.id, { skills: flip(skills, x.name) })}
+          />
+        </div>
+      ))}
+      {list.skillsNote ? <p className="ai-note">{list.skillsNote}</p> : null}
+      {list.mcp.map((x) => (
+        <div className="ai-tog" key={`mcp-${x.name}`}>
+          <div>
+            <strong>{x.name}</strong>
+            <small>{extraNote(x)}</small>
+          </div>
+          <button
+            type="button"
+            className={`ai-sw${x.on ? ' is-on' : ''}`}
+            role="switch"
+            aria-checked={x.on}
+            aria-label={`MCP server ${x.name}`}
+            onClick={async () => {
+              // A server that runs a program needs the shell consent: Rumi asks for it first.
+              const shell = useAccess.getState().repos[s.repoId]?.shell === true;
+              if (!x.on && x.command && !shell && !(await allowAccess(s.repoId, 'shell'))) return;
+              await setModel(s.id, { mcp: flip(mcp, x.name) });
+            }}
+          />
+        </div>
+      ))}
+      {list.mcpNote ? <p className="ai-note">{list.mcpNote}</p> : null}
+    </>
+  );
 }
 
 function Chooser({ thread, onClose }: { thread: Thread; onClose(): void }) {
@@ -79,7 +163,7 @@ function Chooser({ thread, onClose }: { thread: Thread; onClose(): void }) {
             </button>
           ))}
         </div>
-        <h4>TOOLS · OFF UNTIL YOU TURN EACH ON</h4>
+        <h4>SKILLS AND TOOLS · OFF UNTIL YOU TURN EACH ON</h4>
         <div className="ai-tog">
           <div>
             <strong>Run commands</strong>
@@ -99,6 +183,8 @@ function Chooser({ thread, onClose }: { thread: Thread; onClose(): void }) {
             }}
           />
         </div>
+        <ExtraSwitches s={s} />
+        <p className="ai-note">Every tool call still asks you first.</p>
       </div>
     </>
   );
@@ -301,11 +387,11 @@ export function Composer({ repoId, thread }: { repoId: string; thread: Thread | 
             type="button"
             className="ai-ic-btn"
             disabled={!s}
-            aria-label={`Tools, ${s?.commands ? '1 on' : 'none on'}`}
+            aria-label={`Tools, ${toolsOn(s) > 0 ? `${toolsOn(s)} on` : 'none on'}`}
             onClick={() => setChooser(true)}
           >
             <Icon name="tools" />
-            {s?.commands ? <span className="ai-badge">1</span> : null}
+            {toolsOn(s) > 0 ? <span className="ai-badge">{toolsOn(s)}</span> : null}
           </button>
           {live ? (
             <button

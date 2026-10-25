@@ -66,6 +66,10 @@ export interface SessionInfo {
   model: string | null;
   effort: Effort | null;
   commands: boolean;
+  /** The skills that the user turned on (older kernels send none). */
+  skills?: string[] | undefined;
+  /** The MCP servers that the user turned on. */
+  mcp?: string[] | undefined;
   budget: { maxUsd: number | null; maxTokens: number | null };
   state: 'idle' | 'running';
   usage: Usage & { turns: number };
@@ -116,7 +120,36 @@ export type Waiting =
       description: string | null;
       cwd: string;
     }
-  | { kind: 'question'; requestId: string; questions: Question[] };
+  | { kind: 'question'; requestId: string; questions: Question[] }
+  /** A skill, or a tool of an MCP server, that the user turned on: each use asks. */
+  | {
+      kind: 'tool';
+      requestId: string;
+      source: 'skill' | 'mcp';
+      name: string;
+      tool: string | null;
+      input: string;
+    };
+
+/** What a session can turn on (assist.extras): no definition, only the command and the host. */
+export interface Extras {
+  skills: Array<{
+    name: string;
+    description: string;
+    source: 'user' | 'repo';
+    files: number;
+    on: boolean;
+  }>;
+  mcp: Array<{
+    name: string;
+    source: 'user' | 'repo';
+    command: string | null;
+    host: string | null;
+    on: boolean;
+  }>;
+  skillsNote: string | null;
+  mcpNote: string | null;
+}
 
 export interface Limit {
   status: string;
@@ -267,6 +300,18 @@ function foldTurn(turn: Turn, e: AssistEvent): Turn {
           kind: 'question',
           requestId: str(e.requestId),
           questions: Array.isArray(e.questions) ? (e.questions as Question[]) : [],
+        },
+      };
+    case 'tool':
+      return {
+        ...turn,
+        waiting: {
+          kind: 'tool',
+          requestId: str(e.requestId),
+          source: e.source === 'skill' ? 'skill' : 'mcp',
+          name: str(e.name),
+          tool: typeof e.tool === 'string' ? e.tool : null,
+          input: str(e.input),
         },
       };
     case 'answered':
@@ -562,6 +607,8 @@ export interface DayTotal {
   date: string;
   provider: ProviderId;
   profileId: string;
+  /** The model of the runs, or null when the program did not tell it (older rows have none). */
+  model?: string | null | undefined;
   turns: number;
   inputTokens: number;
   cachedTokens: number;
@@ -574,6 +621,13 @@ export interface UsageView {
   /** One entry for each of the last days, oldest first. */
   days: Array<{ date: string; input: number; cached: number; output: number }>;
   byProvider: Array<{ provider: ProviderId; tokens: number; costUsd: number | null }>;
+  /** Today, one row for each model of each assistant, most tokens first. */
+  byModel: Array<{
+    provider: ProviderId;
+    model: string | null;
+    tokens: number;
+    costUsd: number | null;
+  }>;
 }
 
 const dayKey = (d: Date) =>
@@ -624,6 +678,23 @@ export function usageView(
         costUsd: sumCost(xs),
       };
     }).filter((p) => p.tokens > 0),
+    byModel: [
+      ...now
+        .reduce((m, r) => {
+          const key = `${r.provider}|${r.model ?? ''}`;
+          m.set(key, [...(m.get(key) ?? []), r]);
+          return m;
+        }, new Map<string, DayTotal[]>())
+        .values(),
+    ]
+      .map((xs) => ({
+        provider: (xs[0] as DayTotal).provider,
+        model: (xs[0] as DayTotal).model ?? null,
+        tokens: xs.reduce((a, r) => a + r.inputTokens + r.cachedTokens + r.outputTokens, 0),
+        costUsd: sumCost(xs),
+      }))
+      .filter((m) => m.tokens > 0)
+      .sort((a, b) => b.tokens - a.tokens),
   };
 }
 

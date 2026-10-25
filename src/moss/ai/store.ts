@@ -313,7 +313,13 @@ export async function forkAt(sessionId: string, turnId: string): Promise<void> {
 
 export async function setModel(
   sessionId: string,
-  patch: { model?: string | null; effort?: Effort | null; commands?: boolean },
+  patch: {
+    model?: string | null;
+    effort?: Effort | null;
+    commands?: boolean;
+    skills?: string[];
+    mcp?: string[];
+  },
 ): Promise<void> {
   try {
     const { session } = await k.updateSession(sessionId, patch);
