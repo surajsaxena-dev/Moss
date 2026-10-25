@@ -215,8 +215,8 @@ It also has "Forget the answers of this repo" and "Show on the rail" (or "Hide f
 - **Places found in the code.** The Places page lists the web addresses of the API that Rumi finds in
   the repo (configs, deploy files, .env files, the API description, the docs), each with its file
   and line. Accept writes one `<env>.values` file.
-- **Assist.** A switch asks Claude about the request and its answer: checks, an explanation, a fix,
-  a script or a name. Rumi masks each secret first. Claude only proposes.
+- **Assist.** A switch asks the agent of Rumi about the request and its answer: checks, an explanation, a fix,
+  a script or a name. Rumi masks each secret first. The agent only proposes.
 
 ### The plan of a set
 
@@ -300,7 +300,7 @@ Authorization: Bearer {{secret:shop.token}}
 
 ## The assistant panels
 
-Moss has a panel for three assistants that you install yourself: Claude (Claude Code), ChatGPT
+Moss has a panel for three assistants that you install yourself: the agent of Rumi, ChatGPT
 (Codex) and Antigravity (the Antigravity CLI of Google). Moss bundles none of them.
 ⌃⌘A opens or closes the panel; it is a pane, so it docks like the others.
 
@@ -509,7 +509,7 @@ They need these things:
 `pnpm e2e` builds Moss and signs an installer with a new key for the run.
 Each test file starts a Rumi kernel in its own temporary home.
 Then it installs Moss and opens the desktop of the checkout.
-The tests use the mock driver of Rumi, not your Claude account.
+The tests use the mock driver of Rumi, not your own account.
 
 | Variable | What it does |
 | --- | --- |

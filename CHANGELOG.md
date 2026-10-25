@@ -18,9 +18,9 @@ Moss 0.4.0 needs Rumi 0.4.0 or later: the assistant panels use the group of call
 - **Files.** Blueprint and Orbit for each file, and file actions: new file, new folder, rename,
   duplicate, move and delete. Drop files from Finder into the tree.
 - **Pulse.** Collections with versions and snapshots, paste a cURL, scripts in a sealed context,
-  signatures, places found in the code, and Claude in Pulse. Results wait in "Changes to write"
+  signatures, places found in the code, and the agent of Rumi in Pulse. Results wait in "Changes to write"
   until you save them.
-- **Assistant panels.** Claude, ChatGPT (Codex) and Antigravity, each with its own consent for each
+- **Assistant panels.** The agent of Rumi, ChatGPT (Codex) and Antigravity, each with its own consent for each
   repo. Each change comes as a card that you keep or skip; each command asks first. Sessions,
   Relay, Duet, proof runs, profiles, budgets and the usage of each model.
 - **Security check.** The packages of the repo (with OSV.dev), the updates of the assistant tools
