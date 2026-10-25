@@ -1,0 +1,158 @@
+/*
+ * The glint of the buttons of Moss: two short streaks of the accent on the
+ * rim (top and bottom); on hover they slide in and a soft glow of the accent
+ * lights the button from below. The accent is the one of the room
+ * (--moss-accent), or the green of Moss. Transform and opacity only.
+ * The assistant panels draw their own glint in the hue of each assistant.
+ */
+:root {
+  --moss-glint: var(--moss-accent, #11804f);
+}
+:root[data-theme="midnight"] {
+  --moss-glint: var(--moss-accent, #6ee7a0);
+}
+:where(
+  .pr-btn,
+  .rgit-gbtn,
+  .mst-btnq,
+  .mst-btnp,
+  .tw-btn,
+  .rfil-btn,
+  .rumi-lang-btn,
+  .rumi-get-btn,
+  .mset-status-btn,
+  .rumi-moss-button
+) {
+  position: relative;
+  isolation: isolate;
+}
+:where(
+  .pr-btn,
+  .rgit-gbtn,
+  .mst-btnq,
+  .mst-btnp,
+  .tw-btn,
+  .rfil-btn,
+  .rumi-lang-btn,
+  .rumi-get-btn,
+  .mset-status-btn,
+  .rumi-moss-button
+)::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent, var(--moss-glint), transparent) 30% 0 / 40% 1px no-repeat,
+    linear-gradient(90deg, transparent, var(--moss-glint), transparent) 70% 100% / 40% 1px no-repeat;
+  opacity: 0.55;
+  transform: translateX(-6%);
+  transition:
+    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:where(
+  .pr-btn,
+  .rgit-gbtn,
+  .mst-btnq,
+  .mst-btnp,
+  .tw-btn,
+  .rfil-btn,
+  .rumi-lang-btn,
+  .rumi-get-btn,
+  .mset-status-btn,
+  .rumi-moss-button
+)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    120% 140% at 50% 120%,
+    color-mix(in srgb, var(--moss-glint) 30%, transparent),
+    transparent 62%
+  );
+  opacity: 0;
+  transition: opacity 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:where(
+  .pr-btn,
+  .rgit-gbtn,
+  .mst-btnq,
+  .mst-btnp,
+  .tw-btn,
+  .rfil-btn,
+  .rumi-lang-btn,
+  .rumi-get-btn,
+  .mset-status-btn,
+  .rumi-moss-button
+):where(:hover, :focus-visible):not(:disabled)::before {
+  opacity: 1;
+  transform: translateX(6%);
+}
+:where(
+  .pr-btn,
+  .rgit-gbtn,
+  .mst-btnq,
+  .mst-btnp,
+  .tw-btn,
+  .rfil-btn,
+  .rumi-lang-btn,
+  .rumi-get-btn,
+  .mset-status-btn,
+  .rumi-moss-button
+):where(:hover, :focus-visible):not(:disabled)::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(
+    .pr-btn,
+    .rgit-gbtn,
+    .mst-btnq,
+    .mst-btnp,
+    .tw-btn,
+    .rfil-btn,
+    .rumi-lang-btn,
+    .rumi-get-btn,
+    .mset-status-btn,
+    .rumi-moss-button
+  )::before {
+    transform: none;
+    transition: opacity 0.2s linear;
+  }
+  :where(
+    .pr-btn,
+    .rgit-gbtn,
+    .mst-btnq,
+    .mst-btnp,
+    .tw-btn,
+    .rfil-btn,
+    .rumi-lang-btn,
+    .rumi-get-btn,
+    .mset-status-btn,
+    .rumi-moss-button
+  ):where(:hover, :focus-visible):not(:disabled)::before {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :where(
+    .pr-btn,
+    .rgit-gbtn,
+    .mst-btnq,
+    .mst-btnp,
+    .tw-btn,
+    .rfil-btn,
+    .rumi-lang-btn,
+    .rumi-get-btn,
+    .mset-status-btn,
+    .rumi-moss-button
+  )::after {
+    display: none;
+  }
+}

@@ -479,12 +479,12 @@ packages:
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
   '@rumi/app-sdk@file:vendor/rumi-app-sdk-0.3.0.tgz':
-    resolution: {integrity: sha512-YO6y2mXC8daG873+wdgwGOM42EB/uBCRppX/r9QZeLfbiSg6ALhD2z+hkRqB0Xx26Ovw0xxCfxxaZpGsX8Xqyw==, tarball: file:vendor/rumi-app-sdk-0.3.0.tgz}
+    resolution: {integrity: sha512-2/PXvjnX4+TVKyPBDRXdGMQ18vmj+VzLhh4Cthd59rQ0sONwXFB3z7FhlKeJ063dHNvMN7M49+P8Brxu3mNHRQ==, tarball: file:vendor/rumi-app-sdk-0.3.0.tgz}
     version: 0.3.0
     hasBin: true
 
   '@rumi/design@file:vendor/rumi-design-0.1.0.tgz':
-    resolution: {integrity: sha512-VDgvHG56mroVvRvzvuBQgFcmY8yax2ULXq/vvHrLnT5NDZsADTbRoSvKRijOPssrOpLqkEGmEClsJwipgKpjHw==, tarball: file:vendor/rumi-design-0.1.0.tgz}
+    resolution: {integrity: sha512-0SYbB/UfmY6CGRkKH4q8ziU4mJsJS5CCRIR3rJFdwdwoBzbXSjxs0y46bcwFSnm+k+qstlbPZf9mjH6Y+JbvnA==, tarball: file:vendor/rumi-design-0.1.0.tgz}
     version: 0.1.0
 
   '@shikijs/core@4.5.0':

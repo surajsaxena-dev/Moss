@@ -28,6 +28,8 @@ import {
 } from 'react';
 import { useAccess } from '../../kernel/access.ts';
 import { useWorld } from '../../kernel/world.ts';
+// Assistant panels: Settings › Assistants.
+import { AssistantSettings } from '../ai/index.tsx';
 import { IDES, type IdeId, ideDef, isIde } from '../ides.ts';
 import { lookDef } from '../looks.ts';
 import { type Room, useMoss } from '../moss.ts';
@@ -260,6 +262,8 @@ export function SettingsPage({
                   sheet={ideInMargin}
                 />
               ))}
+              {/* Assistant panels: the accounts of each assistant and Assistant usage. */}
+              <AssistantSettings repoId={repoId} />
             </main>
             {/* The pointer in the margin keeps what it shows: an IDE that you pointed at keeps its sheet. */}
             <aside

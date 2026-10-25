@@ -5,6 +5,8 @@
  *   its keys. The card stands below its button, or above it near the end
  *   of the window, and always inside the window.
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TOOLS } from '../src/moss/thread/art.tsx';
 import { cardPlace } from '../src/moss/thread/Info.tsx';
@@ -40,6 +42,25 @@ describe('the info cards of the tools', () => {
     expect(cardPlace({ left: 2, top: 100, right: 24, bottom: 122 }, card, view).left).toBe(8);
     expect(cardPlace({ left: 1180, top: 100, right: 1198, bottom: 122 }, card, view).left).toBe(
       1200 - 300 - 8,
+    );
+  });
+});
+
+/**
+ * Assistant panels: the text of the panels may name the three assistants
+ * (Claude, ChatGPT, Gemini) and the programs that Rumi runs for them, but
+ * no other product.
+ */
+describe('the words of the assistant panels', () => {
+  it('name Claude, ChatGPT and Gemini, and no other product', () => {
+    const dir = join(__dirname, '../src/moss/ai');
+    const text = readdirSync(dir)
+      .filter((f) => f.endsWith('.tsx') || f.endsWith('.ts'))
+      .map((f) => readFileSync(join(dir, f), 'utf8'))
+      .join('\n');
+    for (const name of ['Claude', 'ChatGPT', 'Gemini']) expect(text).toContain(name);
+    expect(text).not.toMatch(
+      /VS Code|Spyder|Jupyter|IntelliJ|PyCharm|JetBrains|Eclipse|Copilot|Cursor|Windsurf|Cody\b/,
     );
   });
 });

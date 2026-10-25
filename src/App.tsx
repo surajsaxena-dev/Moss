@@ -60,7 +60,8 @@ function StateScreen({ state, over = false }: { state: Waiting; over?: boolean }
       data-testid={`moss-state-${state}`}
       data-window-drag
     >
-      <AppLogo app="moss" size={56} />
+      {/* The mark is the loader while Moss connects or opens; it rests on a problem. */}
+      <AppLogo app="moss" size={72} live={state === 'connecting' || state === 'loading'} />
       <p className="moss-state-title">{words.title}</p>
       <p className="moss-state-text">{words.text}</p>
     </div>

@@ -26,6 +26,8 @@ import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from '
 import { loadAccess, revokeAccess, useAccess } from '../kernel/access.ts';
 import { useWorld } from '../kernel/world.ts';
 import { toast } from '../ui/toast.ts';
+// Assistant panels: the dock, the presence in the editor and the commands.
+import { AiDock, aiCommands, PresenceLayer } from './ai/index.tsx';
 import { ConstellationScience, ConstellationWorkbench } from './Constellation.tsx';
 import { CallsLayer, openCalls } from './calls.tsx';
 import type { LayoutProps } from './chrome.tsx';
@@ -482,6 +484,8 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
     list.push(...fileCommands(repoId));
     // Pulse: send, run the set, the sheet, a new request, its room and the rail.
     list.push(...pulseCommands(repoId, pulseRail));
+    // Assistant panels: open, sessions, changes, Relay, Duet and the rest.
+    list.push(...aiCommands(repoId));
     if (def.flavor === 'java') list.push(...gustoCommands(def, repoId));
     // Rename, implementations, type definitions and callers and callees (a language server answers).
     if (repoId && def.engine !== 'notebook') {
@@ -843,6 +847,8 @@ export function MossApp({ params }: { params: Record<string, string> }) {
       tabIndex={-1}
     >
       {body}
+      {/* Assistant panels: the right slot of each IDE (⌃⌘A). */}
+      {repoId && def && look && !showStart && !settings ? <AiDock repoId={repoId} /> : null}
       {repoId && paletteDef && !showStart && !settings ? (
         <Palette
           repoId={repoId}
@@ -883,6 +889,8 @@ export function MossApp({ params }: { params: Record<string, string> }) {
           <GaugeLayer repoId={repoId} def={def} />
           <EnvSheet repoId={repoId} />
           <QuickFixLayer repoId={repoId} />
+          {/* Assistant panels: the band and the suggestion card in the editor. */}
+          <PresenceLayer repoId={repoId} />
           <RenameLayer />
           <PickLayer />
           <CallsLayer />

@@ -220,7 +220,7 @@ const FINISH_NAMES: Record<(typeof FINISH_IDS)[number], string> = {
 };
 
 const FINISH_IDEAS: Record<(typeof FINISH_IDS)[number], string> = {
-  system: 'Dark or Pastel, as the finish of your desktop is.',
+  system: 'Dark or Pastel, as macOS is. It changes when your Mac does.',
   dark: 'Ink, in every room.',
   pastel: 'Paper, washed with the hue of each room.',
 };

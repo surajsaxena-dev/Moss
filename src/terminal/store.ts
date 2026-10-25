@@ -127,8 +127,17 @@ function onCommand(e: CommandEvent): void {
       : e.exitCode === null || e.exitCode === undefined
         ? 'Stopped'
         : `Failed with exit code ${e.exitCode}`,
-    // The desktop opens another app with a repo, a path or a line only (no terminal id).
-    { label: 'Show', run: () => openApp('terminal', { repoId: e.repoId }) },
+    // Assistant panels: a failed command asks why, from anywhere.
+    !ok && typeof e.exitCode === 'number'
+      ? {
+          label: 'Ask why',
+          run: () =>
+            void import('../moss/ai/store.ts').then((m) =>
+              m.askAbout(e.repoId, 'terminal', e.line || 'the command', `Exit code ${e.exitCode}`),
+            ),
+        }
+      : // The desktop opens another app with a repo, a path or a line only (no terminal id).
+        { label: 'Show', run: () => openApp('terminal', { repoId: e.repoId }) },
   );
 }
 
