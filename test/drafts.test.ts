@@ -9,7 +9,8 @@ const calls: Array<[string, Record<string, unknown>]> = [];
 /** The puts wait for this promise, as a slow kernel does. */
 let gate: Promise<void> = Promise.resolve();
 
-vi.mock('@rumi/app-sdk', () => ({
+vi.mock('@engine', async () => ({
+  Turns: (await import('../src/engine/turns.ts')).Turns,
   kernel: {
     state: 'online',
     call: async (name: string, args: Record<string, unknown>) => {

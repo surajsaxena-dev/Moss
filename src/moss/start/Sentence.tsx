@@ -5,7 +5,9 @@
  * list under a hairline; a thread in the margin ties the lit project to the
  * chooser of the top bar, or the chosen start to its blank.
  */
+
 import { type ReactNode, useEffect, useRef } from 'react';
+import { Wait } from '../../ui/fx/index.ts';
 import { ideDef } from '../ides.ts';
 import {
   chooseFolder,
@@ -229,7 +231,12 @@ export function ListState({
   failed: string | null;
 }): ReactNode {
   if (failed && !projects) return <p className="mst-empty is-bad">{failed}</p>;
-  if (!projects) return <p className="mst-empty">Moss reads its projects…</p>;
+  if (!projects)
+    return (
+      <p className="mst-empty">
+        <Wait activity="reading">Moss reads its projects…</Wait>
+      </p>
+    );
   if (projects.length === 0)
     return (
       <p className="mst-empty">
@@ -369,7 +376,13 @@ function CloneSentence({ parent, home }: { parent: string | null; home: string |
       {clone ? (
         <div className="mst-prog" data-testid="moss-start-progress">
           <div className="mst-prog-head">
-            <span>{phaseName(clone.phase) ?? 'Git'}</span>
+            <span>
+              {running ? (
+                <Wait activity="running">{phaseName(clone.phase) ?? 'Git'}</Wait>
+              ) : (
+                (phaseName(clone.phase) ?? 'Git')
+              )}
+            </span>
             <span className="mst-pct">
               {clone.percent !== null ? `${Math.round(clone.percent)}%` : ''}
               <small>{countsText(clone.counts)}</small>

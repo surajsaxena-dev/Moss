@@ -1,0 +1,97 @@
+/* v4: the mode track, thinking in five steps, the accounts, the sign-in card and the plan card */
+
+/* the chooser, shown open on the board */
+.pop.still{position:relative;left:auto;right:auto;bottom:auto;animation:none}
+.pop.still::after{left:84px}
+.more{display:flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:0;border-radius:12px;background:transparent;color:var(--ink2);font:600 12px -apple-system,system-ui,sans-serif;width:100%;text-align:left}
+.more svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.more:hover{background:var(--sunk)}
+.tnote{margin:0 6px;font-size:12px;color:var(--ink3);min-height:17px}
+
+/* the mode track: four stops, from careful to on its own */
+.mtrack{--n:4;--i:1;position:relative;display:flex;background:var(--sunk);border-radius:999px;padding:3px}
+.mtrack::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/var(--n));border-radius:999px;background:var(--af);box-shadow:var(--lift);transform:translateX(calc(var(--i)*100%));transition:transform .45s var(--spring)}
+.mtrack button{position:relative;flex:1;min-height:38px;border:0;border-radius:999px;background:transparent;color:var(--ink2);font:600 12px -apple-system,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:5px}
+.mtrack button svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mtrack .on{color:var(--ai)}
+.mscale{display:flex;justify-content:space-between;margin:0 12px;font:600 10px -apple-system,system-ui,sans-serif;letter-spacing:.06em;color:var(--ink3)}
+.mdesc{margin:0 6px;font-size:12px;line-height:1.4;color:var(--ink2);min-height:34px}
+
+/* thinking: the thumb follows a click */
+.think.tlive::before{animation:none;transition:transform .45s var(--spring)}
+
+/* the chip: the mode as a tag, five steps of thinking, a glint for Ultracode */
+.mtag{flex:none;font:600 11px -apple-system,system-ui,sans-serif;color:var(--ai);background:var(--af);border-radius:999px;padding:2px 8px}
+.ticks.five{height:16px}
+.ticks.five i:nth-child(1){height:5px}
+.ticks.five i:nth-child(2){height:8px}
+.ticks.five i:nth-child(3){height:11px}
+.ticks.five i:nth-child(4){height:14px}
+.ticks.five i:nth-child(5){height:16px}
+.ticks.five i:nth-child(5).on{animation-delay:.67s}
+.ticks.soft i.on{opacity:.45}
+.mode.ultra{position:relative;overflow:hidden}
+.mode.ultra::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--ai) 24%,transparent) 50%,transparent 70%);transform:translateX(-100%);animation:sheen 2.4s var(--ease) infinite;pointer-events:none}
+@keyframes sheen{to{transform:translateX(100%)}}
+
+/* one card for each assistant and model */
+.mcard{background:var(--raise);border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.mcard header{display:flex;align-items:center;gap:8px;font:600 13px -apple-system,system-ui,sans-serif}
+.mcard header .dot{color:var(--ai)}
+.mcard header small{margin-left:auto;font:500 12px -apple-system,system-ui,sans-serif;color:var(--ink3)}
+.mcard p{margin:0;font-size:12px;color:var(--ink2)}
+.mcard .think button{min-height:30px;font-size:11px}
+
+/* the four modes */
+.modes{display:flex;flex-direction:column;gap:8px}
+.mrow{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;padding:10px 12px;border-radius:16px;background:var(--raise);border:1px solid var(--line);transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
+.mrow.on{border-color:var(--ai);box-shadow:0 0 0 3px color-mix(in srgb,var(--ai) 14%,transparent)}
+.mi{width:34px;height:34px;border-radius:11px;background:var(--af);color:var(--ai);display:flex;align-items:center;justify-content:center;flex:none}
+.mi svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mrow strong{display:block;font:600 14px -apple-system,system-ui,sans-serif}
+.mrow p{margin:2px 0 0;font-size:12px;color:var(--ink2)}
+.mrow small{display:block;margin-top:4px;font-size:11px;color:var(--ink3)}
+.decides{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;padding:12px;border-radius:16px;background:var(--sunk)}
+.decides strong{display:block;font:600 13px -apple-system,system-ui,sans-serif}
+.decides p{margin:2px 0 0;font-size:12px;color:var(--ink2)}
+
+/* accounts */
+.acct h3 .dot{color:var(--ai)}
+.apill{margin-left:auto;font:600 11px -apple-system,system-ui,sans-serif;color:var(--addi);background:var(--addb);border-radius:999px;padding:2px 8px}
+.kvs{display:flex;flex-direction:column}
+.kv{display:grid;grid-template-columns:104px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:32px;border-top:1px solid var(--line);font-size:13px}
+.kv:first-child{border-top:0}
+.kv span{font-size:12px;color:var(--ink3)}
+.kv b{font-weight:500;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv b.mono{font:500 12px ui-monospace,"SF Mono",monospace}
+.kv button{min-height:28px;border:0;border-radius:8px;background:transparent;color:var(--ai);font:600 12px -apple-system,system-ui,sans-serif;padding:0 8px}
+.kv button:hover{background:var(--sunk)}
+.acct .btn,.tacts .btn,.plan .btn{min-height:36px;font-size:13px;border-radius:12px;padding:0 12px}
+
+/* the sign-in, inside Moss */
+.tcard{background:var(--raise);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.tcard header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font:600 13px -apple-system,system-ui,sans-serif}
+.tcard header span:first-child{flex:1}
+.tstate{display:inline-flex;align-items:center;gap:6px;font:600 11px -apple-system,system-ui,sans-serif;color:var(--ai);background:var(--af);border-radius:999px;padding:2px 8px}
+.tstate i{width:6px;height:6px;border-radius:50%;background:currentColor;animation:breathe 1.6s ease-in-out infinite}
+.term{background:#14111C;color:#E9E5F5;font:12px/1.7 ui-monospace,"SF Mono",monospace;padding:10px 12px;white-space:pre-wrap;min-height:132px}
+.win.dk .term{background:#0B0A10}
+.term .dim{color:#A9A3BE}
+.term .cur{display:inline-block;width:7px;height:14px;background:#B4F0D9;vertical-align:-2px;animation:breathe 1s ease-in-out infinite}
+.tacts{display:flex;gap:8px;padding:10px 12px}
+.tacts .btn{flex:1}
+.signed{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:var(--addb);color:var(--addi);font-size:13px;font-weight:600}
+.signed svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* after a plan */
+.plan{background:var(--raise);border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.plan header{display:flex;align-items:center;gap:10px}
+.plan header strong{display:block;font:600 14px -apple-system,system-ui,sans-serif}
+.plan header small{font-size:12px;color:var(--ink3)}
+.plan ol{margin:0;padding-left:20px;font-size:13px;color:var(--ink2);display:flex;flex-direction:column;gap:3px}
+
+@media (prefers-reduced-motion:reduce){
+  .mode.ultra::after{animation:none;transform:none;opacity:.5}
+  .mtrack::before,.think.tlive::before{transition:none}
+  .tstate i,.term .cur{animation:none}
+}

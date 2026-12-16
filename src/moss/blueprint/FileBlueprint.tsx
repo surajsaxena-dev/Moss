@@ -10,8 +10,10 @@
  *   name it (the kernel finds them by their text).
  * - A right click on a file row opens the menu of the file actions.
  */
+
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { loadGraph, loadMentions, type RepoGraph } from '../../repo/graph.ts';
+import { Wait } from '../../ui/fx/index.ts';
 import { openFile } from '../docs.ts';
 import { baseOf, folderOf } from '../files/model.ts';
 import { openFileMenu, selectPath } from '../files/store.ts';
@@ -342,7 +344,9 @@ export function FileBlueprint({ repoId, path }: { repoId: string; path: string }
   if (s.status === 'loading')
     return (
       <div className="rbp" data-testid="file-blueprint">
-        <p className="rbp-note">Reading {baseOf(path)}…</p>
+        <p className="rbp-note">
+          <Wait activity="reading">Reading {baseOf(path)}…</Wait>
+        </p>
       </div>
     );
   if (s.status === 'error' || !s.outline)
@@ -447,7 +451,11 @@ function FileSection({
           {s.outline ? `${rows.length} ${rows.length === 1 ? 'row' : 'rows'}` : ''}
         </span>
       </header>
-      {s.status === 'loading' ? <p className="rbp-note">Reading…</p> : null}
+      {s.status === 'loading' ? (
+        <p className="rbp-note">
+          <Wait activity="reading">Reading…</Wait>
+        </p>
+      ) : null}
       {s.status === 'error' ? <p className="rbp-note">{s.message}</p> : null}
       {rows.length > 0 ? (
         <Section repoId={repoId} path={path} title="Outline" rows={rows.slice(0, 40)} limit={8} />
@@ -501,7 +509,11 @@ export function MultiBlueprint({ repoId, paths }: { repoId: string; paths: strin
         </h4>
         {shared.length === 0 ? (
           <p className="rbp-empty">
-            {graph ? 'These files share no links.' : 'Reading the links…'}
+            {graph ? (
+              'These files share no links.'
+            ) : (
+              <Wait activity="reading">Reading the links…</Wait>
+            )}
           </p>
         ) : (
           <ul className="rbp-rows">

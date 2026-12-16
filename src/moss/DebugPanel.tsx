@@ -13,8 +13,10 @@
  *
  * The newest point flows in once. Nothing moves in a loop.
  */
+
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { reducedMotion } from '../motion/spring.ts';
+import { Orb } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
 import { CrashText } from './CrashText.tsx';
@@ -654,6 +656,7 @@ function Notes({
             }}
             data-testid="debug-find-deadlocks"
           >
+            {looking ? <Orb activity="reading" size={20} /> : null}
             {looking ? 'Looking…' : 'Look for deadlocks now'}
           </button>
         ) : null}

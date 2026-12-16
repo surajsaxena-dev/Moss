@@ -4,6 +4,7 @@
  * graph, the pleats that fold a straight run of commits, the tides that
  * group commits by time, and the words of a merge.
  */
+import type { Activity } from '../../ui/fx/index.ts';
 
 // ---------------------------------------------------------------------------
 // What the kernel tells
@@ -297,7 +298,7 @@ export function commitCheck(
   let reason: string | null = null;
   if (!options.write) reason = 'Allow changes first.';
   else if (!options.identity)
-    reason = 'Git does not know your name yet. Set your name and email in the Git app.';
+    reason = 'Git does not know your name yet. Set your name and email with git config.';
   else if (!options.amend && (options.changes ?? staged) === 0) reason = 'Nothing to commit.';
   else if (!options.amend && staged === 0) reason = 'Stage at least one file to commit.';
   else if (subject === '') reason = 'Write a message to commit.';
@@ -654,4 +655,9 @@ export function branchRows(branches: GitBranches | null, query: string): BranchR
     .filter((b) => !names.has(b.name.replace(/^[^/]+\//, '')))
     .filter((b) => fits(b.name));
   return { local, remote };
+}
+
+/** What the orb shows while an action of git runs: a remote is talked to, or the repo is written. */
+export function gitActivity(label: string): Activity {
+  return /^(fetch|pull|push|clon)/i.test(label) ? 'running' : 'writing';
 }

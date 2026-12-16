@@ -1,0 +1,6 @@
+{
+  "name": "rumi-lsp-svelteserver",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": { "svelte-language-server": "0.18.5" }
+}

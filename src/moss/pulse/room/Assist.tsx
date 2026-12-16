@@ -5,7 +5,9 @@
  * send an idea as a try (the file stays), or let a change wait in "Changes
  * to write". Assist never writes a file and never sends a request by itself.
  */
+
 import { type CSSProperties, useState } from 'react';
+import { Orb } from '../../../ui/fx/index.ts';
 // Assistant panels: ask from anywhere.
 import { askAbout } from '../../ai/index.tsx';
 import {
@@ -422,15 +424,9 @@ function Card({ repoId, info, card }: { repoId: string; info: RequestInfo; card:
   if (card.state === 'thinking')
     return (
       <div className="pr-acard is-think" role="status" data-testid="pulse-assist-thinking">
-        <div className="pr-aur" aria-hidden>
-          <i />
-          <i />
-        </div>
         <CardHead repoId={repoId} path={info.path} task={card.task} extra="Assist is thinking…" />
-        <div className="pr-skel" aria-hidden>
-          <i />
-          <i />
-          <i />
+        <div className="pr-think">
+          <Orb activity="thinking" size={64} />
         </div>
       </div>
     );

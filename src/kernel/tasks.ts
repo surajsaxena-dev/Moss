@@ -4,10 +4,11 @@
  * progress from 0 to 1, or null when the end is not known. A task that ends
  * stays for a few seconds, so a view can show that it is done.
  *
- * Each running task shows in the Halo of the Rumi desktop too (the SDK sends
- * it to the window). A Stop in the Halo comes back here.
+ * Each running task goes to the live tasks of the engine module too
+ * (engine/tasks.ts), where a status bar can read it. A Stop there comes back
+ * here.
  */
-import { endTask as endHaloTask, kernel, onTaskStop, putTask as putHaloTask } from '@rumi/app-sdk';
+import { endTask as endLiveTask, kernel, onTaskStop, putTask as putLiveTask } from '@engine';
 import { create } from 'zustand';
 
 export type TaskKind = 'upload' | 'download' | 'job' | 'command' | 'run' | 'git' | 'kernel';
@@ -43,14 +44,14 @@ export const useTasks = create<TaskStore>(() => ({ tasks: [] }));
 
 const stops = new Map<string, () => void>();
 
-/** The kinds that the Halo shows. Uploads and downloads stay in Moss. */
-const HALO_KINDS = new Set(['run', 'kernel', 'command', 'job', 'git']);
+/** The kinds that the live tasks show. Uploads and downloads stay in Moss. */
+const LIVE_KINDS = new Set(['run', 'kernel', 'command', 'job', 'git']);
 
-/** The Halo shows a running task of Moss, and its Stop when it has one. */
-function toHalo(t: Task): void {
-  if (!HALO_KINDS.has(t.kind) || t.endedAt !== null) return;
+/** The live tasks show a running task of Moss, and its Stop when it has one. */
+function toLive(t: Task): void {
+  if (!LIVE_KINDS.has(t.kind) || t.endedAt !== null) return;
   if (t.state !== 'waiting' && t.state !== 'running') return;
-  putHaloTask({
+  putLiveTask({
     id: t.id.replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 64),
     kind: t.kind as 'run',
     title: t.title,
@@ -70,7 +71,7 @@ export function putTask(task: Task, stop?: () => void): void {
       ? s.tasks.map((t) => (t.id === task.id ? next : t))
       : [...s.tasks, next],
   }));
-  toHalo(next);
+  toLive(next);
 }
 
 export function patchTask(id: string, patch: Partial<Task>): void {
@@ -78,7 +79,7 @@ export function patchTask(id: string, patch: Partial<Task>): void {
     tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
   }));
   const t = useTasks.getState().tasks.find((x) => x.id === id);
-  if (t && t.endedAt === null) toHalo(t);
+  if (t && t.endedAt === null) toLive(t);
 }
 
 export function endTask(
@@ -96,7 +97,7 @@ export function endTask(
     action,
     stoppable: false,
   });
-  endHaloTask(id.replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 64), state, detail);
+  endLiveTask(id.replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 64), state, detail);
   window.setTimeout(() => {
     useTasks.setState((s) => ({ tasks: s.tasks.filter((t) => t.id !== id || t.endedAt === null) }));
   }, KEEP_MS);
@@ -107,10 +108,10 @@ export function stopTask(id: string): void {
   stops.get(id)?.();
 }
 
-// A Stop in the Halo of the desktop: the same Stop as in Moss.
-onTaskStop((haloId) => {
+// A Stop of the live tasks (a status bar): the same Stop as in Moss.
+onTaskStop((liveId) => {
   for (const [id, stop] of stops)
-    if (id.replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 64) === haloId) stop();
+    if (id.replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 64) === liveId) stop();
 });
 
 kernel.onState((s) => {

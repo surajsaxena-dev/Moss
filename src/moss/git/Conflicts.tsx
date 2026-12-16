@@ -7,7 +7,9 @@
  *   under the block before you choose, when the pointer is on a button.
  * - Nothing is written until you press Finish. Stop puts everything back.
  */
+
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Wait } from '../../ui/fx/index.ts';
 // Assistant panels: ask from anywhere.
 import { askAbout } from '../ai/index.tsx';
 import { type ConflictFile, finishOperation, loadConflicts, resolveFile } from './actions.ts';
@@ -236,7 +238,9 @@ export function Conflicts({ repoId }: { repoId: string }) {
         <div className="rgit-cv-files">
           <span className="rgit-cap">Files · {sum.files}</span>
           {files === null && !problem ? (
-            <span className="rgit-note">Looking for the conflicts…</span>
+            <span className="rgit-note">
+              <Wait activity="reading">Looking for the conflicts…</Wait>
+            </span>
           ) : null}
           {problem ? (
             <span className="rgit-note">Moss could not read the conflicts. {problem}</span>

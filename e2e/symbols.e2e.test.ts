@@ -1,6 +1,6 @@
 /**
  * End to end: the actions on a symbol in the Java IDE, with a fake language
- * server in a window of a real Rumi.
+ * server on the dev server of Enigma.
  *
  * - F2 renames: the card shows the name, Enter shows the change (the file in
  *   front and the other file), Enter again applies it in the editors.
@@ -15,19 +15,18 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  type LspTestDeps,
+  type Env,
+  FIXTURES,
+  lspChipText,
   makeShopRepo,
   noProblems,
-  openDesktop,
   openMoss,
-  RUMI,
-  type Rumi,
-  rumiModule,
+  openPage,
   shot,
-  startRumi,
+  startEnv,
 } from './harness.ts';
 
-const FAKE_LSP = join(RUMI, 'kernel', 'test', 'fixtures', 'fake-lsp.mjs');
+const FAKE_LSP = join(FIXTURES, 'fake-lsp.mjs');
 
 const MAIN = [
   'public class Main { // RENAME-ALSO',
@@ -40,68 +39,66 @@ const MAIN = [
   '',
 ].join('\n');
 
-let rumi: Rumi;
+let env: Env;
 let root: string;
 let repoId: string;
 
 beforeAll(async () => {
-  rumi = await startRumi({
+  env = await startEnv({
     name: 'symbols',
-    lsp: async ({ home, user }): Promise<LspTestDeps> => {
-      const { Locator } = await rumiModule<{ Locator: new (o: unknown) => unknown }>(
-        'kernel/src/lsp/discover.ts',
-      );
-      return {
-        locator: new Locator({
+    // The test hooks of the dev server: a locator that finds one program by name (node, for the fake
+    // server), and the fake Java server before the built-in ones.
+    hooks: ({ user, dataDir }) => ({
+      lsp: {
+        locator: {
           userHome: user,
-          home,
+          home: dataDir,
           env: {},
-          find: (program: string) => (program === 'fake-lsp' ? process.execPath : null),
+          find: { 'fake-lsp': process.execPath },
           javaDirs: [],
           brewPrefixes: [],
           applications: [],
+          toolsDirs: [],
           platform: 'darwin',
           arch: 'arm64',
-        }),
+        },
         extraServers: [
           {
             id: 'fake-java',
             language: 'java',
             label: 'Fake Java',
             program: 'fake-lsp',
-            args: () => [FAKE_LSP],
+            args: [FAKE_LSP],
             runsRepoCode: false,
           },
         ],
-      };
-    },
+      },
+    }),
   });
-  root = (await makeShopRepo(rumi.base)).root;
+  root = makeShopRepo(env.base).root;
   writeFileSync(join(root, 'Main.java'), MAIN);
   writeFileSync(join(root, 'Helper.java'), 'total(1); // the helper\nclass Helper {}\n');
   writeFileSync(join(root, 'Shape.java'), 'public class Shape { // FILE-RENAME\n}\n');
-  repoId = (await rumi.cli.call<{ repo: { id: string } }>('repo.mount', { path: root })).repo.id;
-  await rumi.cli.call('repo.allow', { repoId, scope: 'write' });
+  repoId = (await env.engine.mount(root)).repo.id;
+  await env.engine.grant(repoId, 'write');
 });
 
 afterAll(async () => {
-  await rumi?.stop();
+  await env?.stop();
 });
 
 describe('the actions on a symbol in the Java IDE', () => {
   it('renames, goes to implementations, shows signatures and callers', async () => {
-    const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
-    const problems = await openDesktop(rumi, page, 'midnight', {
+    const problems = await openPage(env, page, 'midnight', {
       'rumi.moss.look.soul': 'constellation',
     });
     const moss = await openMoss(page, 'soul');
     const editor = moss.getByTestId('code-editor');
     await moss.getByTestId('code-file-Main.java').click();
     await editor.locator('.cm-content').waitFor();
-    await expect
-      .poll(() => moss.getByTestId('code-lsp').textContent(), { timeout: 30_000 })
-      .toBe('Java · ready');
+    await expect.poll(() => lspChipText(moss), { timeout: 30_000 }).toBe('Java · ready');
 
     /** Put the caret in a word of a line: a double click selects the word. */
     const word = async (lineText: string, name: string, nth = 0) => {
@@ -226,18 +223,16 @@ describe('the actions on a symbol in the Java IDE', () => {
   });
 
   it('renames a class and moves its file', async () => {
-    const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
-    const problems = await openDesktop(rumi, page, 'midnight', {
+    const problems = await openPage(env, page, 'midnight', {
       'rumi.moss.look.soul': 'constellation',
     });
     const moss = await openMoss(page, 'soul');
     const editor = moss.getByTestId('code-editor');
     await moss.getByTestId('code-file-Shape.java').click();
     await editor.locator('.cm-content').waitFor();
-    await expect
-      .poll(() => moss.getByTestId('code-lsp').textContent(), { timeout: 30_000 })
-      .toBe('Java · ready');
+    await expect.poll(() => lspChipText(moss), { timeout: 30_000 }).toBe('Java · ready');
     await editor
       .locator('.cm-line', { hasText: 'public class Shape' })
       .getByText('Shape', { exact: true })

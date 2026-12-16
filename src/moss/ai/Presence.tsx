@@ -5,6 +5,7 @@
  * the panel. After the last hunk of a change, Moss writes the kept ones.
  */
 import { useEffect, useState } from 'react';
+import { Orb } from '../../ui/fx/index.ts';
 import { viewOf } from '../docs.ts';
 import { useCode } from '../store.ts';
 import { lineOfEdit, PROVIDER_NAME, type Thread, wordDiff } from './model.ts';
@@ -112,7 +113,11 @@ export function PresenceLayer({ repoId }: { repoId: string }) {
           style={{ top: rect.top + 6, left: rect.left + 12, maxWidth: rect.width - 24 }}
           role="status"
         >
-          <span className="ai-dot" aria-hidden />
+          {reader && !waits.length ? (
+            <Orb activity="reading" size={20} />
+          ) : (
+            <span className="ai-dot" aria-hidden />
+          )}
           <span>
             {reader && !waits.length
               ? `${PROVIDER_NAME[reader]} reads this file now.`

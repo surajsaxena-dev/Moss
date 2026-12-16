@@ -26,7 +26,7 @@ class KernelCallError extends Error {
   }
 }
 
-vi.mock('@rumi/app-sdk', () => ({
+vi.mock('@engine', () => ({
   KernelCallError,
   kernel: {
     state: 'online',
@@ -53,7 +53,7 @@ const { useStart, REST } = await import('../src/moss/start/store.ts');
 const { useCode } = await import('../src/moss/store.ts');
 const { useMoss } = await import('../src/moss/moss.ts');
 const { sayWords } = await import('../src/moss/start/parts.tsx');
-const { OLD_RUMI, SAID_NO, CHOSE_NONE } = await import('../src/moss/start/model.ts');
+const { OLD_ENGINE, SAID_NO, CHOSE_NONE } = await import('../src/moss/start/model.ts');
 const { starterFiles } = await import('../src/moss/start/starts.ts');
 const { GitLines } = await import('../src/moss/start/Sentence.tsx');
 const { PlainTag } = await import('../src/moss/start/parts.tsx');
@@ -246,7 +246,7 @@ describe('get a project from an address', () => {
     });
     actions.setAddress('https://github.com/someone/weather-api.git');
     await actions.getProject('/Users/ada/Projects');
-    expect(said()).toMatchObject({ kind: 'old', words: OLD_RUMI.clone });
+    expect(said()).toMatchObject({ kind: 'old', words: OLD_ENGINE.clone });
     expect(calls.some(([n]) => n === 'gitx.clone')).toBe(false);
     expect(useStart.getState().clone).toBeNull();
   });
@@ -334,7 +334,7 @@ describe('a new project', () => {
   it('says that an older Rumi cannot make projects', async () => {
     useStart.setState({ newName: 'sift', mode: 'new' });
     await actions.makeProject('/Users/ada/Projects');
-    expect(said()).toMatchObject({ kind: 'old', words: OLD_RUMI.new });
+    expect(said()).toMatchObject({ kind: 'old', words: OLD_ENGINE.new });
   });
 });
 

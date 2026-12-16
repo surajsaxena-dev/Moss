@@ -10,7 +10,8 @@
  * - A commit that comes (a commit, a pull, a merge) springs into the list.
  *   After a merge, a bead travels along the strand that joined.
  */
-import { kernel } from '@rumi/app-sdk';
+
+import { kernel } from '@engine';
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -20,6 +21,7 @@ import {
   useState,
 } from 'react';
 import { reducedMotion } from '../../motion/spring.ts';
+import { Wait } from '../../ui/fx/index.ts';
 import { toast } from '../../ui/toast.ts';
 import { gitGraphOf, setGitGraph, useMoss } from '../moss.ts';
 import { stageAll } from './actions.ts';
@@ -154,7 +156,11 @@ function Details({
       </div>
       <div className="rgit-dt-files">
         <span className="rgit-cap">
-          {info === null ? 'Reading the files…' : `Changed files · ${files.length}`}
+          {info === null ? (
+            <Wait activity="reading">Reading the files…</Wait>
+          ) : (
+            `Changed files · ${files.length}`
+          )}
         </span>
         {info === 'error' ? (
           <span className="rgit-note">Moss could not read this commit.</span>

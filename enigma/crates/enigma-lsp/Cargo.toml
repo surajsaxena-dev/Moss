@@ -1,0 +1,33 @@
+[package]
+name = "enigma-lsp"
+description = "Language servers for Enigma: the servers of the computer, with the paths of their answers in the project."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+enigma-core.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+# SHA-256 of a download, and SHA-512 of an npm package.
+ring.workspace = true
+# The HTTP client of Enigma, as in the other modules: rustls only (aws-lc-rs, so TLS 1.3 and the post-quantum
+# key exchange X25519MLKEM768 where the server offers it) with the trust store of macOS. Proxies come from the environment.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+# Stop a server with a signal.
+libc = "0.2.191"
+# gzip and tar, to unpack a download. No extended attributes.
+flate2 = "1.1.11"
+tar = { version = "0.4.47", default-features = false }
+
+[dev-dependencies]
+tempfile.workspace = true
+# A test that connects to github.com with rustls itself, to tell the key exchange group that comes out of it:
+# the web client does not show it. The same versions as in the lock file, the same provider and the same verifier
+# as the web client.
+rustls = { version = "0.23.49", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws-lc-rs", "tls12"] }
+rustls-platform-verifier = "0.7.1"

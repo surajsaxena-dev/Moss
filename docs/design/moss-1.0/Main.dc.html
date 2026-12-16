@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moss window, calm</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#52D69C}a:hover{color:#C9F2DE}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 900px; padding: 32px 32px 40px; background: #06070B; display: flex; justify-content: center; align-items: flex-start; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif; color: #ECEEF5">
+<div style="width: 100%; max-width: 1376px; min-height: 828px; display: flex; flex-direction: column; background: #0C1013; border: 1px solid #252A39; border-radius: 14px; overflow: hidden; box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.75)">
+
+<header style="min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid #1C2130">
+<div aria-hidden="true" style="display: flex; gap: 8px; padding-right: 6px">
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #FF5F57"></span>
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #FEBC2E"></span>
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #28C840"></span>
+</div>
+<button type="button" aria-label="Moss Home" style="display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px 0 6px; border: 0; border-radius: 8px; background: transparent; color: #ECEEF5; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#52D69C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 4v10L12 21l-7.5-4V7z"></path><path d="M12 16c0-3 1.5-5.5 4-7 .5 3.5-1 6-4 7zM12 16c-2.5-1.5-4-4-3.5-7.5 2.5 1 3.8 3.5 3.5 7.5z"></path></svg>
+shop
+</button>
+<span style="font-size: 12px; color: #A2A7BC; padding: 3px 8px; border: 1px solid #252A39; border-radius: 999px">main · 2 changed</span>
+<div style="flex: 1 1 40px"></div>
+<button type="button" aria-label="Switch IDE, now Soul" style="display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border: 1px solid #252A39; border-radius: 999px; background: #13161F; color: #ECEEF5; font: inherit; font-size: 13px; cursor: pointer">
+<span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: #52D69C"></span>
+Soul
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A2A7BC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"></path></svg>
+</button>
+<div style="flex: 1 1 40px"></div>
+<button type="button" aria-label="Search files and commands" style="display: flex; align-items: center; gap: 8px; height: 30px; min-width: 200px; padding: 0 8px 0 10px; border: 1px solid #252A39; border-radius: 8px; background: #13161F; color: #8B90A8; font: inherit; font-size: 13px; cursor: pointer">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20"></path></svg>
+<span style="flex: 1; text-align: left">Search</span>
+<span style="font-size: 11px; padding: 2px 6px; border: 1px solid #252A39; border-radius: 5px">⌘P</span>
+</button>
+</header>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+
+<sc-if value="{{leftOpen}}" hint-placeholder-val="{{ true }}">
+<aside aria-label="{{left.title}}" style="flex: 1 1 250px; max-width: 300px; min-height: 300px; display: flex; flex-direction: column; border-right: 1px solid #1C2130; background: #0C1013">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 8px 0 14px">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #A2A7BC">{{left.title}}</span>
+<button type="button" aria-label="Close {{left.title}}" onClick="{{closeLeft}}" style="width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: #8B90A8; cursor: pointer; font: inherit; font-size: 16px">×</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 1px; padding: 0 6px 12px">
+<sc-for list="{{left.lines}}" as="ln" hint-placeholder-count="8">
+<div style="display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 10px 0 {{ln.pad}}px; border-radius: 7px; background: {{ln.bg}}; color: {{ln.ink}}; font-size: 13px">
+<span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 3px; background: {{ln.dot}}; flex: none"></span>
+<span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ln.text}}</span>
+<span style="font-size: 12px; color: #8B90A8">{{ln.meta}}</span>
+</div>
+</sc-for>
+</div>
+</aside>
+</sc-if>
+
+<main style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; background: #13161F">
+<div style="display: flex; align-items: flex-end; gap: 2px; height: 38px; padding: 0 10px; border-bottom: 1px solid #1C2130; background: #0C1013">
+<span style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 8px 8px 0 0; background: #13161F; font-size: 13px">
+<span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 4px; background: #8FCFFF"></span>orders.ts</span>
+<span style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; font-size: 13px; color: #8B90A8">server.ts</span>
+</div>
+<div style="flex: 1; min-height: 300px; padding: 14px 0; overflow: auto; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; line-height: 22px">
+<sc-for list="{{code}}" as="line" hint-placeholder-count="13">
+<div style="display: flex; background: {{line.bg}}">
+<span style="width: 52px; flex: none; padding-right: 16px; text-align: right; color: {{line.numInk}}">{{line.n}}</span>
+<span style="white-space: pre"><sc-for list="{{line.parts}}" as="p"><span style="color: {{p.c}}">{{p.t}}</span></sc-for></span>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{bottomOpen}}" hint-placeholder-val="{{ false }}">
+<section aria-label="{{bottom.title}}" style="min-height: 190px; display: flex; flex-direction: column; border-top: 1px solid #1C2130; background: #0C1013">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 38px; padding: 0 8px 0 14px">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #A2A7BC">{{bottom.title}}</span>
+<button type="button" aria-label="Close {{bottom.title}}" onClick="{{closeBottom}}" style="width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: #8B90A8; cursor: pointer; font: inherit; font-size: 16px">×</button>
+</div>
+<div style="padding: 0 16px 14px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; line-height: 21px">
+<sc-for list="{{bottom.lines}}" as="ln" hint-placeholder-count="4">
+<div style="color: {{ln.ink}}">{{ln.text}}</div>
+</sc-for>
+</div>
+</section>
+</sc-if>
+</main>
+
+<sc-if value="{{rightOpen}}" hint-placeholder-val="{{ false }}">
+<aside aria-label="Assistant" style="flex: 1 1 300px; max-width: 360px; min-height: 300px; display: flex; flex-direction: column; border-left: 1px solid #1C2130; background: #0C1013">
+<div style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 14px; border-bottom: 1px solid #1C2130">
+<span style="font-size: 13px; font-weight: 600; flex: 1">Assistant</span>
+<span style="font-size: 12px; color: #A2A7BC; padding: 3px 8px; border: 1px solid #252A39; border-radius: 999px">Claude · Opus 5.5 · High</span>
+<button type="button" aria-label="Close the assistant" onClick="{{closeRight}}" style="width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: #8B90A8; cursor: pointer; font: inherit; font-size: 16px">×</button>
+</div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 14px">
+<div style="align-self: flex-end; max-width: 85%; padding: 10px 12px; border-radius: 12px 12px 4px 12px; background: #1E2230; font-size: 13px; line-height: 19px">Why can createOrder save an order with no items?</div>
+<div style="max-width: 92%; font-size: 13px; line-height: 20px; color: #ECEEF5">
+<p style="margin: 0 0 8px">Line 5 turns a missing list into an empty one, so an order with no items reaches insertOrder.</p>
+<p style="margin: 0 0 10px">Stop it before the insert: return a 400 when the list is empty.</p>
+<button type="button" style="height: 30px; padding: 0 12px; border: 1px solid #2B3142; border-radius: 8px; background: #13161F; color: #52D69C; font: inherit; font-size: 13px; cursor: pointer">Show the change</button>
+</div>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; margin: 0 12px 12px; padding: 10px 12px; border: 1px solid #252A39; border-radius: 12px; background: #13161F">
+<span style="font-size: 12px; color: #8B90A8">Ask about this repo</span>
+<textarea rows="2" style="resize: none; border: 0; outline: none; background: transparent; color: #ECEEF5; font: inherit; font-size: 13px"></textarea>
+</label>
+</aside>
+</sc-if>
+
+</div>
+
+<footer aria-label="Moss features" style="min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; border-top: 1px solid #1C2130; background: #0C1013">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+<div role="group" aria-label="{{g.name}}" style="display: flex; align-items: center; gap: 2px; padding: 0 6px; border-right: 1px solid #1C2130">
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="4">
+<button type="button" aria-label="{{it.label}}" aria-pressed="{{it.pressed}}" title="{{it.tip}}" onClick="{{it.toggle}}" style="position: relative; width: 34px; height: 32px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: {{it.bg}}; color: {{it.ink}}; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg>
+<sc-if value="{{it.hasBadge}}" hint-placeholder-val="{{ false }}">
+<span style="position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: {{it.badgeBg}}; color: #0C1013; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">{{it.badge}}</span>
+</sc-if>
+</button>
+</sc-for>
+</div>
+</sc-for>
+<div style="flex: 1 1 20px"></div>
+<span style="font-size: 12px; color: #A2A7BC; padding: 0 8px">TypeScript · Ln 5, Col 31 · Saved</span>
+<button type="button" aria-label="Layouts" title="Layouts" style="width: 34px; height: 32px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A2A7BC; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5zM10 4v16M10 13h10"></path></svg>
+</button>
+<button type="button" aria-label="Settings" title="Settings · ⌘," style="width: 34px; height: 32px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #A2A7BC; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"></path></svg>
+</button>
+<button type="button" aria-label="Assistant" aria-pressed="{{rightOpen}}" title="Assistant · ⌃⌘A" onClick="{{toggleRight}}" style="display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 10px; border: 1px solid {{assistLine}}; border-radius: 999px; background: {{assistBg}}; color: {{assistInk}}; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.8 4.7 4.7 1.8-4.7 1.8-1.8 4.7-1.8-4.7-4.7-1.8 4.7-1.8zM18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"></path></svg>
+Assistant
+</button>
+</footer>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const left = 'left' in s ? s.left : 'files';
+    const bottom = 'bottom' in s ? s.bottom : null;
+    const right = 'right' in s ? s.right : false;
+    const C = { kw: '#C4B6FF', str: '#9FE0BF', fn: '#8FCFFF', type: '#F3D38A', ink: '#ECEEF5', dim: '#A2A7BC' };
+    const ICON = {
+      files: 'M4 5.5A1.5 1.5 0 0 1 5.5 4H10l2 2h6.5A1.5 1.5 0 0 1 20 7.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z',
+      search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20',
+      blueprint: 'M12 4 3 9l9 5 9-5-9-5zM3 14l9 5 9-5',
+      orbit: 'M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 12a7 3.5 0 1 0 14 0a7 3.5 0 1 0-14 0',
+      run: 'M8 5.5v13l10.5-6.5z',
+      debug: 'M9 9a3 3 0 0 1 6 0v1H9zM8 10h8v4a4 4 0 0 1-8 0zM12 14v4M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2',
+      tests: 'M9 4h6M10 4v6l-5 8.5A1 1 0 0 0 5.9 20h12.2a1 1 0 0 0 .9-1.5L14 10V4M7.5 15h9',
+      terminal: 'M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM8 10l3 2-3 2M13 15h3',
+      problems: 'M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.01',
+      git: 'M6 4.5v15M18 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 9c0 5-12 2.5-12 7.5',
+      gauge: 'M4.5 17a8 8 0 1 1 15 0M12 13l3.5-4',
+      security: 'M12 3.5 5 6.5v5c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9v-5zM9 12l2 2 4-4',
+      pulse: 'M3 12h4l2.5-6 4 12 2.5-6H21',
+      cloud: 'M7 18.5a4.5 4.5 0 0 1-.5-8.97A6 6 0 0 1 18 9.5a4.5 4.5 0 0 1 .5 9z',
+      languages: 'M4 6h9M8.5 4v2M6 6c0 4 3 7 6 8M11 6c0 3-2.5 7-6.5 9M13 20l3.5-8 3.5 8M14 17.5h5'
+    };
+    const FEATURES = [
+      { group: 'Explore', id: 'files', label: 'Files', key: '⇧⌘E', place: 'left' },
+      { group: 'Explore', id: 'search', label: 'Search in files', key: '⇧⌘F', place: 'left' },
+      { group: 'Explore', id: 'blueprint', label: 'Blueprint', key: '⌘7', place: 'left' },
+      { group: 'Explore', id: 'orbit', label: 'Orbit', key: '⇧⌘O', place: 'left' },
+      { group: 'Make', id: 'run', label: 'Run', key: '⌃R', place: 'bottom' },
+      { group: 'Make', id: 'debug', label: 'Debug', key: '⌃D', place: 'left' },
+      { group: 'Make', id: 'tests', label: 'Tests', key: '⌃⇧T', place: 'bottom' },
+      { group: 'Make', id: 'terminal', label: 'Terminal', key: '⌃`', place: 'bottom' },
+      { group: 'Check', id: 'problems', label: 'Problems', key: '⇧⌘M', place: 'bottom', badge: '1', badgeBg: '#F5C56B' },
+      { group: 'Check', id: 'git', label: 'Git', key: '⌃⌘G', place: 'left', badge: '2', badgeBg: '#52D69C' },
+      { group: 'Check', id: 'gauge', label: 'Gauge', key: '⌃⌘P', place: 'bottom' },
+      { group: 'Check', id: 'security', label: 'Security check', key: '⌃⌘S', place: 'left' },
+      { group: 'Connect', id: 'pulse', label: 'Pulse, web requests', key: '⌃⌘R', place: 'bottom' },
+      { group: 'Connect', id: 'cloud', label: 'Local cloud', key: '⌃⌘L', place: 'left' },
+      { group: 'Connect', id: 'languages', label: 'Languages', key: '⌃⌘J', place: 'left' }
+    ];
+    const line = (text, o) => Object.assign({ text, meta: '', pad: 10, dot: '#2B3142', bg: 'transparent', ink: '#ECEEF5' }, o || {});
+    const PANES = {
+      files: { title: 'Files', lines: [
+        line('api', { dot: '#F2B066' }),
+        line('auth.ts', { pad: 28, dot: '#8FCFFF' }),
+        line('orders.ts', { pad: 28, dot: '#8FCFFF', bg: '#C9F2DE', ink: '#0B3624' }),
+        line('payments.ts', { pad: 28, dot: '#8FCFFF' }),
+        line('server.ts', { pad: 28, dot: '#8FCFFF' }),
+        line('db', { dot: '#F2B066' }),
+        line('web', { dot: '#F2B066' }),
+        line('worker', { dot: '#F2B066' }),
+        line('package.json', { dot: '#F5C56B' }),
+        line('README.md', { dot: '#A897FF' })
+      ] },
+      search: { title: 'Search in files', lines: [
+        line('createOrder', { bg: '#13161F', dot: '#52D69C', meta: '3 files' }),
+        line('api/orders.ts', { meta: '2', pad: 28 }),
+        line('api/server.ts', { meta: '1', pad: 28 }),
+        line('worker/queue.ts', { meta: '1', pad: 28 })
+      ] },
+      blueprint: { title: 'Blueprint', lines: [
+        line('orders.ts', { dot: '#8FCFFF', meta: '2 functions' }),
+        line('createOrder(body)', { pad: 28, dot: '#C4B6FF', meta: 'line 4' }),
+        line('listOrders()', { pad: 28, dot: '#C4B6FF', meta: 'line 11' }),
+        line('Used by api/server.ts', { dot: '#2B3142', ink: '#A2A7BC' })
+      ] },
+      orbit: { title: 'Orbit', lines: [
+        line('orders.ts in the middle', { dot: '#52D69C' }),
+        line('server.ts uses it', { pad: 28 }),
+        line('orders-repo.ts, it uses', { pad: 28 }),
+        line('queue.ts, it uses', { pad: 28 })
+      ] },
+      debug: { title: 'Debug', lines: [
+        line('No session yet', { ink: '#A2A7BC' }),
+        line('Breakpoint orders.ts : 6', { dot: '#FF7B7B' }),
+        line('Run ▸ Debug starts one', { ink: '#A2A7BC' })
+      ] },
+      git: { title: 'Git', lines: [
+        line('main · ↑1 ↓0', { dot: '#52D69C' }),
+        line('M  api/orders.ts', { pad: 18, dot: '#F5C56B' }),
+        line('A  api/refunds.ts', { pad: 18, dot: '#52D69C' }),
+        line('Commit message…', { bg: '#13161F', ink: '#8B90A8' }),
+        line('Commit  ⌘↩', { bg: '#C9F2DE', ink: '#0B3624', dot: '#0B3624' })
+      ] },
+      security: { title: 'Security check', lines: [
+        line('No secret in the staged files', { dot: '#5FD39B' }),
+        line('2 packages have a fix', { dot: '#F5C56B' }),
+        line('Last check 4 min ago', { ink: '#A2A7BC' })
+      ] },
+      cloud: { title: 'Local cloud', lines: [
+        line('AWS on :4566 · running', { dot: '#5FD39B' }),
+        line('S3, SQS, DynamoDB', { pad: 28, ink: '#A2A7BC' }),
+        line('Open in Gusto ▸', { dot: '#F2B066' })
+      ] },
+      languages: { title: 'Languages', lines: [
+        line('TypeScript · server runs', { dot: '#5FD39B' }),
+        line('Java · needs a server', { dot: '#F5C56B', meta: 'Get it' })
+      ] },
+      run: { title: 'Run · npm run dev', lines: [
+        { text: '> shop@1.0.0 dev', ink: '#A2A7BC' },
+        { text: 'server listening on http://localhost:3000', ink: '#5FD39B' },
+        { text: 'GET /orders 200 · 18 ms', ink: '#ECEEF5' }
+      ] },
+      tests: { title: 'Tests', lines: [
+        { text: '12 passed · 1 failed · 2.1 s', ink: '#ECEEF5' },
+        { text: '✕ orders › refunds a paid order', ink: '#FF7B7B' },
+        { text: '  expected 200, got 500 · api/refunds.ts:14', ink: '#A2A7BC' }
+      ] },
+      terminal: { title: 'Terminal', lines: [
+        { text: '~/shop $ npm run dev', ink: '#ECEEF5' },
+        { text: 'server listening on http://localhost:3000', ink: '#A2A7BC' }
+      ] },
+      problems: { title: 'Problems', lines: [
+        { text: '⚠ orders.ts 5:31  items may be an empty list', ink: '#F5C56B' }
+      ] },
+      gauge: { title: 'Gauge', lines: [
+        { text: 'GET /orders   p50 18 ms   p95 42 ms', ink: '#ECEEF5' },
+        { text: 'POST /orders  p50 31 ms   p95 88 ms', ink: '#ECEEF5' }
+      ] },
+      pulse: { title: 'Pulse', lines: [
+        { text: 'GET http://localhost:3000/orders', ink: '#6CC9E6' },
+        { text: '200 OK · 18 ms · 1.2 kB', ink: '#5FD39B' }
+      ] }
+    };
+    const groups = [];
+    for (const f of FEATURES) {
+      let g = groups.find((x) => x.name === f.group);
+      if (!g) { g = { name: f.group, items: [] }; groups.push(g); }
+      const open = f.place === 'left' ? left === f.id : bottom === f.id;
+      g.items.push({
+        label: f.label,
+        tip: f.label + ' · ' + f.key,
+        d: ICON[f.id],
+        pressed: open ? 'true' : 'false',
+        bg: open ? '#C9F2DE' : 'transparent',
+        ink: open ? '#0B3624' : '#A2A7BC',
+        hasBadge: !!f.badge,
+        badge: f.badge || '',
+        badgeBg: f.badgeBg || '#52D69C',
+        toggle: () => this.setState(f.place === 'left' ? { left: left === f.id ? null : f.id } : { bottom: bottom === f.id ? null : f.id })
+      });
+    }
+    const T = (t, c) => ({ t, c });
+    const src = [
+      [T('import', C.kw), T(' { insertOrder, selectOrders } ', C.ink), T('from', C.kw), T(" '../db/orders-repo.ts'", C.str), T(';', C.dim)],
+      [T('import', C.kw), T(' { queueEmail } ', C.ink), T('from', C.kw), T(" '../worker/queue.ts'", C.str), T(';', C.dim)],
+      [],
+      [T('export async function ', C.kw), T('createOrder', C.fn), T('(body: { orderId?: ', C.ink), T('string', C.type), T('; items?: ', C.ink), T('string', C.type), T('[] }) {', C.ink)],
+      [T('  const ', C.kw), T('order = { id: body.orderId ?? crypto.', C.ink), T('randomUUID', C.fn), T('(), items: body.items ?? [] };', C.ink)],
+      [T('  await ', C.kw), T('insertOrder', C.fn), T('(order);', C.ink)],
+      [T('  await ', C.kw), T('queueEmail', C.fn), T('({ kind: ', C.ink), T("'order-created'", C.str), T(', orderId: order.id });', C.ink)],
+      [T('  return ', C.kw), T('order;', C.ink)],
+      [T('}', C.ink)],
+      [],
+      [T('export async function ', C.kw), T('listOrders', C.fn), T('() {', C.ink)],
+      [T('  return ', C.kw), T('selectOrders', C.fn), T('();', C.ink)],
+      [T('}', C.ink)]
+    ];
+    const code = src.map((parts, i) => ({
+      n: i + 1,
+      parts: parts.length ? parts : [T(' ', C.ink)],
+      bg: i === 4 ? 'rgba(82, 214, 156, 0.08)' : 'transparent',
+      numInk: i === 4 ? '#ECEEF5' : '#8B90A8'
+    }));
+    return {
+      groups,
+      code,
+      leftOpen: !!left,
+      left: PANES[left] || PANES.files,
+      bottomOpen: !!bottom,
+      bottom: PANES[bottom] || PANES.terminal,
+      rightOpen: !!right,
+      assistBg: right ? '#C9F2DE' : '#13161F',
+      assistInk: right ? '#0B3624' : '#ECEEF5',
+      assistLine: right ? '#C9F2DE' : '#2B3142',
+      closeLeft: () => this.setState({ left: null }),
+      closeBottom: () => this.setState({ bottom: null }),
+      closeRight: () => this.setState({ right: false }),
+      toggleRight: () => this.setState({ right: !right })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -36,7 +36,7 @@ import {
   looksLikeAddress,
   looksLikePath,
   newProgressId,
-  OLD_RUMI,
+  OLD_ENGINE,
   outputLines,
   type Project,
   parentOf,
@@ -481,7 +481,7 @@ describe('the answers of Rumi, in plain words', () => {
     ).toBe('The kernel of Moss cannot open folders yet. Update it.');
     expect(answerOf('clone', { code: 'E_DENIED', message: 'no' })).toMatchObject({
       kind: 'old',
-      words: OLD_RUMI.clone,
+      words: OLD_ENGINE.clone,
     });
     // An older gitx.clone does not know the argument progressId.
     expect(
@@ -530,7 +530,7 @@ describe('the answers of Rumi, in plain words', () => {
   });
 
   it('never says that Moss may write in a project that it got', () => {
-    const words = [...Object.values(OLD_RUMI), SAID_NO].join(' ');
+    const words = [...Object.values(OLD_ENGINE), SAID_NO].join(' ');
     expect(words).not.toMatch(/may write/i);
   });
 });

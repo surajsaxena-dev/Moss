@@ -5,7 +5,9 @@
  * masked chip, the status of an answer, the picks of the checks and the line
  * of the hosts that you allowed for the repo.
  */
+
 import { Fragment, type ReactNode, useState } from 'react';
+import { Wait } from '../../ui/fx/index.ts';
 import type { CheckResult } from './checks.ts';
 import { HIDDEN, partsOf } from './format.ts';
 import { endHost, endingKey, type HostInfo, useHosts, useHostsOf, WORDS } from './net.ts';
@@ -382,7 +384,7 @@ function HostItem({ host, repoId }: { host: HostInfo; repoId: string }) {
         aria-label={`End the web requests to ${hostName(host)}`}
         data-testid={`pulse-end-${hostName(host)}`}
       >
-        {ending ? WORDS.waiting : 'End'}
+        {ending ? <Wait activity="signin">{WORDS.waiting}</Wait> : 'End'}
       </button>
     </span>
   );

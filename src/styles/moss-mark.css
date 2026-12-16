@@ -2,7 +2,7 @@
 /*
  * The mark of Moss (src/ui/MossMark.tsx): the Moss leaves in a glass block.
  * Pastel glass by default; night glass with a teal rim in the dark finish.
- * Motion only while Moss works or opens, with transform and opacity only.
+ * Motion only when it opens, with transform and opacity only. (The loader of Moss is an orb: ui/fx.)
  */
 .moss-mark {
   --mm-g1: #ffffff;
@@ -76,9 +76,6 @@
 .moss-mark .mm-l,
 .moss-mark .mm-r,
 .moss-mark .mm-grow,
-.moss-mark .mm-haze {
-  transform-box: fill-box;
-}
 .moss-mark .mm-l {
   transform-origin: 73% 100%;
 }
@@ -87,31 +84,6 @@
 }
 .moss-mark .mm-grow {
   transform-origin: 50% 100%;
-}
-.moss-mark .mm-haze {
-  transform-origin: center;
-}
-.moss-mark .mm-glint {
-  opacity: 0;
-}
-
-@keyframes mm-sway-l {
-  0%,
-  100% {
-    transform: rotate(0);
-  }
-  50% {
-    transform: rotate(-5deg);
-  }
-}
-@keyframes mm-sway-r {
-  0%,
-  100% {
-    transform: rotate(0);
-  }
-  50% {
-    transform: rotate(6deg);
-  }
 }
 @keyframes mm-unfurl {
   from {
@@ -123,54 +95,11 @@
     opacity: 1;
   }
 }
-@keyframes mm-glint {
-  0% {
-    transform: translateX(-40px);
-    opacity: 0;
-  }
-  20%,
-  80% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(70px);
-    opacity: 0;
-  }
-}
-@keyframes mm-haze {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: scale(0.92);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.04);
-  }
-}
-.moss-mark.is-live .mm-l {
-  animation: mm-sway-l 2.4s ease-in-out infinite;
-}
-.moss-mark.is-live .mm-r {
-  animation: mm-sway-r 2.4s ease-in-out 0.6s infinite;
-}
-.moss-mark.is-live .mm-glint {
-  animation: mm-glint 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
-}
-.moss-mark.is-live .mm-haze {
-  animation: mm-haze 3.2s ease-in-out infinite;
-}
 .moss-mark.is-open .mm-grow {
   animation: mm-unfurl 0.9s cubic-bezier(0.34, 1.36, 0.5, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .moss-mark.is-live .mm-l,
-  .moss-mark.is-live .mm-r,
-  .moss-mark.is-live .mm-glint,
-  .moss-mark.is-live .mm-haze {
-    animation: none;
-  }
   .moss-mark.is-open .mm-grow {
     animation: mm-unfurl 0.3s linear both;
   }

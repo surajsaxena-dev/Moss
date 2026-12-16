@@ -92,6 +92,7 @@ export function aiCommands(repoId: string | null): Command[] {
     },
     { id: 'moss-ai-sessions', title: 'Assistant: Sessions', run: view('sessions') },
     { id: 'moss-ai-changes', title: 'Assistant: Changes to Write', run: view('changes') },
+    { id: 'moss-ai-modes', title: 'Assistant: The Four Modes', run: view('modes') },
     { id: 'moss-ai-relay', title: 'Assistant: Relay (Plan, Write, Review)', run: view('relay') },
     { id: 'moss-ai-duet', title: 'Assistant: Duet (Ask Two)', run: view('duet') },
     { id: 'moss-ai-proof', title: 'Assistant: Proof Run', run: view('proof') },

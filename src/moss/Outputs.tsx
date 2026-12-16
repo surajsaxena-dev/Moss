@@ -6,7 +6,7 @@
  * Inside an OutputRepo, the places of the code of the repo in a stream or a
  * traceback are crash links (CrashText.tsx).
  */
-import { openUrl } from '@rumi/app-sdk';
+import { openUrl } from '@engine';
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { setCleanHtml } from '../security/clean.ts';
 import { ansiSpans } from './ansi.ts';

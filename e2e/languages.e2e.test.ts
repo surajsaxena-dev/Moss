@@ -1,7 +1,7 @@
 /**
- * End to end: the Languages sheet, in a window of a real Rumi.
+ * End to end: the Languages sheet, on the dev server of Enigma.
  *
- * - The table of languages of Moss is the table of the kernel.
+ * - The table of languages of Moss is the table of the engine.
  * - A repo with Java files: the chip of the language server says that the
  *   server is missing, and opens the sheet. "Get it" downloads the server (a
  *   fake archive that the test serves, with the SHA-256 of the catalog),
@@ -9,50 +9,45 @@
  *   user has only Java 17. "Get Java 21" does the same for the Java. Then
  *   the server starts when the repo allows changes, and "Remove" takes it
  *   away again.
- * - The dialog of the kernel shows for each install (the test confirms it).
+ * - The dialog of the engine shows for each install (the dev server says yes).
+ *
+ * The dev server gets its test hooks in a file (`--test-hooks`, e2e/harness.ts): a recipe for each
+ * download, the files that the fake download gives, and a finder of Java that sees this user only.
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LANGUAGE_ROWS } from '../src/moss/langtable.ts';
+import { makeTarGz } from './fixtures/tar-writer.ts';
 import {
-  type LspTestDeps,
+  type Env,
+  FIXTURES,
+  lspChipText,
+  MOSS,
   makeShopRepo,
   noProblems,
-  openDesktop,
   openMoss,
-  RUMI,
-  type Rumi,
-  rumiModule,
+  openPage,
   shot,
-  startRumi,
+  startEnv,
 } from './harness.ts';
 
-const FAKE_LSP = join(RUMI, 'kernel', 'test', 'fixtures', 'fake-lsp.mjs');
+const FAKE_LSP = join(FIXTURES, 'fake-lsp.mjs');
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 
-const tar = await rumiModule<{ makeTarGz(entries: unknown[]): Buffer }>(
-  'kernel/test/fixtures/tar-writer.ts',
-);
-const kernelLanguages = await rumiModule<{
-  LANGUAGES: Array<{
-    id: string;
-    label: string;
-    files: Record<string, string>;
-    names?: Record<string, string>;
-  }>;
-}>('kernel/src/lsp/languages.ts');
+/** The table of languages that Enigma compiles in (enigma-lsp/src/languages.rs reads this file with include_str!). */
+const ENGINE_LANGUAGES = join(MOSS, 'enigma/crates/enigma-lsp/data/languages.json');
 
 const JDTLS_URL = 'https://download.eclipse.org/jdtls/milestones/9.9.9/jdt-language-server.tar.gz';
 const JRE_URL = 'https://github.com/adoptium/temurin21-binaries/releases/download/jre.tar.gz';
 
-const jdtlsArchive: Buffer = tar.makeTarGz([
+const jdtlsArchive: Buffer = makeTarGz([
   { name: 'plugins/org.eclipse.equinox.launcher_1.8.0.jar', data: 'jar' },
   { name: 'config_mac/config.ini', data: 'x' },
   { name: 'config_mac_arm/config.ini', data: 'x' },
 ]);
-const jreArchive: Buffer = tar.makeTarGz([
+const jreArchive: Buffer = makeTarGz([
   { name: 'jre-21/Contents/Home/release', data: 'JAVA_VERSION="21.0.1"\n' },
   {
     name: 'jre-21/Contents/Home/bin/java',
@@ -61,140 +56,137 @@ const jreArchive: Buffer = tar.makeTarGz([
   },
 ]);
 
-let rumi: Rumi;
+let env: Env;
 let root: string;
 let repoId: string;
 
 beforeAll(async () => {
-  rumi = await startRumi({
+  env = await startEnv({
     name: 'languages',
-    lsp: async ({ home, user }): Promise<LspTestDeps> => {
+    hooks: ({ base, user, dataDir }) => {
       // A user with Java 17 only.
       const jdk = join(user, '.jdks', 'fake-17');
       mkdirSync(join(jdk, 'bin'), { recursive: true });
       writeFileSync(join(jdk, 'release'), 'JAVA_VERSION="17.0.14"\n');
       writeFileSync(join(jdk, 'bin', 'java'), '#!/bin/sh\n');
       chmodSync(join(jdk, 'bin', 'java'), 0o755);
-      const { Locator } = await rumiModule<{ Locator: new (o: unknown) => unknown }>(
-        'kernel/src/lsp/discover.ts',
-      );
-      const archives = new Map([
-        [JDTLS_URL, jdtlsArchive],
-        [JRE_URL, jreArchive],
-      ]);
+      // The files that the fake download gives (no network): the dev server reads them from the disk.
+      const downloads = join(base, 'fake-downloads');
+      mkdirSync(downloads, { recursive: true });
+      writeFileSync(join(downloads, 'jdtls.tar.gz'), jdtlsArchive);
+      writeFileSync(join(downloads, 'jre.tar.gz'), jreArchive);
       return {
-        locator: new Locator({
-          userHome: user,
-          home,
-          env: {},
-          javaDirs: [join(user, '.jdks')],
-          brewPrefixes: [],
-          applications: [],
-          platform: 'darwin',
-          arch: 'arm64',
-        }),
-        recipes: [
-          {
-            id: 'jdtls',
-            label: 'Eclipse JDT Language Server',
-            version: '9.9.9',
-            license: 'EPL-2.0',
-            homepage: 'https://example.com',
-            needs: 'java21',
-            source: 'archive',
-            artifacts: {
-              any: {
-                url: JDTLS_URL,
-                sha256: sha(jdtlsArchive),
-                size: jdtlsArchive.length,
-                format: 'tar.gz',
-              },
-            },
-            entry: 'plugins',
+        lsp: {
+          locator: {
+            userHome: user,
+            home: dataDir,
+            env: {},
+            javaDirs: [join(user, '.jdks')],
+            brewPrefixes: [],
+            applications: [],
+            toolsDirs: [],
+            platform: 'darwin',
+            arch: 'arm64',
           },
-          {
-            id: 'temurin-jre21',
-            label: 'Eclipse Temurin 21 runtime',
-            version: '21.0.1',
-            license: 'GPL-2.0-only WITH Classpath-exception-2.0',
-            homepage: 'https://adoptium.net',
-            source: 'archive',
-            runtime: true,
-            artifacts: {
-              any: {
-                url: JRE_URL,
-                sha256: sha(jreArchive),
-                size: jreArchive.length,
-                format: 'tar.gz',
-                strip: 1,
+          recipes: [
+            {
+              id: 'jdtls',
+              label: 'Eclipse JDT Language Server',
+              version: '9.9.9',
+              license: 'EPL-2.0',
+              homepage: 'https://example.com',
+              needs: 'java21',
+              source: 'archive',
+              artifacts: {
+                any: {
+                  url: JDTLS_URL,
+                  sha256: sha(jdtlsArchive),
+                  size: jdtlsArchive.length,
+                  format: 'tar.gz',
+                },
               },
+              entry: 'plugins',
             },
-            entry: 'Contents/Home/bin/java',
+            {
+              id: 'temurin-jre21',
+              label: 'Eclipse Temurin 21 runtime',
+              version: '21.0.1',
+              license: 'GPL-2.0-only WITH Classpath-exception-2.0',
+              homepage: 'https://adoptium.net',
+              source: 'archive',
+              runtime: true,
+              artifacts: {
+                any: {
+                  url: JRE_URL,
+                  sha256: sha(jreArchive),
+                  size: jreArchive.length,
+                  format: 'tar.gz',
+                  strip: 1,
+                },
+              },
+              entry: 'Contents/Home/bin/java',
+            },
+          ],
+          // The download comes in four steps, so the sheet has time to show them.
+          download: {
+            files: {
+              [JDTLS_URL]: join(downloads, 'jdtls.tar.gz'),
+              [JRE_URL]: join(downloads, 'jre.tar.gz'),
+            },
+            steps: 4,
+            stepMs: 400,
           },
-        ],
-        // The download comes in four steps, so the sheet has time to show them.
-        download: async (
-          url: string,
-          dest: string,
-          opts: { onProgress(bytes: number, total: number | null): void },
-        ) => {
-          const bytes = archives.get(url);
-          if (!bytes) throw new Error(`no fake file for ${url}`);
-          for (let i = 1; i <= 4; i++) {
-            await new Promise((r) => setTimeout(r, 400));
-            opts.onProgress(Math.floor((bytes.length * i) / 4), bytes.length);
-          }
-          writeFileSync(dest, bytes);
-          return { sha256: sha(bytes), bytes: bytes.length };
         },
       };
     },
   });
-  root = (await makeShopRepo(rumi.base)).root;
+  root = makeShopRepo(env.base).root;
   writeFileSync(
     join(root, 'Main.java'),
     'public class Main {\n  public static void main(String[] a) {}\n}\n',
   );
   writeFileSync(join(root, 'Helper.java'), 'class Helper {}\n');
-  repoId = (await rumi.cli.call<{ repo: { id: string } }>('repo.mount', { path: root })).repo.id;
+  repoId = (await env.engine.mount(root)).repo.id;
 });
 
 afterAll(async () => {
-  await rumi?.stop();
+  await env?.stop();
 });
 
 describe('the table of languages', () => {
-  it('is the same in Moss and in the kernel', () => {
+  it('is the same in Moss and in the engine', () => {
     const moss = LANGUAGE_ROWS.map((r) => ({
       id: r.id,
       label: r.label,
       files: r.files,
       names: r.names ?? {},
     }));
-    const kernel = kernelLanguages.LANGUAGES.map((r) => ({
-      id: r.id,
-      label: r.label,
-      files: r.files,
-      names: r.names ?? {},
-    }));
-    expect(moss).toEqual(kernel);
+    const engine = (
+      JSON.parse(readFileSync(ENGINE_LANGUAGES, 'utf8')) as Array<{
+        id: string;
+        label: string;
+        files: Record<string, string>;
+        names?: Record<string, string>;
+      }>
+    ).map((r) => ({ id: r.id, label: r.label, files: r.files, names: r.names ?? {} }));
+    expect(moss).toEqual(engine);
   });
 });
 
 describe('the Languages sheet in Soul', () => {
   it('gets the server and its Java, starts it, and removes it', async () => {
-    const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
-    const problems = await openDesktop(rumi, page, 'midnight', {
+    const problems = await openPage(env, page, 'midnight', {
       'rumi.moss.look.soul': 'constellation',
     });
     const moss = await openMoss(page, 'soul');
     await moss.getByTestId('code-file-Main.java').click();
     await moss.getByTestId('code-editor').locator('.cm-content').waitFor();
 
-    // The chip says that the server is missing, and it opens the sheet.
+    // The chip (in the status popover of the bottom bar) says that the server is missing, and it opens the sheet.
     const chip = moss.getByTestId('code-lsp');
-    await expect.poll(() => chip.textContent()).toBe('Java · needs a server');
+    await expect.poll(() => lspChipText(moss), { timeout: 10_000 }).toBe('Java · needs a server');
     await chip.click();
     const sheet = moss.getByTestId('languages');
     await sheet.waitFor();
@@ -207,7 +199,7 @@ describe('the Languages sheet in Soul', () => {
     expect(await java.textContent()).toContain('EPL-2.0');
     await shot(page, 'languages-missing');
 
-    // "Get it": the kernel asks (the test says yes), and the thread fills as the file comes.
+    // "Get it": the engine asks (the dev server says yes), and the thread fills as the file comes.
     await moss.getByTestId('language-java-action').click();
     await expect.poll(() => java.getAttribute('data-state')).toBe('busy');
     await expect
@@ -240,21 +232,24 @@ describe('the Languages sheet in Soul', () => {
     expect(await moss.getByTestId('language-java-action').textContent()).toBe('Allow changes');
 
     // Jdtls can run code of the repo (Maven, Gradle), so it needs two consents: changes, then terminals.
-    // The dialogs of the kernel say yes in this test.
+    // Moss asks first, in its question sheet; then Enigma asks in its dialog, and the dev server says yes
+    // (it runs with --allow).
     await moss.getByTestId('language-java-action').click();
+    await moss.getByTestId('ask-allow-write').click();
     await expect
       .poll(async () => moss.getByTestId('language-java-action').textContent())
       .toBe('Allow terminals');
     expect(await java.textContent()).toContain('starts when you allow terminals');
 
-    // The kernel shows at most three dialogs in a minute, and this was the fourth: the sheet says so in plain words.
+    // Enigma shows at most three dialogs in a minute, and this was the fourth: the sheet says so in plain words.
     await moss.getByTestId('language-java-action').click();
+    await moss.getByTestId('ask-allow-shell').click();
     await expect
       .poll(async () => moss.getByTestId('toasts').textContent(), { timeout: 5_000 })
       .toContain('at most three dialogs');
     expect(await moss.getByTestId('language-java-status').textContent()).toBe('Ready');
     // The terminals of the repo are allowed from outside (the command line has no dialog), and the server starts.
-    await rumi.cli.call('repo.allow', { repoId, scope: 'shell' });
+    await env.engine.grant(repoId, 'shell');
     await expect
       .poll(async () => moss.getByTestId('language-java-status').textContent(), { timeout: 30_000 })
       .toBe('Running');
@@ -263,7 +258,7 @@ describe('the Languages sheet in Soul', () => {
     // Esc puts the sheet away. The chip says that the server is ready.
     await page.keyboard.press('Escape');
     await sheet.waitFor({ state: 'detached' });
-    await expect.poll(() => chip.textContent(), { timeout: 15_000 }).toBe('Java · ready');
+    await expect.poll(() => lspChipText(moss), { timeout: 15_000 }).toBe('Java · ready');
 
     // Find Action (the Java IDE has its own keys) opens the sheet again. "Remove" takes the server away, and the sheet offers it again.
     await moss.getByTestId('moss-app').press('Meta+Shift+a');
@@ -280,7 +275,10 @@ describe('the Languages sheet in Soul', () => {
     await expect.poll(() => java.getAttribute('data-state'), { timeout: 15_000 }).toBe('missing');
     expect(await moss.getByTestId('language-java-action').textContent()).toBe('Get it');
     await shot(page, 'languages-removed');
-    await expect.poll(() => chip.textContent()).toBe('Java · needs a server');
+    // The sheet goes away, and the chip in the status popover says that the server is missing again.
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'detached' });
+    await expect.poll(() => lspChipText(moss), { timeout: 10_000 }).toBe('Java · needs a server');
     await noProblems(page, problems);
     await context.close();
   });

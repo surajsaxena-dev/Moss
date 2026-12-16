@@ -1,0 +1,24 @@
+# The Rust workspace of Moss: Enigma, the engine (enigma/crates), and the Mac app (app).
+[workspace]
+resolver = "3"
+members = ["enigma/crates/*", "app"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+license = "LicenseRef-Proprietary"
+publish = false
+
+[workspace.dependencies]
+enigma-core = { path = "enigma/crates/enigma-core" }
+tokio = { version = "1.54", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+ring = "0.17"
+tracing = "0.1"
+tempfile = "3.27"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -6,7 +6,8 @@
  * pinned slab stays in the flow, and the page moves aside instead of back.
  *
  * - The open files are pages in a stack: their tabs step back by age.
- * - The status is etched into the bedrock.
+ * - The views, the status and Layouts are in the bottom bar of Moss (bar/),
+ *   the same in every look; a slab brings the pane of an icon.
  * - The palette opens at the caret.
  *
  * Motion: transforms and opacity only (the slab slides with a soft spring,
@@ -19,10 +20,8 @@ import { useWorld } from '../kernel/world.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { ConsoleView, VariablesPane } from './AtmanViews.tsx';
 import {
-  AtmanStatus,
   BOTTOM_PANES,
   BottomPaneBody,
-  KernelChip,
   MenuBar,
   RunTools,
   TOP_PANES,
@@ -31,41 +30,26 @@ import {
   useAtmanUi,
 } from './atman.tsx';
 import { CaretTag } from './caret.tsx';
-import {
-  ConsentChip,
-  EditorArea,
-  LayoutControls,
-  type LayoutProps,
-  PanelView,
-  SideView,
-  TopBar,
-  useLook,
-  ViewButtons,
-} from './chrome.tsx';
-import { DebugCapsule } from './DebugCapsule.tsx';
+import { EditorArea, type LayoutProps, PanelView, SideView, useLook } from './chrome.tsx';
 import { PathParts, SymbolButton } from './Editor.tsx';
 import { useEscapeCloses } from './focus.ts';
 import {
   Berth,
   Docking,
   foldedByWindow,
-  LayoutsButton,
   type Panes,
   panelFold,
   StackEdge,
   sideFold,
   useBerths,
   useDocking,
-  useDropToFit,
   useLayoutProps,
   useWindowFit,
 } from './layout/index.ts';
 import { type DockPane, PLACES, type Place } from './layout/model.ts';
-import { MossMenu } from './MossMenu.tsx';
 import { togglePref } from './moss.ts';
 import { setRunCellTestId } from './polish.ts';
-import { RunCapsule } from './RunCapsule.tsx';
-import { PANEL_TABS, StatusItems, useFrontTab, useIdeTerminal, useProblemCount } from './soul.tsx';
+import { useFrontTab, useIdeTerminal } from './soul.tsx';
 import { useCode } from './store.ts';
 import { AtmanDialogs, showPanes, useFirstSizes } from './Tide.tsx';
 
@@ -166,38 +150,6 @@ function Stage({ prefs, page }: { prefs: Prefs; page: ReactNode }) {
   );
 }
 
-/** The lips of the panel on the bottom edge: Terminal, Problems and Output. */
-function PanelLips() {
-  const panel = useCode((s) => s.panel);
-  const tab = useCode((s) => s.panelTab);
-  const problems = useProblemCount();
-  return (
-    <div className="rumi-lips is-bottom" role="tablist" aria-label="Panel">
-      {PANEL_TABS.map(([id, title, glyph]) => (
-        <button
-          key={id}
-          type="button"
-          role="tab"
-          className="rumi-lip"
-          aria-selected={panel && tab === id}
-          onClick={() =>
-            useCode.setState((s) =>
-              s.panel && s.panelTab === id ? { panel: false } : { panel: true, panelTab: id },
-            )
-          }
-          data-testid={`code-lip-${id}`}
-          title={title}
-        >
-          <Glyph name={glyph} size={13} /> <span className="rumi-lip-label">{title}</span>
-          {id === 'problems' && problems > 0 ? (
-            <span className="rumi-count">{problems}</span>
-          ) : null}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** Strata for the workbench engine (Soul, Gusto). */
 export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
   const root = useRef<HTMLDivElement | null>(null);
@@ -208,8 +160,6 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
   const colors = useIdeTerminal(def.id);
   const repoName = useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name ?? 'repo');
   const layout = useLayoutProps(def.id);
-  const status = useRef<HTMLDivElement | null>(null);
-  useDropToFit(status);
   const panes: Panes = {
     side: {
       name: 'Side view',
@@ -254,8 +204,7 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
         data-look="strata"
         {...layout}
       >
-        <TopBar className="rumi-strata-top">
-          <MossMenu />
+        <header className="rumi-strata-head">
           <span className="flex-1" />
           <nav className="rumi-strata-path" aria-label="The file in front">
             <button
@@ -263,7 +212,7 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
               className="rumi-strata-find"
               onClick={() => useCode.setState({ palette: 'files' })}
               title="Go to File (⌘P)"
-              data-testid="moss-command-center"
+              data-testid="strata-path-find"
             >
               {repoName}
             </button>
@@ -272,8 +221,6 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
               <SymbolButton tab={tab} group={0} />
             ) : null}
           </nav>
-          {def.flavor === 'java' ? <RunCapsule repoId={repoId} def={def} /> : null}
-          <DebugCapsule repoId={repoId} def={def} />
           <span className="flex-1" />
           {prefs.paletteAtCaret ? (
             <span className="rumi-strata-hint">
@@ -281,21 +228,10 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
               at the caret
             </span>
           ) : null}
-          <ConsentChip repoId={repoId} access={access} />
-          <LayoutControls ide={def.id} />
-        </TopBar>
+        </header>
         <div className="rumi-strata-floor">
-          <ViewButtons repoId={repoId} ide={def.id} variant="lips" />
           <Stage prefs={prefs} page={<EditorArea def={def} repoId={repoId} tabs="stack" />} />
         </div>
-        <footer className="rumi-strata-foot">
-          <PanelLips />
-          <span className="flex-1" />
-          <div ref={status} className="rumi-etched" data-testid="code-status">
-            <StatusItems repoId={repoId} tab={tab} writable={access?.write === true} />
-            <LayoutsButton ide={def.id} />
-          </div>
-        </footer>
         {prefs.caretTag ? <CaretTag root={root} /> : null}
       </div>
     </Docking>
@@ -310,8 +246,6 @@ export function StrataScience({ def, repoId, access }: LayoutProps) {
   const model = useAtman(def, repoId, access);
   const top = useAtmanUi((s) => s.top);
   const bottom = useAtmanUi((s) => s.bottom);
-  const status = useRef<HTMLDivElement | null>(null);
-  useDropToFit(status);
 
   useEffect(() => {
     setRunCellTestId(null);
@@ -404,16 +338,13 @@ export function StrataScience({ def, repoId, access }: LayoutProps) {
         data-look="strata"
         {...layout}
       >
-        <TopBar className="rumi-strata-top">
-          <MossMenu />
+        <header className="rumi-strata-head">
           <MenuBar menus={model.menus} />
           <span className="flex-1" />
-          <DebugCapsule repoId={repoId} def={def} />
           <div className="rumi-strata-tools">
             <RunTools model={model} />
           </div>
-          <KernelChip session={model.session} />
-        </TopBar>
+        </header>
         <div className="rumi-strata-floor is-science">
           <Stage prefs={prefs} page={<EditorArea def={def} repoId={repoId} tabs="stack" />} />
           <nav className="rumi-lips is-right" aria-label="Panes">
@@ -422,7 +353,7 @@ export function StrataScience({ def, repoId, access }: LayoutProps) {
                 lip(p.id, p.title, p.glyph, top === p.id, () => useAtmanUi.setState({ top: p.id })),
               )}
             </div>
-            <span className="rumi-views-gap" aria-hidden />
+            <span className="rumi-lips-gap" aria-hidden />
             <div role="tablist" aria-label="Bottom slab">
               {BOTTOM_PANES.map((p) =>
                 lip(p.id, p.title, p.glyph, bottom === p.id, () =>
@@ -432,16 +363,6 @@ export function StrataScience({ def, repoId, access }: LayoutProps) {
             </div>
           </nav>
         </div>
-        <footer className="rumi-strata-foot">
-          {/* The kernel and its state show in the top bar. In a narrow window the facts of the caret drop out. */}
-          <div ref={status} className="rumi-etched" data-testid="code-status">
-            <AtmanStatus repoId={repoId} model={model} part="main" />
-            <span className="rumi-drop" data-drop="1">
-              <AtmanStatus repoId={repoId} model={model} part="more" />
-            </span>
-            <LayoutsButton ide={def.id} />
-          </div>
-        </footer>
         {prefs.caretTag ? <CaretTag root={root} cells /> : null}
         <AtmanDialogs model={model} def={def} />
       </div>

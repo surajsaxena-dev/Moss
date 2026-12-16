@@ -7,15 +7,17 @@
  * - The server runs on its own origin, in a frame, so it cannot use the
  *   Rumi API of the desktop.
  * - It gives a terminal, so it needs the consent "shell" of the repo.
- * - The room has the frame of Threadwork in the periwinkle of Moss: the
- *   rail of the rooms, the controls of the server as chips, and one panel.
+ * - The room has the frame of Threadwork in the periwinkle of Moss: one
+ *   panel, with the controls of the server in its head.
  */
-import { kernel, openUrl } from '@rumi/app-sdk';
+
+import { kernel, openUrl } from '@engine';
 import { useCallback, useEffect, useState } from 'react';
 import { loadAccess, useAccess } from '../kernel/access.ts';
-import { ConsentBar } from '../ui/ConsentBar.tsx';
+import { Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
+import { NeedsConsent } from './bar/Needs.tsx';
 import { useCode } from './store.ts';
 import { Panel } from './thread/parts.tsx';
 import { TwFrame } from './thread/Window.tsx';
@@ -132,16 +134,71 @@ export function VsCodeRoom({
 
   return (
     <TwFrame
-      room="vscode"
       hue="home"
-      crumb={[repoName]}
       testId="vscode-app"
       className="tw-vs"
-      crumbNode={
-        <span className="tw-crumb tw-vs-crumb">
-          <Glyph name="code" size={13} />
-          <b>Your VS Code</b>
-          {islands.length > 1 ? (
+      foot={
+        <>
+          <span>127.0.0.1 only</span>
+          <span>a new token for each start</span>
+        </>
+      }
+      bodyClassName="tw-vs-body"
+    >
+      <Panel
+        k="V"
+        title="Your VS Code"
+        meta={repoName}
+        className="tw-vs-panel"
+        label={`Your VS Code for the repo ${repoName}`}
+        actions={
+          server ? (
+            <>
+              <span className="tw-chip" title="The server listens only on this computer.">
+                <span className={`tw-vs-dot ${server.state === 'running' ? 'is-on' : ''}`} />
+                {server.label} · 127.0.0.1:{server.port} ·{' '}
+                {server.state === 'running' ? 'runs' : <Wait activity="opening">starts…</Wait>}
+              </span>
+              {server.password ? (
+                <button
+                  type="button"
+                  className="tw-chip"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(server.password ?? '').then(
+                      () => toast('The password is on the clipboard.'),
+                      () => toast(`Password: ${server.password}`),
+                    );
+                  }}
+                  title="code-server asks for this password once"
+                >
+                  <Glyph name="copy" size={12} /> Copy the password
+                </button>
+              ) : null}
+              {server.url ? (
+                <a
+                  className="tw-chip"
+                  href={server.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => {
+                    // The desktop opens web links for an app (the SDK asks it).
+                    e.preventDefault();
+                    if (server.url) openUrl(server.url);
+                  }}
+                >
+                  Open in a browser tab ↗
+                </a>
+              ) : null}
+              <button
+                type="button"
+                className="tw-chip"
+                onClick={() => void stop()}
+                data-testid="vscode-stop"
+              >
+                <Glyph name="stop" size={12} /> Stop
+              </button>
+            </>
+          ) : islands.length > 1 ? (
             <select
               className="tw-vs-repo"
               value={repoId}
@@ -154,81 +211,15 @@ export function VsCodeRoom({
                 </option>
               ))}
             </select>
-          ) : (
-            <span>· {repoName}</span>
-          )}
-        </span>
-      }
-      chips={
-        server ? (
-          <>
-            <span className="tw-chip" title="The server listens only on this computer.">
-              <span className={`tw-vs-dot ${server.state === 'running' ? 'is-on' : ''}`} />
-              {server.label} · 127.0.0.1:{server.port} ·{' '}
-              {server.state === 'running' ? 'runs' : 'starts…'}
-            </span>
-            {server.password ? (
-              <button
-                type="button"
-                className="tw-chip"
-                onClick={() => {
-                  void navigator.clipboard.writeText(server.password ?? '').then(
-                    () => toast('The password is on the clipboard.'),
-                    () => toast(`Password: ${server.password}`),
-                  );
-                }}
-                title="code-server asks for this password once"
-              >
-                <Glyph name="copy" size={12} /> Copy the password
-              </button>
-            ) : null}
-            {server.url ? (
-              <a
-                className="tw-chip"
-                href={server.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => {
-                  // The desktop opens web links for an app (the SDK asks it).
-                  e.preventDefault();
-                  if (server.url) openUrl(server.url);
-                }}
-              >
-                Open in a browser tab ↗
-              </a>
-            ) : null}
-            <button
-              type="button"
-              className="tw-chip"
-              onClick={() => void stop()}
-              data-testid="vscode-stop"
-            >
-              <Glyph name="stop" size={12} /> Stop
-            </button>
-          </>
-        ) : null
-      }
-      status={
-        <>
-          <span>127.0.0.1 only</span>
-          <span>a new token for each start</span>
-        </>
-      }
-      statusEnd={<span>⌃⌘M switch</span>}
-      bodyClassName="tw-vs-body"
-    >
-      <Panel
-        k="V"
-        title="Your VS Code"
-        meta={repoName}
-        className="tw-vs-panel"
-        label={`Your VS Code for the repo ${repoName}`}
+          ) : undefined
+        }
       >
         {access && !access.shell ? (
           <div className="tw-vs-consent">
-            <ConsentBar
+            <NeedsConsent
               repoId={repoId}
               scope="shell"
+              why="VS Code gives a terminal and runs extensions as you."
               note="VS Code gives a terminal and runs extensions as you. Allow terminals for this repo to start it."
             />
           </div>
@@ -254,7 +245,9 @@ export function VsCodeRoom({
         ) : (
           <div className="tw-vs-calm">
             {programs === null ? (
-              <p>Looking for VS Code…</p>
+              <p>
+                <Wait activity="reading">Looking for VS Code…</Wait>
+              </p>
             ) : programs.length === 0 ? (
               <div className="tw-vs-note">
                 <p className="tw-vs-title">Moss found no VS Code server on this computer.</p>

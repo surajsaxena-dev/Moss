@@ -4,7 +4,7 @@
  * Every function here is pure. The sheet (Sheet.tsx) only draws the rows.
  *
  * A row is in one of these states:
- * - ready: a server runs, or Rumi installed it, or it is built into Rumi;
+ * - ready: a server runs, or Moss installed it, or it is built into Moss;
  * - found: a server is on this computer (in a folder of a package manager,
  *   or in an editor) and starts when a file opens;
  * - missing: no server here, and Rumi can get one ("Get it");
@@ -122,9 +122,14 @@ function busyRow(base: SheetRow, p: InstallProgress, prefix: string): SheetRow {
   };
 }
 
-/** The words for where a server came from: the kernel names itself "Rumi"; the row says Moss. */
+/** A server that the engine carries itself. The old kernel said "built into Rumi"; Enigma says "built into Moss". */
+function isBuiltIn(from: string): boolean {
+  return from === 'built into Moss' || from === 'built into Rumi';
+}
+
+/** The words for where a server came from. */
 function fromWords(from: string): string {
-  if (from === 'built into Rumi') return 'built in';
+  if (isBuiltIn(from)) return 'built in';
   return from === 'Rumi' ? 'Moss' : from;
 }
 
@@ -187,15 +192,14 @@ export function rowOf(
         : s.needs === 'shell'
           ? ' · starts when you allow terminals'
           : '';
-    if (s.found.source === 'installed' || s.found.from === 'built into Rumi') {
+    if (s.found.source === 'installed' || isBuiltIn(s.found.from)) {
       return {
         ...base,
         state: 'ready',
         status: 'Ready',
-        detail:
-          s.found.from === 'built into Rumi'
-            ? `${name} · built in`
-            : `Installed by Moss${version}${consent}`,
+        detail: isBuiltIn(s.found.from)
+          ? `${name} · built in`
+          : `Installed by Moss${version}${consent}`,
         remove,
         primary: allowOf(s),
       };

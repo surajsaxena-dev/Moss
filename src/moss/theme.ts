@@ -11,7 +11,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
-import { fonts, type ThemeName, themes } from '@rumi/design';
+import { fonts, type ThemeName, themes } from '../design/index.ts';
 import { themeDef } from './themes.ts';
 
 /** A theme of an editor: a theme of the desktop (midnight, pastel), or the id of a theme of an IDE of Moss. */

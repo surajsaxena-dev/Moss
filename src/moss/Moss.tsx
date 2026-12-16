@@ -21,13 +21,15 @@
  * id); room ("home" or "vscode") opens another room. Give "n" a new value
  * with ide or room: then the IDE opens again after you went to another one.
  */
-import { openApp } from '@rumi/app-sdk';
+import { openApp } from '@engine';
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { loadAccess, revokeAccess, useAccess } from '../kernel/access.ts';
 import { useWorld } from '../kernel/world.ts';
 import { toast } from '../ui/toast.ts';
 // Assistant panels: the dock, the presence in the editor and the commands.
 import { AiPanes, aiCommands, PresenceLayer } from './ai/index.tsx';
+// The bars: the top bar, the bottom bar and the question sheet (bar/).
+import { AskSheet, MossBar, MossTop, startBarKeys } from './bar/index.ts';
 import { ConstellationScience, ConstellationWorkbench } from './Constellation.tsx';
 import { CallsLayer, openCalls } from './calls.tsx';
 import type { LayoutProps } from './chrome.tsx';
@@ -64,6 +66,7 @@ import { attachSessions } from './jupyter.ts';
 import { RoomLight } from './Light.tsx';
 import { LanguagesSheet } from './languages/Sheet.tsx';
 import { openLanguages } from './languages/ui.ts';
+import { forGusto, GustoRoom, launchCommands, showCode } from './launch/index.ts';
 // Pulse: the runner of web requests (its room, its sheet, its keys and commands).
 import { layoutCommands } from './layout/index.ts';
 import { LIGHT_COLOR_NAMES, LIGHT_STYLE_NAMES } from './light.ts';
@@ -234,6 +237,7 @@ function useFitFiles(): void {
       const from = m.room;
       // Defer the change: the store is in the middle of an update.
       window.setTimeout(() => {
+        if (fits === 'gusto') showCode();
         switchTo(fits);
         toast(
           `${tab.path.split('/').pop()} opened in ${ideDef(fits).name}, the IDE that fits it.`,
@@ -360,7 +364,7 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
       },
       {
         id: 'git',
-        title: 'Git: Open the Git App',
+        title: 'Git: Open the Git Sheet',
         run: () => openApp('git', repoId ? { repoId } : {}),
       },
       {
@@ -370,7 +374,7 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
       },
       {
         id: 'docs',
-        title: 'Docs: Open the Docs App',
+        title: 'Docs: Show the Docs of the Repo',
         run: () => openApp('docs', repoId ? { repoId } : {}),
       },
       ...looksOf(def.engine === 'notebook' ? 'notebook' : 'code').map((l) => ({
@@ -484,6 +488,8 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
     // Assistant panels: open, sessions, changes, Relay, Duet and the rest.
     list.push(...aiCommands(repoId));
     if (def.flavor === 'java') list.push(...gustoCommands(def, repoId));
+    // Gusto: its launch path, and the commands of its code view that show the code view first.
+    if (def.id === 'gusto') list.push(...launchCommands(repoId));
     // Rename, implementations, type definitions and callers and callees (a language server answers).
     if (repoId && def.engine !== 'notebook') {
       const java = def.keymap === 'intellij';
@@ -521,7 +527,7 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
         run: () => void revokeAccess(repoId, 'write'),
       });
     }
-    return list;
+    return def.id === 'gusto' ? forGusto(list) : list;
   }, [def, activeId, repoId, write, fit, pulseRail]);
 }
 
@@ -548,7 +554,15 @@ function useIdeKeys(root: React.RefObject<HTMLDivElement | null>): void {
       // Settings: the keys of the room behind it wait until it closes.
       if (settingsShow()) return;
       const r = useMoss.getState().room;
-      if (!isIde(r)) return;
+      // Moss Home, Pulse and your VS Code have Go to File and the commands too.
+      if (!isIde(r)) {
+        if (e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'p') {
+          e.preventDefault();
+          e.stopPropagation();
+          useCode.setState({ palette: e.shiftKey ? 'commands' : 'files' });
+        }
+        return;
+      }
       const def = ideDef(r);
       if (def.engine !== 'notebook' && debugKey(e, def, useCode.getState().repoId)) {
         e.preventDefault();
@@ -677,13 +691,14 @@ export function MossApp({ params }: { params: Record<string, string> }) {
   const root = useRef<HTMLDivElement | null>(null);
   const def = isIde(room) ? ideDef(room) : null;
   const fit = useRepoFit(repoId);
-  // Pulse: its room has the palette of commands of the IDE that you used last.
+  // Moss Home, Pulse and your VS Code have the palette of commands of the IDE that you used last.
   const ide = useCode((s) => s.ide);
-  const paletteDef = def ?? (room === 'pulse' ? ideDef(ide) : null);
+  const paletteDef = def ?? ideDef(ide);
   const commands = useCommands(paletteDef, repoId, access?.write === true);
   usePulseApp();
-  // ⌃⌘G opens the Git sheet in every room.
+  // ⌃⌘G opens the Git sheet in every room; the keys of the bottom bar work in every room too.
   useEffect(() => startGitKeys(), []);
+  useEffect(() => startBarKeys(), []);
   useSwitcherKeys();
   // Settings: ⌘, opens it; Esc and ⌘Z while it shows.
   useSettingsKeys();
@@ -755,6 +770,10 @@ export function MossApp({ params }: { params: Record<string, string> }) {
     } else if (params.room === 'home' || params.room === 'vscode') {
       leaveStart();
       openRoom(params.room);
+    } else if (params.room && isIde(params.room)) {
+      // The room that Enigma remembers (app.remember) is the id of an IDE.
+      leaveStart();
+      openRoom(params.room);
     }
   }, [params.ide, params.room, params.n]);
 
@@ -765,6 +784,7 @@ export function MossApp({ params }: { params: Record<string, string> }) {
     if (params.path) {
       const m = useMoss.getState();
       const fits = m.fit ? fitOfPath(params.path) : null;
+      if (fits === 'gusto') showCode();
       if (fits) openRoom(fits);
       else if (!isIde(m.room)) openRoom(useCode.getState().ide);
     }
@@ -810,7 +830,7 @@ export function MossApp({ params }: { params: Record<string, string> }) {
   let body: ReactNode;
   if (settings) {
     // Settings: over the room in front (or the start screen); Esc goes back to it.
-    body = <SettingsPage repoId={repoId} islands={islands} room={room} start={showStart} />;
+    body = <SettingsPage repoId={repoId} room={room} start={showStart} />;
   } else if (showStart) {
     body = <StartScreen repoId={repoId} islands={islands} />;
   } else if (!repoId) {
@@ -820,7 +840,11 @@ export function MossApp({ params }: { params: Record<string, string> }) {
     // Each IDE has its own copy of its layout: two IDEs of one engine share no state.
     body = (
       <Fragment key={`${def.id}:${look}`}>
-        {layoutOf(def, look)({ def, repoId, access, islands })}
+        {def.id === 'gusto' ? (
+          <GustoRoom repoId={repoId} code={layoutOf(def, look)({ def, repoId, access, islands })} />
+        ) : (
+          layoutOf(def, look)({ def, repoId, access, islands })
+        )}
       </Fragment>
     );
   } else if (room === 'vscode') {
@@ -831,10 +855,12 @@ export function MossApp({ params }: { params: Record<string, string> }) {
     body = <MossHome repoId={repoId} islands={islands} fit={fit} />;
   }
 
+  // The bars show in every room of a project, over Settings too. The start screen has its own window.
+  const bars = repoId !== null && !showStart;
   return (
     <div
       ref={root}
-      className={`rumi-dev rumi-moss flex h-full min-h-0 ${dark ? 'is-dark' : 'is-light'} ${arriving ? 'mst-arriving' : ''}`}
+      className={`rumi-dev rumi-moss flex h-full min-h-0 flex-col ${dark ? 'is-dark' : 'is-light'} ${arriving ? 'mst-arriving' : ''}`}
       style={vars}
       data-testid="moss-app"
       data-room={settings ? 'settings' : showStart ? 'start' : room}
@@ -843,12 +869,20 @@ export function MossApp({ params }: { params: Record<string, string> }) {
       data-theme-id={theme ?? 'moss'}
       tabIndex={-1}
     >
-      {/* Assistant panels: a pane of each IDE that docks like the others (⌃⌘A). */}
-      {repoId && def && look && !showStart && !settings ? (
-        <AiPanes repoId={repoId}>{body}</AiPanes>
-      ) : (
-        body
-      )}
+      {bars ? <MossTop repoId={repoId} def={paletteDef} here={def !== null} room={room} /> : null}
+      <div className="moss-shell-body">
+        {/* Assistant panels: a pane of each IDE that docks like the others (⌃⌘A). */}
+        {repoId && def && look && !showStart && !settings ? (
+          <AiPanes repoId={repoId}>{body}</AiPanes>
+        ) : (
+          body
+        )}
+        {/* Gauge fills the room, and leaves the bars in view. */}
+        {repoId && def && def.engine !== 'notebook' && !showStart && !settings ? (
+          <GaugeLayer repoId={repoId} def={def} />
+        ) : null}
+      </div>
+      {bars ? <MossBar repoId={repoId} /> : null}
       {repoId && paletteDef && !showStart && !settings ? (
         <Palette
           repoId={repoId}
@@ -886,7 +920,6 @@ export function MossApp({ params }: { params: Record<string, string> }) {
       ) : null}
       {repoId && def && def.engine !== 'notebook' && !showStart && !settings ? (
         <>
-          <GaugeLayer repoId={repoId} def={def} />
           <EnvSheet repoId={repoId} />
           <QuickFixLayer repoId={repoId} />
           {/* Assistant panels: the band and the suggestion card in the editor. */}
@@ -911,6 +944,8 @@ export function MossApp({ params }: { params: Record<string, string> }) {
           <DropSheet />
         </>
       ) : null}
+      {/* The question sheet: a feature that needs a consent of the repo asks here. */}
+      <AskSheet />
       <SwitcherHud fits={fit?.best ?? null} />
       <RoomLight room={room} root={root} />
     </div>

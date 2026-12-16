@@ -1,0 +1,15 @@
+GIT
+  remote: https://example.test/x.git
+  revision: abc
+  specs:
+    gitgem (1.0.0)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    rails (6.0.0)
+      actionpack (= 6.0.0)
+    nokogiri (1.10.9-x86_64-darwin)
+
+PLATFORMS
+  ruby

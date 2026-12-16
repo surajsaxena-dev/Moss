@@ -212,49 +212,6 @@
   background: var(--moss-line2);
 }
 
-.rumi-kernel-chip {
-  display: inline-flex;
-  height: 32px;
-  align-items: center;
-  gap: 7px;
-  padding: 0 12px;
-  border-radius: 16px;
-  color: var(--moss-ink);
-  font-size: 12.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.rumi-top > .rumi-kernel-chip {
-  border: 1px solid var(--moss-line2);
-  background: var(--moss-raised);
-}
-
-.rumi-kernel-chip small {
-  color: var(--moss-ink3);
-  font-size: 11.5px;
-  font-weight: 450;
-}
-
-.rumi-kernel-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 99px;
-  background: var(--moss-ink4);
-}
-
-.rumi-kernel-chip.is-idle .rumi-kernel-dot {
-  background: var(--moss-ok);
-}
-
-.rumi-kernel-chip.is-busy .rumi-kernel-dot {
-  background: var(--moss-warn);
-}
-
-.rumi-kernel-pebble .rumi-kernel-chip {
-  padding: 0 4px 0 0;
-}
-
 /* ---- Values --------------------------------------------------------------- */
 
 .rumi-vars-pane {

@@ -1,0 +1,11 @@
+CREATE TABLE orders (
+  id TEXT PRIMARY KEY,
+  items TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE emails (
+  id INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL,
+  order_id TEXT NOT NULL REFERENCES orders (id)
+);

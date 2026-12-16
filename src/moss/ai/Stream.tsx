@@ -4,7 +4,10 @@
  * or the error, and the receipt with next steps.
  */
 import { useEffect, useState } from 'react';
+import { Orb } from '../../ui/fx/index.ts';
+import { stepActivity, turnActivity } from './activity.ts';
 import { ChangeCard } from './ChangeCard.tsx';
+import { modelOf } from './levels.ts';
 import {
   fmtTokens,
   fmtUsd,
@@ -18,8 +21,9 @@ import {
   type Turn,
   type Waiting,
 } from './model.ts';
+import { PlanCard } from './PlanCard.tsx';
 import { Glint, Icon, ModelText } from './parts.tsx';
-import { answer, ask, forkAt, newSession, useAi } from './store.ts';
+import { answer, ask, forkAt, newSession, runInPanel, useAi } from './store.ts';
 
 /** Seconds since a time, ticking while `on`. */
 export function useSeconds(from: string, on: boolean): number {
@@ -66,12 +70,17 @@ function Steps({ steps, live }: { steps: Step[]; live: boolean }) {
         ? steps.map((s) => (
             <div key={s.id} className={`ai-step is-${s.state}`}>
               {s.state === 'running' && live ? (
-                <span className="ai-spin" aria-hidden />
+                <Orb activity={stepActivity(s.tool)} size={20} />
               ) : (
                 <Icon name={s.state === 'done' ? 'check' : 'stop'} size={14} />
               )}
               <span>
                 {stepWords(s)} {s.target ? <code>{s.target}</code> : null}
+                {s.auto ? (
+                  <i className="ai-autotag" title="Auto ran this command on its own">
+                    on its own
+                  </i>
+                ) : null}
                 {s.reason ? <em> · {s.reason}</em> : null}
               </span>
             </div>
@@ -299,7 +308,18 @@ function ErrorCard({ turn, thread, repoId }: { turn: Turn; thread: Thread; repoI
             </Glint>
           ) : null}
           {code === 'auth' || code === 'missing' ? (
-            <Glint tone="p" size="sm" onClick={() => useAi.setState({ view: 'accounts' })}>
+            <Glint
+              tone="p"
+              size="sm"
+              onClick={() =>
+                void runInPanel(
+                  code === 'auth' ? 'login' : 'install',
+                  provider,
+                  thread.session.profileId,
+                  repoId,
+                )
+              }
+            >
               {code === 'auth' ? 'Sign in' : `Get ${PROGRAM[provider]}`}
             </Glint>
           ) : null}
@@ -322,6 +342,29 @@ function ErrorCard({ turn, thread, repoId }: { turn: Turn; thread: Thread; repoI
   );
 }
 
+/**
+ * What the model thought: quiet text that folds. It is open while the model thinks and shows
+ * nothing else yet; it folds when the words start, and you can open it again.
+ */
+function Thought({ text, following }: { text: string; following: boolean }) {
+  const [open, setOpen] = useState<boolean | null>(null);
+  const shown = open ?? following;
+  return (
+    <div className="ai-thinking" data-testid="ai-thinking">
+      <button
+        type="button"
+        className="ai-disc"
+        aria-expanded={shown}
+        onClick={() => setOpen(!shown)}
+      >
+        {shown ? 'Hide thinking' : 'Show thinking'}
+        <Icon name={shown ? 'up' : 'down'} size={12} />
+      </button>
+      {shown ? <p className="ai-thought">{text}</p> : null}
+    </div>
+  );
+}
+
 function TurnView({
   turn,
   thread,
@@ -339,46 +382,30 @@ function TurnView({
 }) {
   const live = turn.state === 'running';
   const secs = useSeconds(turn.at, live);
-  const [showThought, setShowThought] = useState(true);
   const who = PROVIDER_NAME[thread.session.provider];
   const waiting = turn.waiting;
   const thinking = live && !turn.text && turn.steps.every((s) => s.state !== 'running');
+  // The orb on the rail follows what the assistant does; it rests while the turn waits for you.
+  const doing = turnActivity(turn);
   return (
     <article className="ai-turn" aria-label={`Turn: ${turn.prompt.slice(0, 60)}`}>
       {turn.prompt ? <div className="ai-plate">{turn.prompt}</div> : null}
       <div className="ai-row">
         <div className={`ai-rail${live ? (waiting ? ' is-wait' : ' is-busy') : ''}`} aria-hidden>
           <i />
-          <b />
+          {doing ? <Orb activity={doing} size={20} /> : <b />}
         </div>
         <div className="ai-turnb" aria-live={last ? 'polite' : undefined}>
           {thinking ? (
             <div className="ai-live">
-              <span className="ai-wave" aria-hidden>
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
               Thinking<time>{secs} s</time>
             </div>
           ) : null}
-          {turn.thinking ? (
-            <>
-              <button
-                type="button"
-                className="ai-disc"
-                aria-expanded={showThought}
-                onClick={() => setShowThought(!showThought)}
-              >
-                {showThought ? 'Hide thinking' : 'Show thinking'}
-                <Icon name={showThought ? 'up' : 'down'} size={12} />
-              </button>
-              {showThought ? <p className="ai-thought">{turn.thinking}</p> : null}
-            </>
-          ) : null}
+          {turn.thinking ? <Thought text={turn.thinking} following={live && !turn.text} /> : null}
           <Steps steps={turn.steps} live={live} />
-          {turn.text ? <ModelText text={turn.text} live={live && !waiting} /> : null}
+          {turn.text ? (
+            <ModelText text={turn.text} live={live && !waiting} repoId={repoId} />
+          ) : null}
           {turn.changes.map((change) => (
             <ChangeCard
               key={change.id}
@@ -387,6 +414,7 @@ function TurnView({
               assemble={live}
             />
           ))}
+          {!live && last && turn.plan ? <PlanCard thread={thread} turn={turn} /> : null}
           {waiting?.kind === 'question' ? (
             <QuestionCard
               sessionId={thread.session.id}
@@ -468,7 +496,11 @@ export function Stream({ thread, repoId }: { thread: Thread; repoId: string }) {
 export function Hello({ thread, repoId }: { thread: Thread | null; repoId: string }) {
   const provider = useAi((s) => s.provider);
   const who = PROVIDER_NAME[provider];
-  const model = thread?.session.model;
+  const providers = useAi((s) => s.providers);
+  const picked = thread?.session.model ?? null;
+  const model = picked
+    ? (modelOf(providers?.find((p) => p.id === provider)?.models ?? [], picked)?.name ?? picked)
+    : null;
   return (
     <div className="ai-hello" data-testid="ai-hello">
       <h2>A new session with {who}</h2>

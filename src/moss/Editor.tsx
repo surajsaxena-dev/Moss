@@ -7,14 +7,17 @@
  * pages in a stack (Strata), or no tabs (the tray of Tide and the trail of
  * Constellation show them).
  */
+
 import { EditorView } from '@codemirror/view';
-import { openApp } from '@rumi/app-sdk';
+import { openApp } from '@engine';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useWorld } from '../kernel/world.ts';
+import { Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { attachView, closeTab, openFile, reload, save, stateOf } from './docs.ts';
-import { groupsOf } from './ides.ts';
+import { EditorMenu } from './EditorMenu.tsx';
+import { groupsOf, ideDef } from './ides.ts';
 import { languageIdOf } from './langtable.ts';
 import { chipOf } from './languages/model.ts';
 import { openLanguages } from './languages/ui.ts';
@@ -218,14 +221,19 @@ export function LspChip({ repoId, tab }: { repoId: string; tab: CodeTab | null }
         onClick={() => openLanguages(lang)}
         data-testid="code-lsp"
       >
-        {chip.text}
+        <ChipText chip={chip} />
       </button>
     );
   return (
     <span className={`rumi-lsp-chip is-${chip.tone}`} title={title} data-testid="code-lsp">
-      {chip.text}
+      <ChipText chip={chip} />
     </span>
   );
+}
+
+/** The words of the chip of the language server; an orb goes before them while it gets or starts. */
+function ChipText({ chip }: { chip: { text: string; tone: string } }) {
+  return chip.tone === 'busy' ? <Wait activity="opening">{chip.text}</Wait> : chip.text;
 }
 
 /** The outline items around a line: the class, then the function in it. */
@@ -476,6 +484,7 @@ function TabRow({
  *   (Strata); "none": no tabs (the look shows the open files itself).
  * - jump: the jump bar over the editor.
  * - chip: with no tabs in a split, a small chip names the file of the group.
+ * - menu: the menu of the editor (Save, Format, Blame, History, Split) in the corner of the group.
  */
 export function EditorGroup({
   group,
@@ -484,6 +493,7 @@ export function EditorGroup({
   tabs: tabStyle = 'bar',
   jump = false,
   chip = false,
+  menu = true,
   className = '',
 }: {
   group: 0 | 1;
@@ -492,6 +502,7 @@ export function EditorGroup({
   tabs?: 'bar' | 'stack' | 'none';
   jump?: boolean;
   chip?: boolean;
+  menu?: boolean;
   className?: string;
 }) {
   const all = useCode((s) => s.tabs);
@@ -533,10 +544,15 @@ export function EditorGroup({
       {jump && tab && !tab.loading && !tab.binary && !tab.error ? (
         <JumpBar tab={tab} group={group} />
       ) : null}
+      {menu && tab && !tab.loading && !tab.binary && !tab.error ? (
+        <EditorMenu tab={tab} def={ideDef(ide)} floating />
+      ) : null}
       {tab ? <ConflictBar tab={tab} /> : null}
       {tab ? (
         tab.loading ? (
-          <p className="rumi-group-note">Opening {tab.path}…</p>
+          <p className="rumi-group-note">
+            <Wait activity="opening">Opening {tab.path}…</Wait>
+          </p>
         ) : tab.error ? (
           <p className="rumi-group-note is-error">{tab.error}</p>
         ) : tab.binary ? (
@@ -545,9 +561,9 @@ export function EditorGroup({
             <button
               type="button"
               className="rumi-mini-button mt-2"
-              onClick={() => openApp('explorer', { repoId: tab.repoId })}
+              onClick={() => openApp('explorer', { repoId: tab.repoId, path: tab.path })}
             >
-              Show it in Explorer
+              Show it in Files
             </button>
           </div>
         ) : isRequestPath(tab.path) ? (

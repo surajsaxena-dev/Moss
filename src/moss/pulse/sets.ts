@@ -5,7 +5,7 @@
  * snapshots). The room, the sheet and ⇧⌘↩ read them here. A set runs only
  * through its plan (plan.ts): nothing is sent until you say yes.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { type Collection, collectionsOf, isPulseMetaPath, isSnapshotPath } from './collections.ts';

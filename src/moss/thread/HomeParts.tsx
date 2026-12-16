@@ -1085,7 +1085,7 @@ export function RepoCrumb({
         }}
         data-testid="moss-home-repo"
       >
-        {/* A project that Rumi just mounted shows before the list of Rumi has it. */}
+        {/* A project that Enigma just mounted shows before the list has it. */}
         {known ? null : <option value={repoId}>…</option>}
         {islands.map((i) => (
           <option key={i.repoId} value={i.repoId}>

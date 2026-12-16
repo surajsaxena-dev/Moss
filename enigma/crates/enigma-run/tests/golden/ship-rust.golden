@@ -1,0 +1,152 @@
+===== scripts/deploy.sh =====
+why: Rehearses the deploy on the local cloud, so a missing setting or a wrong port shows here. For a real cloud it only prints the lines, and you run them with your own sign-in.
+----- text -----
+#!/bin/sh
+# Moss: rehearse a deploy on this Mac, or print what a real deploy would run.
+#
+#   sh scripts/deploy.sh --target local   builds the image, pushes it to a registry on this Mac,
+#                                         and starts it next to the local cloud. Nothing leaves this Mac.
+#   sh scripts/deploy.sh --target aws     only PRINTS the lines for AWS (also: azure, gcp, oci).
+#                                         Run them yourself, with your own sign-in. Moss never does.
+set -eu
+cd "$(dirname "$0")/.."
+
+ENGINE="${ENGINE:-docker}"
+APP="${APP:-orders-service}"
+PORT="${PORT:-8080}"
+TAG="${TAG:-$(date +%Y%m%d%H%M%S)}"
+REGISTRY="127.0.0.1:5001"
+
+target=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --target)
+      if [ "$#" -lt 2 ]; then
+        echo "Say where after --target: local, aws, azure, gcp or oci." >&2
+        exit 2
+      fi
+      target="$2"
+      shift 2 ;;
+    --target=*) target="${1#--target=}"; shift ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+if [ -z "$target" ]; then
+  echo "Say where: --target local, aws, azure, gcp or oci." >&2
+  exit 2
+fi
+
+deploy_local() {
+  # 2. The image.
+  "$ENGINE" build -t "$APP:$TAG" .
+  # 3. A registry on this Mac, open on 127.0.0.1 only.
+  if ! "$ENGINE" ps --format '{{.Names}}' | grep -qx moss-registry; then
+    "$ENGINE" rm -f moss-registry >/dev/null 2>&1 || true
+    "$ENGINE" run -d --name moss-registry -p 127.0.0.1:5001:5000 registry:3.1.4 >/dev/null
+  fi
+  "$ENGINE" tag "$APP:$TAG" "$REGISTRY/$APP:$TAG"
+  "$ENGINE" push "$REGISTRY/$APP:$TAG"
+  # 4. Start it. Inside a container, localhost is the container itself, so the settings point to the Mac.
+  env_file="$(mktemp)"
+  trap 'rm -f "$env_file"' EXIT
+  if [ -f .env.local ]; then
+    sed -e 's#localhost#host.docker.internal#g' -e 's#127\.0\.0\.1#host.docker.internal#g' .env.local > "$env_file"
+  fi
+  "$ENGINE" rm -f "$APP" >/dev/null 2>&1 || true
+  "$ENGINE" run -d --name "$APP" --restart unless-stopped --add-host host.docker.internal:host-gateway --env-file "$env_file" -p "127.0.0.1:$PORT:$PORT" "$REGISTRY/$APP:$TAG"
+  echo "$APP runs at http://localhost:$PORT"
+}
+
+print_real() {
+  echo "Moss does not run these lines. They show what a deploy to $1 would run."
+  echo "Run them yourself, with your own sign-in, after you set the names in capital letters."
+  echo
+  echo "APP=$APP TAG=$TAG"
+  case "$1" in
+    aws) cat <<'EOF'
+docker build -t "$APP:$TAG" .
+aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+docker tag "$APP:$TAG" "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$APP:$TAG"
+docker push "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$APP:$TAG"
+aws ecs update-service --cluster "$CLUSTER" --service "$APP" --force-new-deployment
+EOF
+      ;;
+    azure) cat <<'EOF'
+docker build -t "$APP:$TAG" .
+az acr login --name "$ACR_NAME"
+docker tag "$APP:$TAG" "$ACR_NAME.azurecr.io/$APP:$TAG"
+docker push "$ACR_NAME.azurecr.io/$APP:$TAG"
+az containerapp update --name "$APP" --resource-group "$RESOURCE_GROUP" --image "$ACR_NAME.azurecr.io/$APP:$TAG"
+EOF
+      ;;
+    gcp) cat <<'EOF'
+docker build -t "$APP:$TAG" .
+gcloud auth configure-docker "$REGION-docker.pkg.dev"
+docker tag "$APP:$TAG" "$REGION-docker.pkg.dev/$PROJECT/$REPOSITORY/$APP:$TAG"
+docker push "$REGION-docker.pkg.dev/$PROJECT/$REPOSITORY/$APP:$TAG"
+gcloud run deploy "$APP" --image "$REGION-docker.pkg.dev/$PROJECT/$REPOSITORY/$APP:$TAG" --region "$REGION"
+EOF
+      ;;
+    oci) cat <<'EOF'
+docker build -t "$APP:$TAG" .
+docker login "$REGION.ocir.io" --username "$TENANCY_NAMESPACE/$USER_NAME"
+docker tag "$APP:$TAG" "$REGION.ocir.io/$TENANCY_NAMESPACE/$APP:$TAG"
+docker push "$REGION.ocir.io/$TENANCY_NAMESPACE/$APP:$TAG"
+EOF
+      ;;
+  esac
+}
+
+case "$target" in
+  local) deploy_local ;;
+  aws|azure|gcp|oci) print_real "$target" ;;
+  *) echo "Unknown target: $target. Use local, aws, azure, gcp or oci." >&2; exit 2 ;;
+esac
+----- explain -----
+- cd "$(dirname "$0")/.." goes to the folder of the project, wherever you start the script from.
+- APP, PORT and TAG name the image and the port. Set them in the environment to change them: PORT=8080 is where the app listens.
+- --target local builds the image, pushes it to a registry that runs on this Mac (127.0.0.1:5001, closed to other computers), and starts it next to the local cloud.
+- In the container, host.docker.internal is this Mac, so the settings of .env.local reach the local cloud.
+- --target aws, azure, gcp or oci only prints the lines of a real deploy. The script never runs them, and never reads a key of a real account.
+
+===== Dockerfile =====
+why: The project has no Dockerfile. This one builds and runs a Rust app in a container, so the deploy script can make its image.
+----- text -----
+# Moss: builds the program in one image and runs it in a small one.
+FROM rust:1-slim-bookworm AS build
+WORKDIR /src
+COPY . .
+RUN cargo build --release
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=build /src/target/release/orders-tool /usr/local/bin/app
+USER 10001
+EXPOSE 8080
+ENTRYPOINT ["app"]
+----- explain -----
+- FROM rust:1-slim-bookworm AS build starts from an image that has Rust, to build the program.
+- RUN cargo build --release builds the fast version of the program.
+- FROM debian:bookworm-slim starts a second, small image, and copies only the program into it.
+- EXPOSE 8080 says which port the app listens on. Change it when your app uses another one.
+
+===== .dockerignore =====
+why: Keeps the git folder, packages, build output and .env files out of the image, so it stays small and holds no secret.
+----- text -----
+.git
+.gitignore
+.env
+.env.*
+node_modules
+target
+build
+dist
+.venv
+__pycache__
+*.log
+.DS_Store
+----- explain -----
+- .git and .gitignore are the history of the project: the image does not need them.
+- .env and .env.* hold settings and secrets: they never go into an image.
+- node_modules, target, build, dist and .venv are made again inside the image.
+

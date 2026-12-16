@@ -1,0 +1,319 @@
+{
+  "allowedHosts": [
+    "download.eclipse.org",
+    "download.jetbrains.com",
+    "download-cdn.jetbrains.com",
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+    "github-releases.githubusercontent.com",
+    "releases.hashicorp.com",
+    "registry.npmjs.org"
+  ],
+  "recipes": [
+    {
+      "id": "jdtls",
+      "label": "Eclipse JDT Language Server",
+      "version": "1.62.0",
+      "license": "EPL-2.0",
+      "homepage": "https://github.com/eclipse-jdtls/eclipse.jdt.ls",
+      "needs": "java21",
+      "source": "archive",
+      "artifacts": {
+        "any": {
+          "url": "https://download.eclipse.org/jdtls/milestones/1.62.0/jdt-language-server-1.62.0-202610131109.tar.gz",
+          "sha256": "f587dafd8410633c2c2bf005e853a2bbb03cddee88933d49bfe6d9cb1cf09342",
+          "size": 51488555,
+          "format": "tar.gz",
+          "strip": 0
+        }
+      },
+      "entry": "plugins"
+    },
+    {
+      "id": "temurin-jre21",
+      "label": "Eclipse Temurin 21 runtime",
+      "version": "21.0.13+9",
+      "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+      "homepage": "https://adoptium.net/temurin/",
+      "source": "archive",
+      "runtime": true,
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jre_aarch64_mac_hotspot_21.0.13_9.tar.gz",
+          "sha256": "225bab0a09491ef06835488cd942f5d2befa9a0410a2484f0c8bbcf7506ec09a",
+          "size": 47935740,
+          "format": "tar.gz",
+          "strip": 1
+        },
+        "darwin-x64": {
+          "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jre_x64_mac_hotspot_21.0.13_9.tar.gz",
+          "sha256": "c909674b1c10c261b9a3fb7e9c0efebd303e33f88a4fe84be7135b5e2d711f89",
+          "size": 41902098,
+          "format": "tar.gz",
+          "strip": 1
+        }
+      },
+      "entry": "Contents/Home/bin/java"
+    },
+    {
+      "id": "kotlin-lsp",
+      "label": "Kotlin LSP (JetBrains)",
+      "version": "263.7084.0",
+      "license": "Apache-2.0 AND LicenseRef-JetBrains",
+      "homepage": "https://github.com/Kotlin/kotlin-lsp",
+      "source": "archive",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://download.jetbrains.com/language-server/kotlin-server/263.7084.0/kotlin-server-263.7084.0-aarch64.sit",
+          "sha256": "b403bf8a54bd458e3ba6731cf8abb3340be08b439c03576dfc02b13faf3694b8",
+          "size": 360201117,
+          "format": "zip",
+          "strip": 1
+        },
+        "darwin-x64": {
+          "url": "https://download.jetbrains.com/language-server/kotlin-server/263.7084.0/kotlin-server-263.7084.0.sit",
+          "sha256": "b29c393a5e541153d03d626e7946268437e358a667a5f914a126dbb4007664b1",
+          "size": 362158609,
+          "format": "zip",
+          "strip": 1
+        }
+      },
+      "entry": "bin/intellij-server"
+    },
+    {
+      "id": "clangd",
+      "label": "clangd",
+      "version": "23.1.0",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "homepage": "https://clangd.llvm.org/",
+      "source": "archive",
+      "artifacts": {
+        "any": {
+          "url": "https://github.com/clangd/clangd/releases/download/23.1.0/clangd-mac-23.1.0.zip",
+          "sha256": "1082e6638223b785ca2daf0939f13afcd0bb95c84ee9a4bbaff4745365159253",
+          "size": 100060151,
+          "format": "zip",
+          "strip": 1
+        }
+      },
+      "entry": "bin/clangd"
+    },
+    {
+      "id": "rust-analyzer",
+      "label": "rust-analyzer",
+      "version": "2026-10-19",
+      "license": "MIT OR Apache-2.0",
+      "homepage": "https://rust-analyzer.github.io/",
+      "source": "archive",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://github.com/rust-lang/rust-analyzer/releases/download/2026-10-19/rust-analyzer-aarch64-apple-darwin.gz",
+          "sha256": "eedad08a96f7bf92afd0890463787337d17591ea2e3df216033c6bc3ccc9d802",
+          "size": 14071674,
+          "format": "gz",
+          "name": "rust-analyzer"
+        },
+        "darwin-x64": {
+          "url": "https://github.com/rust-lang/rust-analyzer/releases/download/2026-10-19/rust-analyzer-x86_64-apple-darwin.gz",
+          "sha256": "bdfd46e82731a8d3502d852d28b6462c1f1c13eed0b3e76bbcf1ba839028249c",
+          "size": 14805239,
+          "format": "gz",
+          "name": "rust-analyzer"
+        }
+      },
+      "entry": "bin/rust-analyzer"
+    },
+    {
+      "id": "lemminx",
+      "label": "LemMinX XML Language Server",
+      "version": "0.31.2",
+      "license": "EPL-2.0",
+      "homepage": "https://github.com/eclipse-lemminx/lemminx",
+      "source": "archive",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://github.com/redhat-developer/vscode-xml/releases/download/0.29.3/lemminx-osx-aarch_64.zip",
+          "sha256": "185db5630ce85be43ea0fab034e7841b1327c2793db05ab481e029cf493d86ce",
+          "size": 16271050,
+          "format": "zip",
+          "entry": "lemminx-osx-aarch_64"
+        },
+        "darwin-x64": {
+          "url": "https://github.com/redhat-developer/vscode-xml/releases/download/0.29.3/lemminx-osx-x86_64.zip",
+          "sha256": "9e56123194b5c1fdc7d87f1bd21c83cc996ba7be913def3a2836a13305bcd273",
+          "size": 16483151,
+          "format": "zip",
+          "entry": "lemminx-osx-x86_64"
+        }
+      },
+      "entry": "lemminx-osx-aarch_64"
+    },
+    {
+      "id": "taplo",
+      "label": "Taplo TOML Language Server",
+      "version": "0.10.0",
+      "license": "MIT",
+      "homepage": "https://taplo.tamasfe.dev",
+      "source": "archive",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-darwin-aarch64.gz",
+          "sha256": "713734314c3e71894b9e77513c5349835eefbd52908445a0d73b0c7dc469347d",
+          "size": 4616415,
+          "format": "gz",
+          "name": "taplo"
+        },
+        "darwin-x64": {
+          "url": "https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-darwin-x86_64.gz",
+          "sha256": "898122cde3a0b1cd1cbc2d52d3624f23338218c91b5ddb71518236a4c2c10ef2",
+          "size": 4921954,
+          "format": "gz",
+          "name": "taplo"
+        }
+      },
+      "entry": "bin/taplo"
+    },
+    {
+      "id": "lua-language-server",
+      "label": "Lua Language Server",
+      "version": "3.19.2",
+      "license": "MIT",
+      "homepage": "https://luals.github.io/",
+      "source": "archive",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://github.com/LuaLS/lua-language-server/releases/download/3.19.2/lua-language-server-3.19.2-darwin-arm64.tar.gz",
+          "sha256": "79149584320a23bd5fcd5bc31f47a1975acd8a4560a0e89036bb1016fa61687f",
+          "size": 3286148,
+          "format": "tar.gz"
+        },
+        "darwin-x64": {
+          "url": "https://github.com/LuaLS/lua-language-server/releases/download/3.19.2/lua-language-server-3.19.2-darwin-x64.tar.gz",
+          "sha256": "6f2174ece5ec63bcd9d5b22b2c902445c1cd9045fafe48c62602448ebf4c09cc",
+          "size": 2337043,
+          "format": "tar.gz"
+        }
+      },
+      "entry": "bin/lua-language-server"
+    },
+    {
+      "id": "marksman",
+      "label": "Marksman Markdown Language Server",
+      "version": "2026-02-08",
+      "license": "MIT",
+      "homepage": "https://github.com/artempyanykh/marksman",
+      "source": "archive",
+      "artifacts": {
+        "any": {
+          "url": "https://github.com/artempyanykh/marksman/releases/download/2026-02-08/marksman-macos",
+          "sha256": "6a801c17b5ac0dba69787c5282b3b3bd416e66c96253fae098d311c6bbd1833b",
+          "size": 43856208,
+          "format": "file",
+          "name": "marksman"
+        }
+      },
+      "entry": "bin/marksman"
+    },
+    {
+      "id": "terraform-ls",
+      "label": "Terraform Language Server",
+      "version": "0.39.0",
+      "license": "MPL-2.0",
+      "homepage": "https://github.com/hashicorp/terraform-ls",
+      "source": "archive",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://releases.hashicorp.com/terraform-ls/0.39.0/terraform-ls_0.39.0_darwin_arm64.zip",
+          "sha256": "6f80fe0b34af184175508f3d9135d8159f5dce4000d9b39540553eb1c267c54b",
+          "size": 30705654,
+          "format": "zip"
+        },
+        "darwin-x64": {
+          "url": "https://releases.hashicorp.com/terraform-ls/0.39.0/terraform-ls_0.39.0_darwin_amd64.zip",
+          "sha256": "cc5bbc5b5a39d12d455c0d2b1e4b3a2c1f237d02d2cf819cf5252358f2d674de",
+          "size": 31418012,
+          "format": "zip"
+        }
+      },
+      "entry": "terraform-ls"
+    },
+    {
+      "id": "pyright",
+      "label": "Pyright",
+      "version": "1.1.414",
+      "license": "MIT",
+      "homepage": "https://github.com/Microsoft/pyright#readme",
+      "source": "npm",
+      "package": "pyright",
+      "installedMB": 34,
+      "entry": "node_modules/.bin/pyright-langserver"
+    },
+    {
+      "id": "yaml-language-server",
+      "label": "YAML Language Server",
+      "version": "2.0.0",
+      "license": "MIT",
+      "homepage": "https://github.com/redhat-developer/yaml-language-server#readme",
+      "source": "npm",
+      "package": "yaml-language-server",
+      "installedMB": 18,
+      "entry": "node_modules/.bin/yaml-language-server"
+    },
+    {
+      "id": "vscode-langservers-extracted",
+      "label": "JSON, HTML and CSS language servers",
+      "version": "4.10.0",
+      "license": "MIT",
+      "homepage": "https://github.com/hrsh7th/vscode-langservers-extracted#readme",
+      "source": "npm",
+      "package": "vscode-langservers-extracted",
+      "installedMB": 93,
+      "entry": "node_modules/.bin/vscode-json-language-server"
+    },
+    {
+      "id": "bash-language-server",
+      "label": "Bash Language Server",
+      "version": "5.8.1",
+      "license": "MIT",
+      "homepage": "https://github.com/bash-lsp/bash-language-server#readme",
+      "source": "npm",
+      "package": "bash-language-server",
+      "installedMB": 26,
+      "entry": "node_modules/.bin/bash-language-server"
+    },
+    {
+      "id": "docker-langserver",
+      "label": "Dockerfile Language Server",
+      "version": "0.15.0",
+      "license": "MIT",
+      "homepage": "https://github.com/rcjsuen/dockerfile-language-server-nodejs#readme",
+      "source": "npm",
+      "package": "dockerfile-language-server-nodejs",
+      "installedMB": 3,
+      "entry": "node_modules/.bin/docker-langserver"
+    },
+    {
+      "id": "svelteserver",
+      "label": "Svelte Language Server",
+      "version": "0.18.5",
+      "license": "MIT",
+      "homepage": "https://github.com/sveltejs/language-tools#readme",
+      "source": "npm",
+      "package": "svelte-language-server",
+      "installedMB": 61,
+      "entry": "node_modules/.bin/svelteserver"
+    },
+    {
+      "id": "vue-language-server",
+      "label": "Vue Language Server",
+      "version": "3.3.13",
+      "license": "MIT",
+      "homepage": "https://github.com/vuejs/language-tools#readme",
+      "source": "npm",
+      "package": "@vue/language-server",
+      "installedMB": 52,
+      "entry": "node_modules/.bin/vue-language-server"
+    }
+  ]
+}

@@ -190,21 +190,24 @@ describe('a row of the sheet', () => {
     expect(r.remove).toEqual({ id: 'vscode-langservers-extracted' });
   });
 
-  it('is ready, with no Remove, for the server that is built into Rumi', () => {
-    const r = rowOf(
-      status({
-        language: 'typescript',
-        languageLabel: 'TypeScript and JavaScript',
-        server: 'typescript',
-        label: 'TypeScript',
-        found: { source: 'path', from: 'built into Rumi', version: null, recipe: null },
-      }),
-      38,
-      {},
-    );
-    expect(r).toMatchObject({ state: 'ready', status: 'Ready', remove: null });
-    expect(r.detail).toBe('TypeScript · built in');
-  });
+  it.each(['built into Moss', 'built into Rumi'])(
+    'is ready, with no Remove, for the server that is "%s"',
+    (from) => {
+      const r = rowOf(
+        status({
+          language: 'typescript',
+          languageLabel: 'TypeScript and JavaScript',
+          server: 'typescript',
+          label: 'TypeScript',
+          found: { source: 'path', from, version: null, recipe: null },
+        }),
+        38,
+        {},
+      );
+      expect(r).toMatchObject({ state: 'ready', status: 'Ready', remove: null });
+      expect(r.detail).toBe('TypeScript · built in');
+    },
+  );
 
   it('is found for a server on this computer, and says what it waits for', () => {
     const base = status({

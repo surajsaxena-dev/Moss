@@ -16,17 +16,17 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import type { FrameLocator, Locator, Page } from 'playwright-core';
+import type { Locator, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { git, noProblems, openDesktop, openMoss, type Rumi, shot, startRumi } from './harness.ts';
+import { type Env, git, noProblems, openMoss, openPage, shot, startEnv } from './harness.ts';
 import { emulate } from './media.ts';
 import { railOf, still } from './pulse-kit.ts';
 
-let rumi: Rumi;
+let env: Env;
 let server: Server;
 
 beforeAll(async () => {
-  rumi = await startRumi({ name: 'pulse-keys' });
+  env = await startEnv({ name: 'pulse-keys' });
   server = createServer((req, res) => {
     req.resume();
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -34,7 +34,7 @@ beforeAll(async () => {
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const root = join(rumi.base, 'keys');
+  const root = join(env.base, 'keys');
   const file = (path: string, lines: string[]) => {
     mkdirSync(join(root, path, '..'), { recursive: true });
     writeFileSync(join(root, path), `${lines.join('\n')}\n`);
@@ -46,14 +46,17 @@ beforeAll(async () => {
   file('shop/v1/get-item.http', ['# Get one item', 'GET {{base}}/items/42', '', '> status == 200']);
   file('shop/v1/list-items.http', ['# List the items', 'GET {{base}}/items']);
   file('misc/ping.http', ['# Ping', 'GET {{base}}/ping']);
-  git(root, rumi.user, 'init', '-q', '-b', 'main');
-  git(root, rumi.user, 'add', '-A');
-  git(root, rumi.user, 'commit', '-q', '-m', 'The requests');
-  await rumi.cli.call('repo.mount', { path: root });
+  git(root, env.user, 'init', '-q', '-b', 'main');
+  git(root, env.user, 'add', '-A');
+  git(root, env.user, 'commit', '-q', '-m', 'The requests');
+  const repoId = (await env.engine.mount(root)).repo.id;
+  // The cards of the room write files (a collection, a version): the repo allows changes (the dev server
+  // gives the consent with no dialog).
+  await env.engine.grant(repoId, 'write');
 });
 
 afterAll(async () => {
-  await rumi?.stop();
+  await env?.stop();
   server?.closeAllConnections();
   await new Promise<void>((done) => (server ? server.close(() => done()) : done()));
 });
@@ -63,18 +66,18 @@ async function quietPage(
   width = 1440,
   storage: Record<string, string> = {},
 ): Promise<{ page: Page; problems: string[]; close(): Promise<void> }> {
-  const context = await rumi.browser.newContext({
+  const context = await env.browser.newContext({
     viewport: { width, height: 900 },
     colorScheme: 'light',
     reducedMotion: 'reduce',
   });
   const page = await context.newPage();
   await emulate(page, { pastel: true, reduceMotion: true, reduceTransparency: true });
-  const problems = await openDesktop(rumi, page, 'pastel', storage);
+  const problems = await openPage(env, page, 'pastel', storage);
   return { page, problems, close: () => context.close() };
 }
 
-async function openRoom(page: Page): Promise<{ moss: FrameLocator; room: Locator }> {
+async function openRoom(page: Page): Promise<{ moss: Locator; room: Locator }> {
   const moss = await openMoss(page, 'soul');
   await moss.getByTestId('moss-app').press('Control+Meta+5');
   const room = moss.getByTestId('moss-pulse');
@@ -395,9 +398,8 @@ describe('Pulse in a narrow window', () => {
       await still(room);
       expect(await sideways()).toEqual([]);
       await shot(page, `keys-640-${layout.request}`);
-      expect(await moss.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
-        true,
-      );
+      // The page of Moss is the whole page now (it was a frame before): its root does not scroll sideways.
+      expect(await moss.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       await noProblems(page, problems);
       await close();
     });

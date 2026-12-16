@@ -3,8 +3,10 @@
  * chip of a ref (a branch, a remote branch or a tag), and the peek at the diff
  * of one file.
  */
-import { kernel } from '@rumi/app-sdk';
+
+import { kernel } from '@engine';
 import { useEffect, useState } from 'react';
+import { Wait } from '../../ui/fx/index.ts';
 import { type ParsedDiff, parseDiff, peekLines } from './diff.ts';
 import { beginRefDrag, type DragFrom } from './drag.ts';
 import { GitIcon } from './icons.tsx';
@@ -199,7 +201,9 @@ export function Peek({
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls takes the focus, so the arrow keys can scroll it */}
       <div className="rgit-pk-body" tabIndex={0} role="region" aria-label={`Changes in ${path}`}>
         {d.state === 'loading' ? (
-          <div className="rgit-dl rgit-hunk">Reading the changes…</div>
+          <div className="rgit-dl rgit-hunk">
+            <Wait activity="reading">Reading the changes…</Wait>
+          </div>
         ) : null}
         {d.state === 'error' ? <div className="rgit-dl rgit-hunk">{d.message}</div> : null}
         {d.diff?.binary ? <div className="rgit-dl rgit-hunk">This file is not text.</div> : null}

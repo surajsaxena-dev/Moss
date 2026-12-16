@@ -399,60 +399,6 @@
   background: var(--tw-line-2);
 }
 
-.tw-rail button.mset-rail-tab {
-  gap: 6px;
-  cursor: default;
-}
-
-/* The rail is wider with the tab of Settings on it: the path of the project leaves it the room (the
-   half of the rail, the Moss menu and a gap; with Pulse on the rail, one room more). */
-.tw-settings .tw-top .tw-crumb {
-  max-width: min(340px, calc(50% - 382px));
-}
-
-.tw-settings .tw-top:has(.tw-rail [data-testid="tw-rail-pulse"]) .tw-crumb {
-  max-width: min(340px, calc(50% - 420px));
-}
-
-.mset-crumb b {
-  color: var(--tw-ink);
-  font-weight: 500;
-}
-
-.mset-status-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.mset-status-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.mset-status-btn:hover:not(:disabled) {
-  color: var(--tw-ink-2);
-}
-
-.mset-status-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.mset-status-btn .tw-kbd {
-  height: 16px;
-  min-width: 16px;
-  border-bottom-width: 1px;
-  font-size: 9.5px;
-}
-
 /* ---- The sheet ------------------------------------------------------------------------------------------------ */
 
 .mset-sheet {

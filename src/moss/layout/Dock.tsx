@@ -101,6 +101,12 @@ export function useDocking(): DockState | null {
   return useContext(DockContext);
 }
 
+/**
+ * The docking of the look in front, for the parts outside the look: the Layouts button of the
+ * bottom bar and the palette. Null while no IDE shows.
+ */
+export const useFrontDock = create<{ d: DockState | null }>(() => ({ d: null }));
+
 /** The pane in front at a place: the one that you chose, or the last that opened. */
 function frontOf(list: DockPane[], chosen: DockPane | undefined): DockPane | null {
   if (chosen && list.includes(chosen)) return chosen;
@@ -188,6 +194,16 @@ export function Docking({
     sheet,
     width,
   };
+  // The bottom bar reads the docking of the look in front.
+  useEffect(() => {
+    useFrontDock.setState({ d: state });
+  });
+  useEffect(
+    () => () => {
+      useFrontDock.setState({ d: null });
+    },
+    [],
+  );
   return (
     <DockContext.Provider value={state}>
       {children}

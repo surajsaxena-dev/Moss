@@ -12,12 +12,13 @@
  */
 import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { BarGlyph } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.ts';
 import { type IdeId, ideDef } from '../ides.ts';
 import { LOOKS, type LookId } from '../looks.ts';
 import { lookOf, useMoss } from '../moss.ts';
 import type { Command } from '../Palette.tsx';
-import { type DockState, useDocking } from './Dock.tsx';
+import { type DockState, useFrontDock } from './Dock.tsx';
 import { fitsAlone, opened, setSheet, useWindowFit } from './fit.ts';
 import {
   BUILT_IN,
@@ -62,7 +63,7 @@ function applyOpen(d: DockState, open: Open): void {
 
 /** Keep the docking of the look in front, and open the panes of a layout chosen in Settings. */
 export function useFrontDocking(): void {
-  const d = useDocking();
+  const d = useFrontDock((s) => s.d);
   useEffect(() => {
     front = d;
     const want = d ? pending.get(d.ide) : undefined;
@@ -146,9 +147,9 @@ export function LayoutPicture({
   );
 }
 
-/** The Layouts button of a status bar, and its cards. */
+/** The Layouts button of the bottom bar, its chips of the folded panes, and its cards. */
 export function LayoutsButton({ ide }: { ide: IdeId }) {
-  const d = useDocking();
+  const d = useFrontDock((s) => s.d);
   useFrontDocking();
   const look = useMoss((s) => lookOf(ide, s));
   const folded = useWindowFit((s) => s.folded);
@@ -231,11 +232,7 @@ export function LayoutsButton({ ide }: { ide: IdeId }) {
         onClick={toggle}
         data-testid="layouts-button"
       >
-        <span className="moss-lay-mini" aria-hidden />
-        {/* In a status bar that drops items to fit (useDropToFit), the word goes last; the picture stays. */}
-        <span data-drop="0.5" aria-hidden>
-          Layouts
-        </span>
+        <BarGlyph name="layouts" size={18} />
       </button>
       {at && host
         ? createPortal(

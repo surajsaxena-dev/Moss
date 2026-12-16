@@ -1,5 +1,5 @@
 /** The file graph of a repo: the data from the kernel (`fs.graph`), with a short cache. */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 
 export type EdgeKind = 'import' | 'include' | 'symbol' | 'asset' | 'link';
 
@@ -27,8 +27,9 @@ export interface RepoGraph {
 const cache = new Map<string, { at: number; graph: Promise<RepoGraph> }>();
 
 // A lock or the end of the session drops the copies in the page.
+// A drop of the link keeps the cache (you can read meanwhile). A new link drops it: events were missed.
 kernel.onState((s) => {
-  if (s !== 'online') cache.clear();
+  if (s === 'online' || s === 'closed') cache.clear();
 });
 
 /** Forget the graph of a repo: the next read asks the kernel again. */
@@ -48,7 +49,7 @@ export function loadGraph(repoId: string): Promise<RepoGraph> {
 const mentions = new Map<string, { at: number; paths: Promise<string[]> }>();
 
 kernel.onState((s) => {
-  if (s !== 'online') mentions.clear();
+  if (s === 'online' || s === 'closed') mentions.clear();
 });
 
 kernel.onEvent((e) => {

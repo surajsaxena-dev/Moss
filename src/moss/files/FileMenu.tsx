@@ -3,8 +3,10 @@
  * The tree, Blueprint and Orbit open the same menu (a right click, or the "⋯"
  * button of a row), so a file has the same actions everywhere.
  */
-import { kernel } from '@rumi/app-sdk';
+
+import { kernel } from '@engine';
 import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Wait } from '../../ui/fx/index.ts';
 import {
   duplicatePath,
   movePath,
@@ -291,7 +293,11 @@ function Menu() {
                 </button>
               );
             })}
-            {folders === null ? <p className="rfil-menu-note">Reading the folders…</p> : null}
+            {folders === null ? (
+              <p className="rfil-menu-note">
+                <Wait activity="reading">Reading the folders…</Wait>
+              </p>
+            ) : null}
           </div>
         </>
       )}

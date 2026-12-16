@@ -13,37 +13,37 @@
  *
  * Pictures of each state (MOSS_E2E_SHOTS) in the theme of the run.
  */
-import type { FrameLocator, Locator, Page } from 'playwright-core';
+import type { Locator, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  type Env,
   makeShopRepo,
   noProblems,
-  openDesktop,
   openMoss,
-  type Rumi,
+  openPage,
   shot,
-  startRumi,
+  startEnv,
 } from './harness.ts';
 import { LOOK, withLook } from './media.ts';
 
-let rumi: Rumi;
+let env: Env;
 const theme = LOOK?.pastel ? 'pastel' : 'midnight';
 const tag = LOOK?.pastel ? 'pastel' : 'dark';
 
 beforeAll(async () => {
-  rumi = await startRumi({ name: 'dock' });
-  const { root } = await makeShopRepo(rumi.base);
-  await rumi.cli.call('repo.mount', { path: root });
+  env = await startEnv({ name: 'dock' });
+  const { root } = await makeShopRepo(env.base);
+  await env.engine.mount(root);
 });
 
 afterAll(async () => {
-  await rumi?.stop();
+  await env?.stop();
 });
 
 async function open(width = 1440) {
-  const context = await rumi.browser.newContext(withLook({ viewport: { width, height: 900 } }));
+  const context = await env.browser.newContext(withLook({ viewport: { width, height: 900 } }));
   const page = await context.newPage();
-  const problems = await openDesktop(rumi, page, theme, { 'rumi.moss.look.soul': 'threadwork' });
+  const problems = await openPage(env, page, theme, { 'rumi.moss.look.soul': 'threadwork' });
   const moss = await openMoss(page, 'soul');
   await moss.getByTestId('code-dir-api').click();
   await moss.getByTestId('code-file-api/orders.ts').click();
@@ -52,7 +52,7 @@ async function open(width = 1440) {
 }
 
 /** What the storage of Moss keeps for the layout of Soul in Threadwork. */
-async function saved(moss: FrameLocator) {
+async function saved(moss: Locator) {
   const raw = await moss
     .getByTestId('moss-app')
     .evaluate(() => localStorage.getItem('rumi.moss.layout.soul.threadwork'));
@@ -61,8 +61,8 @@ async function saved(moss: FrameLocator) {
     : null;
 }
 
-const berth = (moss: FrameLocator, place: string) => moss.getByTestId(`berth-${place}`);
-const front = (moss: FrameLocator, place: string) => berth(moss, place).getAttribute('data-front');
+const berth = (moss: Locator, place: string) => moss.getByTestId(`berth-${place}`);
+const front = (moss: Locator, place: string) => berth(moss, place).getAttribute('data-front');
 
 async function centre(el: Locator) {
   const b = await el.boundingBox();
@@ -71,7 +71,7 @@ async function centre(el: Locator) {
 }
 
 /** Drag a grip to a share of the look (fx, fy), and stop before the release. */
-async function dragTo(page: Page, moss: FrameLocator, grip: Locator, fx: number, fy: number) {
+async function dragTo(page: Page, moss: Locator, grip: Locator, fx: number, fy: number) {
   const from = await centre(grip);
   const look = await centre(moss.locator('[data-moss-layout]').first());
   await page.mouse.move(from.x, from.y);

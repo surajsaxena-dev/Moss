@@ -1,142 +1,318 @@
 /**
- * The harness of the end to end tests of Moss: Moss in a window of a real
- * Rumi, in system Chrome.
+ * The harness of the end to end tests of Moss: Moss in system Chrome, on the
+ * dev server of Enigma.
  *
- * - Rumi comes from a checkout: `../Rumi`, or the folder in RUMI_DIR. The
- *   harness starts its kernel in this process, with a mock Claude, a memory
- *   vault and test confirmations. The desktop is the built shell of that
- *   checkout.
- * - e2e/setup.ts builds Moss and signs its installer with a new key. Each
- *   test file installs it into a new Rumi home, as `rumi app install` does.
- * - Moss runs in a frame on its own origin. `openMoss` gives a locator for
- *   the inside of that frame.
+ * - `e2e/setup.ts` builds the screens (`pnpm build` into dist) and the dev
+ *   server (`enigma-devserver`). Each test starts its own dev server with a
+ *   new data folder and a new home for the user, and opens the page of it:
+ *   `http://127.0.0.1:<port>/#enigma=<token>`. Moss is the top-level page.
+ * - The setup of a test (opening a folder as a project, giving a consent)
+ *   goes to the dev server over its WebSocket (e2e/engine.ts).
+ * - `mossFrame(page)` is a locator on the whole page, so a test finds the
+ *   parts of Moss with `getByTestId` and the like.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { type Browser, chromium, type FrameLocator, type Page } from 'playwright-core';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { type Browser, chromium, type Locator, type Page } from 'playwright-core';
 import { expect, inject, onTestFailed } from 'vitest';
+import { EngineSocket } from './engine.ts';
 import { AUDIT, audit, emulate, emulated, LOOK, recordMotion, withLook } from './media.ts';
 
 export const MOSS = fileURLToPath(new URL('..', import.meta.url));
-export const RUMI = resolve(process.env.RUMI_DIR ?? join(MOSS, '..', 'Rumi'));
+
+/**
+ * The native TypeScript compiler that Moss.app ships as its built-in TypeScript server
+ * (`bundle.resources` in app/tauri.conf.json). The dev server gets the same one.
+ */
+export const TSC = join(
+  MOSS,
+  'node_modules/.pnpm/@typescript+typescript-darwin-arm64@7.0.2/node_modules/@typescript/typescript-darwin-arm64/lib/tsc',
+);
 export const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 export const SHOTS = process.env.MOSS_E2E_SHOTS ?? null;
+/** The target folder of the dev server build (e2e/setup.ts). */
+export const TARGET = process.env.MOSS_E2E_TARGET ?? join(MOSS, 'target', 'e2e');
 
-/** The parts of the Rumi kernel that the tests use. */
-export interface KernelClient {
-  call<T = unknown>(method: string, args?: unknown): Promise<T>;
-  close(): void;
+declare module 'vitest' {
+  export interface ProvidedContext {
+    /** The built dev server of this run. */
+    devserver: string;
+    /** The stand-in for Claude Code (`fake-claude` of enigma-assist): a test never runs a real assistant. */
+    fakeClaude: string;
+  }
 }
 
-interface RunningKernel {
-  socketPath: string;
-  stop(reason: string): Promise<void>;
-  api: { store: { listDrafts(appId: string): Array<{ repoId: string; path: string }> } };
-}
-
-/** The mock Claude of Rumi: a test sets its script. */
-export interface MockDriver {
-  script: unknown;
-}
-
-/** A module of the Rumi checkout. */
-export function rumiModule<T>(path: string): Promise<T> {
-  const file = join(RUMI, path);
-  if (!existsSync(file))
-    throw new Error(`${file} is not there. Set RUMI_DIR to a checkout of Rumi.`);
-  return import(pathToFileURL(file).href) as Promise<T>;
-}
-
-export interface Rumi {
+/** A running dev server, a page-less Moss: what a test starts. */
+export interface Env {
+  /** A temporary folder for this test. It goes away at the end. */
   base: string;
-  /** The home folder of the user for the shells and the kernels of Rumi. */
+  /** The home folder of the user for the shells of Moss. */
   user: string;
-  cli: KernelClient;
+  /** The data folder of Enigma. */
+  dataDir: string;
+  port: number;
+  token: string;
+  /** The page address: `http://127.0.0.1:<port>/#enigma=<token>`. */
+  url: string;
+  /** A client of the dev server for the setup of the test. */
+  engine: EngineSocket;
   browser: Browser;
-  /** The drafts of Moss in the store of the kernel, with no text (the test reads the kernel itself). */
-  drafts(): Array<{ repoId: string; path: string }>;
-  /** Stop the browser and the kernel, and remove the temporary files. */
+  /** The drafts of Moss in the engine, with no text. */
+  drafts(): Promise<Array<{ repoId: string; path: string }>>;
+  /**
+   * The dialogs that Enigma asked since the start, oldest first (the dev server keeps them for a
+   * test: it answers each one with its `--allow`). A dialog never has a secret value.
+   */
+  dialogs(): Promise<Dialog[]>;
+  /** The stand-in for Claude Code of this test: what it plays, and what it logged. */
+  claude: FakeClaude;
+  /** Stop the browser and the dev server, and remove the temporary files. */
   stop(): Promise<void>;
+  /** Stop only the dev server (the page keeps its last screen and goes offline). */
+  stopServer(): Promise<void>;
 }
 
-/** What a test may give to the language servers of the kernel: recipes, a download, a finder of Java. */
-export interface LspTestDeps {
-  recipes?: unknown[];
-  download?: unknown;
-  npm?: unknown;
-  locator?: unknown;
-  extraServers?: unknown[];
+/**
+ * One step of the script of the stand-in for Claude Code (`enigma-assist/src/bin/fake_claude.rs`): it
+ * plays the steps of a turn in order, as the real program would stream them.
+ */
+export type ClaudeStep = Record<string, unknown>;
+
+/**
+ * The stand-in for Claude Code. It is a small program of enigma-assist that speaks the protocol of the
+ * real one (stream-json and the control requests of the Agent SDK) and plays a script from the HOME
+ * of the test. Enigma runs it with the guards that it puts on the real program: each tool call goes
+ * through them, and the stand-in reports what ran. It has no account and no network.
+ */
+export interface FakeClaude {
+  /** Play these steps in the next turn (the models and the account stay those of the stand-in). */
+  play(steps: ClaudeStep[]): void;
+  /** What the stand-in logged (its arguments, its environment, what ran), oldest first. */
+  log(): Array<Record<string, unknown>>;
+}
+
+/** The step "say": the text that the assistant streams. */
+export const say = (text: string): ClaudeStep => ({ say: text });
+/** The step "think". */
+export const think = (text: string): ClaudeStep => ({ think: text });
+/**
+ * The step "tool": the assistant calls a tool. `Read`, `Grep` and `Glob` run at once (Enigma checks
+ * the path); `Bash`, `AskUserQuestion`, `Skill` and the tools of an MCP server ask you first.
+ */
+export const tool = (
+  name: string,
+  input: Record<string, unknown>,
+  id = `t_${name}`,
+): ClaudeStep => ({
+  tool: { name, id, input, response: { ok: true } },
+});
+/** The step that the assistant proposes a change to a file (the tool "suggest_change" of Moss). */
+export const suggest = (
+  path: string,
+  edits: Array<{ old: string; new: string }>,
+  summary = 'a change',
+): ClaudeStep => ({
+  mcp: { server: 'moss', tool: 'suggest_change', args: { path, edits, summary } },
+});
+
+/** A dialog that Enigma asked (the dev server answers it with `--allow`). */
+export interface Dialog {
+  title: string;
+  message: string;
+  action: string;
+}
+
+/**
+ * The test hooks of the dev server (`--test-hooks <file.json>`, `enigma-devserver/src/hooks.rs`): what a
+ * test gives to the modules of Enigma. Moss.app has no such argument. Each key is optional.
+ */
+export interface TestHooks {
+  lsp?: {
+    /** More language servers, tried before the built-in ones (a fake server). */
+    extraServers?: Array<{
+      id: string;
+      language: string;
+      label: string;
+      program: string;
+      args?: string[];
+      runsRepoCode?: boolean;
+      env?: Record<string, string>;
+    }>;
+    /** Other recipes than the ones of the catalog (the same JSON form as the catalog). */
+    recipes?: unknown[];
+    /** A download with no network: the file of each address, given in some steps. */
+    download?: { files: Record<string, string>; steps?: number; stepMs?: number };
+    /** Where servers and Java are looked for. `find` names the programs that the finder knows. */
+    locator?: {
+      userHome: string;
+      home: string;
+      env?: Record<string, string>;
+      find?: Record<string, string>;
+      platform?: string;
+      arch?: string;
+      applications?: string[];
+      javaDirs?: string[];
+      brewPrefixes?: string[];
+      toolsDirs?: string[];
+    };
+    maxUnpackBytes?: number;
+    maxUnpackFiles?: number;
+  };
+  jupyter?: {
+    specEnv?: {
+      home: string;
+      path?: string[];
+      jupyterDataDir?: string;
+      jupyterPath?: string[];
+      xdgDataHome?: string;
+    };
+    bootMs?: number;
+  };
+  net?: {
+    vscode?: { searchDirs?: string[]; codePaths?: string[]; ports?: number[] };
+    tlsRoots?: string[];
+  };
+  /**
+   * Where the programs of the assistants are. `startEnv` sets this one itself (a test cannot):
+   * `claude` is the stand-in only with `startEnv({ claude: true })`.
+   */
+  assist?: {
+    home: string;
+    claude?: string;
+    codex?: string;
+    agy?: string;
+    pathVar?: string;
+    onlyPath?: boolean;
+  };
+}
+
+/** The folders of a test that a test of hooks needs to name. */
+export interface Where {
+  /** The temporary folder of the test. */
+  base: string;
+  /** The home folder of the user for the shells of Moss. */
+  user: string;
+  /** The data folder of Enigma. */
+  dataDir: string;
 }
 
 export interface StartOptions {
   /** A short name for the temporary folder. */
   name: string;
-  /** The language servers of the kernel for this test. It gets the home of Rumi and the home of the user. */
-  lsp?: (where: { home: string; user: string }) => Promise<LspTestDeps> | LspTestDeps;
-  /** The Claude driver. A new mock driver when not given. */
-  claude?: MockDriver;
-  /** False: Rumi starts with no Moss, for a test of the install itself. */
-  install?: boolean;
+  /** The folder of the built screens. By default `dist` of Moss. */
+  dist?: string;
+  /**
+   * True: Enigma finds the stand-in for Claude Code (`env.claude`), and no other assistant. False (the
+   * default): Enigma finds no assistant program at all. Either way a test never reaches the Claude Code,
+   * Codex or Antigravity of this computer: the hook `assist` limits the search to the programs it names.
+   */
+  claude?: boolean;
+  /** The test hooks for the dev server: they go to it in a file (`--test-hooks`). It gets the folders of the test. */
+  hooks?: (where: Where) => Promise<TestHooks> | TestHooks;
+  /** More environment variables for the dev server (and so for what it starts), for example PYTHONUSERBASE. */
+  env?: Record<string, string>;
 }
 
-/** Start a Rumi kernel with the desktop of the checkout, install Moss, and start Chrome. */
-export async function startRumi(options: StartOptions): Promise<Rumi> {
+/** What Moss shows in place of a secret value. */
+export const MASK = '••••••';
+
+/** The dev server prints one JSON line when it is ready. */
+function readyLine(child: ReturnType<typeof spawn>): Promise<{ port: number; token: string }> {
+  return new Promise((resolve, reject) => {
+    let buffer = '';
+    const timer = setTimeout(
+      () => reject(new Error('The dev server did not start in 30 s.')),
+      30_000,
+    );
+    child.stdout?.on('data', (chunk: Buffer) => {
+      buffer += chunk.toString('utf8');
+      const line = buffer.split('\n').find((l) => l.trim().startsWith('{'));
+      if (!line) return;
+      try {
+        const v = JSON.parse(line) as { port: number; token: string };
+        clearTimeout(timer);
+        resolve(v);
+      } catch {
+        // A partial line: wait for the rest.
+      }
+    });
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`The dev server stopped with code ${code} before it was ready.`));
+    });
+  });
+}
+
+/** Start a dev server with a new data folder and a new home, and start Chrome. */
+export async function startEnv(options: StartOptions): Promise<Env> {
   const base = realpathSync(mkdtempSync(join(tmpdir(), `moss-e2e-${options.name}-`)));
   const user = makeUser(base);
-  const [
-    { startKernel },
-    { KernelClient },
-    { defaultConfig },
-    { MemoryClipboard },
-    log,
-    vault,
-    agent,
-  ] = await Promise.all([
-    rumiModule<{ startKernel(config: unknown, deps: unknown): Promise<RunningKernel> }>(
-      'kernel/src/boot.ts',
-    ),
-    rumiModule<{
-      KernelClient: { connect(socket: string, o: { client: string }): Promise<KernelClient> };
-    }>('kernel/src/client.ts'),
-    rumiModule<{ defaultConfig(o: Record<string, unknown>): unknown }>('kernel/src/config.ts'),
-    rumiModule<{ MemoryClipboard: new () => unknown }>('kernel/src/drivers/clipboard.ts'),
-    rumiModule<{ silentLogger: unknown }>('kernel/src/log.ts'),
-    rumiModule<{ MemoryVault: new () => unknown }>('kernel/src/vault/vault.ts'),
-    rumiModule<{ MockDriver: new () => MockDriver }>('services/agent/src/index.ts'),
-  ]);
-  const lspDeps = options.lsp ? await options.lsp({ home: join(base, 'home'), user }) : undefined;
-  const kernel = await startKernel(
-    defaultConfig({
-      home: join(base, 'home'),
-      port: 0,
-      portRange: 1,
-      shellDir: join(RUMI, 'shell', 'dist'),
-      confirm: 'allow-for-tests',
-      vault: 'memory',
-    }),
-    {
-      log: log.silentLogger,
-      clipboard: new MemoryClipboard(),
-      vault: new vault.MemoryVault(),
-      claude: options.claude ?? new agent.MockDriver(),
-      userHome: user,
-      ...(lspDeps ? { lsp: lspDeps } : {}),
+  const dataDir = join(base, 'data');
+  const given = options.hooks ? await options.hooks({ base, user, dataDir }) : {};
+  // The assistants are always limited to the programs of the test (none, or the stand-in for Claude Code):
+  // no real Claude Code, Codex or Antigravity runs, and none reads or writes its real config folder.
+  const hooks: TestHooks = {
+    ...given,
+    assist: {
+      home: user,
+      ...(options.claude ? { claude: inject('fakeClaude') } : {}),
+      pathVar: '',
+      onlyPath: true,
     },
+  };
+  const hooksFile = join(base, 'test-hooks.json');
+  writeFileSync(hooksFile, JSON.stringify(hooks));
+  const claude = fakeClaude(user);
+  const child = spawn(
+    inject('devserver'),
+    [
+      '--dist',
+      options.dist ?? process.env.MOSS_E2E_DIST ?? join(MOSS, 'dist'),
+      '--data-dir',
+      dataDir,
+      '--home',
+      user,
+      '--port',
+      '0',
+      '--allow',
+      '--tsc',
+      TSC,
+      '--test-hooks',
+      hooksFile,
+    ],
+    { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...options.env } },
   );
-  const cli = await KernelClient.connect(kernel.socketPath, { client: 'cli' });
-  if (options.install !== false) await installMoss(cli);
+  let stopped = false;
+  const stopServer = async () => {
+    if (stopped || child.exitCode !== null) return;
+    stopped = true;
+    const exited = new Promise<void>((done) => child.once('exit', () => done()));
+    child.kill('SIGTERM');
+    await Promise.race([exited, new Promise<void>((done) => setTimeout(done, 5000))]);
+    if (child.exitCode === null) child.kill('SIGKILL');
+  };
+  let ready: { port: number; token: string };
+  try {
+    ready = await readyLine(child);
+  } catch (error) {
+    await stopServer();
+    rmSync(base, { recursive: true, force: true });
+    throw error;
+  }
+  const engine = await EngineSocket.connect(ready.port, ready.token);
   const browser = await chromium.launch({
     executablePath: CHROME,
     headless: true,
@@ -150,30 +326,88 @@ export async function startRumi(options: StartOptions): Promise<Rumi> {
   return {
     base,
     user,
-    cli,
+    dataDir,
+    port: ready.port,
+    token: ready.token,
+    url: `http://127.0.0.1:${ready.port}/#enigma=${ready.token}`,
+    engine,
     browser,
-    drafts: () => kernel.api.store.listDrafts('moss'),
+    stopServer,
+    claude,
+    async drafts() {
+      const r = await engine.call<{ drafts: Array<{ repoId: string; path: string }> }>(
+        'drafts.list',
+        {},
+      );
+      return r.drafts.map((d) => ({ repoId: d.repoId, path: d.path }));
+    },
+    async dialogs() {
+      const r = await engine.call<{ dialogs: Dialog[] }>('devserver.dialogs', {});
+      return r.dialogs;
+    },
     async stop() {
       await browser.close();
-      cli.close();
-      await kernel.stop('e2e');
+      engine.close();
+      await stopServer();
       rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     },
   };
 }
 
-/** Install the installer of this run: the same two steps as `rumi app install --yes`. */
-async function installMoss(cli: KernelClient): Promise<void> {
-  const file = inject('mossPackage');
-  const seen = await cli.call<{ app: { id: string; version: string }; digest: string }>(
-    'apps.inspect',
-    { file },
-  );
-  expect(seen.app.id).toBe('moss');
-  await cli.call('apps.install', {
-    file,
-    expect: { id: seen.app.id, version: seen.app.version, digest: seen.digest },
-  });
+/** The models that the stand-in for Claude Code lists (the real program lists its own). */
+const CLAUDE_MODELS = [
+  {
+    value: 'default',
+    displayName: 'Default',
+    description: 'Use the default',
+    supportsEffort: true,
+    supportedEffortLevels: ['low', 'medium', 'high'],
+  },
+  {
+    value: 'opus',
+    displayName: 'Opus',
+    description: 'Big',
+    supportsEffort: true,
+    supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+  },
+  { value: 'haiku', displayName: 'Haiku', description: 'Small', supportsEffort: false },
+];
+
+/** The stand-in for Claude Code reads its script from `.fake-claude` in the HOME of the test. */
+function fakeClaude(user: string): FakeClaude {
+  const folder = join(user, '.fake-claude');
+  const play = (steps: ClaudeStep[]) => {
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, 'script.json'),
+      JSON.stringify({
+        model: 'claude-fake-1',
+        auth: {
+          loggedIn: true,
+          authMethod: 'claude.ai',
+          apiProvider: 'firstParty',
+          email: 'sam@example.com',
+          orgName: 'Acme',
+          subscriptionType: 'max',
+        },
+        account: { email: 'sam@example.com' },
+        models: CLAUDE_MODELS,
+        steps,
+      }),
+    );
+  };
+  play([]);
+  return {
+    play,
+    log() {
+      const file = join(folder, 'log.jsonl');
+      if (!existsSync(file)) return [];
+      return readFileSync(file, 'utf8')
+        .split('\n')
+        .filter((line) => line.trim())
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+    },
+  };
 }
 
 /** A folder for the user of the shells, with a quiet prompt. */
@@ -184,45 +418,168 @@ export function makeUser(base: string): string {
   return user;
 }
 
-/** The shop repo of the Rumi fixtures, as a git repo with a fixed history. */
-export async function makeShopRepo(base: string): Promise<{ root: string }> {
-  const m = await rumiModule<{ makeShopRepo(dir: string): { root: string } }>(
-    'fixtures/make-repo.ts',
-  );
-  return m.makeShopRepo(join(base, 'shop'));
+/** The fixtures of the tests (e2e/fixtures). */
+export const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
+
+/** The commits of the shop repo, oldest first: a fixed author, date and message for each. */
+const SHOP_HISTORY: ReadonlyArray<{ message: string; date: string; paths: readonly string[] }> = [
+  {
+    message: 'Add the shop API, the payments and the database',
+    date: '2026-01-05T09:00:00Z',
+    paths: [
+      'README.md',
+      'package.json',
+      'api/auth.ts',
+      'api/orders.ts',
+      'api/payments.ts',
+      'db/schema.sql',
+      'db/orders-repo.ts',
+    ],
+  },
+  {
+    message: 'Add the email queue and the worker',
+    date: '2026-01-07T09:00:00Z',
+    paths: ['worker/queue.ts', 'worker/emails.ts'],
+  },
+  {
+    message: 'Add the web cart',
+    date: '2026-01-09T09:00:00Z',
+    paths: ['web/src/api.ts', 'web/src/cart.tsx'],
+  },
+  {
+    message: 'Add the HTTP server with session checks',
+    date: '2026-01-12T09:00:00Z',
+    paths: ['api/server.ts'],
+  },
+  {
+    message: 'Add the payments table and the order status',
+    date: '2026-01-14T09:00:00Z',
+    paths: ['db/migrations/001_payments.sql', 'db/migrations/002_status.sql'],
+  },
+];
+
+function plainGit(cwd: string, args: string[], env: Record<string, string> = {}): string {
+  return execFileSync(
+    'git',
+    [
+      '-c',
+      'init.defaultBranch=main',
+      '-c',
+      'user.name=Shop Team',
+      '-c',
+      'user.email=team@shop.example',
+      '-c',
+      'commit.gpgsign=false',
+      ...args,
+    ],
+    {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        PATH: '/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin',
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        HOME: '/var/empty',
+        LC_ALL: 'C',
+        ...env,
+      },
+    },
+  ).trim();
 }
 
-/** The Python of a Jupyter kernel of this computer, or undefined. */
+/**
+ * The shop repo of the fixtures, as a git repo with a fixed history (the same
+ * commit hashes on each computer). A `.env` file (that git ignores) is in it too.
+ */
+export function makeShopRepo(base: string): { root: string; head: string; commits: string[] } {
+  const target = join(base, 'shop');
+  mkdirSync(target, { recursive: true });
+  plainGit(target, ['init', '-q']);
+  writeFileSync(join(target, '.gitignore'), '.env\nshop.db\n');
+  const commits: string[] = [];
+  SHOP_HISTORY.forEach((step, i) => {
+    for (const path of step.paths) {
+      const to = join(target, ...path.split('/'));
+      mkdirSync(dirname(to), { recursive: true });
+      copyFileSync(join(FIXTURES, 'shop', ...path.split('/')), to);
+    }
+    plainGit(target, ['add', ...(i === 0 ? ['.gitignore'] : []), ...step.paths]);
+    plainGit(target, ['commit', '-q', '-m', step.message], {
+      GIT_AUTHOR_DATE: step.date,
+      GIT_COMMITTER_DATE: step.date,
+    });
+    commits.push(plainGit(target, ['rev-parse', 'HEAD']));
+  });
+  writeFileSync(join(target, '.env'), 'PAY_KEY=sk_test_shop_fixture_never_read\n');
+  return { root: target, head: commits[commits.length - 1] ?? '', commits };
+}
+
+/**
+ * The Python of a Jupyter kernel of this computer, or undefined: the first `python3` or `python` (on the
+ * PATH, in Homebrew or in /usr/local) that has ipykernel. It is the Python that the dev server uses for
+ * a kernel too, because Enigma looks for kernel specs in the install of each Python on the PATH.
+ */
 export async function findPython(): Promise<{ argv: string[] } | undefined> {
-  const m = await rumiModule<{
-    findKernelSpecs(): Array<{ language: string; argv: string[] }>;
-  }>('kernel/src/jupyter/specs.ts');
-  return m.findKernelSpecs().find((s) => s.language === 'python');
+  const dirs = [
+    ...(process.env.PATH ?? '').split(':'),
+    '/opt/homebrew/bin',
+    '/usr/local/bin',
+    '/usr/bin',
+  ].filter((d) => d.length > 0);
+  for (const dir of dirs) {
+    for (const bin of ['python3', 'python']) {
+      const path = join(dir, bin);
+      if (!existsSync(path)) continue;
+      try {
+        execFileSync(path, ['-c', 'import ipykernel'], { stdio: 'ignore', timeout: 20_000 });
+        return { argv: [path] };
+      } catch {
+        // This Python has no ipykernel: look at the next one.
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The environment that a Python kernel of the dev server needs to find the user packages of this
+ * computer (numpy, matplotlib): the dev server gives PYTHONUSERBASE to the kernel as it is (the home of
+ * the test is another folder, so the user site would move with it). Give it to `startEnv({ env })`.
+ */
+export function pythonEnv(python: { argv: string[] } | undefined): Record<string, string> {
+  if (!python || process.env.PYTHONUSERBASE) return {};
+  try {
+    return {
+      PYTHONUSERBASE: execFileSync(python.argv[0] as string, ['-m', 'site', '--user-base'], {
+        encoding: 'utf8',
+      }).trim(),
+    };
+  } catch {
+    // No user site.
+    return {};
+  }
+}
+
+/** Let a new home find the font cache of matplotlib of this computer (a plot is fast with it). */
+export function matplotlibCache(user: string): void {
+  const mpl = join(homedir(), '.matplotlib');
+  if (!existsSync(mpl)) return;
+  mkdirSync(join(user, '.matplotlib'), { recursive: true });
+  for (const f of readdirSync(mpl).filter((n) => n.startsWith('fontlist')))
+    copyFileSync(join(mpl, f), join(user, '.matplotlib', f));
 }
 
 /**
  * Let a new home find the fonts of matplotlib (a cache of this computer makes
- * a plot fast), and the user packages of Python.
+ * a plot fast), and the user packages of Python. This changes the environment
+ * of this process: only a child that starts after it (a dev server) gets it. The
+ * function that it gives back puts the environment as it was. A test that starts
+ * the dev server itself gives `pythonEnv` to `startEnv` instead.
  */
 export function pythonFor(user: string, python: { argv: string[] } | undefined): () => void {
   const before = process.env.PYTHONUSERBASE;
-  const mpl = join(homedir(), '.matplotlib');
-  if (existsSync(mpl)) {
-    mkdirSync(join(user, '.matplotlib'), { recursive: true });
-    for (const f of readdirSync(mpl).filter((n) => n.startsWith('fontlist')))
-      copyFileSync(join(mpl, f), join(user, '.matplotlib', f));
-  }
-  if (python && !before) {
-    try {
-      process.env.PYTHONUSERBASE = execFileSync(
-        python.argv[0] as string,
-        ['-m', 'site', '--user-base'],
-        { encoding: 'utf8' },
-      ).trim();
-    } catch {
-      // No user site.
-    }
-  }
+  matplotlibCache(user);
+  Object.assign(process.env, pythonEnv(python));
   return () => {
     if (before === undefined) delete process.env.PYTHONUSERBASE;
     else process.env.PYTHONUSERBASE = before;
@@ -247,19 +604,21 @@ export function git(cwd: string, home: string, ...args: string[]): string {
 }
 
 /**
- * Open the desktop of a new session. The list that comes back gets each
- * console error and page error of the desktop. The page also keeps each CSP
- * violation of the desktop.
+ * Open the page of Moss on the dev server of `env`. The list that comes back
+ * gets each console error and page error. The page also keeps each CSP
+ * violation (`noProblems` reads them).
  */
-export async function openDesktop(
-  rumi: Rumi,
+export async function openPage(
+  env: Env,
   page: Page,
   theme: 'midnight' | 'pastel' = 'midnight',
   /** Settings of Moss to put in its storage first, for example a look of an IDE. */
   mossStorage: Record<string, string> = {},
+  /** The address of the page, when it is not the page of the dev server (a page with no token). */
+  url: string = env.url,
 ): Promise<string[]> {
   const problems: string[] = [];
-  // The Mac of a test has the look of its desktop: Moss follows the appearance of macOS ("Follow the system").
+  // The Mac of a test has the look of its system: Moss follows the appearance of macOS.
   if (!emulated.has(page)) {
     if (LOOK?.pastel) theme = 'pastel';
     await emulate(page, {
@@ -275,37 +634,58 @@ export async function openDesktop(
       await page.screenshot({ path: join(SHOTS, `failed-${Date.now()}.png`) }).catch(() => {});
     }
   });
+  // MOSS_E2E_TRACE=1: print each call that Enigma refused, with its code (to find the call that failed).
+  if (process.env.MOSS_E2E_TRACE === '1') {
+    page.on('websocket', (ws) => {
+      const names = new Map<string, string>();
+      ws.on('framesent', (f) => {
+        try {
+          const v = JSON.parse(String(f.payload)) as { id?: string; call?: string };
+          if (v.id && v.call) names.set(v.id, v.call);
+        } catch {
+          // Not a request.
+        }
+      });
+      ws.on('framereceived', (f) => {
+        try {
+          const v = JSON.parse(String(f.payload)) as {
+            id?: string;
+            ok?: boolean;
+            error?: { code: string; message: string };
+          };
+          if (v.ok === false && v.id)
+            console.log(
+              `[trace] ${names.get(v.id) ?? v.id} -> ${v.error?.code}: ${v.error?.message}`,
+            );
+        } catch {
+          // Not an answer.
+        }
+      });
+    });
+  }
   page.on('console', (m) => {
     if (m.type() === 'error') problems.push(`console: ${m.text()}`);
   });
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   await page.addInitScript((items: Record<string, string>) => {
-    // The init script runs in each frame: the desktop and Moss keep their own lists.
-    if (location.hostname === 'moss.localhost') {
-      try {
-        for (const [k, v] of Object.entries(items))
-          if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
-      } catch {
-        // A frame with no storage keeps the defaults.
-      }
+    try {
+      for (const [k, v] of Object.entries(items))
+        if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+    } catch {
+      // A page with no storage keeps the defaults.
     }
     (window as unknown as { csp: string[] }).csp = [];
     document.addEventListener('securitypolicyviolation', (e) => {
       (window as unknown as { csp: string[] }).csp.push(`${e.violatedDirective} ${e.blockedURI}`);
     });
   }, mossStorage);
-  const url = (await rumi.cli.call<{ url: string }>('session.launch')).url;
-  await page.goto(url.replace('/#', `/?flat=1&theme=${theme}#`));
-  await page
-    .getByTestId('halo-state')
-    .filter({ hasText: 'kernel online' })
-    .waitFor({ timeout: 15_000 });
+  await page.goto(url);
   return problems;
 }
 
-/** The inside of the window of Moss. */
-export function mossFrame(page: Page): FrameLocator {
-  return page.frameLocator('[data-testid="appframe-frame-moss"]');
+/** Moss is the page: its parts are inside the whole page. */
+export function mossFrame(page: Page): Locator {
+  return page.locator('html');
 }
 
 export type Room = 'home' | 'soul' | 'atman' | 'zeal' | 'gusto' | 'vscode';
@@ -314,7 +694,7 @@ export type Room = 'home' | 'soul' | 'atman' | 'zeal' | 'gusto' | 'vscode';
  * On the start screen of Moss, open the most recent project: it is lit, and
  * ↩ opens its Home. Nothing happens when Moss shows a room already.
  */
-export async function openFromStart(moss: FrameLocator): Promise<void> {
+export async function openFromStart(moss: Locator): Promise<void> {
   const start = moss.getByTestId('moss-start');
   const home = moss.getByTestId('moss-home');
   const menu = moss.getByTestId('moss-menu').first();
@@ -326,14 +706,11 @@ export async function openFromStart(moss: FrameLocator): Promise<void> {
 }
 
 /**
- * Open Moss from the Dock, then a room of it: Moss opens at its start screen,
- * ↩ opens the most recent project in its Home, then the room opens from Moss
- * Home or from the Moss menu. Moss is online when the room shows.
+ * Wait for Moss to be online, then go to a room of it: Moss opens at its
+ * start screen or in the place where it was; ↩ opens the most recent project
+ * in its Home, then the room opens from Moss Home or from the Moss menu.
  */
-export async function openMoss(page: Page, room: Room = 'home'): Promise<FrameLocator> {
-  await page.getByTestId('dock-app-moss').click();
-  await page.getByTestId('appframe-frame-moss').waitFor();
-  await windowSettled(page);
+export async function openMoss(page: Page, room: Room = 'home'): Promise<Locator> {
   const moss = mossFrame(page);
   await moss.getByTestId('moss-app').waitFor({ timeout: 30_000 });
   await openFromStart(moss);
@@ -351,11 +728,13 @@ export async function openMoss(page: Page, room: Room = 'home'): Promise<FrameLo
   }
   const target =
     room === 'vscode' ? moss.getByTestId('vscode-app') : moss.getByTestId(`moss-${room}`);
-  await home.or(target).first().waitFor({ timeout: 30_000 });
+  // Moss can open in the place where it was (any room), so the menu of an IDE counts too.
+  const menu = moss.getByTestId('moss-menu').first();
+  await home.or(target).or(menu).first().waitFor({ timeout: 30_000 });
   if (await target.isVisible()) return moss;
   if (await home.isVisible()) await moss.getByTestId(`moss-open-${room}`).click();
   else {
-    await moss.getByTestId('moss-menu').first().click();
+    await menu.click();
     await moss.getByTestId(`moss-menu-${room}`).click();
   }
   await target.waitFor();
@@ -363,40 +742,44 @@ export async function openMoss(page: Page, room: Room = 'home'): Promise<FrameLo
 }
 
 /**
- * Wait for the end of the motion of the window of Moss. Playwright checks
- * that an element stands still inside its own frame, but not the motion of
- * the frame in the desktop: a click during the motion can miss.
+ * The text of the language server chip of the front file ("Java · ready"). The chip is in the status
+ * popover of the bottom bar: this opens the popover when it is closed, and leaves it open.
  */
-export async function windowSettled(page: Page): Promise<void> {
-  await page.getByTestId('appframe-frame-moss').evaluate(
-    (el) =>
-      new Promise<void>((done) => {
-        let last = '';
-        let still = 0;
-        const step = () => {
-          const r = el.getBoundingClientRect();
-          const now = `${r.x},${r.y},${r.width},${r.height}`;
-          still = now === last ? still + 1 : 0;
-          last = now;
-          if (still >= 6) done();
-          else requestAnimationFrame(step);
-        };
-        requestAnimationFrame(step);
-      }),
+export async function lspChipText(moss: Locator): Promise<string | null> {
+  if (!(await moss.getByTestId('moss-status-pop').isVisible()))
+    await moss.getByTestId('moss-status-more').click();
+  return moss.getByTestId('code-lsp').textContent();
+}
+
+/**
+ * Whether the front file has changes that are not saved: the status chip of the bottom bar shows a
+ * dot with the label "Not saved".
+ */
+export async function unsaved(moss: Locator): Promise<boolean> {
+  return (
+    (await moss.getByTestId('moss-status-more').locator('[aria-label="Not saved"]').count()) > 0
   );
 }
 
-/** The CSP violations of the desktop and of Moss, and the errors of the desktop. */
+/**
+ * The "File" row of the status popover of the front file: "Saved", "Not saved" or "Saving…". It opens
+ * the popover, reads it, and closes it again.
+ */
+export async function fileState(moss: Locator): Promise<string> {
+  const pop = moss.getByTestId('moss-status-pop');
+  await moss.getByTestId('moss-status-more').click();
+  await pop.waitFor();
+  const text = await pop.locator('.moss-status-row', { hasText: 'File' }).first().innerText();
+  await moss.page().keyboard.press('Escape');
+  await pop.waitFor({ state: 'detached' });
+  return text.replace(/^File\s*/, '').trim();
+}
+
+/** The CSP violations of the page, and its console and page errors. */
 export async function noProblems(page: Page, problems: string[]): Promise<void> {
-  expect(await page.evaluate(() => (window as unknown as { csp: string[] }).csp)).toEqual([]);
-  // The page of Moss, not the frame that clears the storage of a removed app (it can have no address yet).
-  const frame = page
-    .frames()
-    .find((f) => /^http:\/\/moss\.localhost:\d+\//.test(f.url()) && !f.url().includes('/__rumi/'));
-  if (frame)
-    expect(await frame.evaluate(() => (window as unknown as { csp?: string[] }).csp ?? [])).toEqual(
-      [],
-    );
+  expect(await page.evaluate(() => (window as unknown as { csp?: string[] }).csp ?? [])).toEqual(
+    [],
+  );
   expect(problems).toEqual([]);
 }
 
@@ -426,7 +809,7 @@ export async function shot(
 }
 
 /** The value of a custom property on the root of Moss. */
-export function mossVar(moss: FrameLocator, name: string): Promise<string> {
+export function mossVar(moss: Locator, name: string): Promise<string> {
   return moss
     .getByTestId('moss-app')
     .evaluate((el, n) => getComputedStyle(el).getPropertyValue(n).trim(), name);

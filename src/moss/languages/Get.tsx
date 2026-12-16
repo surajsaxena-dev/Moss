@@ -4,6 +4,7 @@
  * button gives way to the words of the progress. A second button opens the
  * Languages sheet at this language.
  */
+import { Wait } from '../../ui/fx/index.ts';
 import { getServer, useLsp } from '../lsp.ts';
 import { pctOf } from './model.ts';
 import { openLanguages } from './ui.ts';
@@ -28,13 +29,15 @@ export function GetButtons({ offer, className = '' }: { offer: GetOffer; classNa
     <span className={`rumi-get ${className}`}>
       {running ? (
         <span className="rumi-get-progress" role="status" data-testid="get-progress">
-          {progress.phase === 'download'
-            ? pct === null
-              ? 'Downloading…'
-              : `Downloading ${Math.round(pct)}%`
-            : progress.phase === 'check'
-              ? 'Checking the SHA-256…'
-              : 'Unpacking…'}
+          <Wait activity={progress.phase === 'download' ? 'reading' : 'running'}>
+            {progress.phase === 'download'
+              ? pct === null
+                ? 'Downloading…'
+                : `Downloading ${Math.round(pct)}%`
+              : progress.phase === 'check'
+                ? 'Checking the SHA-256…'
+                : 'Unpacking…'}
+          </Wait>
         </span>
       ) : (
         <button

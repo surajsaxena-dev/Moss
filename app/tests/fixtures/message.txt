@@ -1,0 +1,1 @@
+Moss 1.0: the list of files of a sealed app.

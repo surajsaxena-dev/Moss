@@ -2,7 +2,9 @@
  * A change of an assistant: one card for each file, Keep or Skip for each
  * hunk, then Write (the write consent, the editor, the save).
  */
+
 import { useState } from 'react';
+import { Orb } from '../../ui/fx/index.ts';
 import { hunkLines, lineInDiff, PROVIDER_NAME } from './model.ts';
 import { Glint, Icon } from './parts.tsx';
 import { toggleHunk, useSkipped, type Waiting, writeChange } from './store.ts';
@@ -104,6 +106,7 @@ export function ChangeCard({
               setWriting(false);
             }}
           >
+            {writing ? <Orb activity="writing" size={20} /> : null}
             {writing
               ? 'Writing…'
               : `Write ${change.edits.length - skipped.size} of ${change.edits.length}`}

@@ -135,7 +135,7 @@ export function isTable(type: string, size: string): boolean {
 }
 
 /** The panes of the right column. Plots have their own panel under it. */
-export type SidePane = 'variables' | 'files' | 'outline' | 'find' | 'debugger';
+export type SidePane = 'variables' | 'files' | 'outline' | 'find' | 'debugger' | 'problems';
 /** The panes of the bottom panel. */
 export type LowPane = 'console' | 'history' | 'help' | 'terminal' | 'tests' | 'debug';
 
@@ -145,6 +145,7 @@ export const SIDE_PANES: ReadonlyArray<{ id: SidePane; title: string; k: string 
   { id: 'outline', title: 'Outline', k: 'O' },
   { id: 'find', title: 'Find', k: 'S' },
   { id: 'debugger', title: 'Debugger', k: 'D' },
+  { id: 'problems', title: 'Problems', k: 'E' },
 ];
 
 export const LOW_PANES: ReadonlyArray<{ id: LowPane; title: string }> = [

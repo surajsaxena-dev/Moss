@@ -13,7 +13,7 @@
  * - Flags that Pulse cannot follow show as notes.
  * - Send sends the paste as it would be saved; Save writes the new file.
  */
-import { KernelCallError, kernel } from '@rumi/app-sdk';
+import { KernelCallError, kernel } from '@engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../../../ui/toast.ts';
 import { useFocusBack } from '../../focus.ts';

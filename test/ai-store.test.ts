@@ -271,9 +271,8 @@ describe('Relay, receipts and proof runs', () => {
     expect(receiptShares({ ...none, inputTokens: 5, cachedTokens: 990, outputTokens: 5 })).toEqual([
       1, 99, 1,
     ]);
-    expect([null, 'low', 'medium', 'high', 'max'].map((e) => effortBars(e as never))).toEqual([
-      0, 1, 2, 3, 4,
-    ]);
+    const five = ['low', 'medium', 'high', 'xhigh', 'max'];
+    expect([null, ...five].map((e) => effortBars(e, five))).toEqual([2, 1, 2, 3, 4, 5]);
   });
 
   it('sums the usage of a day and of a profile', () => {

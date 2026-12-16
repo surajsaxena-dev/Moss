@@ -16,8 +16,10 @@
  * The canvas draws only when its data, its size, the theme or the frame
  * under the pointer changes.
  */
-import { fonts } from '@rumi/design';
+
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { fonts } from '../design/index.ts';
+import { Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import {
   baseName,
@@ -228,13 +230,15 @@ export function FlamePanel({ repoId }: { repoId: string }) {
                 >
                   <span className="rumi-flame-run-name">{baseName(r.program)}</span>
                   <span className="rumi-flame-run-when">
-                    {r.state === 'ended'
-                      ? new Date(r.startedAt).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          second: '2-digit',
-                        })
-                      : 'taking a profile…'}
+                    {r.state === 'ended' ? (
+                      new Date(r.startedAt).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                      })
+                    ) : (
+                      <Wait activity="running">taking a profile…</Wait>
+                    )}
                   </span>
                 </button>
               </li>
@@ -363,9 +367,11 @@ function FlameMain({
         <FlameView repoId={repoId} profile={profile} zoom={zoom} onZoom={setZoom} ide={ide} />
       ) : (
         <p className="rumi-debug-quiet">
-          {failed
-            ? 'This run has no profile. The program can end before Moss reads it.'
-            : 'Moss reads the profile…'}
+          {failed ? (
+            'This run has no profile. The program can end before Moss reads it.'
+          ) : (
+            <Wait activity="reading">Moss reads the profile…</Wait>
+          )}
         </p>
       )}
     </div>

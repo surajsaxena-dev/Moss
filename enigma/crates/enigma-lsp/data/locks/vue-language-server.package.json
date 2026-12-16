@@ -1,0 +1,6 @@
+{
+  "name": "rumi-lsp-vue-language-server",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": { "@vue/language-server": "3.3.13", "typescript": "6.0.3" }
+}

@@ -1,0 +1,31 @@
+lockfileVersion: '6.0'
+
+importers:
+  .:
+    dependencies:
+      lodash:
+        specifier: ^4.17.20
+        version: 4.17.20
+
+packages:
+
+  /lodash@4.17.20:
+    resolution: {integrity: sha512-aaa}
+    dev: false
+
+  '@babel/core@7.22.5':
+    resolution: {integrity: sha512-bbb}
+
+  /minimist/1.2.0:
+    resolution: {integrity: sha512-ccc}
+
+  /react@18.2.0(react-dom@18.2.0):
+    resolution: {integrity: sha512-ddd}
+
+  /local-thing@file:../local:
+    resolution: {directory: ../local}
+
+snapshots:
+
+  left-pad@1.3.0:
+    dependencies: {}

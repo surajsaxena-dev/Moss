@@ -1,0 +1,28 @@
+[package]
+name = "enigma-run"
+description = "Running a project for Enigma: its tasks, its ports, its containers, the launch path of Gusto and the local cloud."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+enigma-core.workspace = true
+enigma-term = { path = "../enigma-term" }
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+# The versions below are the ones that enigma-fs, enigma-dev and enigma-assist use already: the lock
+# file gets no new crate.
+# The files of a project: Makefile, justfile and Procfile recipes, and the signs of the cloud SDKs.
+regex = "1.13"
+# pyproject.toml and Cargo.toml: the build tool, the version, the entry point.
+toml = { version = "1.2", default-features = false, features = ["std", "parse", "serde"] }
+# The services of a compose file, read without the Docker CLI (no process, no network).
+serde_yaml_ng = "0.10"
+# The walk over the sources that looks for the imports of the cloud SDKs: it follows .gitignore, as the search does.
+ignore = "0.4.35"
+
+[dev-dependencies]
+tempfile.workspace = true

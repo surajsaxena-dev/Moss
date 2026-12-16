@@ -4,6 +4,7 @@
  * run, and one brief for every program.
  */
 import { useEffect, useState } from 'react';
+import { Orb, Wait } from '../../ui/fx/index.ts';
 import { ensureWrite } from '../files/actions.ts';
 import { ChangeCard } from './ChangeCard.tsx';
 import * as k from './kernel.ts';
@@ -187,7 +188,9 @@ export function RelayView({ repoId }: { repoId: string }) {
             ) : t.text ? (
               <ModelText text={t.text} live={t.state === 'running'} />
             ) : (
-              <p className="ai-note">Working…</p>
+              <p className="ai-note">
+                <Wait activity="relay">Working…</Wait>
+              </p>
             )}
             {r === 'write' && t.changes.length ? (
               <p className="ai-note">
@@ -290,7 +293,9 @@ export function DuetView({ repoId }: { repoId: string }) {
         {t?.text ? (
           <ModelText text={t.text} live={t.state === 'running'} />
         ) : (
-          <p className="ai-note">Working…</p>
+          <p className="ai-note">
+            <Wait activity="duet">Working…</Wait>
+          </p>
         )}
         {t?.changes.map((c) => (
           <div className="ai-mini" key={c.id}>
@@ -409,7 +414,11 @@ export function OutboxView({ repoId }: { repoId: string }) {
       </div>
       <div className="ai-out">
         <h3 className="ai-sect">SENT FROM THIS MAC TODAY · {repoId ? 'ALL REPOS' : ''}</h3>
-        {sent === null ? <p className="ai-note">Loading…</p> : null}
+        {sent === null ? (
+          <p className="ai-note">
+            <Wait activity="reading">Loading…</Wait>
+          </p>
+        ) : null}
         {sent !== null && byProvider.length === 0 ? <p className="ai-note">Nothing yet.</p> : null}
         {byProvider.map((x) => (
           <div className="ai-orow" key={x.p} data-hue={x.p}>
@@ -539,7 +548,7 @@ export function ProofView({ repoId }: { repoId: string }) {
         {proof.steps.map((s) => (
           <div key={s.step} className={`ai-step is-${s.state}`}>
             {s.state === 'running' ? (
-              <span className="ai-spin" aria-hidden />
+              <Orb activity="proving" size={20} />
             ) : (
               <Icon name={s.state === 'done' ? 'check' : 'stop'} size={14} />
             )}

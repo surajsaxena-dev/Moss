@@ -5,6 +5,7 @@
  * the assistant tools. Upgrade puts the bumps into Changes to write.
  */
 import { useEffect, useState } from 'react';
+import { Orb } from '../../ui/fx/index.ts';
 import { openFile } from '../docs.ts';
 import * as k from './kernel.ts';
 import type { ProviderId } from './model.ts';
@@ -82,7 +83,7 @@ export function SecurityView({ repoId }: { repoId: string }) {
         ))}
       </div>
       <div className="ai-scanned">
-        {running ? <span className="ai-spin" aria-hidden /> : <Icon name="check" size={14} />}
+        {running ? <Orb activity="reading" size={20} /> : <Icon name="check" size={14} />}
         <span>
           {!scan
             ? 'No check yet.'

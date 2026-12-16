@@ -12,10 +12,12 @@
  *   first, so the move keeps what you see.
  * - Rumi never runs a command of the server.
  */
+
 import type { Text } from '@codemirror/state';
 import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react';
 import { create } from 'zustand';
 import { useAccess } from '../kernel/access.ts';
+import { Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
 import { applyEditParts } from './applyedit.ts';
@@ -295,7 +297,11 @@ export function RenameLayer() {
         <span className="gusto-fix-title">Rename</span>
         <span className="gusto-fix-where">{s.old ? s.old : tab ? fileName(tab.path) : ''}</span>
       </header>
-      {s.loading ? <p className="gusto-fix-note">Asking the language server…</p> : null}
+      {s.loading ? (
+        <p className="gusto-fix-note">
+          <Wait activity="reading">Asking the language server…</Wait>
+        </p>
+      ) : null}
       {s.old !== '' && s.step === 'name' ? (
         <div className="rumi-lsp-field">
           <input

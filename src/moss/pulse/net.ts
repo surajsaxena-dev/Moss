@@ -12,7 +12,7 @@
  *
  * An older Rumi has no such calls: each send then tells it in calm, true words.
  */
-import { KernelCallError, kernel } from '@rumi/app-sdk';
+import { KernelCallError, kernel } from '@engine';
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import type { Timings } from './timing.ts';
@@ -267,8 +267,7 @@ export function startHosts(): void {
   };
   kernel.onState((s) => {
     if (s === 'online') online();
-    else if (s === 'locked' || s === 'closed')
-      useHosts.setState({ hosts: null, support: 'unknown' });
+    else if (s === 'closed') useHosts.setState({ hosts: null, support: 'unknown' });
   });
   kernel.onEvent((e) => {
     if (e.event === 'net.changed') void loadHosts();

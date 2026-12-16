@@ -1,44 +1,47 @@
 /**
- * End to end: the start screen, Moss Home, Soul and Atman in a window of Rumi.
+ * End to end: the start screen, Moss Home, Soul and Atman, on the dev server
+ * of Enigma.
  *
- * - Moss installs from its installer and opens from the Dock, in a frame on
- *   its own origin, at its start screen: the most recent project is lit, and
- *   ↩ opens its Home. The chooser of Moss Home opens the start screen again;
- *   Esc goes back. "At start: Open the last project" opens its Home at once.
+ * - Moss is the page. It opens at its start screen when Enigma has no place
+ *   to remember: the most recent project is lit, and ↩ opens its Home. The
+ *   chooser of Moss Home opens the start screen again; Esc goes back. When
+ *   Enigma remembers a place (the project and the room in front), a reload
+ *   opens Moss there. "At start: Open the last project" opens its Home at once.
  * - Moss Home opens Soul (code in any language) and Atman (run a line, see
  *   the result). Each IDE has its own open files and its own hue: its Dark or
- *   its Pastel, as the desktop is, until you choose a theme for it. The
+ *   its Pastel, as the system is, until you choose a theme for it. The
  *   choices stay after a reload.
- * - A long cell of Atman shows as a bubble in the Halo of the desktop. Its
- *   Stop in the Halo interrupts the kernel.
+ * - A long cell of Atman keeps the kernel busy, and its Stop interrupts the kernel.
  * - No CSP violation and no console error.
  */
-import { writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  type Env,
   findPython,
   makeShopRepo,
+  matplotlibCache,
+  mossFrame,
   mossVar,
   noProblems,
-  openDesktop,
   openMoss,
-  pythonFor,
-  type Rumi,
+  openPage,
+  pythonEnv,
   shot,
-  startRumi,
+  startEnv,
 } from './harness.ts';
 
 const python = await findPython();
 
-let rumi: Rumi;
+let env: Env;
 let repoId: string;
-let restore: () => void = () => {};
 
 beforeAll(async () => {
-  rumi = await startRumi({ name: 'moss' });
-  restore = pythonFor(rumi.user, python);
-  const shop = await makeShopRepo(rumi.base);
+  // The kernel gets the user packages of Python (numpy) from PYTHONUSERBASE.
+  env = await startEnv({ name: 'moss', env: pythonEnv(python) });
+  matplotlibCache(env.user);
+  const shop = makeShopRepo(env.base);
   writeFileSync(
     join(shop.root, 'analysis.py'),
     [
@@ -58,30 +61,28 @@ beforeAll(async () => {
       '',
       '# %% A long step',
       'import time',
-      'time.sleep(6)',
+      'time.sleep(30)',
       '',
     ].join('\n'),
   );
-  repoId = (await rumi.cli.call<{ repo: { id: string } }>('repo.mount', { path: shop.root })).repo
-    .id;
+  repoId = (await env.engine.mount(shop.root)).repo.id;
 });
 
 afterAll(async () => {
-  restore();
-  await rumi?.stop();
+  await env?.stop();
 });
 
-describe('Moss in a window of Rumi', () => {
+describe('Moss on the dev server', () => {
   it('opens Soul and Atman from Moss Home, each with its own files and theme', async () => {
-    const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
-    const problems = await openDesktop(rumi, page, 'pastel');
+    const problems = await openPage(env, page, 'pastel');
 
-    // The window of Moss is a frame on its own origin. Moss opens at its start screen (openMoss
-    // opens the most recent project with ↩).
+    // Moss is the page, on the origin of the dev server. It opens in the place that Enigma remembers
+    // (the project that the setup opened), or at its start screen (openMoss opens the most recent
+    // project with ↩).
     const moss = await openMoss(page, 'home');
-    const src = new URL((await page.getByTestId('appframe-frame-moss').getAttribute('src')) ?? '');
-    expect(src.hostname).toBe('moss.localhost');
+    expect(new URL(page.url()).hostname).toBe('127.0.0.1');
 
     // Moss Home: one card for each IDE and a row for your VS Code.
     await moss.getByTestId('moss-open-soul').waitFor();
@@ -89,7 +90,7 @@ describe('Moss in a window of Rumi', () => {
     await moss.getByTestId('moss-open-vscode').waitFor();
     await shot(page, 'moss-home');
 
-    // Soul: its own Pastel (paper with a wash of mint), as the desktop is.
+    // Soul: its own Pastel (paper with a wash of mint), as the system is.
     await moss.getByTestId('moss-open-soul').click();
     await moss.getByTestId('moss-soul').waitFor();
     await expect.poll(() => mossVar(moss, '--moss-bedrock')).toBe('rgb(238, 246, 242)');
@@ -118,8 +119,9 @@ describe('Moss in a window of Rumi', () => {
     await moss.getByTestId('code-palette').waitFor({ state: 'detached' });
 
     // The color themes of Soul: the list shows a theme at once; Enter keeps it.
-    await moss.getByTestId('moss-manage').click();
-    await moss.getByTestId('moss-manage-theme').click();
+    // (⌘K ⌘T opens the list of themes; the Manage menu of the old bar is gone.)
+    await moss.getByTestId('moss-app').press('Meta+KeyK');
+    await moss.getByTestId('moss-app').press('Meta+KeyT');
     await moss.getByTestId('moss-theme-glade').click();
     await expect.poll(() => mossVar(moss, '--moss-bg')).toBe('rgb(251, 252, 250)');
     await shot(page, 'moss-soul-light');
@@ -157,10 +159,6 @@ describe('Moss in a window of Rumi', () => {
 
     // The choices stay after a reload: Moss keeps them on its own origin.
     await page.reload();
-    await page
-      .getByTestId('halo-state')
-      .filter({ hasText: 'kernel online' })
-      .waitFor({ timeout: 15_000 });
     const again = await openMoss(page, 'soul');
     await expect.poll(() => mossVar(again, '--moss-bg')).toBe('rgb(251, 252, 250)');
 
@@ -168,77 +166,99 @@ describe('Moss in a window of Rumi', () => {
     await again.getByTestId('moss-menu').first().click();
     await again.getByTestId('moss-menu-home').click();
     await again.getByTestId('moss-home').waitFor();
-    await again.getByTestId('moss-home-repo').selectOption({ label: 'Open another project…' });
+    // The repo chip of the top bar has the chooser now: "Open another project…" is in its popover.
+    await again.getByTestId('moss-repo').click();
+    await again.getByTestId('moss-menu-start').click();
     await again.getByTestId('moss-start').waitFor();
     await again.getByText('shop is open').waitFor();
     await shot(page, 'moss-start-over-home');
     await again.getByTestId('moss-start').press('Escape');
     await again.getByTestId('moss-home').waitFor();
 
-    // Moss opens at its start screen again: the project is lit, and ↩ opens its Home.
-    await page.getByRole('button', { name: 'Close Moss' }).click();
-    await page.getByTestId('appframe-moss').waitFor({ state: 'detached' });
-    await page.getByTestId('dock-app-moss').click();
-    await again.getByTestId('moss-start').waitFor({ timeout: 30_000 });
-    await again.getByText('Moss knows 1 project').waitFor();
-    await again.getByTestId('moss-start-row-0').filter({ hasText: 'shop' }).waitFor();
-    await shot(page, 'moss-start');
-    await again.getByTestId('moss-start').press('Enter');
-    await again.getByTestId('moss-home').waitFor();
+    // Enigma remembers the project and the room in front: a reload opens Moss there, with no start screen.
+    await expect
+      .poll(
+        async () =>
+          (await env.engine.call<{ open: { room?: string } | null }>('app.ready')).open?.room,
+        { timeout: 10_000 },
+      )
+      .toBe('home');
+    await page.reload();
+    await again.getByTestId('moss-home').waitFor({ timeout: 30_000 });
+    expect(await again.getByTestId('moss-start').count()).toBe(0);
+    await noProblems(page, problems);
+    await context.close();
+  });
 
+  it('opens at the start screen when Enigma has no place to remember: the project is lit, and ↩ opens its Home', async () => {
+    rmSync(join(env.dataDir, 'last.json'), { force: true });
+    const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    const problems = await openPage(env, page);
+    const moss = mossFrame(page);
+    await moss.getByTestId('moss-start').waitFor({ timeout: 30_000 });
+    await moss.getByText('Moss knows 1 project').waitFor();
+    await moss.getByTestId('moss-start-row-0').filter({ hasText: 'shop' }).waitFor();
+    await shot(page, 'moss-start');
+    await moss.getByTestId('moss-start').press('Enter');
+    await moss.getByTestId('moss-home').waitFor();
     await noProblems(page, problems);
     await context.close();
   });
 
   it('opens the last project in its Home at once with "At start: Open the last project"', async () => {
-    const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    rmSync(join(env.dataDir, 'last.json'), { force: true });
+    const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
-    const problems = await openDesktop(rumi, page, 'midnight', { 'rumi.moss.start.at': 'last' });
-    await page.getByTestId('dock-app-moss').click();
-    const moss = page.frameLocator('[data-testid="appframe-frame-moss"]');
+    const problems = await openPage(env, page, 'midnight', { 'rumi.moss.start.at': 'last' });
+    const moss = mossFrame(page);
     await moss.getByTestId('moss-home').waitFor({ timeout: 30_000 });
     expect(await moss.getByTestId('moss-start').count()).toBe(0);
     await noProblems(page, problems);
     await context.close();
   });
 
-  it.skipIf(!python)(
-    'shows a long cell as a Halo bubble, and its Stop in the Halo interrupts the kernel',
-    async () => {
-      await rumi.cli.call('repo.allow', { repoId, scope: 'shell' });
-      await rumi.cli.call('repo.allow', { repoId, scope: 'write' });
-      const context = await rumi.browser.newContext({
-        viewport: { width: 1440, height: 900 },
-        deviceScaleFactor: 2,
-      });
-      const page = await context.newPage();
-      const problems = await openDesktop(rumi, page);
-      const moss = await openMoss(page, 'atman');
-      await moss.getByTestId('atman-tab-files').click();
-      await moss.getByTestId('code-file-analysis.py').click();
-      await moss.getByTestId('code-editor').locator('.cm-line', { hasText: 'time.sleep' }).click();
-      await moss.getByTestId('atman-run-cell').click();
-      await page.getByTestId('halo-task-bubble-kernel').waitFor({ timeout: 60_000 });
-      await shot(page, 'moss-halo-bubbles', { height: 120 });
-      // The Stop of the task in the Halo interrupts the kernel.
-      await page.getByTestId('halo-task-bubble-kernel').click();
-      await page
-        .getByRole('button', { name: /^Stop In \[/ })
-        .first()
-        .waitFor();
-      await shot(page, 'moss-halo-tasks', { height: 420 });
-      await page
-        .getByRole('button', { name: /^Stop In \[/ })
-        .first()
-        .click();
-      await page
-        .getByTestId('halo-task')
-        .filter({ hasText: 'Stopped' })
-        .first()
-        .waitFor({ timeout: 20_000 });
+  // The Halo of the old desktop showed the long cell as a bubble with a Stop. That bubble is gone: the
+  // live tasks (engine/tasks.ts) hold the cell now, and a status bar will show them. Until it does,
+  // this test follows the cell in Atman itself: the kernel is busy in the engine, and the Interrupt
+  // button of Atman stops it. (The bubble and its Stop in the status bar wait for the new bar.)
+  it('shows a long cell as busy, and its Stop interrupts the kernel', async () => {
+    await env.engine.grant(repoId, 'shell');
+    await env.engine.grant(repoId, 'write');
+    const context = await env.browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: 2,
+    });
+    const page = await context.newPage();
+    const problems = await openPage(env, page);
+    const moss = await openMoss(page, 'atman');
+    await moss.getByTestId('atman-tab-files').click();
+    await moss.getByTestId('code-file-analysis.py').click();
+    await moss.getByTestId('code-editor').locator('.cm-line', { hasText: 'time.sleep' }).click();
+    await moss.getByTestId('atman-run-cell').click();
+    // The kernel of Enigma is busy with the cell, and Atman offers its Interrupt.
+    const sessions = () =>
+      env.engine
+        .call<{ sessions: Array<{ state: string }> }>('jupyter.list', { repoId })
+        .then((r) => r.sessions.map((s) => s.state));
+    await expect.poll(sessions, { timeout: 60_000 }).toContain('busy');
+    const interrupt = moss.getByTestId('atman-interrupt');
+    await expect.poll(() => interrupt.count(), { timeout: 20_000 }).toBe(1);
+    await shot(page, 'moss-atman-busy', { height: 420 });
+    // The Interrupt of Atman interrupts the kernel: the cell ends long before its 30 seconds.
+    const clicked = Date.now();
+    await interrupt.click();
+    await moss
+      .getByTestId('atman-console')
+      .getByText('KeyboardInterrupt')
+      .first()
+      .waitFor({ timeout: 20_000 });
+    expect(Date.now() - clicked).toBeLessThan(20_000);
+    await expect.poll(sessions, { timeout: 20_000 }).toEqual(['idle']);
+    // The Interrupt of Atman is there only while the kernel is busy.
+    await expect.poll(() => interrupt.count(), { timeout: 15_000 }).toBe(0);
 
-      await noProblems(page, problems);
-      await context.close();
-    },
-  );
+    await noProblems(page, problems);
+    await context.close();
+  });
 });

@@ -5,7 +5,7 @@
  * reads 4 MB to count its pages. The outline reads again when the file
  * changes on disk.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { useEffect, useState } from 'react';
 import { type FileOutline, outlineKindOf, outlineOf } from './outline.ts';
 
@@ -49,7 +49,7 @@ function bytesOf(base64: string): Uint8Array {
 const known = new Map<string, Promise<ReadonlySet<string>>>();
 
 kernel.onState((s) => {
-  if (s !== 'online') known.clear();
+  if (s === 'online' || s === 'closed') known.clear();
 });
 kernel.onEvent((e) => {
   if (e.event !== 'fs.changed') return;

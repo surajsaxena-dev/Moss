@@ -39,9 +39,9 @@ import {
   type ViewUpdate,
   WidgetType,
 } from '@codemirror/view';
-import { kernel } from '@rumi/app-sdk';
-import { fonts } from '@rumi/design';
+import { kernel } from '@engine';
 import { create } from 'zustand';
+import { fonts } from '../design/index.ts';
 import { placesOf } from './convert.ts';
 import { javaTestsOf, loadJava, useDev } from './devtools.ts';
 import { flushChange, openFile, stateOf } from './docs.ts';

@@ -5,7 +5,7 @@
  * of files that it opened again: then their project is open, not the start
  * screen.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { openMoss } from '../nav.ts';
 import { toast } from '../ui/toast.ts';
 import { restoreDraft } from './docs.ts';

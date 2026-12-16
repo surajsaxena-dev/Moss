@@ -3,7 +3,7 @@
  * copy, remove (to the trash of the repo) and bring back. Each write asks
  * for the consent "write" first. Each helper gives a plain message on failure.
  */
-import { KernelCallError, kernel } from '@rumi/app-sdk';
+import { KernelCallError, kernel } from '@engine';
 import { ensureWrite } from '../../files/actions.ts';
 import { forgetFiles } from '../../Palette.tsx';
 import { forgetTexts } from '../repo.ts';

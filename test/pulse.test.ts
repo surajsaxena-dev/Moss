@@ -42,7 +42,7 @@ const fake = vi.hoisted(() => {
   };
 });
 
-vi.mock('@rumi/app-sdk', () => ({
+vi.mock('@engine', () => ({
   KernelCallError: fake.KernelCallError,
   kernel: {
     state: 'online',

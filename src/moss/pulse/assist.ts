@@ -10,7 +10,7 @@
  *   Rumi masks their values in each answer.
  * - A run takes a few seconds; the card shows that Assist thinks.
  */
-import { KernelCallError, kernel } from '@rumi/app-sdk';
+import { KernelCallError, kernel } from '@engine';
 
 export type AssistKind = 'places' | 'checks' | 'explain' | 'fix' | 'script' | 'name';
 

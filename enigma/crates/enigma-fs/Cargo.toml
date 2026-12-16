@@ -1,0 +1,26 @@
+[package]
+name = "enigma-fs"
+description = "Files for Enigma: read, write, list, search, trash, uploads, drafts, the scan of a project and its changes on the disk."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+enigma-core.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+ignore = "0.4.35"
+grep-searcher = "0.1.18"
+grep-regex = "0.1.15"
+grep-matcher = "0.1.10"
+regex = "1.13"
+globset = "0.4.22"
+notify = "9.0"
+base64 = "0.23"
+ring.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

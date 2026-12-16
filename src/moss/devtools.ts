@@ -9,7 +9,7 @@
  *   flaky test shows at once.
  * - A test run starts code of the repo, so it needs the consent "shell".
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { create } from 'zustand';
 import { endTask, putTask } from '../kernel/tasks.ts';
 import { toast } from '../ui/toast.ts';
@@ -758,21 +758,6 @@ kernel.onEvent((e) => {
 });
 
 kernel.onState((st) => {
-  // A locked desktop holds no output and no failure text: the runs come back after the unlock.
-  if (st === 'locked') {
-    useDev.setState((x) => ({
-      output: {},
-      results: {},
-      lanes: Object.fromEntries(
-        Object.entries(x.lanes).map(([repoId, repo]) => [
-          repoId,
-          Object.fromEntries(
-            Object.entries(repo).map(([key, lane]) => [key, { ...lane, message: null }]),
-          ),
-        ]),
-      ),
-    }));
-  }
   if (st === 'closed') {
     useDev.setState({ runs: {}, front: {}, output: {}, seq: {}, results: {} });
   }

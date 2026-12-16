@@ -9,7 +9,7 @@
  *   consent is missing, the note says which one, and the sheet offers it.
  * - A merge, a move, a pull and a commit have an Undo for a few seconds.
  */
-import { type KernelCallError, kernel } from '@rumi/app-sdk';
+import { type KernelCallError, kernel } from '@engine';
 import { DIALOG_CAP, neededConsent } from '../../kernel/access.ts';
 import { toast } from '../../ui/toast.ts';
 import { guardBeforeCommit } from '../Guard.tsx';

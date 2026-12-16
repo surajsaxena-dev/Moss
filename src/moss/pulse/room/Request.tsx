@@ -7,7 +7,9 @@
  * Body, Scripts, Checks, and Settings behind the gear); a chip opens one
  * small card. The answer gets the room below, with its eight views.
  */
+
 import { useLayoutEffect, useRef } from 'react';
+import { Orb } from '../../../ui/fx/index.ts';
 import { openFile } from '../../docs.ts';
 import { openRoom } from '../../moss.ts';
 import { useCode } from '../../store.ts';
@@ -205,7 +207,11 @@ export function Capsule({
         onClick={() => sendNow(repoId, info.path, doc, resolved.live)}
         data-testid="pulse-send"
       >
-        <Ico name="send" size={17} stroke={2} />
+        {out ? (
+          <Orb activity={run?.phase === 'waiting' ? 'signin' : 'running'} size={20} />
+        ) : (
+          <Ico name="send" size={17} stroke={2} />
+        )}
         <i className="pr-ring" aria-hidden />
       </button>
       <i className="pr-streak" aria-hidden />

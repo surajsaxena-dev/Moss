@@ -9,9 +9,11 @@
  * the close button put it away. Motion only on a change; "reduce motion":
  * the thread jumps and the sheet fades.
  */
+
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { allowAccess } from '../../kernel/access.ts';
 import { useWorld } from '../../kernel/world.ts';
+import { Wait } from '../../ui/fx/index.ts';
 import { toast } from '../../ui/toast.ts';
 import { countLanguages } from '../langtable.ts';
 import { getServer, loadLspStatus, removeServer, useLsp } from '../lsp.ts';
@@ -220,7 +222,9 @@ function Row({ row, repoId, focused }: { row: SheetRow; repoId: string; focused:
             }
           : {})}
       >
-        <b data-testid={`language-${row.language}-status`}>{row.status}</b>
+        <b data-testid={`language-${row.language}-status`}>
+          {row.state === 'busy' ? <Wait activity="running">{row.status}</Wait> : row.status}
+        </b>
         <span>{row.detail}</span>
       </div>
       <div className="rumi-lang-act">

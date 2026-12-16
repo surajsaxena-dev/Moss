@@ -1,20 +1,17 @@
 /**
- * The mark of Moss: the two leaves of Moss in a glass block. At rest
- * nothing moves. `live` (a loader): the leaves sway in turn, a glint runs
- * along the lower rim and the glow under the block breathes. `open`: the
- * leaves unfurl once from the seed. Pastel or dark follows the finish of
- * Moss (moss-mark.css). Reduce motion keeps the leaves still.
+ * The mark of Moss: the two leaves of Moss in a glass block. It is the icon
+ * of the app and the Home button, so it is still. (The loader of Moss is an
+ * orb: ui/fx.) `open`: the leaves unfurl once from the seed. Pastel or dark
+ * follows the finish of Moss (moss-mark.css). Reduce motion unfurls with a fade.
  */
 import { useId } from 'react';
 
 export function MossMark({
   size,
-  live = false,
   open = false,
   label,
 }: {
   size: number;
-  live?: boolean;
   open?: boolean;
   /** Give a label when the mark carries meaning alone ("Moss is opening"). */
   label?: string;
@@ -23,14 +20,13 @@ export function MossMark({
   const small = size < 40;
   return (
     <svg
-      className={`moss-mark${live ? ' is-live' : ''}${open ? ' is-open' : ''}`}
+      className={`moss-mark${open ? ' is-open' : ''}`}
       width={size}
       height={size}
       viewBox="0 0 200 200"
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      data-testid={live ? 'moss-mark-live' : undefined}
     >
       <defs>
         <linearGradient id={`${id}g`} x1="0" y1="0" x2="0.4" y2="1">
@@ -45,11 +41,6 @@ export function MossMark({
           <stop offset="0" className="mm-h1" />
           <stop offset="1" className="mm-h2" />
         </radialGradient>
-        <linearGradient id={`${id}t`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#fff" stopOpacity="0" />
-          <stop offset=".5" stopColor="#fff" stopOpacity="1" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
       </defs>
       {small ? null : (
         <ellipse className="mm-haze" cx="100" cy="178" rx="70" ry="12" fill={`url(#${id}h)`} />
@@ -101,19 +92,6 @@ export function MossMark({
         strokeWidth={small ? 7 : 2}
         strokeLinecap="round"
       />
-      {live && !small ? (
-        <g transform="rotate(-28 68 151)">
-          <rect
-            className="mm-glint"
-            x="40"
-            y="150"
-            width="56"
-            height="2"
-            rx="1"
-            fill={`url(#${id}t)`}
-          />
-        </g>
-      ) : null}
     </svg>
   );
 }

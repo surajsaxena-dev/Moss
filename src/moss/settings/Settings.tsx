@@ -10,9 +10,10 @@
  *   (180 ms). A click on an IDE opens its sheet in the margin: its looks drawn
  *   large, all its colors named, a sample of code in the colors, and the
  *   settings of its look.
- * - It opens from the Moss menu, ⌘, and the palette ("Moss: Settings"). While
- *   it shows, a "Settings" tab sits at the end of the rail; Esc, or the tab of
- *   a room, goes back. Motion only on a change; "reduce motion": fades only.
+ * - It opens from the Settings icon of the bottom bar, ⌘, and the palette ("Moss: Settings").
+ *   Esc, the icon again, or a room of the IDE pill goes back. "This repo" has the two consents of
+ *   the repo: the question sheet says that you take a consent back here. Motion only on a change;
+ *   "reduce motion": fades only.
  *
  * The rows are data (model.ts); this file only shows them.
  */
@@ -26,20 +27,17 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useAccess } from '../../kernel/access.ts';
-import { useWorld } from '../../kernel/world.ts';
 // Assistant panels: Settings › Assistants.
 import { AssistantSettings } from '../ai/index.tsx';
+import { AccessSwitches } from '../bar/Access.tsx';
 import { IDES, type IdeId, ideDef, isIde } from '../ides.ts';
 import { LayoutCards } from '../layout/index.ts';
 import { type LookId, lookDef } from '../looks.ts';
 import { type Room, useMoss } from '../moss.ts';
 import { IDE_THEMES, THREAD_HUES, type ThreadMode, threadTheme } from '../themes.ts';
-import { Icon, Mark } from '../thread/art.tsx';
-import { RepoCrumb } from '../thread/HomeParts.tsx';
-import { sizeText } from '../thread/homeModel.ts';
+import { Mark } from '../thread/art.tsx';
 import { hueVars } from '../thread/parts.tsx';
-import { ConsentSwitch, TwFrame } from '../thread/Window.tsx';
+import { TwFrame } from '../thread/Window.tsx';
 import { Fig, lookFig } from './figs.tsx';
 import {
   allRows,
@@ -104,12 +102,10 @@ function roomName(room: Room): string {
 
 export function SettingsPage({
   repoId,
-  islands,
   room,
   start,
 }: {
   repoId: string | null;
-  islands: ReadonlyArray<{ repoId: string; name: string }>;
   /** The room before: Esc goes back to it. */
   room: Room;
   /** The start screen is behind Settings. */
@@ -117,16 +113,11 @@ export function SettingsPage({
 }) {
   const mode = useMoss((s) => s.desktop);
   const sheet = useSettings((s) => s.sheet);
-  const done = useSettings((s) => s.done);
   const stage = useRef<HTMLDivElement | null>(null);
   const page = useRef<HTMLElement | null>(null);
   const [pointed, setPointed] = useState<Pointed | null>(null);
   const clear = useRef(0);
   const back = start ? 'the start screen' : roomName(room);
-  const island = useWorld((s) =>
-    repoId ? (s.islands.find((i) => i.repoId === repoId) ?? null) : null,
-  );
-  const access = useAccess((s) => (repoId ? s.repos[repoId] : undefined));
 
   // The page takes the focus, so its keys work at once; after it, the root of Moss takes it again.
   useEffect(() => {
@@ -160,66 +151,9 @@ export function SettingsPage({
   const hues = useMemo(() => roomHues(mode), [mode]);
 
   return (
-    <TwFrame
-      room={room}
-      hue="home"
-      crumb={['Settings']}
-      crumbNode={
-        repoId ? (
-          <RepoCrumb repoId={repoId} islands={islands} />
-        ) : (
-          <span className="tw-crumb mset-crumb">
-            <Icon name="folder" size={13} />
-            <b>Moss</b>
-          </span>
-        )
-      }
-      chips={
-        repoId ? (
-          <>
-            {island?.scannedAt ? (
-              <span
-                className="tw-chip tw-home-size"
-                title="The size of the project, from the last scan"
-              >
-                <Icon name="gauge" size={13} />
-                <span className="tw-mono">{sizeText(island.bytes)}</span>
-              </span>
-            ) : null}
-            <ConsentSwitch repoId={repoId} access={access} scope="write" />
-            <ConsentSwitch repoId={repoId} access={access} scope="shell" />
-          </>
-        ) : null
-      }
-      status={
-        <>
-          <span className="mset-status-title">
-            <SetIcon name="sliders" size={12} />
-            <b>Settings</b>
-          </span>
-          <span>Every choice applies at once</span>
-        </>
-      }
-      statusEnd={
-        <>
-          <button
-            type="button"
-            className="mset-status-btn"
-            onClick={() => undo()}
-            disabled={done.length === 0}
-            data-testid="moss-settings-undo-status"
-          >
-            <kbd className="tw-kbd">⌘Z</kbd>Undo
-          </button>
-          <button type="button" className="mset-status-btn" onClick={closeSettings}>
-            <kbd className="tw-kbd">Esc</kbd>Back to {back}
-          </button>
-        </>
-      }
-      testId="moss-settings"
-      className="tw-settings"
-      bodyClassName="mset-body"
-    >
+    <TwFrame hue="home" testId="moss-settings" className="tw-settings" bodyClassName="mset-body">
+      {/* Over the start screen the top bar of Moss is not there: this strip moves the window. */}
+      {start || !repoId ? <div className="mset-drag" data-window-drag aria-hidden /> : null}
       <div ref={stage} className="mset-stage" style={hues}>
         <SettingsThread
           root={stage}
@@ -263,6 +197,21 @@ export function SettingsPage({
                   sheet={ideInMargin}
                 />
               ))}
+              {/* The consents of the repo: the question sheet says that you take them back here. */}
+              {repoId ? (
+                <section
+                  className="mset-group"
+                  aria-labelledby="mset-g-repo"
+                  data-testid="moss-settings-repo"
+                >
+                  <div className="mset-capline">
+                    <h2 id="mset-g-repo" className="tw-cap">
+                      <b>This repo</b>
+                    </h2>
+                  </div>
+                  <AccessSwitches repoId={repoId} />
+                </section>
+              ) : null}
               {/* Assistant panels: the accounts of each assistant and Assistant usage. */}
               <AssistantSettings repoId={repoId} />
             </main>
@@ -578,7 +527,7 @@ function Rest() {
       <div>
         <SetIcon name="sliders" size={14} />
         <span>
-          Opens from the Moss menu, <kbd className="tw-kbd mset-kbd">⌘,</kbd> or the palette.{' '}
+          Opens from the Settings icon, <kbd className="tw-kbd mset-kbd">⌘,</kbd> or the palette.{' '}
           <kbd className="tw-kbd mset-kbd">Esc</kbd> closes it.
         </span>
       </div>

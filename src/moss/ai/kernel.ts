@@ -3,45 +3,41 @@
  * assist.*, proof.* and security.*. Each call names what it sends; the
  * kernel checks every argument again.
  */
-import { KernelCallError, kernel } from '@rumi/app-sdk';
-import type { Effort, Extras, ProviderId, SessionInfo } from './model.ts';
+import { KernelCallError, kernel } from '@engine';
+import type { Effort, Extras, Mode, ProviderId, ProviderInfo, SessionInfo } from './model.ts';
 
-export interface ProfileInfo {
-  id: string;
-  name: string;
-  createdAt: string;
-  hasKey: boolean;
-  auth: {
-    signedIn: boolean;
-    method: 'subscription' | 'apiKey' | null;
-    plan: string | null;
-    account: string | null;
+export type { ProfileInfo, ProviderInfo } from './model.ts';
+
+/** What `term.open` gives, and so `assist.auth.login` and `assist.install`: a terminal of a task. */
+export interface TermOpen {
+  terminal: {
+    id: string;
+    repoId: string;
+    state: 'running' | 'exited';
+    exitCode: number | null;
   };
-  problem: string | null;
-  budget: { dailyUsd: number | null; dailyTokens: number | null };
-}
-
-export interface ProviderInfo {
-  id: ProviderId;
-  name: string;
-  installed: boolean;
-  version: string | null;
-  install: string | null;
-  models: Array<{ value: string; name: string; description: string }>;
-  problem: string | null;
-  consentScope: string;
-  canFork: boolean;
-  profiles: ProfileInfo[];
+  /** The output so far, as text. */
+  scrollback: string;
+  /** The number of its last chunk. */
+  seq: number;
 }
 
 /** An error in plain words, and whether the repo needs a consent first. */
 export class AiProblem extends Error {
   readonly code: string | null;
   readonly consent: boolean;
-  constructor(message: string, code: string | null = null, consent = false) {
+  /** The consent of the repo that is missing: "write" or "shell" (a provider has its own name). */
+  readonly scope: string | null;
+  constructor(
+    message: string,
+    code: string | null = null,
+    consent = false,
+    scope: string | null = null,
+  ) {
     super(message);
     this.code = code;
     this.consent = consent;
+    this.scope = scope;
   }
 }
 
@@ -54,7 +50,8 @@ export function problemOf(error: unknown): AiProblem {
         'The kernel of Moss has no assistant panels yet. Update it.',
         error.code,
       );
-    return new AiProblem(error.message, error.code, consent);
+    const scope = typeof error.details?.scope === 'string' ? error.details.scope : null;
+    return new AiProblem(error.message, error.code, consent, scope);
   }
   return new AiProblem(error instanceof Error ? error.message : 'The assistant did not answer.');
 }
@@ -69,8 +66,17 @@ async function call<T>(name: string, args: Record<string, unknown>, ms = 30_000)
 
 // ---- providers, consents, profiles ----------------------------------------------------------------
 
-export const providers = (deep = false) =>
-  call<{ providers: ProviderInfo[] }>('assist.providers', deep ? { deep } : {}, 120_000);
+/**
+ * The assistants on this Mac. `deep` asks each program for its models and their levels (it takes
+ * a few seconds; the kernel keeps the answer for ten minutes). `refresh` skips the kernel's cache of
+ * 30 seconds: use it after a sign-in or an install.
+ */
+export const providers = (opts: { deep?: boolean; refresh?: boolean } = {}) =>
+  call<{ providers: ProviderInfo[] }>(
+    'assist.providers',
+    { ...(opts.deep ? { deep: true } : {}), ...(opts.refresh ? { refresh: true } : {}) },
+    120_000,
+  );
 
 /** The consent of a provider for a repo: Rumi shows its own dialog. */
 export const consent = (repoId: string, provider: ProviderId) =>
@@ -83,11 +89,19 @@ export const revokeConsent = (repoId: string, provider: ProviderId) =>
 export const setKey = (provider: ProviderId, profileId: string, value: string | null) =>
   call<{ hasKey: boolean }>('assist.auth.key', { provider, profileId, value }, 180_000);
 
+/**
+ * Open the sign-in of a profile in a terminal of the repo. One task is one terminal: a second call
+ * gives the same terminal back and starts no other program.
+ */
 export const login = (provider: ProviderId, profileId: string, repoId: string) =>
-  call('assist.auth.login', { provider, profileId, repoId, cols: 100, rows: 30 }, 180_000);
+  call<TermOpen>('assist.auth.login', { provider, profileId, repoId, cols: 80, rows: 10 }, 180_000);
 
+/** Open the official install of a program in a terminal of the repo, after the dialog of the kernel. */
 export const install = (provider: ProviderId, repoId: string) =>
-  call('assist.install', { provider, repoId, cols: 100, rows: 30 }, 180_000);
+  call<TermOpen>('assist.install', { provider, repoId, cols: 80, rows: 10 }, 180_000);
+
+export const closeTerminal = (repoId: string, id: string) =>
+  call<{ closed: boolean }>('term.close', { repoId, id });
 
 export const addProfile = (provider: ProviderId, name: string) =>
   call<{ profile: { id: string; name: string } }>('assist.profile.add', { provider, name });
@@ -110,18 +124,23 @@ export const startSession = (args: {
   profileId?: string;
   model?: string;
   effort?: Effort;
-}) => call<{ session: SessionInfo }>('assist.session.start', args);
+  mode?: Mode;
+}) => call<{ session: SessionInfo }>('assist.session.start', args, 60_000);
 
-export const updateSession = (
-  sessionId: string,
-  patch: {
-    model?: string | null;
-    effort?: Effort | null;
-    commands?: boolean;
-    skills?: string[];
-    mcp?: string[];
-  },
-) => call<{ session: SessionInfo }>('assist.session.update', { sessionId, ...patch });
+/** What a session can change. A level that the model lacks is refused: its message names the levels. */
+export interface SessionPatch {
+  model?: string | null;
+  /** A level of the model, or null for Auto. */
+  effort?: Effort | null;
+  mode?: Mode;
+  ultracode?: boolean;
+  commands?: boolean;
+  skills?: string[];
+  mcp?: string[];
+}
+
+export const updateSession = (sessionId: string, patch: SessionPatch) =>
+  call<{ session: SessionInfo }>('assist.session.update', { sessionId, ...patch }, 60_000);
 
 /** The skills and the MCP servers that a session can turn on. */
 export const extras = (sessionId: string) => call<Extras>('assist.extras', { sessionId });

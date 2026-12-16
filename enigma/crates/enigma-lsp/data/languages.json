@@ -1,0 +1,268 @@
+[
+  {
+    "id": "typescript",
+    "label": "TypeScript and JavaScript",
+    "files": {
+      ".ts": "typescript",
+      ".mts": "typescript",
+      ".cts": "typescript",
+      ".tsx": "typescriptreact",
+      ".js": "javascript",
+      ".mjs": "javascript",
+      ".cjs": "javascript",
+      ".jsx": "javascriptreact"
+    }
+  },
+  {
+    "id": "python",
+    "label": "Python",
+    "files": {
+      ".py": "python",
+      ".pyi": "python"
+    }
+  },
+  {
+    "id": "swift",
+    "label": "Swift",
+    "files": {
+      ".swift": "swift"
+    }
+  },
+  {
+    "id": "go",
+    "label": "Go",
+    "files": {
+      ".go": "go"
+    }
+  },
+  {
+    "id": "rust",
+    "label": "Rust",
+    "files": {
+      ".rs": "rust"
+    }
+  },
+  {
+    "id": "java",
+    "label": "Java",
+    "files": {
+      ".java": "java"
+    }
+  },
+  {
+    "id": "r",
+    "label": "R",
+    "files": {
+      ".r": "r"
+    }
+  },
+  {
+    "id": "kotlin",
+    "label": "Kotlin",
+    "files": {
+      ".kt": "kotlin",
+      ".kts": "kotlin"
+    }
+  },
+  {
+    "id": "cpp",
+    "label": "C and C++",
+    "files": {
+      ".c": "c",
+      ".h": "c",
+      ".cc": "cpp",
+      ".cpp": "cpp",
+      ".cxx": "cpp",
+      ".c++": "cpp",
+      ".hh": "cpp",
+      ".hpp": "cpp",
+      ".hxx": "cpp",
+      ".h++": "cpp",
+      ".m": "objective-c",
+      ".mm": "objective-cpp"
+    }
+  },
+  {
+    "id": "csharp",
+    "label": "C#",
+    "files": {
+      ".cs": "csharp"
+    }
+  },
+  {
+    "id": "ruby",
+    "label": "Ruby",
+    "files": {
+      ".rb": "ruby",
+      ".rake": "ruby",
+      ".gemspec": "ruby"
+    },
+    "names": {
+      "gemfile": "ruby",
+      "rakefile": "ruby",
+      "podfile": "ruby",
+      "fastfile": "ruby"
+    }
+  },
+  {
+    "id": "php",
+    "label": "PHP",
+    "files": {
+      ".php": "php"
+    }
+  },
+  {
+    "id": "scala",
+    "label": "Scala",
+    "files": {
+      ".scala": "scala",
+      ".sc": "scala",
+      ".sbt": "scala"
+    }
+  },
+  {
+    "id": "dart",
+    "label": "Dart",
+    "files": {
+      ".dart": "dart"
+    }
+  },
+  {
+    "id": "elixir",
+    "label": "Elixir",
+    "files": {
+      ".ex": "elixir",
+      ".exs": "elixir"
+    }
+  },
+  {
+    "id": "zig",
+    "label": "Zig",
+    "files": {
+      ".zig": "zig"
+    }
+  },
+  {
+    "id": "haskell",
+    "label": "Haskell",
+    "files": {
+      ".hs": "haskell",
+      ".lhs": "haskell"
+    }
+  },
+  {
+    "id": "lua",
+    "label": "Lua",
+    "files": {
+      ".lua": "lua"
+    }
+  },
+  {
+    "id": "yaml",
+    "label": "YAML",
+    "files": {
+      ".yml": "yaml",
+      ".yaml": "yaml"
+    }
+  },
+  {
+    "id": "json",
+    "label": "JSON",
+    "files": {
+      ".json": "json",
+      ".jsonc": "jsonc"
+    }
+  },
+  {
+    "id": "html",
+    "label": "HTML",
+    "files": {
+      ".html": "html",
+      ".htm": "html"
+    }
+  },
+  {
+    "id": "css",
+    "label": "CSS",
+    "files": {
+      ".css": "css",
+      ".scss": "scss",
+      ".less": "less"
+    }
+  },
+  {
+    "id": "shell",
+    "label": "Shell",
+    "files": {
+      ".sh": "shellscript",
+      ".bash": "shellscript",
+      ".zsh": "shellscript"
+    },
+    "names": {
+      ".bashrc": "shellscript",
+      ".zshrc": "shellscript",
+      ".profile": "shellscript"
+    }
+  },
+  {
+    "id": "dockerfile",
+    "label": "Dockerfile",
+    "files": {
+      ".dockerfile": "dockerfile"
+    },
+    "names": {
+      "dockerfile": "dockerfile",
+      "containerfile": "dockerfile",
+      "dockerfile.": "dockerfile"
+    }
+  },
+  {
+    "id": "xml",
+    "label": "XML",
+    "files": {
+      ".xml": "xml",
+      ".xsd": "xml",
+      ".xsl": "xsl",
+      ".xslt": "xsl",
+      ".svg": "xml",
+      ".plist": "xml"
+    }
+  },
+  {
+    "id": "toml",
+    "label": "TOML",
+    "files": {
+      ".toml": "toml"
+    }
+  },
+  {
+    "id": "terraform",
+    "label": "Terraform",
+    "files": {
+      ".tf": "terraform",
+      ".tfvars": "terraform-vars"
+    }
+  },
+  {
+    "id": "markdown",
+    "label": "Markdown",
+    "files": {
+      ".md": "markdown",
+      ".markdown": "markdown"
+    }
+  },
+  {
+    "id": "vue",
+    "label": "Vue",
+    "files": {
+      ".vue": "vue"
+    }
+  },
+  {
+    "id": "svelte",
+    "label": "Svelte",
+    "files": {
+      ".svelte": "svelte"
+    }
+  }
+]

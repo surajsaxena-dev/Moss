@@ -4,7 +4,9 @@
  * that the page shows; none of them sends a request by itself, except
  * Repeat and the Diff with another place, which you start with a button.
  */
+
 import { type CSSProperties, useMemo, useState } from 'react';
+import { Orb } from '../../../ui/fx/index.ts';
 import { toast } from '../../../ui/toast.ts';
 import type { StoredAnswer } from '../answers.ts';
 import { type DiffMarks, type JsonNode, nodeAt, type PathPart, shortText } from '../json.ts';
@@ -727,7 +729,7 @@ export function StatsView({
             onClick={() => onRepeat(times)}
             data-testid="pulse-repeat"
           >
-            <Ico name="restore" size={12} />
+            {busy ? <Orb activity="running" size={20} /> : <Ico name="restore" size={12} />}
             {busy ? 'Sending…' : 'Repeat now'}
           </button>
         </div>

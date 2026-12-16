@@ -20,7 +20,7 @@
  *
  * Nothing here writes a file.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import type { CheckResult } from './checks.ts';
 import { parsePath } from './checks.ts';
 import { parseVersionMeta, setKeys, versionOf } from './collections.ts';

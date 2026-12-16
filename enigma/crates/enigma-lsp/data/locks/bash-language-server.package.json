@@ -1,0 +1,6 @@
+{
+  "name": "rumi-lsp-bash-language-server",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": { "bash-language-server": "5.8.1" }
+}

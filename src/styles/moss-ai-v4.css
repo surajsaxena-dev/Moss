@@ -1,0 +1,790 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the sections follow the parts of the panels; a later rule for the same part is meant to win. */
+/*
+ * The assistant panels, version 4 (src/moss/ai): the chooser with the mode track, thinking that
+ * follows each model, the account card, the sign-in card with its terminal, the plan card, and
+ * the words of a reply as Markdown with indented JSON.
+ *
+ * It uses the palette of moss-ai.css (Pastel by default, Dark under .is-dark). Motion only on a
+ * change of state, with transform and opacity; "reduce motion" and "reduce transparency" are at
+ * the end.
+ */
+
+/* ---- a visible focus ring on every control of the panels ---- */
+.ai-scope button:focus-visible,
+.ai-scope [role="switch"]:focus-visible,
+.ai-scope input:focus-visible {
+  outline: 2px solid var(--ai);
+  outline-offset: 2px;
+}
+
+/* ---- the chooser: the mode track ---- */
+.ai-chooser {
+  max-height: min(76vh, 680px);
+  overscroll-behavior: contain;
+}
+.ai-mtrack {
+  --n: 4;
+  --i: 1;
+  position: relative;
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--sunk);
+}
+.ai-mtrack::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--n));
+  border-radius: 999px;
+  background: var(--af);
+  box-shadow: var(--lift);
+  transform: translateX(calc(var(--i) * 100%));
+  transition: transform 0.45s var(--spring);
+}
+.ai-mtrack button {
+  position: relative;
+  flex: 1;
+  min-height: 38px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink2);
+  font:
+    600 12px -apple-system,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.ai-mtrack button svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ai-mtrack button.is-on {
+  color: var(--ai);
+}
+/* The pill of the track (src/ui/fx) is the thumb while it is live. */
+.ai-mtrack[data-slide="on"]::before,
+.ai-thinkv[data-slide="on"]::before {
+  display: none;
+}
+.ai-mscale {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 12px;
+  font:
+    600 10px -apple-system,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.06em;
+  color: var(--ink3);
+}
+.ai-mdesc {
+  margin: 0 6px;
+  min-height: 34px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink2);
+}
+.ai-more-link {
+  display: inline;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ai);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.ai-note.is-warn {
+  color: var(--wi);
+  background: var(--wf);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+
+/* ---- the chooser: models ---- */
+.ai-opt {
+  width: 100%;
+}
+.ai-opt.is-on,
+.ai-opt.is-on small {
+  color: var(--ai);
+}
+.ai-opt.is-on {
+  background: var(--af);
+}
+.ai-more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink2);
+  font:
+    600 12px -apple-system,
+    system-ui,
+    sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.ai-more:hover {
+  background: var(--sunk);
+}
+.ai-nomodels {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--sunk);
+}
+.ai-nomodels > div {
+  flex: 1;
+  min-width: 0;
+}
+.ai-nomodels strong {
+  display: block;
+  font:
+    600 13px -apple-system,
+    system-ui,
+    sans-serif;
+}
+.ai-nomodels small {
+  font-size: 12px;
+  color: var(--ink2);
+}
+
+/* ---- the chooser: thinking follows the model ---- */
+.ai-thinkv {
+  --n: 6;
+  --i: 0;
+  position: relative;
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--sunk);
+}
+.ai-thinkv::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--n));
+  border-radius: 999px;
+  background: var(--af);
+  box-shadow: var(--lift);
+  transform: translateX(calc(var(--i) * 100%));
+  transition: transform 0.45s var(--spring);
+}
+.ai-thinkv button,
+.ai-thinkv button.is-on {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink2);
+  font:
+    600 12px -apple-system,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.ai-thinkv button.is-on {
+  color: var(--ai);
+}
+.ai-chooser .ai-tog-card small {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.ai-tnote {
+  margin: 0 6px;
+  min-height: 17px;
+  font-size: 12px;
+  color: var(--ink3);
+}
+.ai-tog-card {
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--sunk);
+}
+.ai-sw.is-off {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---- the chip of the composer: model, mode tag, five steps, a glint for Ultracode ---- */
+.ai-mtag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--af);
+  color: var(--ai);
+  font:
+    600 11px -apple-system,
+    system-ui,
+    sans-serif;
+}
+.ai-mode em {
+  flex: 1;
+  text-align: left;
+}
+.ai-ticks.is-five {
+  height: 16px;
+  margin-left: 0;
+}
+.ai-ticks.is-five i:nth-child(1) {
+  height: 5px;
+}
+.ai-ticks.is-five i:nth-child(2) {
+  height: 8px;
+}
+.ai-ticks.is-five i:nth-child(3) {
+  height: 11px;
+}
+.ai-ticks.is-five i:nth-child(4) {
+  height: 14px;
+}
+.ai-ticks.is-five i:nth-child(5) {
+  height: 16px;
+}
+.ai-ticks.is-soft i.is-on {
+  opacity: 0.45;
+}
+.ai-mode.is-ultra {
+  position: relative;
+  overflow: hidden;
+}
+.ai-mode.is-ultra::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--ai) 24%, transparent) 50%,
+    transparent 70%
+  );
+  transform: translateX(-100%);
+  animation: ai-sheen 2.4s var(--ease) infinite;
+  pointer-events: none;
+}
+@keyframes ai-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* ---- the four modes ---- */
+.ai-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ai-mrow {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  transition:
+    border-color 0.2s var(--ease),
+    box-shadow 0.2s var(--ease);
+}
+.ai-mrow.is-on {
+  border-color: var(--ai);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ai) 14%, transparent);
+}
+.ai-mi {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: var(--af);
+  color: var(--ai);
+}
+.ai-mi svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ai-mrow strong {
+  display: block;
+  font:
+    600 14px -apple-system,
+    system-ui,
+    sans-serif;
+}
+.ai-mrow p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ink2);
+}
+.ai-mrow small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--ink3);
+}
+.ai-decides {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--sunk);
+}
+.ai-decides strong {
+  display: block;
+  font:
+    600 13px -apple-system,
+    system-ui,
+    sans-serif;
+}
+.ai-decides p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ink2);
+}
+
+/* ---- the account card ---- */
+.ai-account h3 .ai-dot {
+  color: var(--ai);
+}
+.ai-apill {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--addb);
+  color: var(--addi);
+  font:
+    600 11px -apple-system,
+    system-ui,
+    sans-serif;
+}
+.ai-apill.is-signed-out {
+  background: var(--sunk);
+  color: var(--ink2);
+}
+.ai-apill.is-missing {
+  background: var(--wf);
+  color: var(--wi);
+}
+.ai-kvs {
+  display: flex;
+  flex-direction: column;
+}
+.ai-kv {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.ai-kv:first-child {
+  border-top: 0;
+}
+.ai-kv > span {
+  font-size: 12px;
+  color: var(--ink3);
+}
+.ai-kv b {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ai-kv b.is-mono {
+  font:
+    500 12px ui-monospace,
+    "SF Mono",
+    monospace;
+}
+.ai-kv button {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ai);
+  font:
+    600 12px -apple-system,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.ai-kv button:hover {
+  background: var(--sunk);
+}
+.ai-account .ai-gb {
+  min-height: 36px;
+}
+
+/* ---- the sign-in, inside Moss ---- */
+.ai-tcard {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--raise);
+  animation: ai-rise 0.4s var(--ease) both;
+}
+.ai-tcard header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  font:
+    600 13px -apple-system,
+    system-ui,
+    sans-serif;
+}
+.ai-tcard header > span:first-child {
+  flex: 1;
+}
+.ai-tstate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--af);
+  color: var(--ai);
+  font:
+    600 11px -apple-system,
+    system-ui,
+    sans-serif;
+}
+.ai-tstate i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ai-tstate.is-ok {
+  background: var(--addb);
+  color: var(--addi);
+}
+.ai-tstate.is-bad {
+  background: var(--delb);
+  color: var(--deli);
+}
+.ai-tstate.is-ok i,
+.ai-tstate.is-bad i {
+  animation: none;
+}
+.ai-term {
+  position: relative;
+  height: 176px;
+  overflow: hidden;
+  background: #14111c;
+  color: #e9e5f5;
+}
+.is-dark .ai-term {
+  background: #0b0a10;
+}
+.ai-term-note {
+  margin: 0;
+  padding: 12px;
+  font-size: 12px;
+  color: #c9c3de;
+}
+.ai-tacts {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.ai-tacts > * {
+  flex: 1;
+}
+.ai-tcard > .ai-note {
+  margin: 8px 12px 0;
+}
+.ai-signed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 12px 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--addb);
+  color: var(--addi);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ---- after a plan ---- */
+.ai-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--raise);
+  animation: ai-rise 0.4s var(--ease) both;
+}
+.ai-plan header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ai-plan header strong {
+  display: block;
+  font:
+    600 14px -apple-system,
+    system-ui,
+    sans-serif;
+}
+.ai-plan header small {
+  font-size: 12px;
+  color: var(--ink3);
+}
+.ai-plan ol {
+  list-style: decimal;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+
+/* ---- the words of an assistant: Markdown ---- */
+.ai-said > * {
+  min-width: 0;
+}
+.ai-said .ai-md-h {
+  margin: 4px 0 0;
+  font:
+    700 14px / 1.35 -apple-system,
+    "SF Pro Display",
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+}
+.ai-said h3.ai-md-h {
+  font-size: 15px;
+}
+.ai-said .ai-md-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding-left: 22px;
+}
+.ai-said ul.ai-md-list {
+  list-style: disc;
+}
+.ai-said ol.ai-md-list {
+  list-style: decimal;
+}
+.ai-said .ai-md-list li {
+  padding-left: 2px;
+}
+.ai-said .ai-md-list li::marker {
+  color: var(--ink3);
+}
+.ai-said .ai-md-task {
+  list-style: none;
+  margin-left: -20px;
+}
+.ai-said .ai-md-task input {
+  margin: 0 6px 0 0;
+  accent-color: var(--ai);
+}
+.ai-said .ai-md-quote {
+  margin: 0;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid color-mix(in srgb, var(--ai) 40%, transparent);
+  color: var(--ink2);
+}
+.ai-said .ai-md-hr {
+  width: 100%;
+  height: 1px;
+  margin: 4px 0;
+  border: 0;
+  background: var(--line);
+}
+.ai-said .ai-md-table {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.ai-said .ai-md-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.ai-said .ai-md-table th,
+.ai-said .ai-md-table td {
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.ai-said .ai-md-table thead th {
+  border-top: 0;
+  background: var(--sunk);
+  font-weight: 600;
+}
+.ai-said .ai-md-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ai);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.ai-said .ai-md-img,
+.ai-said .ai-md-note {
+  color: var(--ink3);
+  font-size: 12px;
+}
+.ai-said .ai-md-html {
+  display: block;
+}
+.ai-said p code,
+.ai-said li code {
+  overflow-wrap: anywhere;
+}
+.ai-said .ai-code pre {
+  background: var(--raise);
+  white-space: pre;
+  tab-size: 2;
+}
+.ai-said .ai-code code {
+  padding: 0;
+  background: transparent;
+  font: inherit;
+}
+
+/* JSON: colors with a contrast of 4.5:1 or more on the code block, in Pastel and in Dark */
+.ai-scope {
+  --j-key: #4b3a9e;
+  --j-str: #12683f;
+  --j-num: #8b4806;
+  --j-lit: #a02456;
+  --j-pun: #625e77;
+}
+.is-dark .ai-scope {
+  --j-key: #c9bcff;
+  --j-str: #8fe3b6;
+  --j-num: #ffc48a;
+  --j-lit: #ff9fbd;
+  --j-pun: #a8a3c2;
+}
+.ai-j-key {
+  color: var(--j-key);
+}
+.ai-j-string {
+  color: var(--j-str);
+}
+.ai-j-number {
+  color: var(--j-num);
+}
+.ai-j-literal {
+  color: var(--j-lit);
+}
+.ai-j-p {
+  color: var(--j-pun);
+}
+
+/* ---- thinking: quiet text that folds ---- */
+.ai-thinking {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ai-thinking .ai-disc {
+  cursor: pointer;
+}
+.ai-thinking .ai-thought {
+  margin: 0;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink3);
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* a command that Auto ran on its own */
+.ai-autotag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--af);
+  color: var(--ai);
+  font:
+    600 10px -apple-system,
+    system-ui,
+    sans-serif;
+  font-style: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-mode.is-ultra::after {
+    animation: none;
+    transform: none;
+    opacity: 0.5;
+  }
+  .ai-mtrack::before,
+  .ai-thinkv::before {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .ai-mode.is-ultra::after {
+    display: none;
+  }
+}

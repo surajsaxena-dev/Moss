@@ -17,7 +17,8 @@
  * Each number tells where it comes from: measured, from the code, from your
  * input, or assumed.
  */
-import { kernel } from '@rumi/app-sdk';
+
+import { kernel } from '@engine';
 import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
@@ -28,10 +29,10 @@ import {
 } from 'react';
 import { useAccess } from '../kernel/access.ts';
 import { useWorld } from '../kernel/world.ts';
-import { ConsentBar } from '../ui/ConsentBar.tsx';
+import { type Activity, Orb } from '../ui/fx/index.ts';
 import { Glyph, type GlyphName } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
-import { TopBar } from './chrome.tsx';
+import { NeedsConsent } from './bar/Needs.tsx';
 import { openFile } from './docs.ts';
 import {
   type Cloud,
@@ -65,7 +66,6 @@ import {
 import { sentence, treeRows } from './gaugewords.ts';
 import type { IdeDef } from './ides.ts';
 import { lineDiff } from './linediff.ts';
-import { MossMenu } from './MossMenu.tsx';
 import { type GaugeView, useCode } from './store.ts';
 import { InfoButton } from './thread/Info.tsx';
 
@@ -150,8 +150,7 @@ export function GaugeLayer({ repoId, def }: { repoId: string; def: IdeDef }) {
       data-view={view}
       tabIndex={-1}
     >
-      <TopBar className="rumi-gauge-top">
-        <MossMenu compact />
+      <header className="rumi-gauge-top" data-window-drag>
         <span className="rumi-gauge-title">
           <Glyph name="gauge" size={16} />
           <strong>Gauge</strong>
@@ -185,7 +184,7 @@ export function GaugeLayer({ repoId, def }: { repoId: string; def: IdeDef }) {
         >
           <Glyph name="close" size={13} />
         </button>
-      </TopBar>
+      </header>
       <div className="rumi-gauge-body">
         {view === 'now' ? <NowView repoId={repoId} /> : null}
         {view === 'load' ? <LoadView repoId={repoId} /> : null}
@@ -245,10 +244,10 @@ function Source({ source }: { source: 'measured' | 'code' | 'input' | 'assumed' 
   return <span className={`rumi-gauge-source is-${source}`}>{words[source]}</span>;
 }
 
-function Waiting({ text }: { text: string }) {
+function Waiting({ text, activity }: { text: string; activity: Activity }) {
   return (
     <div className="rumi-gauge-waiting" role="status">
-      <span className="rumi-gauge-spinner" aria-hidden />
+      <Orb activity={activity} size={20} />
       {text}
     </div>
   );
@@ -288,7 +287,10 @@ function CodeGate({
       </div>
     );
   return (
-    <Waiting text={loading ? 'Gauge reads the code of the repo…' : 'Gauge waits for the code…'} />
+    <Waiting
+      activity="reading"
+      text={loading ? 'Gauge reads the code of the repo…' : 'Gauge waits for the code…'}
+    />
   );
 }
 
@@ -329,7 +331,7 @@ function NowView({ repoId }: { repoId: string }) {
     }, 2000);
     return () => window.clearInterval(timer);
   }, [repoId]);
-  if (!now) return <Waiting text="Gauge looks at the processes…" />;
+  if (!now) return <Waiting activity="reading" text="Gauge looks at the processes…" />;
   const rows = now.rows;
   const total = (key: keyof NowRow) =>
     rows.reduce((n, r) => n + (typeof r[key] === 'number' ? (r[key] as number) : 0), 0);
@@ -563,7 +565,12 @@ function LoadView({ repoId }: { repoId: string }) {
     void loadPlan(repoId);
   }, [repoId]);
   if (!entry)
-    return <Waiting text={loading ? 'Gauge makes the estimate…' : 'Gauge waits for the code…'} />;
+    return (
+      <Waiting
+        activity="thinking"
+        text={loading ? 'Gauge makes the estimate…' : 'Gauge waits for the code…'}
+      />
+    );
   const { plan, measured, machine } = entry;
   return (
     <div className="rumi-gauge-load" data-testid="gauge-load">
@@ -1541,7 +1548,10 @@ function DeployView({ repoId }: { repoId: string }) {
         }
       >
         {!plan ? (
-          <Waiting text={loading ? 'Gauge makes the files…' : 'Gauge waits for the estimate…'} />
+          <Waiting
+            activity="writing"
+            text={loading ? 'Gauge makes the files…' : 'Gauge waits for the estimate…'}
+          />
         ) : (
           <div className="rumi-gauge-files">
             <ul className="rumi-gauge-tree" aria-label="The files">
@@ -1614,7 +1624,7 @@ function DeployView({ repoId }: { repoId: string }) {
               }}
               data-testid="gauge-write"
             >
-              <Glyph name="download" size={13} />
+              {busy ? <Orb activity="writing" size={20} /> : <Glyph name="download" size={13} />}
               {changed === 0 && plan
                 ? 'The repo has these files'
                 : busy
@@ -1622,7 +1632,11 @@ function DeployView({ repoId }: { repoId: string }) {
                   : 'Write to the repo'}
             </button>
           ) : (
-            <ConsentBar repoId={repoId} scope="write" variant="chip" />
+            <NeedsConsent
+              repoId={repoId}
+              scope="write"
+              why="Writing the files of a plan changes the repo."
+            />
           )}
           <button
             type="button"

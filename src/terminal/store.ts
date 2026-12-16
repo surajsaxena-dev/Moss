@@ -3,10 +3,11 @@
  * for more than 1.5 s becomes a task of Moss (kernel/tasks.ts), with a Stop
  * action (Control-C) and its exit code at the end.
  */
-import { kernel, openApp } from '@rumi/app-sdk';
+import { kernel, openApp } from '@engine';
 import { create } from 'zustand';
 import { endTask, putTask, useTasks } from '../kernel/tasks.ts';
 import { useWorld } from '../kernel/world.ts';
+import { termCall } from './send.ts';
 
 export interface TermRow {
   id: string;
@@ -20,7 +21,7 @@ export interface TermRow {
   startedAt: string;
   command: { line: string; startedAt: string } | null;
   marks: boolean;
-  /** A shell for you, or a task of the Run app (one command). The Run app shows the tasks. */
+  /** A shell for you, or a task (one command). */
   kind?: 'shell' | 'task';
   task?: { id: string; name: string; command: string } | null;
 }
@@ -104,10 +105,7 @@ function onCommand(e: CommandEvent): void {
             endedAt: null,
           },
           // Stop: Control-C to the shell, as a person at the terminal does.
-          () =>
-            void kernel
-              .call('term.input', { repoId: e.repoId, id: e.id, data: '\u0003' })
-              .catch(() => {}),
+          () => void termCall('term.input', e.repoId, e.id, { data: '\u0003' }).catch(() => {}),
         );
       }, SHOW_AFTER_MS),
     );

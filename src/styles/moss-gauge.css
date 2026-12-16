@@ -23,7 +23,14 @@
   }
 }
 
+/* Gauge fills the room under the top bar of Moss: its own head is a slim row with the title and the views. */
 .rumi-gauge-top {
+  display: flex;
+  min-height: 46px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px 0 20px;
   border-bottom: 1px solid var(--moss-line);
 }
 
@@ -167,21 +174,6 @@
 }
 
 /* A ring that turns while Gauge works. It stops when the answer comes: the element goes away. */
-.rumi-gauge-spinner {
-  width: 18px;
-  height: 18px;
-  border: 2px solid var(--moss-line2);
-  border-top-color: var(--moss-accent);
-  border-radius: 999px;
-  animation: rumi-gauge-turn 900ms linear infinite;
-}
-
-@keyframes rumi-gauge-turn {
-  to {
-    rotate: 360deg;
-  }
-}
-
 .rumi-gauge-source {
   display: inline-block;
   padding: 0 6px;
@@ -1099,8 +1091,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rumi-gauge,
-  .rumi-gauge-spinner {
+  .rumi-gauge {
     animation: none;
   }
 

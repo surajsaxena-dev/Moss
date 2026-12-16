@@ -25,7 +25,15 @@
   --zeal-first-side-h: clamp(110px, 18vh, 160px);
 }
 
-.rumi-zeal-top {
+/* The tools of the notebook: a slim row at the top of the page. */
+.rumi-zeal-toolbar {
+  position: relative;
+  display: flex;
+  min-height: 42px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
   border-bottom: 1px solid var(--moss-line);
 }
 
@@ -34,12 +42,16 @@
   min-width: 0;
   align-items: center;
   gap: 1px;
-  margin-left: 14px;
-  /* A full top bar makes the path shorter: its words never run under the chips after it. */
+  /* A narrow window makes the path shorter: its words never run under the buttons after it. */
   overflow: hidden;
   color: var(--moss-ink3);
   font-size: 12.5px;
   white-space: nowrap;
+}
+
+/* The path starts at the first folder: the repo is in the top bar. */
+.rumi-zeal-path > .rumi-jump-sep:first-child {
+  display: none;
 }
 
 .rumi-zeal-path .rumi-jump-part.is-file {
@@ -55,12 +67,12 @@
   text-overflow: ellipsis;
 }
 
-/* The buttons of the top bar keep their words on one line; the path gives way first. */
+/* The buttons of the toolbar keep their words on one line; the path gives way first. */
 .rumi-zeal-add {
   display: inline-flex;
   flex: none;
   white-space: nowrap;
-  height: 30px;
+  height: 28px;
   align-items: center;
   gap: 6px;
   padding: 0 12px;
@@ -79,7 +91,7 @@
   flex: none;
   white-space: nowrap;
   display: inline-flex;
-  height: 30px;
+  height: 28px;
   align-items: center;
   gap: 7px;
   padding: 0 6px 0 12px;
@@ -88,6 +100,20 @@
   color: var(--moss-accent-fill-ink);
   font-size: 12.5px;
   font-weight: 650;
+}
+
+@media (max-width: 760px) {
+  .rumi-zeal-toolbar {
+    padding: 0 10px;
+  }
+
+  .rumi-zeal-runall .rumi-moss-kbd {
+    display: none;
+  }
+
+  .rumi-zeal-runall {
+    padding: 0 12px;
+  }
 }
 
 .rumi-moss-kbd.is-on-fill {
@@ -143,15 +169,6 @@
 
 .rumi-zeal-center > .moss-berth.is-bottom[data-front="side"] {
   border-top: 1px solid var(--moss-line);
-}
-
-/* Zeal has no status bar: the layouts sit in the top bar, as its other buttons, and open down. */
-.rumi-zeal-top .moss-lay-button {
-  flex: none;
-  height: 30px;
-  padding: 0 12px 0 10px;
-  border-radius: 15px;
-  font-size: 12.5px;
 }
 
 .rumi-zeal-empty {
@@ -482,12 +499,6 @@
 
 .rumi-folio-seal.is-error {
   background: var(--moss-err);
-}
-
-.rumi-folio-seal.is-busy {
-  border: 2px solid var(--moss-accent-line);
-  border-top-color: var(--moss-accent);
-  animation: rumi-seal-turn 900ms linear infinite;
 }
 
 .rumi-folio-tools {
@@ -968,12 +979,6 @@
   }
 }
 
-@keyframes rumi-seal-turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @keyframes rumi-lens-grow {
   from {
     opacity: 0.4;
@@ -987,10 +992,5 @@
   .rumi-lens-glass,
   .rumi-folio-tools {
     animation: none;
-  }
-
-  .rumi-folio-seal.is-busy {
-    animation: none;
-    border-style: dashed;
   }
 }

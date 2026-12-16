@@ -14,7 +14,7 @@
  * Each answer of Rumi becomes plain words on the start screen (model.ts):
  * waiting for the dialog, you said no, an older Rumi, an error.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { openRoom, type Room } from '../moss.ts';
 import { useCode } from '../store.ts';
 import {
@@ -23,6 +23,7 @@ import {
   answerOf,
   CHOSE_NONE,
   countsOf,
+  type EngineRepo,
   folderFromUrl,
   isCloneName,
   isFolderName,
@@ -31,7 +32,6 @@ import {
   looksLikePath,
   newProgressId,
   outputLines,
-  type RumiRepo,
   type StartAction,
   stepOf,
 } from './model.ts';
@@ -78,9 +78,9 @@ export function startAtLaunch(show: boolean): void {
  */
 export async function openLastProject(): Promise<void> {
   openRoom('home');
-  let repos: RumiRepo[] = [];
+  let repos: EngineRepo[] = [];
   try {
-    repos = (await kernel.call<{ repos: RumiRepo[] }>('repo.list', {}, 20_000)).repos;
+    repos = (await kernel.call<{ repos: EngineRepo[] }>('repo.list', {}, 20_000)).repos;
   } catch {
     // Moss shows the first project of its world, as before.
     return;
@@ -167,7 +167,7 @@ export async function openFolder(): Promise<void> {
   if (busy()) return;
   useStart.setState({ say: { kind: 'waiting', action: 'open' } });
   try {
-    const r = await kernel.call<{ repo?: RumiRepo | null; cancelled?: boolean }>(
+    const r = await kernel.call<{ repo?: EngineRepo | null; cancelled?: boolean }>(
       'repo.open',
       {},
       DIALOG_MS,
@@ -278,7 +278,7 @@ export async function getProject(parent: string | null): Promise<void> {
     });
   });
   try {
-    const r = await kernel.call<{ repo: RumiRepo }>(
+    const r = await kernel.call<{ repo: EngineRepo }>(
       'gitx.clone',
       { url, parent, name, progressId },
       CLONE_MS,
@@ -332,7 +332,7 @@ export async function makeProject(parent: string | null): Promise<void> {
   const start = startDef(s.startId);
   useStart.setState({ say: { kind: 'waiting', action: 'new' } });
   try {
-    const r = await kernel.call<{ repo: RumiRepo }>(
+    const r = await kernel.call<{ repo: EngineRepo }>(
       'repo.create',
       { parent, name, files: starterFiles(start.id, name) },
       DIALOG_MS,

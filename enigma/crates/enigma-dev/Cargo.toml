@@ -1,0 +1,36 @@
+[package]
+name = "enigma-dev"
+description = "Developer checks for Enigma: the env doctor, the commit guard, the reach of a change, Java models, Gauge and the security check."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+enigma-core.workspace = true
+# The safe git runner (no hook, no filter, no external diff) and the diff parser of the commit guard.
+enigma-git = { path = "../enigma-git" }
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+ring.workspace = true
+regex = "1.13"
+# Rumi's patterns use look-around (lookahead, lookbehind), which `regex` does not have.
+fancy-regex = "0.21"
+# The security check asks OSV.dev, the npm registry and Open VSX over HTTPS, with rustls only.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json"] }
+# pom.xml and the other XML of Maven.
+roxmltree = "0.21"
+# Gauge reads the code of a project with these parsers. Nothing of the project runs.
+tree-sitter = "0.27"
+tree-sitter-javascript = "0.25"
+tree-sitter-typescript = "0.23"
+tree-sitter-python = "0.25"
+tree-sitter-go = "0.25"
+tree-sitter-java = "0.23"
+
+[dev-dependencies]
+tempfile.workspace = true
+# The tests check that the YAML that Gauge writes parses.
+serde_yaml_ng = "0.10"

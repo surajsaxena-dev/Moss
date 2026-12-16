@@ -1,8 +1,9 @@
 /**
- * Small parts of the assistant panels: the glint button, icons, and text
- * from a model shown as text (code blocks and inline code too, never HTML).
+ * Small parts of the assistant panels: the glint button, icons, and the words
+ * of a model (Markdown as elements, never as HTML).
  */
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { Reply } from './markdown.tsx';
 
 /** A glint button: a thin rim, two streaks of the hue on the rim, and a glow on hover. */
 export function Glint({
@@ -73,59 +74,29 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   );
 }
 
-/** Inline code in a line of text: `code` becomes a code element, as text. */
-function Inline({ text }: { text: string }) {
-  const parts = text.split(/(`[^`\n]+`)/);
+/** The icon of a mode, or any path in a 24 px box, drawn with the stroke of the panels. */
+export function PathIcon({ d, className = 'ai-pi' }: { d: string; className?: string }) {
   return (
-    <>
-      {parts.map((p, i) =>
-        p.startsWith('`') && p.endsWith('`') && p.length > 2 ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed text.
-          <code key={i}>{p.slice(1, -1)}</code>
-        ) : (
-          p
-        ),
-      )}
-    </>
+    <svg className={className} viewBox="0 0 24 24" aria-hidden>
+      <path d={d} />
+    </svg>
   );
 }
 
-/** The words of a model: paragraphs and code blocks, all as text. */
-export function ModelText({ text, live = false }: { text: string; live?: boolean }) {
-  const blocks = text.split(/```/);
-  return (
-    <div className="ai-said">
-      {blocks.map((b, i) => {
-        if (i % 2 === 1) {
-          const nl = b.indexOf('\n');
-          const lang = nl > 0 ? b.slice(0, nl).trim() : '';
-          const code = nl >= 0 ? b.slice(nl + 1) : b;
-          return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the blocks of one fixed text.
-            <div className="ai-code" key={i}>
-              <header>
-                <span>{lang || 'Code'}</span>
-                <button type="button" onClick={() => void navigator.clipboard?.writeText(code)}>
-                  Copy
-                </button>
-              </header>
-              <pre>{code.replace(/\n$/, '')}</pre>
-            </div>
-          );
-        }
-        return b
-          .split(/\n{2,}/)
-          .filter((p) => p.trim())
-          .map((p, j) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the paragraphs of one fixed text.
-            <p key={`${i}-${j}`}>
-              <Inline text={p} />
-            </p>
-          ));
-      })}
-      {live ? <span className="ai-caret" aria-hidden /> : null}
-    </div>
-  );
+/**
+ * The words of a model: Markdown, with JSON indented and colored. The text is data: it becomes
+ * elements, never HTML (markdown.tsx). `repoId` lets a link to a file of the repo open in Moss.
+ */
+export function ModelText({
+  text,
+  live = false,
+  repoId = null,
+}: {
+  text: string;
+  live?: boolean;
+  repoId?: string | null;
+}) {
+  return <Reply text={text} live={live} repoId={repoId} />;
 }
 
 export function timeOf(iso: string): string {

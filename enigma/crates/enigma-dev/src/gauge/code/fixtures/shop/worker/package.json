@@ -1,0 +1,12 @@
+{
+  "name": "@shop/worker",
+  "private": true,
+  "type": "module",
+  "main": "emails.ts",
+  "scripts": {
+    "start": "node emails.ts"
+  },
+  "dependencies": {
+    "pg": "^8.11.3"
+  }
+}

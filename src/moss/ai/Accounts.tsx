@@ -1,14 +1,28 @@
 /**
- * Profiles and sign-in of an assistant: "My account on this Mac" (a
- * terminal of Rumi runs the sign-in of the program) and "API key" (kept in
- * the vault; Moss never reads it back). Antigravity signs in with Google
- * only, so it has no key row. A missing program gets its official install.
+ * Profiles and sign-in of an assistant (Settings › Assistants, and the Accounts view of the panel).
+ *
+ * - The account card: how you signed in, the plan, the email (masked until Show), the account and
+ *   organization ids (masked, with Copy), and the version of the program.
+ * - "Sign in again" opens the sign-in inside Moss, in a card with its terminal, so you can paste
+ *   the code. "Use an API key" keeps a key in the vault; Moss never reads it back. Antigravity
+ *   signs in with Google only, so it has no key row.
+ * - A missing program gets its official install, in the same kind of card.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { type AccountRow, accountView } from './account.ts';
 import * as k from './kernel.ts';
-import { PROGRAM, PROVIDER_NAME, type ProviderId, programTitle } from './model.ts';
+import {
+  PROGRAM,
+  PROVIDER_NAME,
+  type ProfileInfo,
+  type ProviderId,
+  type ProviderInfo,
+  programTitle,
+} from './model.ts';
 import { Glint, Icon } from './parts.tsx';
-import { chooseProfile, loadProviders, useAi } from './store.ts';
+import { SigninCard } from './SignIn.tsx';
+import { signinKey } from './signin.ts';
+import { chooseProfile, loadProviders, startTask, useAi } from './store.ts';
 
 function say(error: unknown): string {
   return k.problemOf(error).message;
@@ -73,39 +87,156 @@ function KeyCard({
   );
 }
 
+/** The rows of the account of a profile, with Show and Hide for the email and Copy for an id. */
+function AccountCard({
+  provider,
+  info,
+  profile,
+  repoId,
+  onKey,
+}: {
+  provider: ProviderId;
+  info: ProviderInfo;
+  profile: ProfileInfo | undefined;
+  repoId: string;
+  onKey(): void;
+}) {
+  const [email, setEmail] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const view = accountView(info, profile, { email });
+  const who = PROVIDER_NAME[provider];
+  // Antigravity signs in with Google only: it takes no API key.
+  const google = provider === 'antigravity';
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(null), 1400);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+  const act = (r: AccountRow) => {
+    if (r.reveal)
+      return (
+        <button
+          type="button"
+          aria-label={email ? 'Hide the email' : 'Show the email'}
+          aria-pressed={email}
+          onClick={() => setEmail(!email)}
+        >
+          {email ? 'Hide' : 'Show'}
+        </button>
+      );
+    if (r.copy)
+      return (
+        <button
+          type="button"
+          aria-label={`Copy the ${r.label.toLowerCase()}`}
+          onClick={() => {
+            // The id is read now, from the profile: the page does not hold it while it is masked.
+            const id = profile?.auth[r.copy as 'accountId' | 'orgId'];
+            if (id) void navigator.clipboard?.writeText(id);
+            setCopied(r.id);
+          }}
+        >
+          {copied === r.id ? 'Copied' : 'Copy'}
+        </button>
+      );
+    return <span />;
+  };
+  return (
+    <div className="ai-acct ai-account" data-testid="ai-account" data-state={view.state}>
+      <h3>
+        <span className="ai-dot" />
+        {who}
+        <span className={`ai-apill is-${view.state}`} data-testid="ai-account-pill">
+          {view.pill}
+        </span>
+      </h3>
+      {view.rows.length > 0 ? (
+        <div className="ai-kvs">
+          {view.rows.map((r) => (
+            <div className="ai-kv" key={r.id} data-row={r.id}>
+              <span>{r.label}</span>
+              <b className={r.mono ? 'is-mono' : undefined}>{r.value}</b>
+              {act(r)}
+            </div>
+          ))}
+        </div>
+      ) : view.problem ? (
+        <p className="ai-note">{view.problem}</p>
+      ) : null}
+      {view.state === 'missing' ? null : (
+        <div className="ai-row2">
+          <Glint
+            tone={view.state === 'signed-in' ? 'q' : 'p'}
+            data-testid="ai-signin-start"
+            onClick={() => void startTask('login', provider, profile?.id ?? 'default', repoId)}
+          >
+            {view.state === 'signed-in'
+              ? 'Sign in again'
+              : google
+                ? 'Sign in with Google'
+                : 'Sign in'}
+          </Glint>
+          {google ? null : (
+            <Glint onClick={onKey} data-testid="ai-use-key">
+              Use an API key
+            </Glint>
+          )}
+        </div>
+      )}
+      {view.state === 'missing' ? null : (
+        <p className="ai-note">
+          {google
+            ? 'Sign-in opens in a card here, with a link for Google. It needs Allow terminals. Each profile keeps its own Google account. Antigravity takes no API key.'
+            : 'Sign-in opens in a card here. Paste the code from the browser into it. It needs Allow terminals. Your sessions stay when you switch.'}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function Accounts({ repoId, provider }: { repoId: string; provider: ProviderId }) {
   const info = useAi((s) => s.providers?.find((p) => p.id === provider));
   const chosen = useAi((s) => s.profileOf[provider] ?? 'default');
   const [name, setName] = useState('');
   const [note, setNote] = useState<string | null>(null);
+  const [key, setKey] = useState(false);
   const who = PROVIDER_NAME[provider];
-  // Antigravity signs in with Google only: it takes no API key.
-  const google = provider === 'antigravity';
   if (!info) return <p className="ai-note">Moss looks for the assistants on this Mac…</p>;
+  const installKey = signinKey('install', provider, 'default');
   if (!info.installed)
     return (
       <div className="ai-body-in">
+        <AccountCard
+          key={`${provider}-missing`}
+          provider={provider}
+          info={info}
+          profile={undefined}
+          repoId={repoId}
+          onKey={() => {}}
+        />
         <div className="ai-notice" role="status">
           <span className="ai-ni is-i">
             <Icon name="get" />
           </span>
           <div>
             <strong>{programTitle(provider)} is missing</strong>
-            <p>Moss opens a terminal with the official install command. Needs the shell consent.</p>
+            <p>Moss opens the official install in a card here. It needs Allow terminals.</p>
             <div className="ai-acts">
               <Glint
                 tone="p"
                 size="sm"
-                onClick={() => void k.install(provider, repoId).catch((e) => setNote(say(e)))}
+                data-testid="ai-install-start"
+                onClick={() => void startTask('install', provider, 'default', repoId)}
               >
                 Get {PROGRAM[provider]}
               </Glint>
-              <Glint size="sm" onClick={() => void loadProviders(true)}>
+              <Glint size="sm" onClick={() => void loadProviders(true, true)}>
                 Look again
               </Glint>
             </div>
           </div>
         </div>
+        <SigninCard taskKey={installKey} />
         {note ? <p className="ai-note">{note}</p> : null}
       </div>
     );
@@ -138,28 +269,18 @@ export function Accounts({ repoId, provider }: { repoId: string; provider: Provi
       ))}
       {profile ? (
         <>
-          <div className="ai-acct">
-            <h3>
-              <Icon name="mac" size={18} />
-              {google ? 'Google account' : 'My account on this Mac'}
-            </h3>
-            <Glint
-              tone={profile.auth.signedIn ? 'q' : 'p'}
-              onClick={() =>
-                void k.login(provider, profile.id, repoId).catch((e) => setNote(say(e)))
-              }
-            >
-              {profile.auth.signedIn ? 'Sign in again' : google ? 'Sign in with Google' : 'Sign in'}
-            </Glint>
-            <p className="ai-note">
-              {google
-                ? 'Opens Antigravity in a terminal of this repo, with a link to sign in with Google. Needs the shell consent. Each profile keeps its own Google account. Antigravity takes no API key.'
-                : 'Opens a terminal in this repo. Needs the shell consent. Your sessions stay when you switch.'}
-            </p>
-          </div>
-          {google ? null : (
+          <AccountCard
+            key={`${provider}-${profile.id}`}
+            provider={provider}
+            info={info}
+            profile={profile}
+            repoId={repoId}
+            onKey={() => setKey(!key)}
+          />
+          <SigninCard taskKey={signinKey('login', provider, profile.id)} />
+          {provider !== 'antigravity' && (key || profile.hasKey) ? (
             <KeyCard provider={provider} profileId={profile.id} hasKey={profile.hasKey} />
-          )}
+          ) : null}
           <div className="ai-acct">
             <h3>
               <Icon name="shield" size={18} />

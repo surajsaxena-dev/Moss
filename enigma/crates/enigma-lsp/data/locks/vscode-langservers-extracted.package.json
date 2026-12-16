@@ -1,0 +1,6 @@
+{
+  "name": "rumi-lsp-vscode-langservers-extracted",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": { "vscode-langservers-extracted": "4.10.0" }
+}

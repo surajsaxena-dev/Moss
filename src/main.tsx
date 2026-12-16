@@ -1,16 +1,19 @@
 /**
- * The page of Moss: an app of Rumi on its own origin.
+ * The page of Moss. It runs in Moss.app (Tauri), or in a browser with the dev
+ * server (a fragment "#enigma=<token>" in the address).
  *
- * 1. Read the messages of the desktop: the params of the window ("context",
- *    "params") and its theme ("theme").
+ * 1. Follow the theme of the system: dark gives "midnight", light gives
+ *    "pastel", and a change shows at once.
  * 2. Let the top bar of Moss move the window (data-window-drag).
- * 3. Ask the desktop for a ticket, and connect to the kernel with the event
- *    topics of Moss.
+ * 3. Connect to Enigma with the event topics of Moss. At the first "online",
+ *    ask where Moss was (app.ready) and open it (launch.ts).
+ * 4. Tell Enigma when the project or the room in front changes, so Moss
+ *    opens there next time (remember.ts).
  */
-import { enableWindowDrag, kernel, onFrameMessage } from '@rumi/app-sdk';
+import { enableWindowDrag, kernel } from '@engine';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import 'virtual:rumi-design.css';
+import 'virtual:moss-design.css';
 import './styles/base.css';
 import '@xterm/xterm/css/xterm.css';
 import './styles/shell.css';
@@ -21,6 +24,7 @@ import './styles/moss-zeal.css';
 import './styles/moss-debug.css';
 import './styles/moss-tests.css';
 import './styles/moss-gusto.css';
+import './styles/moss-launch.css';
 import './styles/moss-gauge.css';
 import './styles/moss-threadwork.css';
 import './styles/moss-threadwork-home.css';
@@ -40,34 +44,54 @@ import './styles/moss-pulse-room.css';
 import './styles/moss-languages.css';
 import './styles/moss-lsp.css';
 import './styles/moss-ai.css';
+import './styles/moss-ai-v4.css';
 import './styles/moss-glint.css';
 import './styles/moss-mark.css';
+import './styles/moss-fx.css';
+import './styles/moss-bar.css';
 import { App } from './App.tsx';
 // The stores that load when the link goes online. They listen before the start:
 // the IDEs load later (App.tsx), after the first "online".
 import './kernel/access.ts';
 import './kernel/world.ts';
 import './terminal/store.ts';
-import { setParams } from './nav.ts';
-import { isTheme, useThemeStore } from './theme.ts';
+import { watchLaunch } from './launch.ts';
+import { registerMossApps } from './moss/appmap.ts';
+import { useThemeStore } from './theme.ts';
 
 /**
- * The event topics of Moss: repos, files and git (read), jobs (the scan of a
- * repo), terminals, kernels and VS Code (run), and language servers (code).
- * Each one is in a capability group of rumi.app.json.
+ * The event topics of Moss: projects (repo.*), files, git, jobs (the scan of a
+ * project), terminals, kernels, VS Code and language servers, and what Enigma
+ * asks of the page itself (app.*, for example app.open).
  */
-const TOPICS = ['repo.*', 'fs.*', 'git.*', 'job.*', 'term.*', 'jupyter.*', 'vscode.*', 'lsp.*'];
+const TOPICS = [
+  'repo.*',
+  'fs.*',
+  'git.*',
+  'job.*',
+  'term.*',
+  'jupyter.*',
+  'vscode.*',
+  'lsp.*',
+  'app.*',
+  // Test runs and debug runs: Enigma sends these only to the page that started
+  // or attached the run, and only if the page subscribed to the topic.
+  'dev.*',
+  'debug.*',
+];
 
-onFrameMessage((m) => {
-  if (m.type === 'context') {
-    if (isTheme(m.theme)) useThemeStore.getState().setTheme(m.theme);
-    setParams(m.params);
-  } else if (m.type === 'params') setParams(m.params);
-  else if (m.type === 'theme' && isTheme(m.theme)) useThemeStore.getState().setTheme(m.theme);
-});
+// The theme follows the system, and a change of the system shows at once.
+const dark = window.matchMedia('(prefers-color-scheme: dark)');
+const followSystem = () => useThemeStore.getState().setTheme(dark.matches ? 'midnight' : 'pastel');
+followSystem();
+dark.addEventListener('change', followSystem);
 
+registerMossApps();
+watchLaunch();
 enableWindowDrag();
-kernel.start({ topics: TOPICS, version: import.meta.env.MOSS_VERSION });
+kernel.start({ topics: TOPICS });
+// Where Moss is goes to Enigma. The stores of the IDEs load after the first screen.
+void import('./remember.ts').then((m) => m.startRemember());
 
 const root = document.getElementById('root');
 if (!root) throw new Error('The page has no #root element.');

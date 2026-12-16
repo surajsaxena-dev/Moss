@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gusto, local cloud</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#F2B066}a:hover{color:#FFE2BB}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 1000px; padding: 32px; background: #06070B; display: flex; justify-content: center; align-items: flex-start; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif; color: #ECEEF5">
+<div style="width: 100%; max-width: 1216px; min-height: 936px; display: flex; flex-direction: column; gap: 20px; padding: 26px 28px 28px; box-sizing: border-box; background: #110F0C; border: 1px solid #2A2620; border-radius: 14px; box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.75)">
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; color: #8B90A8">Launch › 5 · Run locally › Local cloud</span>
+<h1 style="margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -0.01em">Local cloud</h1>
+<p style="margin: 0; max-width: 760px; font-size: 14px; line-height: 21px; color: #A2A7BC">Copies of the cloud services that your code calls, running on this Mac in Docker. Your code sends its requests to this Mac and not to the cloud. Nothing leaves your Mac, and no account is needed.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<span style="font-size: 13px; color: #A2A7BC">Your code calls</span>
+<sc-for list="{{calls}}" as="c" hint-placeholder-count="2">
+<span style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid #3A342A; border-radius: 999px; font-size: 13px"><span style="font-weight: 600">{{c.svc}}</span><span style="color: #8B90A8">{{c.from}}</span></span>
+</sc-for>
+</div>
+
+<div role="group" aria-label="Clouds" style="display: flex; flex-wrap: wrap; gap: 12px">
+<sc-for list="{{providers}}" as="p" hint-placeholder-count="4">
+<button type="button" aria-pressed="{{p.pressed}}" onClick="{{p.pick}}" style="flex: 1 1 220px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; border: 1px solid {{p.line}}; border-radius: 14px; background: {{p.bg}}; color: #ECEEF5; font: inherit; text-align: left; cursor: pointer">
+<span style="width: 100%; display: flex; align-items: center; gap: 8px">
+<span style="flex: 1; font-size: 15px; font-weight: 650">{{p.name}}</span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: {{p.stateInk}}"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 4px; background: {{p.stateInk}}"></span>{{p.state}}</span>
+</span>
+<span style="font-size: 12px; color: #A2A7BC">{{p.emulator}} · port {{p.port}}</span>
+<span style="font-size: 12px; line-height: 18px; color: #8B90A8">{{p.offers}}</span>
+</button>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+
+<section aria-label="{{cur.name}} on this Mac" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 18px 20px; border: 1px solid #2A2620; border-radius: 14px; background: #17150F">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<h2 style="margin: 0; flex: 1 1 220px; font-size: 17px; font-weight: 650">{{cur.name}} on this Mac</h2>
+<button type="button" style="height: 32px; padding: 0 12px; border: 1px solid #3A342A; border-radius: 9px; background: transparent; color: #ECEEF5; font: inherit; font-size: 13px; cursor: pointer">Open its console</button>
+<button type="button" style="height: 32px; padding: 0 14px; border: 0; border-radius: 9px; background: #FFE2BB; color: #432805; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer">{{cur.action}}</button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border-radius: 12px; background: #0F0D0A; border: 1px solid #2A2620">
+<span style="padding: 6px 10px; border-radius: 8px; background: #1E2230; font-size: 12px">Your app</span>
+<span aria-hidden="true" style="color: #8B90A8">→</span>
+<span style="padding: 6px 10px; border-radius: 8px; background: #2A251C; color: #FFE2BB; font-size: 12px; font-family: ui-monospace, 'SF Mono', Menlo, monospace">localhost:{{cur.port}}</span>
+<span aria-hidden="true" style="color: #8B90A8">→</span>
+<span style="padding: 6px 10px; border-radius: 8px; background: #1E2230; font-size: 12px">{{cur.emulator}} in Docker</span>
+<span aria-hidden="true" style="color: #8B90A8">→</span>
+<span style="padding: 6px 10px; border-radius: 8px; background: #1E2230; font-size: 12px">{{cur.copies}}</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 13px; font-weight: 650; color: #A2A7BC">What Moss writes in the repo</h3>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; border-radius: 12px; background: #0F0D0A; border: 1px solid #2A2620; overflow: hidden">
+<span style="padding: 8px 12px; font-size: 12px; color: #A2A7BC; border-bottom: 1px solid #2A2620; font-family: ui-monospace, 'SF Mono', Menlo, monospace">compose.local.yml</span>
+<pre style="margin: 0; padding: 10px 12px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; line-height: 19px; color: #FFE2BB; white-space: pre-wrap; overflow-x: auto">{{cur.compose}}</pre>
+</div>
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; border-radius: 12px; background: #0F0D0A; border: 1px solid #2A2620; overflow: hidden">
+<span style="padding: 8px 12px; font-size: 12px; color: #A2A7BC; border-bottom: 1px solid #2A2620; font-family: ui-monospace, 'SF Mono', Menlo, monospace">.env.local</span>
+<pre style="margin: 0; padding: 10px 12px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; line-height: 19px; color: #9FE0BF; white-space: pre-wrap; word-break: break-all">{{cur.env}}</pre>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 13px; font-weight: 650; color: #A2A7BC">Each line, in plain words</h3>
+<sc-for list="{{cur.learn}}" as="l" hint-placeholder-count="3">
+<div style="display: flex; gap: 10px; font-size: 13px; line-height: 20px">
+<span aria-hidden="true" style="width: 6px; height: 6px; margin-top: 7px; border-radius: 3px; background: #F2B066; flex: none"></span>
+<span>{{l}}</span>
+</div>
+</sc-for>
+</div>
+
+<label style="display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 12px; border: 1px solid {{dockerLine}}; background: #0F0D0A; cursor: pointer">
+<input type="checkbox" checked="{{docker}}" onChange="{{toggleDocker}}" style="width: 18px; height: 18px; margin: 1px 0 0; accent-color: #F2B066">
+<span style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 600">Services that run their own containers: {{cur.heavy}}</span>
+<span style="font-size: 12px; line-height: 18px; color: {{dockerInk}}">Off. Turning it on gives the local cloud control of Docker on this Mac, so it can start containers for these services. Moss asks you again before it starts.</span>
+</span>
+</label>
+</section>
+
+<aside aria-label="The assistant for the local cloud" style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 12px; padding: 18px; border: 1px solid #3A342A; border-radius: 14px; background: linear-gradient(180deg, #1D1912, #17150F)">
+<div style="display: flex; align-items: center; gap: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F2B066" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.8 4.7 4.7 1.8-4.7 1.8-1.8 4.7-1.8-4.7-4.7-1.8 4.7-1.8zM18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"></path></svg>
+<span style="flex: 1; font-size: 13px; font-weight: 650">Assistant · local cloud</span>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 21px; font-weight: 600">{{cur.aiTitle}}</p>
+<p style="margin: 0; font-size: 13px; line-height: 20px; color: #A2A7BC">{{cur.aiText}}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="height: 32px; padding: 0 12px; border: 0; border-radius: 9px; background: #FFE2BB; color: #432805; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">{{cur.aiAction}}</button>
+<button type="button" style="height: 32px; padding: 0 12px; border: 1px solid #3A342A; border-radius: 9px; background: transparent; color: #ECEEF5; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Teach me {{cur.name}}</button>
+</div>
+<div style="margin-top: 6px; display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid #2A2620">
+<span style="font-size: 12px; font-weight: 650; color: #A2A7BC">Safe by default</span>
+<span style="font-size: 12px; line-height: 18px; color: #A2A7BC">The image has a fixed version, never "latest".</span>
+<span style="font-size: 12px; line-height: 18px; color: #A2A7BC">The port opens on 127.0.0.1 only: other computers on your network cannot reach it.</span>
+<span style="font-size: 12px; line-height: 18px; color: #A2A7BC">Starting it needs terminals for this repo, as any run does.</span>
+</div>
+</aside>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const pick = s.provider || 'aws';
+    const docker = !!s.docker;
+    const OK = '#5FD39B', DIM = '#8B90A8';
+    const P = [
+      { id: 'aws', name: 'AWS', emulator: 'Floci', port: 4566, running: true,
+        offers: 'S3, SQS, SNS, DynamoDB, Lambda, Secrets Manager and more',
+        copies: 'S3 · SQS copies',
+        heavy: 'Lambda, RDS, ECS',
+        compose: 'services:\n  aws:\n    image: floci/floci:2.4.0\n    ports:\n      - "127.0.0.1:4566:4566"',
+        env: 'AWS_ENDPOINT_URL=http://localhost:4566\nAWS_REGION=us-east-1\nAWS_ACCESS_KEY_ID=local\nAWS_SECRET_ACCESS_KEY=local',
+        learn: [
+          'AWS_ENDPOINT_URL sends every AWS call of your code to this Mac. The AWS SDKs and the AWS CLI read it.',
+          'Any key works here: the local cloud does not check it. Your real AWS keys are never read.',
+          '127.0.0.1 in the compose file keeps the local cloud closed to other computers on your network.'
+        ],
+        aiTitle: 'Your code expects a bucket and a queue.', aiText: 'ReceiptStore writes to the bucket orders-receipts, and RefundEvents sends to the queue refund-events. I can write a short script that makes both each time the local cloud starts.', aiAction: 'Write the setup script' },
+      { id: 'azure', name: 'Azure', emulator: 'Floci AZ', port: 4577, running: false,
+        offers: 'Blob, Queue, Table, Service Bus, Cosmos DB, Key Vault and more',
+        copies: 'Storage · Service Bus copies',
+        heavy: 'Functions',
+        compose: 'services:\n  azure:\n    image: floci/floci-az:0.16.0\n    ports:\n      - "127.0.0.1:4577:4577"',
+        env: 'AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=…;BlobEndpoint=http://localhost:4577/devstoreaccount1;',
+        learn: [
+          'The standard development connection string points every Azure storage client at this Mac.',
+          'Its key is the public development key. It opens nothing real.',
+          'Your code does not call Azure. You can still start it to learn how Azure storage works.'
+        ],
+        aiTitle: 'Your code does not call Azure.', aiText: 'I can show a ten-line example in Java that writes a file to Blob storage here, so you can see how it works.', aiAction: 'Show an example' },
+      { id: 'gcp', name: 'Google Cloud', emulator: 'Floci GCP', port: 4588, running: false,
+        offers: 'Cloud Storage, Pub/Sub, Firestore, Secret Manager and more',
+        copies: 'Storage · Pub/Sub copies',
+        heavy: 'Kafka, PostgreSQL, Kubernetes',
+        compose: 'services:\n  gcp:\n    image: floci/floci-gcp:0.12.0\n    ports:\n      - "127.0.0.1:4588:4588"',
+        env: 'STORAGE_EMULATOR_HOST=http://localhost:4588\nPUBSUB_EMULATOR_HOST=localhost:4588\nFIRESTORE_EMULATOR_HOST=localhost:4588',
+        learn: [
+          'Each Google client library reads its own …_EMULATOR_HOST and then talks to this Mac.',
+          'No key is checked here. Your Google account is never used.',
+          'Your code does not call Google Cloud. You can still start it to learn.'
+        ],
+        aiTitle: 'Your code does not call Google Cloud.', aiText: 'I can show how a Pub/Sub topic and a subscriber look, with this local copy.', aiAction: 'Show an example' },
+      { id: 'oci', name: 'Oracle Cloud', emulator: 'Floci OCI', port: 4599, running: false,
+        offers: 'Object Storage, IAM, Kubernetes (OKE) and more',
+        copies: 'Object Storage copy',
+        heavy: 'Kubernetes',
+        compose: 'services:\n  oci:\n    image: floci/floci-oci:0.6.0\n    ports:\n      - "127.0.0.1:4599:4599"',
+        env: '# The OCI SDK has no variable for this.\n# Moss shows the one line to add where your client is made:\n# client.setEndpoint("http://localhost:4599")',
+        learn: [
+          'The OCI SDK takes the address in code, so Moss shows the line instead of writing a variable.',
+          'Any key works here: the signature is read, never checked.',
+          'Your code does not call Oracle Cloud. You can still start it to learn.'
+        ],
+        aiTitle: 'Your code does not call Oracle Cloud.', aiText: 'I can show how Object Storage works with a small example against this local copy.', aiAction: 'Show an example' }
+    ];
+    const providers = P.map((p) => ({
+      name: p.name, emulator: p.emulator, port: p.port, offers: p.offers,
+      state: p.running ? 'Running' : 'Stopped',
+      stateInk: p.running ? OK : DIM,
+      pressed: p.id === pick ? 'true' : 'false',
+      bg: p.id === pick ? '#221E16' : '#17150F',
+      line: p.id === pick ? '#F2B066' : '#2A2620',
+      pick: () => this.setState({ provider: p.id })
+    }));
+    const cur = P.find((p) => p.id === pick);
+    return {
+      calls: [{ svc: 'S3', from: 'ReceiptStore.java' }, { svc: 'SQS', from: 'RefundEvents.java' }],
+      providers,
+      cur: Object.assign({}, cur, { action: cur.running ? 'Stop' : 'Start' }),
+      docker,
+      dockerLine: docker ? '#F2B066' : '#2A2620',
+      dockerInk: docker ? '#F5C56B' : '#8B90A8',
+      toggleDocker: () => this.setState({ docker: !docker })
+    };
+  }
+}
+</script>
+</body>
+</html>

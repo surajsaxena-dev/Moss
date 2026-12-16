@@ -5,26 +5,26 @@
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FrameLocator, Page } from 'playwright-core';
+import type { Locator, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  type Env,
   makeShopRepo,
   noProblems,
-  openDesktop,
   openMoss,
-  type Rumi,
+  openPage,
   shot,
-  startRumi,
+  startEnv,
 } from './harness.ts';
 import { LOOK, withLook } from './media.ts';
 
-let rumi: Rumi;
+let env: Env;
 const theme = LOOK?.pastel ? 'pastel' : 'midnight';
 const tag = LOOK?.pastel ? 'pastel' : 'dark';
 
 beforeAll(async () => {
-  rumi = await startRumi({ name: 'dock-looks' });
-  const { root } = await makeShopRepo(rumi.base);
+  env = await startEnv({ name: 'dock-looks' });
+  const { root } = await makeShopRepo(env.base);
   writeFileSync(
     join(root, 'analysis.ipynb'),
     JSON.stringify({
@@ -40,19 +40,19 @@ beforeAll(async () => {
       nbformat_minor: 5,
     }),
   );
-  await rumi.cli.call('repo.mount', { path: root });
+  await env.engine.mount(root);
 });
 
 afterAll(async () => {
-  await rumi?.stop();
+  await env?.stop();
 });
 
 async function open(ide: 'soul' | 'atman' | 'zeal', look: string) {
-  const context = await rumi.browser.newContext(
+  const context = await env.browser.newContext(
     withLook({ viewport: { width: 1440, height: 900 } }),
   );
   const page = await context.newPage();
-  const problems = await openDesktop(rumi, page, theme, { [`rumi.moss.look.${ide}`]: look });
+  const problems = await openPage(env, page, theme, { [`rumi.moss.look.${ide}`]: look });
   const moss = await openMoss(page, ide);
   if (ide === 'soul') {
     await moss.getByTestId('code-dir-api').click();
@@ -66,16 +66,16 @@ async function open(ide: 'soul' | 'atman' | 'zeal', look: string) {
   return { context, page, problems, moss };
 }
 
-const front = (moss: FrameLocator, place: string) =>
+const front = (moss: Locator, place: string) =>
   moss.getByTestId(`berth-${place}`).getAttribute('data-front');
 
-async function move(moss: FrameLocator, from: string, to: string) {
+async function move(moss: Locator, from: string, to: string) {
   await moss.getByTestId(`berth-more-${from}`).click();
   await moss.getByTestId(`move-${to}`).click();
 }
 
 /** Open the assistant (⌃⌘A): it comes at the right of every look. */
-async function assistant(page: Page, moss: FrameLocator) {
+async function assistant(page: Page, moss: Locator) {
   await moss.getByTestId('moss-app').focus();
   await page.keyboard.press('Control+Meta+KeyA');
   await moss.getByTestId('ai-panel').waitFor();
@@ -114,7 +114,7 @@ describe('Docking in each look', () => {
     await context.close();
   });
 
-  it('Zeal in Loom: the threads move to the right, and the layouts open below the top bar', async () => {
+  it('Zeal in Loom: the threads move to the right, and the layouts open above the bar', async () => {
     const { context, page, problems, moss } = await open('zeal', 'loom');
     await expect.poll(() => front(moss, 'left')).toBe('side');
     await move(moss, 'left', 'right');
@@ -124,8 +124,8 @@ describe('Docking in each look', () => {
     await moss.getByTestId('layouts-button').click();
     const sheet = moss.getByTestId('layouts-sheet');
     await sheet.waitFor();
-    // In the top bar, the cards open below the button.
-    expect(await sheet.getAttribute('class')).toContain('is-down');
+    // The cards open above the bottom bar, in Zeal too (they opened below the top bar before).
+    expect(await sheet.getAttribute('class')).not.toContain('is-down');
     await shot(page, `looks-zeal-layouts-${tag}`);
     await noProblems(page, problems);
     await context.close();

@@ -1,9 +1,10 @@
 /**
  * The access of each repo beyond reading: changes ("write") and terminals
- * ("shell"). The kernel asks you in a native dialog before it gives either
- * one. All IDEs of Moss read this store.
+ * ("shell"). Moss asks you in its own sheet (a question over the top bar,
+ * bar/Ask.tsx), and then the engine asks in a native dialog before it gives
+ * either one. All IDEs of Moss read this store.
  */
-import { KernelCallError, kernel } from '@rumi/app-sdk';
+import { KernelCallError, kernel } from '@engine';
 import { create } from 'zustand';
 import { toast } from '../ui/toast.ts';
 
@@ -56,8 +57,92 @@ const WORDS: Record<AccessScope, { asked: string; given: string; taken: string }
   },
 };
 
-/** Ask for a consent. The kernel shows a native dialog; this waits for your answer. */
-export async function allowAccess(repoId: string, scope: AccessScope): Promise<boolean> {
+/** What the sheet asks. `why` is the first line under the question: what needs the right. */
+export interface AccessQuestion {
+  repoId: string;
+  scope: AccessScope;
+  why: string | null;
+  /** True after "Allow": the native dialog of the engine shows now. */
+  waiting: boolean;
+}
+
+interface AskStore {
+  /** The questions of the sheet, the one in front first. */
+  queue: AccessQuestion[];
+}
+
+/** The questions that wait for an answer in Moss's own sheet (bar/Ask.tsx). */
+export const useAsk = create<AskStore>(() => ({ queue: [] }));
+
+/** What each question waits for: its resolve, by "repoId:scope". */
+const answers = new Map<string, Array<(allowed: boolean) => void>>();
+const askKey = (repoId: string, scope: AccessScope) => `${repoId}:${scope}`;
+
+function drop(repoId: string, scope: AccessScope): void {
+  useAsk.setState((s) => ({
+    queue: s.queue.filter((q) => !(q.repoId === repoId && q.scope === scope)),
+  }));
+}
+
+/**
+ * Put a question in the sheet. It resolves with true after "Allow for this repo" (the native
+ * dialog comes next, in `allowAccess`), and with false after "Not now" or Escape. A question that
+ * shows already is not asked twice: the second caller waits for the same answer.
+ */
+export function askAccess(repoId: string, scope: AccessScope, why?: string): Promise<boolean> {
+  const key = askKey(repoId, scope);
+  return new Promise<boolean>((resolve) => {
+    const waiting = answers.get(key);
+    if (waiting) {
+      waiting.push(resolve);
+      return;
+    }
+    answers.set(key, [resolve]);
+    useAsk.setState((s) => ({
+      queue: [...s.queue, { repoId, scope, why: why ?? null, waiting: false }],
+    }));
+  });
+}
+
+/** Answer the question in front: "Allow for this repo" (true) or "Not now" (false). */
+export function answerAsk(repoId: string, scope: AccessScope, allowed: boolean): void {
+  const key = askKey(repoId, scope);
+  const list = answers.get(key);
+  answers.delete(key);
+  if (allowed) {
+    useAsk.setState((s) => ({
+      queue: s.queue.map((q) =>
+        q.repoId === repoId && q.scope === scope ? { ...q, waiting: true } : q,
+      ),
+    }));
+  } else drop(repoId, scope);
+  for (const resolve of list ?? []) resolve(allowed);
+}
+
+/** The asks that go on now, so two callers of one ask share its answer. */
+const flights = new Map<string, Promise<boolean>>();
+
+/** Ask for a consent: Moss's sheet first, then the native dialog of the engine. */
+export function allowAccess(repoId: string, scope: AccessScope, why?: string): Promise<boolean> {
+  if (useAccess.getState().repos[repoId]?.[scope] === true) return Promise.resolve(true);
+  const key = askKey(repoId, scope);
+  const going = flights.get(key);
+  if (going) return going;
+  const run = (async () => {
+    try {
+      if (!(await askAccess(repoId, scope, why))) return false;
+      return await requestAccess(repoId, scope);
+    } finally {
+      drop(repoId, scope);
+      flights.delete(key);
+    }
+  })();
+  flights.set(key, run);
+  return run;
+}
+
+/** Ask the engine for a consent. It shows a native dialog; this waits for your answer. */
+async function requestAccess(repoId: string, scope: AccessScope): Promise<boolean> {
   useAccess.setState((s) => ({ asking: { ...s.asking, [repoId]: scope } }));
   toast(WORDS[scope].asked);
   try {
@@ -112,5 +197,16 @@ kernel.onEvent((e) => {
 
 kernel.onState((s) => {
   if (s === 'online') void loadAccess();
-  else useAccess.setState({ repos: {}, asking: {} });
+  // A drop of the link keeps what you see (you can read); the next "online" reads it again.
+  else if (s === 'closed') {
+    useAccess.setState({ repos: {}, asking: {} });
+    // A question that waits cannot be answered now: it ends as "Not now".
+    for (const [key] of answers) {
+      const [repoId, scope] = [
+        key.slice(0, key.lastIndexOf(':')),
+        key.slice(key.lastIndexOf(':') + 1),
+      ];
+      answerAsk(repoId, scope as AccessScope, false);
+    }
+  }
 });

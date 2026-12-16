@@ -1,0 +1,85 @@
+# Security
+
+Moss reads your code, runs it, and works with AI assistants on your Mac. This file says what Moss protects, how it protects it, and what no app can protect.
+
+Moss 1.0 is one Mac app:
+- **The engine** is Enigma, written in Rust, inside Moss.app.
+- **The screens** are TypeScript and React, shown by the Mac's own WebKit.
+
+There is no other server, no Node.js runtime and no browser engine of its own.
+
+## How the parts talk
+
+- **One door.** The screens reach the engine through a single command, `enigma_call`. Moss.app's capability file allows that command, moving and zooming the window, and listening to the engine's events. Every other command of the app framework is refused (checked in a probe build).
+- **A strict page.** The page runs under a content security policy that allows only its own scripts and styles: no `eval`, no inline styles, no network of its own, and Trusted Types for every HTML string. The only frames it may show are your own VS Code, on 127.0.0.1, ports 7340 to 7349. Moss records each violation, and its browser tests fail on any.
+- **Arguments are checked.** Every call names its arguments exactly. An unknown field, a wrong type or a bad path is refused before any work starts.
+- **Contained failures.** A failure in one call fails only that call; Moss keeps running.
+
+## Your projects
+
+- **Paths stay in their project.** Every path from the screens is resolved inside the project's folder, also through symbolic links. A path that leaves the folder is refused. The `.git` folder changes only through git.
+- **Read-only until you allow more.** A project opens read-only. "Allow changes" lets Moss write its files. "Allow terminals" lets terminals, tasks, debuggers, kernels and git hooks run in it. Moss asks in its own sheet, then macOS asks in a native dialog. At most three dialogs show in a minute. You can take each consent back, and what needs it stops.
+- **Saves don't lose data.** A save writes a new file and renames it into place, keeps the file's mode, and refuses to overwrite a change made outside Moss since you opened the file.
+- **Deletes can be undone.** A removed file goes to Moss's trash for that project, from where Undo brings it back.
+- **Git without surprises.** Until you allow terminals, git runs no hook, filter, textconv, external diff or merge driver of the project. Addresses with transport helpers (`ext::`) or hidden characters are refused. The commit guard blocks a staged secret, a file over 50 MB and conflict markers.
+
+## Secrets at rest
+
+- **Encrypted drafts and private data.** Your unsaved drafts and Moss's private data are encrypted with AES-256-GCM. The 256-bit key lives in your login Keychain (`dev.moss.enigma`), readable only by Moss. Each record is bound to its place, so a record cannot be moved to another one.
+- **The vault.** The secrets that you give Moss (API keys, tokens of web requests) live in your Keychain (`dev.moss.enigma.vault`). Saving one needs a dialog. No call of the screens ever gets a value back.
+- **Masked output.** The values of your secrets are masked in the output of debug runs, test runs, notebooks and container logs, and in web answers. Terminal output is not masked yet.
+
+## The network
+
+Enigma talks to the network only for these, each with its own rules:
+
+| What | Rules |
+|---|---|
+| Language server downloads | Only after a dialog, only from a fixed list of hosts, with the size and SHA-256 that Moss knows. Archives are unpacked safely: no `..`, no absolute path, no link that leaves, no special file. npm servers install from a lock file, checked package by package, with no script. |
+| The security check of a project | Only after you allow it. It sends package names, ecosystems and versions to OSV.dev, nothing else. |
+| Web requests of Pulse | Only to hosts that you allowed for that project. No redirects followed, no cookies kept, no proxy. A secret goes only to a host that you allowed it for. |
+| Git fetch, pull, push and clone | Through your own git and its sign-in. |
+| Assistants | Through their own programs (Claude Code, Codex, the Antigravity CLI), with their own sign-in. |
+
+**Quantum-safe key exchange.**
+- All of Enigma's own connections use rustls with TLS 1.3. They offer the hybrid post-quantum key exchange X25519MLKEM768 first.
+- On 2026-12-16 registry.npmjs.org negotiated it. github.com chose X25519, because it does not offer the hybrid yet.
+- AES-256 keeps the strength of a 128-bit key against a quantum computer.
+
+## Programs that Moss runs
+
+- **No shell for Moss's own commands.** Commands that Moss builds itself start with argument lists. Terminals run your login shell, and tasks of your project run there, with a clean environment.
+- **Assistants never decide.** Every tool call of an assistant comes to Enigma.
+  - Plan writes nothing and runs nothing.
+  - Ask shows each change and asks for each command.
+  - Keep writes changes as they come, undoably.
+  - Auto also runs a fixed list of read-only commands (`git status`, `git diff`, `ls`, `grep`) with checked arguments, and logs each step.
+  
+  The assistants' own auto and "skip permissions" modes are never turned on. Assistants never read secret files such as `.env`, because what they read goes to their provider. Ultracode stays off until its sub-agents can be shown to pass the same checks.
+- **Pulse scripts in a sandbox.** They run in QuickJS, with a fresh context for each run, no modules, no network, no files, 64 MB of memory and one second of time.
+- **The local cloud stays local.** The Floci emulators listen on 127.0.0.1 only, with pinned image versions. They get the Docker socket only if you turn that on, and Moss asks again first. Moss never deploys to a real cloud and never holds the keys of a real cloud account: for a real cloud it only writes the script.
+
+## The app itself
+
+- **Signed, with the hardened runtime.** Moss.app is signed ad hoc with the hardened runtime. The engine is compiled native code, stripped of symbols. The screens are built into the app.
+- **The tamper lock.** At each start, before the engine or a window, Moss.app checks every file and link of itself against a list signed with two keys: Ed25519, and ML-DSA-65 (FIPS 204, quantum-safe).
+  - The list covers 114 files (64 MB), including the bundled TypeScript server that Moss runs.
+  - A missing, added or changed file, or a list signed by another key, stops the app with "Moss is damaged", with no override. A forger must break both signatures.
+  - The check takes about 25 ms.
+  - It leaves out only the code signature of the app and the signature part of the main program (codesign covers them), and Finder's `.DS_Store` files.
+  - A release build that has lost its list refuses to start too.
+- **No developer tools** in a release build, and no web inspector.
+
+## What no app can protect
+
+- **Reading the code on your own Mac.** A person who has Moss.app on their Mac can, with enough time, read what runs there. Tools with AI agents make this faster. Compiled code, signatures and the tamper lock make it slow, and make changes visible. They cannot make it impossible. That is why Moss keeps no secret in the app that would unlock anything on a server.
+- **The signature of the app.** Moss.app has an ad-hoc signature, not a Developer ID. macOS cannot check who made it, and after each new version macOS asks once before Moss may read its Keychain key. A Developer ID with notarization closes these gaps.
+- **The first code of the app.** The code that runs before the tamper lock (the app framework's start) is not covered by it. A person who changes the main program can remove the check, though macOS then sees a broken signature.
+- **Changes between the check and the use.** A program running as you can change a file of the app after the check at the start. The lock also doesn't cover file permissions, extended attributes or an older signed build put back in place.
+- **The disk image** is not encrypted. (Moss 0.4's was.) The tamper lock protects what is inside it.
+- **Freezing the page's JavaScript prototypes** stays off: the terminal library that Moss uses changes one of them at start.
+- **Your Mac's lock is the lock of Moss.** Moss has no lock screen of its own. When your Mac is locked, Moss is too.
+
+## Report a problem
+
+Do not open a public issue for a security problem. Send an email to the maintainer, with the steps that show the problem, the version and your macOS version. You will get an answer within 7 days.

@@ -1,5 +1,5 @@
 /**
- * HTML from outside Rumi (DevDocs pages, HTML output of a Jupyter kernel),
+ * HTML from outside Moss (DevDocs pages, HTML output of a Jupyter kernel),
  * cleaned with DOMPurify before it goes into the page: no script, no style,
  * no image, no form, no frame, no dialog and no popover. The box of the
  * HTML holds all of it (styles/shell.css: position, overflow and contain).

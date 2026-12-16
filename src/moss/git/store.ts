@@ -4,7 +4,7 @@
  * The data is read again after each change of git (the event "git.changed"),
  * of the files (the status only) and of the consent of the repo.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import type { GitBranches, GitCommit, GitStatusFull } from './model.ts';

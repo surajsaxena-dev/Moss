@@ -13,9 +13,10 @@
  *   git, the change of each one, and "Not committed yet".
  */
 
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useAccess } from '../../kernel/access.ts';
+import { Orb, Wait } from '../../ui/fx/index.ts';
 import { toast } from '../../ui/toast.ts';
 import { stateOf, viewOf } from '../docs.ts';
 import { ideDef, isIde } from '../ides.ts';
@@ -83,6 +84,7 @@ export function PulseTools({ repoId, path }: { repoId: string; path: string }) {
           disabled={busy}
           testId="pulse-run-set"
         >
+          {busy ? <Orb activity="running" size={20} /> : null}
           Run the set
         </PButton>
       ) : (
@@ -94,6 +96,7 @@ export function PulseTools({ repoId, path }: { repoId: string; path: string }) {
           testId="pulse-send"
           title="Send the request (⌘↩). ⇧⌘↩ runs its set."
         >
+          {busy ? <Orb activity="running" size={20} /> : null}
           {run?.shot ? 'Send again' : 'Send'}
         </PButton>
       )}
@@ -158,7 +161,7 @@ export function SetSum({ set, at = true }: { set: SetRun; at?: boolean }) {
   return (
     <span className="pl-sum">
       {set.running ? (
-        'Running…'
+        <Wait activity="running">Running…</Wait>
       ) : (
         <>
           <b>{set.passed}</b> of {set.of} checks passed · {Math.round(set.ms)} ms
@@ -351,7 +354,9 @@ export function HistoryPanel({ tab, panel = false }: { tab: CodeTab; panel?: boo
       {error ? (
         <p className="pl-hist-empty">{error}</p>
       ) : entries === null ? (
-        <p className="pl-hist-empty">Reading the history…</p>
+        <p className="pl-hist-empty">
+          <Wait activity="reading">Reading the history…</Wait>
+        </p>
       ) : entries.length === 0 ? (
         <p className="pl-hist-empty">No commit has this file yet.</p>
       ) : (

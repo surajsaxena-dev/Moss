@@ -12,6 +12,7 @@ import { useBerthForm } from '../layout/Dock.tsx';
 import { Accounts } from './Accounts.tsx';
 import { Composer } from './Composer.tsx';
 import { BriefView, ChangesView, DuetView, OutboxView, ProofView, RelayView } from './Extras.tsx';
+import { ModesView } from './Modes.tsx';
 import { PROVIDER_NAME, PROVIDERS, runningTurn, type SessionInfo } from './model.ts';
 import { Glint, Icon, timeOf } from './parts.tsx';
 import { SecurityView } from './Security.tsx';
@@ -206,6 +207,7 @@ function ApprovalSheet({ repoId }: { repoId: string }) {
 
 const MENU: Array<[AiView, string]> = [
   ['changes', 'Changes to write'],
+  ['modes', 'The four modes'],
   ['relay', 'Relay'],
   ['duet', 'Duet'],
   ['proof', 'Proof run'],
@@ -358,6 +360,8 @@ export function AiPanel({ repoId }: { repoId: string }) {
           <ChangesView repoId={repoId} />
         ) : view === 'accounts' ? (
           <Accounts repoId={repoId} provider={provider} />
+        ) : view === 'modes' ? (
+          <ModesView thread={thread} />
         ) : view === 'security' ? (
           <SecurityView repoId={repoId} />
         ) : view === 'duet' ? (

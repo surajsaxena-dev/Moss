@@ -14,6 +14,7 @@
  * header (and back); a thread at the top runs while Rumi works. With Reduce
  * motion, the sheet fades.
  */
+
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -27,6 +28,7 @@ import {
 import { allowAccess, useAccess } from '../../kernel/access.ts';
 import { useWorld } from '../../kernel/world.ts';
 import { reducedMotion } from '../../motion/spring.ts';
+import { Orb, Wait } from '../../ui/fx/index.ts';
 import { useCode } from '../store.ts';
 import { fetchAll, merge, pull, push, rebase, switchBranch } from './actions.ts';
 import { BranchMenu, type MenuAt, MiniMenu } from './BranchMenu.tsx';
@@ -37,7 +39,7 @@ import { History } from './Graph.tsx';
 import { GitIcon } from './icons.tsx';
 import { prefOf } from './layout.ts';
 import { type CardState, MergeCard } from './MergeCard.tsx';
-import { type RefChip, shareOf, shortHash } from './model.ts';
+import { gitActivity, type RefChip, shareOf, shortHash } from './model.ts';
 import { laneVar } from './parts.tsx';
 import type { Box } from './place.ts';
 import { clearAsk, closeGit, repoGit, setNotice, useGit, watchGit } from './store.ts';
@@ -481,10 +483,16 @@ function Layer({ repoId, closing }: { repoId: string; closing: boolean }) {
       return (
         <div className="rgit-gbody">
           <div className="rgit-fempty rgit-ani-fade" data-testid="git-nothing">
-            <b>{g.error ? 'This folder has no Git yet.' : 'Reading Git…'}</b>
+            <b>
+              {g.error ? (
+                'This folder has no Git yet.'
+              ) : (
+                <Wait activity="reading">Reading Git…</Wait>
+              )}
+            </b>
             <span>
               {g.error
-                ? 'Make a repo with the Git app, or open another folder.'
+                ? 'Run git init in the terminal, or open another folder.'
                 : 'This takes a moment.'}
             </span>
           </div>
@@ -604,10 +612,10 @@ function Layer({ repoId, closing }: { repoId: string; closing: boolean }) {
             aria-live="polite"
             data-testid="git-status-line"
           >
-            {line.icon ? (
-              <span className={line.spin ? 'rgit-spin' : ''}>
-                <GitIcon name={line.icon} size={14} />
-              </span>
+            {line.spin && working ? (
+              <Orb activity={gitActivity(working)} size={20} />
+            ) : line.icon ? (
+              <GitIcon name={line.icon} size={14} />
             ) : null}
             <span className={`rgit-gtext ${line.cls}`}>{line.text}</span>
             {line.undo ? (

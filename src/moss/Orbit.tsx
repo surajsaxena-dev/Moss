@@ -17,7 +17,7 @@
  * - Files from Finder drop on the map. The new node comes in from the bottom
  *   with its links.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import {
   type CSSProperties,
   type KeyboardEvent,

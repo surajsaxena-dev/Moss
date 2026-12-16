@@ -1,0 +1,20 @@
+[package]
+name = "enigma-term"
+description = "Terminals for Enigma: shells and tasks of a project in pseudo terminals."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+enigma-core.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+portable-pty = "0.9"
+# kill(2) for the process groups of a shell (SIGHUP, then SIGKILL). Already in the lock file through portable-pty.
+libc = "0.2.191"
+
+[dev-dependencies]
+tempfile.workspace = true

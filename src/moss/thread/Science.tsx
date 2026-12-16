@@ -2,9 +2,8 @@
  * Threadwork for the science engine: Atman, the way "Run a line, see the
  * result".
  *
- * - The top bar: the path of the file in front (it opens Go to File), the
- *   rail of the rooms, the capsule of a debug run while one lives, the kernel
- *   chip (its name and its state, Interrupt and Restart), and the consents.
+ * - The top bar and the bottom bar belong to Moss (bar/). The kernel (its name
+ *   and its state, Interrupt and Restart) is a status item of the bottom bar.
  * - The editor panel: the open files as tabs, the menus of Atman, and the
  *   run control "Run file · Cell · Line". Each cell ("# %%") has a square in
  *   the gutter and a line over it; the line of the caret takes the soft hue
@@ -18,10 +17,7 @@
  *   close.
  * - A thread links the cell that ran last to the values that it changed:
  *   from the line that set each value to its row.
- * - The status line: the branch, the cell of the caret and the save; at its
- *   end the language server, the line and the column, the kernel and Layouts.
- *   A narrow window drops the least needed items whole.
- *
+
  * The parts, the keys and the test ids come from the engine (atman.tsx), so
  * the other looks of Atman and this one work the same.
  */
@@ -37,7 +33,6 @@ import {
 } from 'react';
 import { create } from 'zustand';
 import { allowAccess, type RepoAccess } from '../../kernel/access.ts';
-import { useWorld } from '../../kernel/world.ts';
 import { Glyph } from '../../ui/icons.tsx';
 import { ConsoleView, VarLarge } from '../AtmanViews.tsx';
 import {
@@ -52,25 +47,22 @@ import {
 } from '../atman.tsx';
 import { CaretTag } from '../caret.tsx';
 import { EditorArea, type LayoutProps, useLook } from '../chrome.tsx';
-import { DebugCapsule } from '../DebugCapsule.tsx';
 import { DebugPanel } from '../DebugPanel.tsx';
 import { DebugSide } from '../DebugSide.tsx';
 import { closeTab, stateOf, viewOf } from '../docs.ts';
-import { LspChip, useCaret } from '../Editor.tsx';
-import { BranchChip } from '../git/BranchChip.tsx';
+import { useCaret } from '../Editor.tsx';
 import type { IdeDef } from '../ides.ts';
-import { interrupt, restart, type Session, useJupyter } from '../jupyter.ts';
+import { interrupt, type Session, useJupyter } from '../jupyter.ts';
 import {
   Berth,
   Docking,
   Edge,
-  LayoutsButton,
   type Panes,
   useBerths,
   useDocking,
   useLayoutProps,
 } from '../layout/index.ts';
-import { SearchPanel } from '../Panels.tsx';
+import { ProblemsPanel, SearchPanel } from '../Panels.tsx';
 import { tintOf } from '../Paper.tsx';
 import { setRunCellTestId } from '../polish.ts';
 import { MadeFrom, useChangedNames, useRuns, VarSnapshot } from '../River.tsx';
@@ -81,7 +73,6 @@ import { TestLanes } from '../TestLanes.tsx';
 import { AtmanDialogs } from '../Tide.tsx';
 import { CodeTree } from '../Tree.tsx';
 import { InfoButton } from './Info.tsx';
-import { KernelChip, kernelStatus } from './Kernel.tsx';
 import { Key, onTabKeys, Panel } from './parts.tsx';
 import {
   assignLineOf,
@@ -96,16 +87,18 @@ import {
 } from './sci.ts';
 import { type Thread, Threads } from './Threads.tsx';
 import { PlotsBody, PlotTools, VarRows } from './Vars.tsx';
-import { ConsentSwitch, TwFrame, useStatusDrop } from './Window.tsx';
+import { TwFrame } from './Window.tsx';
 
 /** The glyphs of the tabs of the right column. */
-const SIDE_GLYPH: Record<SidePane, 'variable' | 'files' | 'outline' | 'seek' | 'bug'> = {
-  variables: 'variable',
-  files: 'files',
-  outline: 'outline',
-  find: 'seek',
-  debugger: 'bug',
-};
+const SIDE_GLYPH: Record<SidePane, 'variable' | 'files' | 'outline' | 'seek' | 'bug' | 'problems'> =
+  {
+    variables: 'variable',
+    files: 'files',
+    outline: 'outline',
+    find: 'seek',
+    debugger: 'bug',
+    problems: 'problems',
+  };
 
 /**
  * The pane in front of the right column and of the bottom panel. They follow
@@ -502,6 +495,7 @@ function SidePanels({
         {pane === 'outline' ? <Outline tab={model.tab} /> : null}
         {pane === 'find' ? <SearchPanel repoId={repoId} /> : null}
         {pane === 'debugger' ? <DebugSide repoId={repoId} def={def} /> : null}
+        {pane === 'problems' ? <ProblemsPanel /> : null}
       </Panel>
       <Panel
         k="P"
@@ -659,96 +653,11 @@ function LowPanel({
   );
 }
 
-/** The offsets of the cells ("# %%") of a text, read once for each version of the text. */
-const startsOf = new WeakMap<object, number[]>();
-function cellStarts(doc: { iterLines(): Iterable<string> }): number[] {
-  const known = startsOf.get(doc);
-  if (known) return known;
-  const mark = /^\s*#\s*(%%|In\[|<codecell>)/;
-  const out: number[] = [];
-  let at = 0;
-  for (const line of doc.iterLines()) {
-    if (mark.test(line)) out.push(at);
-    at += line.length + 1;
-  }
-  startsOf.set(doc, out);
-  return out;
-}
-
-/** The start of the status line: the branch, the cell of the caret and the save. */
-function Status({ repoId, tab }: { repoId: string; tab: CodeTab | null }) {
-  const own = useRef<HTMLSpanElement | null>(null);
-  useStatusDrop(own);
-  const head = useCaret((s) => s.pos[0].head);
-  const cell = useMemo(() => {
-    const st = tab ? stateOf(tab.id) : undefined;
-    if (!st) return null;
-    const starts = cellStarts(st.doc);
-    if (starts.length === 0) return null;
-    let n = 0;
-    for (const at of starts) {
-      if (at > head) break;
-      n++;
-    }
-    return { n: Math.max(1, n), of: starts.length };
-  }, [tab, head]);
-  // The save and the branch stay longest; the facts of the caret go first.
-  return (
-    <span ref={own} className="tw-sci-status" data-testid="code-status">
-      <span data-drop="3">
-        <BranchChip repoId={repoId} />
-      </span>
-      {cell ? (
-        <span data-drop="5">
-          cell {cell.n} of {cell.of}
-        </span>
-      ) : null}
-      {tab ? (
-        <span data-drop="2">{tab.saving ? 'Saving…' : tab.dirty ? 'Not saved' : 'Saved'}</span>
-      ) : null}
-    </span>
-  );
-}
-
-/**
- * The end of the status line: the language server, the line and the column, the kernel, and
- * Layouts. The kernel also shows in the top bar, so it drops early; Layouts never drops.
- */
-function StatusEnd({
-  repoId,
-  model,
-  ide,
-}: {
-  repoId: string;
-  model: AtmanModel;
-  ide: IdeDef['id'];
-}) {
-  const c = useCaret((s) => s.pos[0]);
-  const { tab, session } = model;
-  return (
-    <>
-      {tab ? (
-        <span data-drop="7">
-          <LspChip repoId={repoId} tab={tab} />
-        </span>
-      ) : null}
-      {tab ? (
-        <span data-testid="code-cursor" data-drop="4">
-          Ln {c.line}, Col {c.col}
-        </span>
-      ) : null}
-      <span data-drop="6">{kernelStatus(session)}</span>
-      <LayoutsButton ide={ide} />
-    </>
-  );
-}
-
 export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
   const root = useRef<HTMLDivElement | null>(null);
   const { prefs } = useLook(def.id);
   const model = useAtman(def, repoId, access);
   const { session, tab } = model;
-  const repoName = useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name ?? 'repo');
   const panes = usePanes(session);
   const changed = useChangedNames(session);
   const run = useLinks((s) => s.run);
@@ -806,28 +715,10 @@ export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
   return (
     <Docking ide={def.id} panes={docked}>
       <TwFrame
-        room={def.id}
         hue={def.id}
         testId={`moss-${def.id}`}
-        crumb={[repoName, ...(tab ? tab.path.split('/') : [])]}
         className="tw-sci"
         bodyClassName="tw-sci-body"
-        chips={
-          <>
-            <DebugCapsule repoId={repoId} def={def} />
-            <KernelChip
-              session={session}
-              onInterrupt={() => session && void interrupt(session)}
-              onRestart={() => session && void restart(session)}
-              testId="atman-kernel"
-              interruptTestId="atman-interrupt"
-            />
-            <ConsentSwitch repoId={repoId} access={access} scope="write" />
-            <ConsentSwitch repoId={repoId} access={access} scope="shell" />
-          </>
-        }
-        status={<Status repoId={repoId} tab={tab} />}
-        statusEnd={<StatusEnd repoId={repoId} model={model} ide={def.id} />}
       >
         <RunLinksWatcher session={session} tab={tab} />
         <SciGrid ide={def.id} root={root} threads={threads} caretTag={prefs.caretTag}>

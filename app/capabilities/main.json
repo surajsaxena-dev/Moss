@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "What the page of Moss may ask the app: one call into Enigma, the move and the zoom of the window by its top bar, and the events of Enigma. Nothing else: no files, no shell, no dialogs, no links.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-enigma-call",
+    "core:window:allow-start-dragging",
+    "core:window:allow-toggle-maximize",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

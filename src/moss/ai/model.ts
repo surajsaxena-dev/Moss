@@ -3,7 +3,8 @@
  *
  * - The kernel runs Claude Code, Codex or the Antigravity CLI for a session
  *   (assist.session.start) and sends the events of each turn as
- *   "assist.event". `reduceEvent` folds them into the turns of a thread.
+ *   "assist.event". `reduceEvent` folds them into the turns of a thread
+ *   (text, thinking, steps, changes, the plan of a Plan turn, questions).
  * - A change of an assistant is a list of edits: each edit is one hunk that
  *   you keep or skip. `keptEdits` gives the edits to write.
  * - Duet sends one question to two assistants; `compareChanges` finds the
@@ -12,6 +13,11 @@
  *
  * Text from a model is data: the views render it as text, never as HTML.
  */
+
+import type { ModelInfo } from './levels.ts';
+import { isMode, type Mode, START_MODE } from './modes.ts';
+
+export type { Mode } from './modes.ts';
 
 export const PROVIDERS = ['claude', 'chatgpt', 'antigravity'] as const;
 export type ProviderId = (typeof PROVIDERS)[number];
@@ -39,13 +45,56 @@ export function isProvider(value: unknown): value is ProviderId {
   return (PROVIDERS as readonly unknown[]).includes(value);
 }
 
-export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
-export type Effort = (typeof EFFORTS)[number];
+export { effortBars } from './levels.ts';
 
-/** The four bars of the thinking chip: off (null) and low to high; xhigh and max fill all four. */
-export function effortBars(effort: Effort | null): number {
-  if (effort === null) return 0;
-  return Math.min(4, EFFORTS.indexOf(effort) + 1);
+/**
+ * A thinking level is a word that the program of the model lists ("low", "xhigh", "max", and
+ * whatever a new model brings). null is Auto: the model uses its own default.
+ */
+export type Effort = string;
+
+/** The sign-in of a profile, as `assist.providers` tells it. The screens mask the email. */
+export interface AuthInfo {
+  signedIn: boolean;
+  method: 'subscription' | 'apiKey' | null;
+  plan: string | null;
+  /** The email as the kernel masks it ("s•••@gmail.com"). */
+  account: string | null;
+  /** The email as the program tells it. It shows only after Show. */
+  email?: string | null | undefined;
+  accountId?: string | null | undefined;
+  orgId?: string | null | undefined;
+  /** The name of the organization, when the program tells it. */
+  org?: string | null | undefined;
+}
+
+export interface ProfileInfo {
+  id: string;
+  name: string;
+  createdAt: string;
+  hasKey: boolean;
+  auth: AuthInfo;
+  problem: string | null;
+  budget: { dailyUsd: number | null; dailyTokens: number | null };
+}
+
+/** An assistant on this Mac, with its models, its modes and its profiles (assist.providers). */
+export interface ProviderInfo {
+  id: ProviderId;
+  name: string;
+  installed: boolean;
+  version: string | null;
+  install: string | null;
+  models: ModelInfo[];
+  /** Where the levels of the models come from: "initialize", "model/list", "help", "none" ... */
+  effortSource?: string | undefined;
+  problem: string | null;
+  consentScope: string;
+  canFork: boolean;
+  modes?: Mode[] | undefined;
+  /** Ultracode: `available` is false in the kernel, with the reason. Null: this assistant has none. */
+  ultracode?: { available: boolean; reason: string | null } | undefined;
+  profiles: ProfileInfo[];
 }
 
 export interface Usage {
@@ -64,7 +113,12 @@ export interface SessionInfo {
   repoId: string;
   title: string;
   model: string | null;
+  /** The thinking level, or null for Auto. */
   effort: Effort | null;
+  /** How much the assistant does on its own. Older kernels send none: that is Ask. */
+  mode?: Mode | undefined;
+  /** Ultracode is off in the kernel: this is always false. */
+  ultracode?: boolean | undefined;
   commands: boolean;
   /** The skills that the user turned on (older kernels send none). */
   skills?: string[] | undefined;
@@ -84,6 +138,8 @@ export interface Step {
   target: string | null;
   state: 'running' | 'done' | 'denied' | 'failed';
   reason?: string;
+  /** A command that the Auto mode ran on its own, with no question. */
+  auto?: boolean;
 }
 
 export interface Edit {
@@ -184,6 +240,10 @@ export interface Turn {
   limit: Limit | null;
   resetsAt: string | null;
   finishedAt: string | null;
+  /** The mode that the turn ran in (older records have none). */
+  mode: Mode | null;
+  /** The plan that a turn of the Plan mode ended with, or null. */
+  plan: string | null;
   /** The last event of the turn that the panel folded in. */
   seq: number;
 }
@@ -229,9 +289,14 @@ export function newTurn(id: string, prompt: string, at: string): Turn {
     limit: null,
     resetsAt: null,
     finishedAt: null,
+    mode: null,
+    plan: null,
     seq: 0,
   };
 }
+
+/** The mode of a session: Ask when the kernel tells none. */
+export const modeOfSession = (s: Pick<SessionInfo, 'mode'>): Mode => s.mode ?? START_MODE;
 
 /** A turn as the kernel keeps it (assist.session.get). */
 export function turnOfRecord(r: Record<string, unknown>): Turn {
@@ -246,6 +311,8 @@ export function turnOfRecord(r: Record<string, unknown>): Turn {
     state: (r.state as TurnState | undefined) ?? 'done',
     error: (r.error as Turn['error'] | undefined) ?? null,
     finishedAt: typeof r.finishedAt === 'string' ? r.finishedAt : null,
+    mode: isMode(r.mode) ? r.mode : null,
+    plan: typeof r.plan === 'string' ? r.plan : null,
   };
 }
 
@@ -258,12 +325,15 @@ function foldTurn(turn: Turn, e: AssistEvent): Turn {
     case 'thinking':
       return { ...turn, thinking: turn.thinking + str(e.delta) };
     case 'step': {
+      const known = turn.steps.find((s) => s.id === str(e.stepId));
       const step: Step = {
         id: str(e.stepId),
         tool: str(e.tool),
         target: typeof e.target === 'string' ? e.target : null,
         state: (e.state as Step['state']) ?? 'running',
         ...(typeof e.reason === 'string' ? { reason: e.reason } : {}),
+        // A later update keeps the mark of a step that ran on its own.
+        ...(e.auto === true || known?.auto === true ? { auto: true } : {}),
       };
       const at = turn.steps.findIndex((s) => s.id === step.id);
       const steps =
@@ -314,6 +384,8 @@ function foldTurn(turn: Turn, e: AssistEvent): Turn {
           input: str(e.input),
         },
       };
+    case 'plan':
+      return { ...turn, plan: typeof e.text === 'string' ? e.text : turn.plan };
     case 'answered':
       return turn.waiting?.requestId === e.requestId ? { ...turn, waiting: null } : turn;
     case 'change': {
@@ -344,7 +416,11 @@ export function reduceEvent(thread: Thread, e: AssistEvent): Thread {
   const at = thread.turns.findIndex((t) => t.id === e.turnId);
   if (e.kind === 'turn') {
     if (at >= 0) return thread;
-    const turn = { ...newTurn(e.turnId, str(e.prompt), str(e.at)), seq: e.seq };
+    const turn = {
+      ...newTurn(e.turnId, str(e.prompt), str(e.at)),
+      mode: isMode(e.mode) ? e.mode : null,
+      seq: e.seq,
+    };
     return { session: { ...thread.session, state: 'running' }, turns: [...thread.turns, turn] };
   }
   const base = at >= 0 ? thread.turns[at] : newTurn(e.turnId, '', '');

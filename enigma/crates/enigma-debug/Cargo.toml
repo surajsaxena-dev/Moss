@@ -1,0 +1,20 @@
+[package]
+name = "enigma-debug"
+description = "Debugging for Enigma: debug adapters for Node, Python, Go and Java, profiles, and test runs."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+enigma-core.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+# kill(2) for process groups, pipe(2) and dup2(2) for the pipes of the Python helper (fd 3 and fd 4).
+# Already in the lock file through portable-pty.
+libc = "0.2.191"
+
+[dev-dependencies]
+tempfile.workspace = true

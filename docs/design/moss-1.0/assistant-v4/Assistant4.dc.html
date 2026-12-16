@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Modes, thinking, models and accounts</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="assist.css">
+<link rel="stylesheet" href="more.css">
+<link rel="stylesheet" href="new.css">
+<link rel="stylesheet" href="v4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="win {{theme}}" style="width:2040px">
+
+  <div class="col cc">
+    <div class="cap">32 · THE CHOOSER · MODE, MODEL, THINKING</div>
+    <div class="pop still" role="dialog" aria-label="Mode, model and thinking">
+      <h4>MODE · HOW MUCH CLAUDE DOES ON ITS OWN</h4>
+      <div class="mtrack" role="group" aria-label="Mode" style="--n:4;--i:{{mi}}">
+        <sc-for list="{{modes}}" as="m" hint-placeholder-count="4">
+          <button class="{{m.cls}}" aria-pressed="{{m.pressed}}" onClick="{{m.pick}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{m.d}}"></path></svg>{{m.label}}</button>
+        </sc-for>
+      </div>
+      <div class="mscale" aria-hidden="true"><span>CAREFUL</span><span>ON ITS OWN</span></div>
+      <p class="mdesc">{{mdesc}}</p>
+      <h4>MODEL</h4>
+      <button class="opt" aria-pressed="false"><span>Default · Sonnet 5.5<small>Efficient for routine tasks</small></span></button>
+      <button class="opt on" aria-pressed="true"><span>Opus 5.5<small>For complex work and everyday tasks</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg></button>
+      <button class="opt" aria-pressed="false"><span>Fable 5.1<small>For your toughest challenges</small></span></button>
+      <button class="more" aria-expanded="false">8 more models<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+      <h4>THINKING</h4>
+      <div class="think tlive" role="group" aria-label="Thinking" style="--n:6;--i:{{ti}}">
+        <sc-for list="{{thinks}}" as="t" hint-placeholder-count="6">
+          <button class="{{t.cls}}" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}">{{t.label}}</button>
+        </sc-for>
+      </div>
+      <p class="tnote">{{tnote}}</p>
+      <div class="tog">
+        <div><strong>Ultracode</strong><small>Claude splits a large task across many agents at once. It uses far more of your plan.</small></div>
+        <button class="sw {{ucls}}" role="switch" aria-checked="{{uaria}}" aria-label="Ultracode" onClick="{{toggleU}}"></button>
+      </div>
+    </div>
+    <div class="fc">
+      <div class="tbar">
+        <button class="mode {{chipcls}}" aria-label="Opus 5.5, mode {{mlabel}}, thinking {{tlabel}}"><span class="dot"></span><em>Opus 5.5</em><span class="mtag">{{mlabel}}</span><span class="ticks five {{tsoft}}" aria-hidden="true"><sc-for list="{{bars}}" as="b" hint-placeholder-count="5"><i class="{{b.cls}}"></i></sc-for></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button>
+        <button class="sendb" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
+      </div>
+    </div>
+    <p class="note">The chip shows the model, the mode and five steps of thinking. With Ultracode on, a glint runs over it.</p>
+  </div>
+
+  <div class="col">
+    <div class="cap">33 · THINKING FOLLOWS EACH MODEL</div>
+    <div class="mcard cc">
+      <header><span class="dot"></span>Claude<small>Opus 5.5</small></header>
+      <div class="think" role="group" aria-label="Thinking for Opus 5.5" style="--n:6;--i:0"><button class="on" aria-pressed="true">Auto</button><button aria-pressed="false">Low</button><button aria-pressed="false">Medium</button><button aria-pressed="false">High</button><button aria-pressed="false">Extra</button><button aria-pressed="false">Max</button></div>
+      <p>Five steps, and Ultracode. Auto lets Opus 5.5 choose.</p>
+    </div>
+    <div class="mcard cc">
+      <header><span class="dot"></span>Claude<small>Haiku 4.5</small></header>
+      <p>Haiku 4.5 has one speed. The thinking row and Ultracode hide.</p>
+    </div>
+    <div class="mcard gg">
+      <header><span class="dot"></span>ChatGPT<small>GPT-6 Luna</small></header>
+      <div class="think" role="group" aria-label="Thinking for GPT-6 Luna" style="--n:6;--i:0"><button class="on" aria-pressed="true">Auto</button><button aria-pressed="false">Low</button><button aria-pressed="false">Medium</button><button aria-pressed="false">High</button><button aria-pressed="false">Extra</button><button aria-pressed="false">Max</button></div>
+      <p>The steps that Codex lists for this model. Auto is Medium. No Ultracode.</p>
+    </div>
+    <div class="mcard ss">
+      <header><span class="dot"></span>Antigravity<small>Gemini 3.8 Flash</small></header>
+      <div class="think" role="group" aria-label="Thinking for Gemini 3.8 Flash" style="--n:4;--i:0"><button class="on" aria-pressed="true">Auto</button><button aria-pressed="false">Low</button><button aria-pressed="false">Medium</button><button aria-pressed="false">High</button></div>
+      <p>Three steps. Its Claude and GPT-OSS models think on their own, with no steps.</p>
+    </div>
+    <p class="note">Each list comes from the assistant on your Mac, so a new model brings its own steps.</p>
+  </div>
+
+  <div class="col">
+    <div class="cap">34 · THE FOUR MODES</div>
+    <div class="modes">
+      <div class="mrow {{m0}}"><span class="mi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L4 6v14l5-2 6 2 5-2V4l-5 2-6-2zM9 4v14M15 6v14"></path></svg></span><div><strong>Plan</strong><p>Reads the code and writes a plan. It changes nothing and runs nothing.</p><small>Then Start this plan, in Ask or in Keep.</small></div></div>
+      <div class="mrow {{m1}}"><span class="mi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10h-8l-4 4v-4H5z"></path></svg></span><div><strong>Ask</strong><p>Each change comes as a card that you keep or skip. Each command asks you first.</p><small>Each new session starts here.</small></div></div>
+      <div class="mrow {{m2}}"><span class="mi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C5 11 11 5 19 5c0 8-6 14-14 14zM9 13l2 2 4-4"></path></svg></span><div><strong>Keep</strong><p>Changes are written as they come, and you undo any of them in Changes. Commands still ask.</p><small>Needs Allow changes for the repo. Moss asks once.</small></div></div>
+      <div class="mrow {{m3}}"><span class="mi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"></path></svg></span><div><strong>Auto</strong><p>Changes are written, and the commands on the read-only list of Moss run on their own: git status, git diff, ls, grep. Anything else asks.</p><small>Needs Allow changes and Allow terminals. Each step goes to the audit log.</small></div></div>
+    </div>
+    <div class="decides"><span class="mi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"></path></svg></span><div><strong>Moss decides, never the assistant</strong><p>The kernel of Moss checks each change and each command, in every mode. The own auto modes of the assistants stay off. A copy of a session starts in Ask.</p></div></div>
+  </div>
+
+  <div class="col">
+    <div class="cap">35 · ACCOUNTS · SETTINGS › ASSISTANTS</div>
+    <div class="acct cc">
+      <h3><span class="dot"></span>Claude<span class="apill">Signed in</span></h3>
+      <div class="kvs">
+        <div class="kv"><span>Signed in with</span><b>Claude Max account</b></div>
+        <div class="kv"><span>Email</span><b>{{email}}</b><button aria-label="{{emailAria}}" onClick="{{toggleEmail}}">{{emailBtn}}</button></div>
+        <div class="kv"><span>Organization</span><b>[your organization]</b></div>
+        <div class="kv"><span>Plan</span><b>Max</b></div>
+        <div class="kv"><span>Account ID</span><b class="mono">••••••••-[last 4]</b><button aria-label="Copy the account ID">Copy</button></div>
+        <div class="kv"><span>Org ID</span><b class="mono">••••••••-[last 4]</b><button aria-label="Copy the org ID">Copy</button></div>
+        <div class="kv"><span>Claude Code</span><b>2.1.292 · on this Mac</b></div>
+      </div>
+      <div class="row2"><button class="btn q">Sign in again</button><button class="btn q">Use an API key</button></div>
+    </div>
+    <div class="acct gg">
+      <h3><span class="dot"></span>ChatGPT<span class="apill">Signed in</span></h3>
+      <div class="kvs">
+        <div class="kv"><span>Signed in with</span><b>ChatGPT account</b></div>
+        <div class="kv"><span>Plan</span><b>Go</b></div>
+        <div class="kv"><span>Email</span><b>[email, masked]</b></div>
+        <div class="kv"><span>Account ID</span><b class="mono">••••-[last 4]</b></div>
+      </div>
+    </div>
+    <div class="acct ss">
+      <h3><span class="dot"></span>Antigravity<span class="apill">Signed in</span></h3>
+      <div class="kvs"><div class="kv"><span>Google account</span><b>[email, masked]</b></div></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="cap">36 · SIGNING IN, INSIDE MOSS</div>
+    <div class="tcard cc">
+      <header><span>Sign in to Claude</span><span class="tstate"><i></i>Waiting for your browser</span></header>
+      <div class="term" role="log" aria-label="The sign-in terminal"><span class="dim">$ claude auth login</span>
+Opening your browser to sign in to Claude.
+<span class="dim">If it did not open, use this link:</span>
+[the sign-in link]
+Paste the code from the browser here: <span class="cur"></span></div>
+      <div class="tacts"><button class="btn q">Open the link again</button><button class="btn q">Close</button></div>
+    </div>
+    <p class="note">The sign-in opens here, under its account. Paste the code from the browser into it. One sign-in at a time: Sign in again brings this card back, and never opens a second terminal.</p>
+    <div class="signed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>Signed in · Claude Max. The card closes on its own.</div>
+    <div class="cap" style="margin-top:8px">37 · AFTER A PLAN</div>
+    <div class="plan cc">
+      <header><span class="mi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L4 6v14l5-2 6 2 5-2V4l-5 2-6-2zM9 4v14M15 6v14"></path></svg></span><div><strong>Plan · 4 steps</strong><small>Claude · Opus 5.5 · nothing changed yet</small></div></header>
+      <ol><li>Read the CI workflow and the failing job</li><li>Pin Node 22 in the matrix</li><li>Cache the pnpm store</li><li>Run the tests once</li></ol>
+      <div class="row2"><button class="btn p">Start in Ask</button><button class="btn q">Start in Keep</button></div>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":2040,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const mi = st.mode ?? 1;
+    const ti = st.think ?? 0;
+    const ultra = !!st.ultra;
+    const showEmail = !!st.showEmail;
+    const MODES = [
+      { label: 'Plan', d: 'M9 4L4 6v14l5-2 6 2 5-2V4l-5 2-6-2zM9 4v14M15 6v14', desc: 'Reads the code and writes a plan. Nothing changes and nothing runs until you start it.' },
+      { label: 'Ask', d: 'M5 5h14v10h-8l-4 4v-4H5z', desc: 'Each change is a card that you keep or skip. Each command asks you first.' },
+      { label: 'Keep', d: 'M5 19C5 11 11 5 19 5c0 8-6 14-14 14zM9 13l2 2 4-4', desc: 'Changes are written as they come; undo any of them in Changes. Commands still ask.' },
+      { label: 'Auto', d: 'M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0', desc: 'Changes are written, and read-only commands run on their own. Anything else asks.' },
+    ];
+    const THINK = ['Auto', 'Low', 'Medium', 'High', 'Extra', 'Max'];
+    const TNOTE = [
+      'Auto lets Opus 5.5 choose how long to think.',
+      'Low: quick answers. It uses the least of your plan.',
+      'Medium: a balance of speed and depth.',
+      'High: deeper reasoning for harder work.',
+      'Extra: longer reasoning for the hardest work.',
+      'Max: the deepest reasoning, for this session only.',
+    ];
+    const BARS = [2, 1, 2, 3, 4, 5];
+    return {
+      theme: this.props.dark ? 'dk' : '',
+      mi,
+      ti,
+      modes: MODES.map((m, i) => ({
+        label: m.label,
+        d: m.d,
+        cls: i === mi ? 'on' : '',
+        pressed: i === mi ? 'true' : 'false',
+        pick: () => this.setState({ mode: i }),
+      })),
+      mdesc: MODES[mi].desc,
+      mlabel: MODES[mi].label,
+      m0: mi === 0 ? 'on' : '',
+      m1: mi === 1 ? 'on' : '',
+      m2: mi === 2 ? 'on' : '',
+      m3: mi === 3 ? 'on' : '',
+      thinks: THINK.map((label, i) => ({
+        label,
+        cls: i === ti ? 'on' : '',
+        pressed: i === ti ? 'true' : 'false',
+        pick: () => this.setState({ think: i, ultra: i < 4 ? false : ultra }),
+      })),
+      tnote: ultra ? 'Ultracode thinks at Extra or Max.' : TNOTE[ti],
+      tlabel: THINK[ti],
+      bars: [0, 1, 2, 3, 4].map((i) => ({ cls: i < BARS[ti] ? 'on' : '' })),
+      tsoft: ti === 0 ? 'soft' : '',
+      ucls: ultra ? 'on' : '',
+      uaria: ultra ? 'true' : 'false',
+      toggleU: () => this.setState({ ultra: !ultra, think: !ultra && ti < 4 ? 4 : ti }),
+      chipcls: ultra ? 'ultra' : '',
+      email: showEmail ? '[your email]' : '[email, masked]',
+      emailBtn: showEmail ? 'Hide' : 'Show',
+      emailAria: showEmail ? 'Hide the email' : 'Show the email',
+      toggleEmail: () => this.setState({ showEmail: !showEmail }),
+    };
+  }
+}
+</script>
+</body>
+</html>

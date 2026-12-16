@@ -4,8 +4,10 @@
  * each with its End (Rumi asks first). The chip shows only when the repo has
  * a host. A consent is for one repo: the hosts of another repo are not here.
  */
+
 import { useEffect, useRef, useState } from 'react';
 import { useWorld } from '../../kernel/world.ts';
+import { Wait } from '../../ui/fx/index.ts';
 import { useCode } from '../store.ts';
 import { endHost, endingKey, sinceText, useHosts, useHostsOf, WORDS } from './net.ts';
 import { hostName, PIcon } from './parts.tsx';
@@ -85,7 +87,11 @@ export function HostsChip() {
                 onClick={() => void endHost(h.host, repoId)}
                 title={`End the web requests of Moss to ${hostName(h)} for ${repoName}. Moss asks you first.`}
               >
-                {ending === endingKey(repoId, h.host) ? WORDS.waiting : 'End'}
+                {ending === endingKey(repoId, h.host) ? (
+                  <Wait activity="signin">{WORDS.waiting}</Wait>
+                ) : (
+                  'End'
+                )}
               </button>
             </div>
           ))}

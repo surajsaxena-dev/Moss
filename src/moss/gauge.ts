@@ -8,7 +8,7 @@
  * - The kernel makes the deploy files. The page only shows them and asks
  *   the kernel to write them (with the consent "write").
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { create } from 'zustand';
 import type {
   Cloud,

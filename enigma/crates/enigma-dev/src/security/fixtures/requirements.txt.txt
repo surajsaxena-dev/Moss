@@ -1,0 +1,10 @@
+# the pins
+Django==3.2.0  # web
+requests[security]==2.25.1 ; python_version >= "3.6"
+Pillow===9.0.0 \
+    --hash=sha256:abc
+some_pkg==1.0
+flask>=2.0
+numpy
+-e git+https://example.test/x.git#egg=x
+--index-url https://example.test/simple

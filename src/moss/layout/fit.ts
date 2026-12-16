@@ -18,7 +18,13 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { type Dock, type DockPane, PANES, placeOf } from './model.ts';
 
-/** The rail of the views and the margins around the panes, in px. */
+/**
+ * The room around the editor and its panes, in px: one number for every look, so it is the
+ * widest frame of the looks. Measured with one pane open (the window less the editor and the
+ * pane, gap included): Strata 90 (its strip on the right), Tide 30–36, Threadwork 30,
+ * Constellation 0. With GAP this is 107, so no look scrolls sideways; a look with a thinner
+ * frame folds a pane up to 107 px earlier than it must.
+ */
 const FRAME = 95;
 /** The gap between two panes, in px. */
 const GAP = 12;

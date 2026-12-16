@@ -15,11 +15,13 @@
  * - A fix applies only to the text that it was made for. After a change,
  *   open the list again.
  */
+
 import { type Extension, Prec, type Text } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useAccess } from '../kernel/access.ts';
+import { Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
 // Assistant panels: the actions on the line or the selection.
@@ -399,7 +401,11 @@ export function QuickFixLayer(_props: { repoId: string }) {
             {tab ? fileName(tab.path) : ''} · line {s.line + 1}
           </span>
         </header>
-        {s.loading ? <p className="gusto-fix-note">Asking the language server…</p> : null}
+        {s.loading ? (
+          <p className="gusto-fix-note">
+            <Wait activity="reading">Asking the language server…</Wait>
+          </p>
+        ) : null}
         {s.actions.length > 0 ? (
           <div className="gusto-fix-list" role="listbox" aria-label="Actions">
             {s.actions.map((a, i) => (
@@ -456,7 +462,9 @@ export function QuickFixLayer(_props: { repoId: string }) {
                 This action runs a command of the language server. Moss does not run it.
               </p>
             ) : loadingEdit ? (
-              <p className="gusto-fix-note">Asking for the change…</p>
+              <p className="gusto-fix-note">
+                <Wait activity="reading">Asking for the change…</Wait>
+              </p>
             ) : preview ? (
               <PreviewView path={tab?.path ?? ''} front={preview.front} parts={preview.parts} />
             ) : (

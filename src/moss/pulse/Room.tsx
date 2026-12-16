@@ -12,9 +12,10 @@
  *   tied to the small files of the places, the secrets of the vault (only
  *   their names) and the hosts that you allowed for this repo.
  */
+
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useAccess } from '../../kernel/access.ts';
 import { useWorld } from '../../kernel/world.ts';
+import { Orb, Wait } from '../../ui/fx/index.ts';
 import { openFile } from '../docs.ts';
 import { useEscapeCloses, useFocusBack } from '../focus.ts';
 import { useWindowFit } from '../layout/fit.ts';
@@ -23,7 +24,7 @@ import { useBranch, useGitStatus } from '../soul.tsx';
 import { useCode } from '../store.ts';
 import { Icon } from '../thread/art.tsx';
 import { InfoButton } from '../thread/Info.tsx';
-import { ConsentSwitch, TwFrame } from '../thread/Window.tsx';
+import { TwFrame } from '../thread/Window.tsx';
 import {
   AnswerBody,
   AnswerCaption,
@@ -122,7 +123,6 @@ export function PulseRoom({
 }) {
   const vars = useSyntaxVars();
   const repo = useRepoRequests(repoId);
-  const access = useAccess((s) => s.repos[repoId]);
   const branch = useBranch(repoId);
   const repoName =
     useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name) ??
@@ -178,19 +178,11 @@ export function PulseRoom({
 
   return (
     <TwFrame
-      room="pulse"
       hue="pulse"
-      crumb={[repoName, ...(page === 'places' ? ['Places'] : set?.dir ? set.dir.split('/') : [])]}
       testId="moss-pulse"
       className="tw-pulse"
       bodyClassName="pl-room-body"
-      chips={
-        <>
-          <ConsentSwitch repoId={repoId} access={access} scope="write" />
-          <ConsentSwitch repoId={repoId} access={access} scope="shell" />
-        </>
-      }
-      status={
+      foot={
         <>
           {branch ? (
             <span className="tw-home-branch">
@@ -214,7 +206,7 @@ export function PulseRoom({
           ) : null}
         </>
       }
-      statusEnd={
+      footEnd={
         <>
           {place ? (
             <span>
@@ -225,7 +217,6 @@ export function PulseRoom({
           <span>Send ⌘↩</span>
           <span>Run the set ⇧⌘↩</span>
           <span>Paste a cURL in the rail</span>
-          <span>⌃⌘M switch</span>
         </>
       }
     >
@@ -714,12 +705,16 @@ function VerseOpen({
         <p
           className={`pl-state ${run.phase === 'failed' ? 'is-warn' : run.phase === 'no' ? 'is-bad' : ''}`}
         >
-          <PIcon name="clock" size={12} />
+          {run.phase === 'waiting' ? (
+            <Orb activity="signin" size={20} />
+          ) : (
+            <PIcon name="clock" size={12} />
+          )}
           {run.phase === 'waiting' ? WORDS.waiting : run.text}
         </p>
       ) : run.phase === 'sending' ? (
         <p className="pl-state">
-          <PIcon name="globe" size={12} />
+          <Orb activity="running" size={20} />
           Out to {run.host}
         </p>
       ) : null}
@@ -1019,7 +1014,11 @@ function PlacesPage({
                 onClick={() => void endHost(h.host, repoId)}
                 title={`End the web requests of Moss to ${hostName(h)} for this repo. Moss asks you first.`}
               >
-                {ending === endingKey(repoId, h.host) ? WORDS.waiting : 'End'}
+                {ending === endingKey(repoId, h.host) ? (
+                  <Wait activity="signin">{WORDS.waiting}</Wait>
+                ) : (
+                  'End'
+                )}
               </button>
             </div>
           ))

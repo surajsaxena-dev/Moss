@@ -8,7 +8,9 @@
  * line), then it keeps the phases of the time as knots, or one numbered pick
  * for each request of a set.
  */
+
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Orb, Wait } from '../../ui/fx/index.ts';
 import { openRoom } from '../moss.ts';
 import {
   AnswerBody,
@@ -107,7 +109,7 @@ function SheetBody({ repoId }: { repoId: string }) {
 
   // The sheet hangs from the top bar of the room in front.
   useLayoutEffect(() => {
-    const bar = document.querySelector('.tw-top, .rumi-top');
+    const bar = document.querySelector('.moss-top');
     if (bar) setTop(Math.round(bar.getBoundingClientRect().bottom));
     input.current?.focus();
     void loadPlaces(repoId).catch(() => []);
@@ -202,6 +204,20 @@ function SheetBody({ repoId }: { repoId: string }) {
               </label>
               <span className="pl-fend">
                 <PlaceSwitch repoId={repoId} />
+                {/* The icon of Pulse in the bottom bar opens this sheet; the room has more room. */}
+                <button
+                  type="button"
+                  className="pl-esc"
+                  onClick={() => {
+                    closeSheet();
+                    openRoom('pulse');
+                  }}
+                  aria-label="Open the room of Pulse (Control-Command-5)"
+                  title="Open the room of Pulse"
+                  data-testid="pulse-sheet-room"
+                >
+                  <Kbd>⌃⌘5</Kbd> Room
+                </button>
                 <button
                   type="button"
                   className="pl-esc"
@@ -266,6 +282,7 @@ function SendButton({ repoId, path }: { repoId: string; path: string }) {
       disabled={busy}
       testId="pulse-sheet-send"
     >
+      {busy ? <Orb activity="running" size={20} /> : null}
       {run.shot && run.phase !== 'idle' ? 'Send again' : 'Send'}
     </PButton>
   );
@@ -442,7 +459,11 @@ function SheetAnswer({
         </div>
         <div className="pl-hold" style={{ minHeight: 120, marginTop: 0, marginBottom: 12 }}>
           <span className={`pl-state ${run.phase === 'no' ? 'is-bad' : ''}`}>
-            <PIcon name="clock" size={12} />
+            {run.phase === 'waiting' ? (
+              <Orb activity="signin" size={20} />
+            ) : (
+              <PIcon name="clock" size={12} />
+            )}
             {run.phase === 'idle' ? `${words}. The answer shows here.` : words}
           </span>
         </div>
@@ -461,6 +482,7 @@ function SheetAnswer({
       <div ref={box}>
         <div className="pl-sahead is-waiting">
           <Cap>
+            <Orb activity="running" size={20} />
             <b>Out</b> · to {host}
           </Cap>
         </div>
@@ -575,13 +597,15 @@ function SetRows({ set }: { set: SetRun }) {
                   </>
                 ) : (
                   <span className="pl-cks is-quiet">
-                    {it.state === 'out'
-                      ? 'out…'
-                      : it.state === 'wait'
-                        ? `${it.of} checks`
-                        : it.state === 'skip'
-                          ? 'not sent'
-                          : (it.text ?? '')}
+                    {it.state === 'out' ? (
+                      <Wait activity="running">out…</Wait>
+                    ) : it.state === 'wait' ? (
+                      `${it.of} checks`
+                    ) : it.state === 'skip' ? (
+                      'not sent'
+                    ) : (
+                      (it.text ?? '')
+                    )}
                   </span>
                 )}
               </span>

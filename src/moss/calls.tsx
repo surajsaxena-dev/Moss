@@ -4,8 +4,10 @@
  * lists. ↑↓ choose, ↩ opens the place, → makes the chosen function the one
  * in the middle, ← goes back, esc closes.
  */
+
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import { create } from 'zustand';
+import { Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
 import { CaretCard, type CaretPlace, caretPlace } from './CaretCard.tsx';
@@ -243,7 +245,11 @@ export function CallsLayer() {
           ‹ {s.trail[s.trail.length - 1]?.name}
         </button>
       ) : null}
-      {s.loading ? <p className="gusto-fix-note">Asking the language server…</p> : null}
+      {s.loading ? (
+        <p className="gusto-fix-note">
+          <Wait activity="reading">Asking the language server…</Wait>
+        </p>
+      ) : null}
       <div ref={list} className="rumi-lsp-calls">
         {!s.loading ? (
           <>

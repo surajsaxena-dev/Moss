@@ -13,8 +13,10 @@
  *   goes as a try, and the file stays.
  * - Scripts run in the sealed worker of Rumi. They never see a secret.
  */
+
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CodeBox, type CodeBoxHandle } from '../../../ui/CodeBox.tsx';
+import { Orb } from '../../../ui/fx/index.ts';
 import { toast } from '../../../ui/toast.ts';
 import { useFocusBack } from '../../focus.ts';
 import { onTabKeys } from '../../thread/parts.tsx';
@@ -580,6 +582,7 @@ export function Studio() {
                     disabled={writing || !say.trim()}
                     onClick={() => void write()}
                   >
+                    {writing ? <Orb activity="writing" size={20} /> : null}
                     {writing ? 'Writing…' : 'Write it'}
                   </button>
                 </div>

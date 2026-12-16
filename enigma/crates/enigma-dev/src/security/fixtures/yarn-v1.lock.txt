@@ -1,0 +1,19 @@
+# yarn lockfile v1
+
+lodash@^4.17.0, lodash@^4.17.20:
+  version "4.17.20"
+  resolved "https://registry.yarnpkg.com/lodash/-/lodash-4.17.20.tgz#abc"
+
+
+"@scope/pkg@^1.2.0":
+  version "1.2.3"
+  resolved "https://registry.yarnpkg.com/@scope/pkg/-/pkg-1.2.3.tgz#abc"
+  dependencies:
+    lodash "^4.17.0"
+
+alias-pkg@npm:alias-real@^2.0.0:
+  version "2.0.0"
+
+from-git@github:user/repo:
+  version "1.0.0"
+

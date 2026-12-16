@@ -126,7 +126,7 @@ describe('the rows of the sheet', () => {
       'Switcher',
       'Light',
       'Light colors',
-      'Show Pulse on the rail',
+      'Show Pulse in the bottom bar',
       'Open each file in the IDE that fits',
     ]);
     expect(rowsOf('looks').map((r) => r.name)).toEqual([
@@ -315,7 +315,7 @@ describe('a change and its Undo', () => {
     const start = applyChoice('start-screen', 'threads');
     expect(start && sentenceOf(start)).toBe('Start screen: Threads, was Sentence.');
     const rail = applyChoice('pulse-rail', 'off');
-    expect(rail && sentenceOf(rail)).toBe('Pulse on the rail: Off, was On.');
+    expect(rail && sentenceOf(rail)).toBe('Pulse in the bottom bar: Off, was On.');
     const look = applyChoice('look.zeal', 'loom');
     expect(look && sentenceOf(look)).toBe('Zeal look: Loom, was Threadwork.');
   });

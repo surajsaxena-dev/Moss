@@ -13,7 +13,7 @@
  *   of a server.
  */
 import type { EditorView } from '@codemirror/view';
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { changesOf } from './convert.ts';
 import { closeEverywhere, openFile, save, stateOf, viewOf } from './docs.ts';
 import type { EditParts } from './gustomodel.ts';

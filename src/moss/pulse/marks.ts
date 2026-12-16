@@ -33,7 +33,7 @@ import {
   ViewPlugin,
   WidgetType,
 } from '@codemirror/view';
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { create } from 'zustand';

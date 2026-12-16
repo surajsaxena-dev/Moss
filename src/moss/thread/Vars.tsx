@@ -11,8 +11,10 @@
  * - Enter, Space or a double-click opens a value large; the arrows move.
  * - The plots: the plot in front, large, and a strip of the others.
  */
-import { kernel } from '@rumi/app-sdk';
+
+import { kernel } from '@engine';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { Wait } from '../../ui/fx/index.ts';
 import { Glyph } from '../../ui/icons.tsx';
 import type { VarDetail } from '../atman.tsx';
 import { plotSrc } from '../atman.tsx';
@@ -195,7 +197,12 @@ export function VarRows({
   if (!session.variables) {
     return <p className="tw-empty">The values need a Python kernel: Python with ipykernel.</p>;
   }
-  if (rows === null || rows === undefined) return <p className="tw-empty">Reading the values…</p>;
+  if (rows === null || rows === undefined)
+    return (
+      <p className="tw-empty">
+        <Wait activity="reading">Reading the values…</Wait>
+      </p>
+    );
   if (rows.length === 0) {
     return <p className="tw-empty">No values yet. Run a cell (⌘↩): its values show here.</p>;
   }

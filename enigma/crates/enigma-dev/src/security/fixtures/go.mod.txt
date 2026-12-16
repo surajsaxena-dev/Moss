@@ -1,0 +1,12 @@
+module example.test/demo
+
+go 1.21
+
+require github.com/gin-gonic/gin v1.6.3
+
+require (
+	golang.org/x/text v0.3.5 // indirect
+	github.com/pkg/errors v0.9.1
+)
+
+replace example.test/x => ../x

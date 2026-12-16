@@ -4,18 +4,6 @@
  * moss-light.css.)
  */
 
-/* ---- The room of your VS Code (VsCode.tsx) ------------------------------------------------------ */
-
-.tw-vs-crumb {
-  gap: 8px;
-  cursor: default;
-}
-
-.tw-vs-crumb b {
-  color: var(--tw-ink);
-  font-weight: 500;
-}
-
 .tw-vs-repo {
   padding: 0 2px;
   border: 0;

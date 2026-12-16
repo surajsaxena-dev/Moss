@@ -9,9 +9,18 @@
  *   (applySuggestion), saves the file after the write consent and tells the
  *   kernel (assist.change.mark).
  * - Relay, Duet, proof runs and the security check keep their state here.
+ * - The mode, the model and the thinking level of a session change through `patchSession`: a mode
+ *   that needs a consent (Keep, Auto) asks for it once, in Moss's own sheet.
+ * - A sign-in or an install runs in a terminal of the kernel. Its card (`signins`) shows that
+ *   terminal; one task is one card and one terminal.
+ *
+ * For the Assistant pill of the bottom bar: `useAi` (`open`, `provider`, `providers[].name`,
+ * `threads`, `current`), `assistantWorking` and `assistantName`, `toggleAi`, `openAi` and `closeAi`.
  */
+import { kernel } from '@engine';
 import { useMemo } from 'react';
 import { create } from 'zustand';
+import { allowAccess, loadAccess, useAccess } from '../../kernel/access.ts';
 import { toast } from '../../ui/toast.ts';
 import { applySuggestion, save } from '../docs.ts';
 import { ensureWrite } from '../files/actions.ts';
@@ -23,10 +32,11 @@ import {
   askText,
   type Change,
   compareChanges,
-  type Effort,
   isAssistEvent,
   keptEdits,
   mergeHunks,
+  modeOfSession,
+  PROVIDER_NAME,
   type ProviderId,
   type Role,
   reduceEvent,
@@ -36,12 +46,26 @@ import {
   type Thread,
   turnOfRecord,
 } from './model.ts';
+import { type Mode, missingScopes, modeRefused, modeWhy, START_MODE } from './modes.ts';
+import {
+  CLOSE_AFTER_MS,
+  isActive,
+  linkOf,
+  OUTPUT_KEPT,
+  reduceSignin,
+  type Signin,
+  type SigninEvent,
+  signinKey,
+  startSignin,
+  type TaskKind,
+} from './signin.ts';
 
 export type AiView =
   | 'chat'
   | 'sessions'
   | 'changes'
   | 'accounts'
+  | 'modes'
   | 'security'
   | 'duet'
   | 'relay'
@@ -113,6 +137,12 @@ interface AiStore {
   duet: DuetState | null;
   /** The profile that new sessions of each provider use. */
   profileOf: Partial<Record<ProviderId, string>>;
+  /** The sign-ins and installs that run, each with its terminal ("kind:provider:profile"). */
+  signins: Record<string, Signin>;
+  /** When the list of models was last read from the programs themselves, in ms. */
+  deepAt: number | null;
+  /** True while the models and their levels are read from the programs. */
+  reading: boolean;
 }
 
 export const useAi = create<AiStore>(() => ({
@@ -137,6 +167,9 @@ export const useAi = create<AiStore>(() => ({
   relay: null,
   duet: null,
   profileOf: {},
+  signins: {},
+  deepAt: null,
+  reading: false,
 }));
 
 const keyOf = (repoId: string, provider: ProviderId) => `${repoId}:${provider}`;
@@ -155,6 +188,16 @@ export function openAi(view: AiView = 'chat'): void {
   if (!get().providers) void loadProviders();
 }
 
+/** For the Assistant pill: true while the assistant of this repo works on a turn. */
+export function assistantWorking(s: AiStore, repoId: string | null): boolean {
+  return repoId ? runningTurn(threadOf(s, repoId)) !== null : false;
+}
+
+/** For the Assistant pill: the name of the open assistant, also before the list of them is read. */
+export function assistantName(s: AiStore): string {
+  return s.providers?.find((p) => p.id === s.provider)?.name ?? PROVIDER_NAME[s.provider];
+}
+
 export function closeAi(): void {
   set({ open: false });
 }
@@ -168,13 +211,37 @@ export function setView(view: AiView): void {
   set({ view });
 }
 
-export async function loadProviders(deep = false): Promise<void> {
+let providersSeq = 0;
+let providersApplied = 0;
+
+/**
+ * Read the assistants on this Mac. `deep` asks each program for its models and their thinking
+ * levels (slower; the kernel keeps the answer ten minutes). `refresh` skips the 30 seconds that the
+ * kernel keeps a status: it is for after a sign-in or an install. An older answer never replaces
+ * a newer one.
+ */
+export async function loadProviders(deep = false, refresh = false): Promise<void> {
+  const mine = ++providersSeq;
   try {
-    const { providers } = await k.providers(deep);
-    set({ providers });
+    const { providers } = await k.providers({ deep, refresh });
+    if (mine < providersApplied) return;
+    providersApplied = mine;
+    set((s) => ({ providers, deepAt: deep ? Date.now() : s.deepAt }));
   } catch (error) {
-    fail(error);
+    // A deep look that fails keeps the list that is there.
+    if (!deep) fail(error);
   }
+}
+
+/** How long a deep look stays good: the kernel keeps the models of Claude Code ten minutes. */
+const DEEP_TTL_MS = 10 * 60_000;
+
+/** Read the models and their levels from the programs, unless that happened lately. The chooser calls it. */
+export function ensureModels(): void {
+  const { deepAt, reading } = get();
+  if (reading || (deepAt !== null && Date.now() - deepAt < DEEP_TTL_MS)) return;
+  set({ reading: true });
+  void loadProviders(true).finally(() => set({ reading: false }));
 }
 
 /** The thread in front for a repo and the open provider. */
@@ -305,32 +372,246 @@ export async function forkAt(sessionId: string, turnId: string): Promise<void> {
     const { session } = await k.forkSession(sessionId, turnId);
     makeCurrent(session);
     await loadThread(session.id);
+    // A copy of a session starts in Ask, whatever mode the first one was in.
+    if (modeOfSession(session) !== START_MODE) await patchSession(session.id, { mode: START_MODE });
     set((s) => ({ bloom: s.bloom + 1, view: 'chat' }));
   } catch (error) {
     fail(error);
   }
 }
 
-export async function setModel(
-  sessionId: string,
-  patch: {
-    model?: string | null;
-    effort?: Effort | null;
-    commands?: boolean;
-    skills?: string[];
-    mcp?: string[];
-  },
-): Promise<void> {
+function putSession(session: SessionInfo): void {
+  set((s) => {
+    const t = s.threads[session.id];
+    return {
+      ...(t ? { threads: { ...s.threads, [session.id]: { ...t, session } } } : {}),
+      sessions: s.sessions.map((x) => (x.id === session.id ? session : x)),
+    };
+  });
+}
+
+export type PatchResult = { ok: true } | { ok: false; message: string };
+
+/**
+ * Ask for the consents that a mode needs, once, in Moss's own sheet. Keep needs "write"; Auto
+ * needs "write" and "shell". Said no: the mode does not change.
+ */
+export async function gateMode(repoId: string, mode: Mode): Promise<PatchResult> {
+  await loadAccess(repoId);
+  for (const scope of missingScopes(mode, useAccess.getState().repos[repoId])) {
+    if (!(await allowAccess(repoId, scope, modeWhy(mode, scope))))
+      return { ok: false, message: modeRefused(mode, scope) };
+  }
+  return { ok: true };
+}
+
+/**
+ * Change the mode, the model, the thinking level or the tools of a session. A switch to Keep or
+ * Auto asks for its consents first. The answer of the kernel is the session as it is now (a new
+ * model that lacks the level sets Auto), so the screens never guess it. A refusal comes back as
+ * words, for the chooser to show.
+ */
+export async function patchSession(sessionId: string, patch: k.SessionPatch): Promise<PatchResult> {
+  const thread = get().threads[sessionId];
+  const repoId = thread?.session.repoId;
+  if (patch.mode && thread && repoId && patch.mode !== modeOfSession(thread.session)) {
+    const gate = await gateMode(repoId, patch.mode);
+    if (!gate.ok) return gate;
+  }
   try {
-    const { session } = await k.updateSession(sessionId, patch);
-    set((s) => {
-      const t = s.threads[sessionId];
-      return t ? { threads: { ...s.threads, [sessionId]: { ...t, session } } } : {};
-    });
+    let result: { session: SessionInfo };
+    try {
+      result = await k.updateSession(sessionId, patch);
+    } catch (error) {
+      const p = k.problemOf(error);
+      // The page was behind the kernel on the consents: read them again, ask once, try once more.
+      if (!(p.consent && patch.mode && repoId && (p.scope === 'write' || p.scope === 'shell')))
+        throw p;
+      await loadAccess(repoId);
+      const gate = await gateMode(repoId, patch.mode);
+      if (!gate.ok) return gate;
+      result = await k.updateSession(sessionId, patch);
+    }
+    putSession(result.session);
+    return { ok: true };
   } catch (error) {
-    fail(error);
+    return { ok: false, message: k.problemOf(error).message };
   }
 }
+
+/** The older name: a change that fails shows in the banner of the panel. */
+export async function setModel(sessionId: string, patch: k.SessionPatch): Promise<void> {
+  const r = await patchSession(sessionId, patch);
+  if (!r.ok) set({ problem: { message: r.message, code: null } });
+}
+
+/** "Start in Ask" or "Start in Keep" on the card of a plan: set the mode, then tell the assistant to go. */
+export async function startPlan(sessionId: string, mode: 'ask' | 'keep'): Promise<PatchResult> {
+  const thread = get().threads[sessionId];
+  if (!thread) return { ok: false, message: 'This session is not open.' };
+  const r = await patchSession(sessionId, { mode });
+  if (!r.ok) return r;
+  const id = await ask(
+    thread.session.repoId,
+    'Start this plan. Follow its steps in order.',
+    [],
+    thread.session.provider,
+  );
+  return id === null && get().problem
+    ? { ok: false, message: get().problem?.message ?? 'The assistant did not start.' }
+    : { ok: true };
+}
+
+// ---- signing in and installing, in a card ---------------------------------------------------------
+
+/** What each running task listens to: its terminal events, and the output that it has shown. */
+const watching = new Map<string, { off: () => void; output: string }>();
+const closing = new Map<string, number>();
+
+function putTask(key: string, task: Signin): void {
+  set((s) => ({ signins: { ...s.signins, [key]: task } }));
+}
+
+function taskEvent(key: string, e: SigninEvent): void {
+  const before = get().signins[key];
+  if (!before) return;
+  const after = reduceSignin(before, e);
+  if (after === before) return;
+  putTask(key, after);
+  if (after.phase === 'signed') {
+    // The account is read again, so the card of the account shows who signed in. The card closes by itself.
+    void loadProviders(true, true);
+    closing.set(
+      key,
+      window.setTimeout(() => void closeTask(key), CLOSE_AFTER_MS),
+    );
+  }
+}
+
+/** Stop listening to the terminal of a task. */
+function unwatch(key: string): void {
+  watching.get(key)?.off();
+  watching.delete(key);
+}
+
+function watch(key: string, terminalId: string): void {
+  unwatch(key);
+  const mine = { off: () => {}, output: '' };
+  mine.off = kernel.onEvent((e) => {
+    const d = (e.data ?? {}) as { id?: string; data?: string; exitCode?: number | null };
+    if (d.id !== terminalId) return;
+    if (e.event === 'term.data' && typeof d.data === 'string') {
+      // The link is in the first lines of the output: keep reading until it is there.
+      if (mine.output.length >= OUTPUT_KEPT) return;
+      mine.output += d.data;
+      const link = linkOf(mine.output);
+      if (link && link !== get().signins[key]?.link) taskEvent(key, { type: 'link', link });
+    } else if (e.event === 'term.exit') taskEvent(key, { type: 'exit', code: d.exitCode ?? null });
+    else if (e.event === 'term.closed') taskEvent(key, { type: 'closed' });
+  });
+  watching.set(key, mine);
+}
+
+/** Ask for the consent "shell" of the repo: a sign-in and an install run in a terminal. */
+async function ensureShell(repoId: string, kind: TaskKind): Promise<boolean> {
+  await loadAccess(repoId);
+  return allowAccess(
+    repoId,
+    'shell',
+    kind === 'install' ? 'The install runs in a terminal.' : 'The sign-in runs in a terminal.',
+  );
+}
+
+/**
+ * Open the card of a sign-in or an install, with its terminal. One task at a time for each
+ * assistant and profile: while one runs, the same card stays and no second terminal opens. A card
+ * that ended (it did not finish) is replaced by a new one.
+ */
+export async function startTask(
+  kind: TaskKind,
+  provider: ProviderId,
+  profileId: string,
+  repoId: string,
+): Promise<void> {
+  const key = signinKey(kind, provider, profileId);
+  if (isActive(get().signins[key])) return;
+  window.clearTimeout(closing.get(key));
+  closing.delete(key);
+  if (!(await ensureShell(repoId, kind))) {
+    toast(
+      kind === 'install'
+        ? 'The install needs Allow terminals for this repo.'
+        : 'The sign-in needs Allow terminals for this repo.',
+      { tone: 'error' },
+    );
+    return;
+  }
+  // The consent took a while: another click may have started the same task meanwhile.
+  if (isActive(get().signins[key])) return;
+  unwatch(key);
+  putTask(key, startSignin(kind, provider, profileId, repoId));
+  try {
+    const r =
+      kind === 'install'
+        ? await k.install(provider, repoId)
+        : await k.login(provider, profileId, repoId);
+    watch(key, r.terminal.id);
+    const mine = watching.get(key);
+    if (mine) mine.output = r.scrollback.slice(0, OUTPUT_KEPT);
+    taskEvent(key, { type: 'opened', terminalId: r.terminal.id, link: linkOf(r.scrollback) });
+    if (r.terminal.state === 'exited') taskEvent(key, { type: 'exit', code: r.terminal.exitCode });
+  } catch (error) {
+    taskEvent(key, { type: 'error', message: k.problemOf(error).message });
+  }
+}
+
+/** Close a card, and its terminal with it: nothing stays behind. */
+export async function closeTask(key: string): Promise<void> {
+  const task = get().signins[key];
+  window.clearTimeout(closing.get(key));
+  closing.delete(key);
+  unwatch(key);
+  set((s) => {
+    const signins = { ...s.signins };
+    delete signins[key];
+    return { signins };
+  });
+  if (task?.terminalId) await k.closeTerminal(task.repoId, task.terminalId).catch(() => {});
+}
+
+/**
+ * A sign-in or an install from the panel: the accounts of the assistant open, and the card with
+ * them, so the terminal is in front.
+ */
+export async function runInPanel(
+  kind: TaskKind,
+  provider: ProviderId,
+  profileId: string,
+  repoId: string,
+): Promise<void> {
+  set({ open: true, view: 'accounts', provider, problem: null });
+  await startTask(kind, provider, profileId, repoId);
+}
+
+/** After the link was away: a task that ended meanwhile is found from the list of terminals. */
+async function recheckTasks(): Promise<void> {
+  for (const [key, task] of Object.entries(get().signins)) {
+    if (task.phase !== 'waiting' || !task.terminalId) continue;
+    try {
+      const { terminals } = await kernel.call<{
+        terminals: Array<{ id: string; state: string; exitCode: number | null }>;
+      }>('term.list', { repoId: task.repoId });
+      const t = terminals.find((x) => x.id === task.terminalId);
+      if (!t) taskEvent(key, { type: 'closed' });
+      else if (t.state === 'exited') taskEvent(key, { type: 'exit', code: t.exitCode });
+    } catch {
+      // The next event tries again.
+    }
+  }
+}
+kernel.onState((state) => {
+  if (state === 'online') void recheckTasks();
+});
 
 // ---- asking ---------------------------------------------------------------------------------------
 

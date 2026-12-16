@@ -2,8 +2,10 @@
  * The side panels of Moss: search in the repo, and the problems
  * (diagnostics) of the open files.
  */
-import { kernel } from '@rumi/app-sdk';
+
+import { kernel } from '@engine';
 import { useMemo, useState } from 'react';
+import { Orb } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { severityOf } from './convert.ts';
 import { openFile } from './docs.ts';
@@ -91,7 +93,8 @@ export function SearchPanel({ repoId }: { repoId: string }) {
             Aa
           </button>
           <button type="submit" className="rumi-mini-button ml-auto" disabled={busy}>
-            <Glyph name="seek" size={12} /> {busy ? 'Searching…' : 'Search'}
+            {busy ? <Orb activity="reading" size={20} /> : <Glyph name="seek" size={12} />}{' '}
+            {busy ? 'Searching…' : 'Search'}
           </button>
         </div>
       </form>

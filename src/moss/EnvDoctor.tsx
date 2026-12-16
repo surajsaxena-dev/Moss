@@ -9,8 +9,10 @@
  * - The kernel runs only the version command of each tool, in the root
  *   folder (devtools.ts loadEnv). It downloads and installs nothing.
  */
+
 import { useEffect, useRef } from 'react';
 import { useWorld } from '../kernel/world.ts';
+import { Orb, Wait } from '../ui/fx/index.ts';
 import { Glyph, type GlyphName } from '../ui/icons.tsx';
 import {
   CHECK_WORDS,
@@ -182,11 +184,13 @@ function EnvBody({ repoId }: { repoId: string }) {
               Env doctor · {name}
             </h2>
             <p className="rumi-sheet-sub">
-              {report
-                ? envWords(report)
-                : loading
-                  ? 'Moss reads the repo and looks for the tools…'
-                  : 'Moss could not check the tools of this repo.'}
+              {report ? (
+                envWords(report)
+              ) : loading ? (
+                <Wait activity="reading">Moss reads the repo and looks for the tools…</Wait>
+              ) : (
+                'Moss could not check the tools of this repo.'
+              )}
             </p>
           </div>
           <button
@@ -196,7 +200,7 @@ function EnvBody({ repoId }: { repoId: string }) {
             onClick={() => void loadEnv(repoId)}
             data-testid="env-refresh"
           >
-            <Glyph name="refresh" size={12} />
+            {loading ? <Orb activity="reading" size={20} /> : <Glyph name="refresh" size={12} />}
             {loading ? 'Checking…' : 'Refresh'}
           </button>
           <button

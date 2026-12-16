@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-// The end to end tests: Moss in a window of a real Rumi, in system Chrome. Run them with "pnpm e2e".
+// The end to end tests: Moss on the dev server of Enigma, in system Chrome. Run them with "pnpm e2e".
 export default defineConfig({
   test: {
     name: 'e2e',

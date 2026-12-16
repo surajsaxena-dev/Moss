@@ -8,7 +8,8 @@
  * - the marks of the tree: "→ uses" and "← used by";
  * - in Atman, the run river: each run of a cell is a drop on a line of time,
  *   with the values after it ("Made from" tells where a value came from);
- * - the horizon: the status at the foot of the window.
+ * The views, the status and Layouts are in the bottom bar of Moss (bar/), the
+ * same in every look.
  *
  * Motion: the orbit moves only when the file in front changes (one spring of
  * 300 ms); a new drop of the river flows in once. Nothing loops.
@@ -18,10 +19,8 @@ import { useWorld } from '../kernel/world.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { ConsoleView, VariablesPane } from './AtmanViews.tsx';
 import {
-  AtmanStatus,
   BOTTOM_PANES,
   BottomPaneBody,
-  KernelChip,
   MenuBar,
   PaneTabs,
   RunTools,
@@ -32,23 +31,17 @@ import {
 } from './atman.tsx';
 import { CaretTag } from './caret.tsx';
 import {
-  ConsentChip,
   EditorArea,
-  LayoutControls,
   type LayoutProps,
   PanelView,
   SideView,
-  TopBar,
   Trail,
   Tray,
   useLook,
-  ViewButtons,
 } from './chrome.tsx';
-import { DebugCapsule } from './DebugCapsule.tsx';
 import {
   Berth,
   Docking,
-  LayoutsButton,
   type Panes,
   panelFold,
   StackEdge,
@@ -56,13 +49,11 @@ import {
   useDropToFit,
   useLayoutProps,
 } from './layout/index.ts';
-import { MossMenu } from './MossMenu.tsx';
 import { togglePref } from './moss.ts';
 import { Orbit, useLinkMarks } from './Orbit.tsx';
 import { setRunCellTestId } from './polish.ts';
 import { RunRiver } from './River.tsx';
-import { RunCapsule } from './RunCapsule.tsx';
-import { StatusItems, useFrontTab, useIdeTerminal } from './soul.tsx';
+import { useFrontTab, useIdeTerminal } from './soul.tsx';
 import { useCode } from './store.ts';
 import { AtmanDialogs, Places } from './Tide.tsx';
 
@@ -80,56 +71,6 @@ function LinkSummary({ path, marks }: { path: string; marks: ReadonlyMap<string,
       <b>{name}</b> uses {uses} {uses === 1 ? 'file' : 'files'}, and {by}{' '}
       {by === 1 ? 'file uses' : 'files use'} it. The links show in the tree.
     </p>
-  );
-}
-
-/** The horizon of the workbench: the status at the foot of the window. */
-function Horizon({
-  ide,
-  repoId,
-  writable,
-}: {
-  ide: LayoutProps['def']['id'];
-  repoId: string;
-  writable: boolean;
-}) {
-  const tab = useFrontTab(repoId);
-  const panel = useCode((s) => s.panel);
-  const panelTab = useCode((s) => s.panelTab);
-  const row = useRef<HTMLDivElement | null>(null);
-  useDropToFit(row);
-  const show = (id: 'terminal' | 'output') =>
-    useCode.setState((s) =>
-      s.panel && s.panelTab === id ? { panel: false } : { panel: true, panelTab: id },
-    );
-  return (
-    <footer className="rumi-horizon" data-testid="code-status">
-      {/* In a narrow window the low items drop out whole; Terminal and Save stay. */}
-      <div ref={row} className="rumi-horizon-row">
-        <StatusItems repoId={repoId} tab={tab} writable={writable} part="main" />
-        <button
-          type="button"
-          className="rumi-status-item"
-          aria-pressed={panel && panelTab === 'terminal'}
-          onClick={() => show('terminal')}
-          title="Terminal (⌃`)"
-        >
-          <Glyph name="terminal" size={12} /> Terminal <kbd className="rumi-moss-kbd">⌃`</kbd>
-        </button>
-        <button
-          type="button"
-          className="rumi-status-item"
-          aria-pressed={panel && panelTab === 'output'}
-          onClick={() => show('output')}
-          data-drop="5.5"
-        >
-          Output
-        </button>
-        <span className="flex-1" />
-        <StatusItems repoId={repoId} tab={tab} writable={writable} part="more" />
-      </div>
-      <LayoutsButton ide={ide} />
-    </footer>
   );
 }
 
@@ -182,29 +123,11 @@ export function ConstellationWorkbench({ def, repoId, access, islands }: LayoutP
         data-look="constellation"
         {...layout}
       >
-        <TopBar className="rumi-const-top">
-          <MossMenu />
-          <span className="flex-1" />
+        <div className="rumi-const-head">
           <Trail repoId={repoId} />
-          {def.flavor === 'java' ? <RunCapsule repoId={repoId} def={def} /> : null}
-          <DebugCapsule repoId={repoId} def={def} />
-          <span className="flex-1" />
-          <button
-            type="button"
-            className="rumi-const-find"
-            onClick={() => useCode.setState({ palette: 'files' })}
-            aria-label="Go to File (Command-P)"
-            title="Go to File (⌘P)"
-            data-testid="moss-command-center"
-          >
-            <kbd className="rumi-moss-kbd">⌘P</kbd>
-          </button>
-          <ConsentChip repoId={repoId} access={access} />
-          <LayoutControls ide={def.id} orbit />
-        </TopBar>
+        </div>
         {/* The places touch: a hairline on the side of each one that faces the code. */}
         <Places look="const" className="rumi-const-main">
-          <ViewButtons repoId={repoId} ide={def.id} variant="activity" />
           <Berth place="left" className="rumi-const-berth" edgeClassName="is-straddle" />
           <div className="rumi-const-center">
             <main className="rumi-const-code" data-moss-fill>
@@ -223,7 +146,6 @@ export function ConstellationWorkbench({ def, repoId, access, islands }: LayoutP
           </div>
           <Berth place="right" className="rumi-const-berth" edgeClassName="is-straddle" />
         </Places>
-        <Horizon ide={def.id} repoId={repoId} writable={access?.write === true} />
         {prefs.caretTag ? <CaretTag root={root} /> : null}
       </div>
     </Docking>
@@ -243,9 +165,9 @@ export function ConstellationScience({ def, repoId, access }: LayoutProps) {
   useDropToFit(status);
   const topTabs = useMemo(
     () =>
-      (['variables', 'plots', 'help', 'files', 'outline', 'find', 'debugger'] as const).map(
-        (id) => TOP_PANES.find((p) => p.id === id) as (typeof TOP_PANES)[number],
-      ),
+      (
+        ['variables', 'plots', 'help', 'files', 'outline', 'find', 'debugger', 'problems'] as const
+      ).map((id) => TOP_PANES.find((p) => p.id === id) as (typeof TOP_PANES)[number]),
     [],
   );
 
@@ -319,16 +241,13 @@ export function ConstellationScience({ def, repoId, access }: LayoutProps) {
         data-look="constellation"
         {...layout}
       >
-        <TopBar className="rumi-const-top">
-          <MossMenu />
+        <div className="rumi-const-head is-science">
           <MenuBar menus={model.menus} />
           <span className="flex-1" />
-          <DebugCapsule repoId={repoId} def={def} />
           <div className="rumi-const-tools">
             <RunTools model={model} />
           </div>
-          <KernelChip session={model.session} />
-        </TopBar>
+        </div>
         <Places look="const" className="rumi-const-science">
           <Berth place="left" className="rumi-const-berth" edgeClassName="is-straddle" />
           <div className="rumi-const-center">
@@ -344,15 +263,11 @@ export function ConstellationScience({ def, repoId, access }: LayoutProps) {
             <RunRiver session={model.session} theme={model.theme} />
           </div>
         ) : null}
-        <footer className="rumi-horizon" data-testid="code-status">
-          {/*
-           * The kernel and its state show in the top bar. In a narrow window the facts of the
-           * caret drop out first, then the open files, then the river.
-           */}
+        <footer className="rumi-horizon">
+          {/* In a narrow window the river toggle drops out first, then the open files. */}
           <div ref={status} className="rumi-horizon-row">
-            <AtmanStatus repoId={repoId} model={model} part="main" />
-            <span className="rumi-drop" data-drop="3">
-              <AtmanStatus repoId={repoId} model={model} part="more" />
+            <span className="rumi-drop" data-drop="2">
+              <Tray repoId={repoId} max={4} />
             </span>
             <span className="flex-1" />
             <button
@@ -365,11 +280,7 @@ export function ConstellationScience({ def, repoId, access }: LayoutProps) {
             >
               <Glyph name="river" size={13} /> River
             </button>
-            <span className="rumi-drop" data-drop="2">
-              <Tray repoId={repoId} max={4} />
-            </span>
           </div>
-          <LayoutsButton ide={def.id} />
         </footer>
         {prefs.caretTag ? <CaretTag root={root} cells /> : null}
         <AtmanDialogs model={model} def={def} />

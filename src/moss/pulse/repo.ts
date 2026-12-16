@@ -4,7 +4,7 @@
  * the `.values` files. The text of a file that is open in an editor is the
  * text of the editor: a send uses what you see.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { stateOf } from '../docs.ts';
 import { filesOf, forgetFiles } from '../Palette.tsx';
 import { tabId } from '../store.ts';

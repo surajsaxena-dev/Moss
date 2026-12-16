@@ -5,6 +5,7 @@
  * the line that says what Rumi does now, and a measure of the parts that the
  * threads tie together.
  */
+
 import {
   type CSSProperties,
   type ReactNode,
@@ -13,6 +14,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Orb } from '../../ui/fx/index.ts';
 import { ideDef } from '../ides.ts';
 import { useMoss } from '../moss.ts';
 import { Mark } from '../thread/art.tsx';
@@ -85,6 +87,8 @@ export function StartIcon({
   size?: number;
   weight?: number;
 }) {
+  // The wait of the start screen (the dialog of the system) is an orb.
+  if (name === 'wait') return <Orb activity="signin" size={20} />;
   return (
     <svg
       className="mst-ico"

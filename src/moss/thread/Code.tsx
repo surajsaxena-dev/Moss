@@ -1,15 +1,13 @@
 /**
  * Threadwork for the workbench engine: Soul, and Gusto (its Java flavor).
  *
- * - The frame (Window.tsx): the path of the file in front, the rail of the
- *   rooms, the chips (the run capsule of Gusto, the debug capsule while a
- *   run is in front, the consents of the repo) and the status line.
- * - The body, from left to right: the rail of the views and the tools; the
- *   side view in front ("1 FILES" with the orbit map under it, or Search,
- *   Changes, Problems, Run and Debug); the editor with its tabs, and the
- *   panel under it ("J" in Soul, "4 RUN" in Gusto); the panel of the tools:
- *   "7 REACH" with Blueprint under it in Soul, "7 BLUEPRINT" with Reach
- *   under it in Gusto.
+ * - The frame (Window.tsx) has the hue of the IDE. The top bar and the
+ *   bottom bar belong to Moss (bar/): the views and the tools are icons there.
+ * - The body, from left to right: the side view in front ("1 FILES" with
+ *   the orbit map under it, or Search, Changes, Problems, Run and Debug);
+ *   the editor with its tabs, and the panel under it ("J" in Soul, "4 RUN"
+ *   in Gusto); the panel of the tools: "7 REACH" with Blueprint under it in
+ *   Soul, "7 BLUEPRINT" with Reach under it in Gusto.
  * - Threads link the lens of the function in the code to the head of Reach
  *   (Soul) or to its member in Blueprint (Gusto), and a test file of Reach
  *   to its first lane in the test lanes.
@@ -30,17 +28,14 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useWorld } from '../../kernel/world.ts';
 import { useBlueprintModel } from '../Blueprint.tsx';
 import { EditorArea, type LayoutProps, sideTitle, useLook } from '../chrome.tsx';
-import { DebugCapsule } from '../DebugCapsule.tsx';
-import { useDev } from '../devtools.ts';
 import { SymbolButton } from '../Editor.tsx';
+import { EditorMenu } from '../EditorMenu.tsx';
 import { groupsOf, type IdeDef } from '../ides.ts';
 import {
   Berth,
   Docking,
-  LayoutsButton,
   type Panes,
   panelFold,
   sideFold,
@@ -54,20 +49,18 @@ import { Orbit } from '../Orbit.tsx';
 import { isRequestPath } from '../pulse/format.ts';
 import { HistoryPanel, PulseTools } from '../pulse/index.ts';
 import { useSyntaxVars } from '../pulse/Page.tsx';
-import { RunCapsule } from '../RunCapsule.tsx';
 import { useReachFocus } from '../reach.ts';
 import { useScrub } from '../Scrubber.tsx';
-import { SideBody, StatusItems, toggleSplit, useFrontTab, useIdeTerminal } from '../soul.tsx';
+import { SideBody, toggleSplit, useFrontTab, useIdeTerminal } from '../soul.tsx';
 import { type CodeTab, type PanelTab, useCode } from '../store.ts';
-import { ActivityRail } from './Activity.tsx';
 import { BlueprintCard, BlueprintList } from './Blueprint.tsx';
-import { crumbOf, sideCaption, sideKey } from './codemodel.ts';
+import { sideCaption, sideKey } from './codemodel.ts';
 import { InfoButton } from './Info.tsx';
 import { BottomPanel } from './Panel.tsx';
 import { Panel } from './parts.tsx';
 import { LensAnchor, ReachBody, type ReachView, useReachView } from './Reach.tsx';
 import { type Thread, Threads } from './Threads.tsx';
-import { ConsentSwitch, TwFrame, useStatusDrop } from './Window.tsx';
+import { TwFrame } from './Window.tsx';
 import { setToolsPanel, toggleToolsPanel, useToolsOpen } from './workbench.ts';
 
 /** The size of an element, as it changes. */
@@ -230,7 +223,7 @@ function EditorPanel({ def, repoId }: { def: IdeDef; repoId: string }) {
   const ready = tab && !tab.loading && !tab.binary && !tab.error;
   return (
     <div ref={box} className="tw-panel tw-editor" data-moss-fill>
-      <EditorArea def={def} repoId={repoId} tabs="bar" />
+      <EditorArea def={def} repoId={repoId} tabs="bar" menu={false} />
       <div ref={tools} className="tw-editor-tools">
         {ready && isRequestPath(tab.path) ? (
           <span className="pl-scope pl-tools-slot">
@@ -238,6 +231,7 @@ function EditorPanel({ def, repoId }: { def: IdeDef; repoId: string }) {
           </span>
         ) : null}
         {ready ? <SymbolButton tab={tab} group={focus} /> : null}
+        {ready ? <EditorMenu tab={tab} def={def} /> : null}
         {groupsOf(def.id) === 2 ? (
           <button
             type="button"
@@ -327,50 +321,6 @@ function ToolsPanel({
       <BlueprintList repoId={repoId} model={model} focus={focus} />
     </Panel>
   );
-}
-
-/** The facts of the Java project of the repo: its build tool and its folder, and its Java release. */
-function useJavaFacts(repoId: string): { build: string | null; release: string | null } {
-  const projects = useDev((s) => s.java[repoId]);
-  const p = projects?.[0];
-  if (!p) return { build: null, release: null };
-  const tool = p.build === 'gradle' ? 'Gradle' : p.build === 'maven' ? 'Maven' : 'javac';
-  return {
-    build: p.dir && p.dir !== '.' ? `${tool} · ${p.dir}` : tool,
-    release: p.javaRelease ? `Java ${p.javaRelease}` : null,
-  };
-}
-
-/** The status line: the branch, the problems, the save and the language server; at its end the caret and the file. */
-function useStatusLine(def: IdeDef, repoId: string, writable: boolean) {
-  const tab = useFrontTab(repoId);
-  const java = useJavaFacts(repoId);
-  const gusto = def.flavor === 'java';
-  // A narrow window drops the facts of the status line before its controls; Save never drops.
-  const own = useRef<HTMLSpanElement | null>(null);
-  useStatusDrop(own);
-  return {
-    status: (
-      <>
-        <span ref={own} className="tw-code-status" data-testid="code-status">
-          <StatusItems repoId={repoId} tab={tab} writable={writable} part="main" />
-        </span>
-        {gusto && java.build ? <span className="tw-status-fact">{java.build}</span> : null}
-      </>
-    ),
-    end: (
-      <>
-        <StatusItems
-          repoId={repoId}
-          tab={tab}
-          writable={writable}
-          part="more"
-          omit={['eol', 'language', 'lock']}
-        />
-        {gusto && java.release ? <span className="tw-status-fact">{java.release}</span> : null}
-      </>
-    ),
-  };
 }
 
 /**
@@ -464,7 +414,6 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
   const panelTab = useCode((s) => s.panelTab);
   const tab = useFrontTab(repoId);
   const colors = useIdeTerminal(def.id);
-  const repoName = useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name ?? 'repo');
   const toolsOpen = useToolsOpen(def.id);
   // Pulse: the history of a request page takes the place of the panel of the tools.
   const scrubbed = useScrub((s) => s.tabId);
@@ -472,7 +421,6 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
   const pulseVars = useSyntaxVars();
   const tools = toolsOpen || pulseHistory;
   const writable = access?.write === true;
-  const status = useStatusLine(def, repoId, writable);
   useBlueprintPlace(def);
 
   const panes: Panes = {
@@ -524,29 +472,12 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
   return (
     <Docking ide={def.id} panes={panes}>
       <TwFrame
-        room={def.id}
         hue={def.id}
-        crumb={crumbOf(repoName, tab?.path ?? null)}
         testId={`moss-${def.id}`}
         className={`tw-code ${java ? 'is-java' : 'is-soul-way'}`}
         bodyClassName="tw-code-body"
-        chips={
-          <>
-            {java ? <RunCapsule repoId={repoId} def={def} /> : null}
-            <DebugCapsule repoId={repoId} def={def} />
-            <ConsentSwitch repoId={repoId} access={access} scope="write" />
-            <ConsentSwitch repoId={repoId} access={access} scope="shell" />
-          </>
-        }
-        status={status.status}
-        statusEnd={
-          <>
-            {status.end}
-            <LayoutsButton ide={def.id} />
-          </>
-        }
       >
-        <CodeGrid ide={def.id} grid={grid} rail={<ActivityRail def={def} repoId={repoId} />}>
+        <CodeGrid ide={def.id} grid={grid}>
           <EditorPanel def={def} repoId={repoId} />
         </CodeGrid>
       </TwFrame>
@@ -555,18 +486,16 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
 }
 
 /**
- * The grid of the workbench: the rail, the left place, the editor over the foot, the right place.
- * The first size of a place is the first size of the pane in front of it.
+ * The grid of the workbench: the left place, the editor over the foot, the right place. The first
+ * size of a place is the first size of the pane in front of it.
  */
 function CodeGrid({
   ide,
   grid,
-  rail,
   children,
 }: {
   ide: IdeDef['id'];
   grid: RefObject<HTMLDivElement | null>;
-  rail: ReactNode;
   children: ReactNode;
 }) {
   const layout = useLayoutProps(ide);
@@ -588,9 +517,6 @@ function CodeGrid({
       data-moss-layout={layout['data-moss-layout']}
       style={style}
     >
-      <div className="tw-code-rail" style={step()}>
-        {rail}
-      </div>
       <Berth place="left" className="tw-code-side" style={step()} />
       <div className="tw-code-center" style={step()}>
         {children}

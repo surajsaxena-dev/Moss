@@ -14,9 +14,11 @@
  * The sheet never shows the value of a secret: the details of the kernel
  * name only its kind.
  */
-import { kernel } from '@rumi/app-sdk';
+
+import { kernel } from '@engine';
 import { Fragment, type RefObject, useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
+import { Wait } from '../ui/fx/index.ts';
 import { Glyph, type GlyphName } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
 import {
@@ -363,7 +365,11 @@ function GuardBody() {
               {title}
             </h2>
             <p className="rumi-sheet-sub">
-              {busy ? 'The guard checks the staged change again…' : guardWords(findings, files)}
+              {busy ? (
+                <Wait activity="reading">The guard checks the staged change again…</Wait>
+              ) : (
+                guardWords(findings, files)
+              )}
             </p>
           </div>
         </header>

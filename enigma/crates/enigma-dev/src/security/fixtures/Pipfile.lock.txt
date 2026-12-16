@@ -1,0 +1,11 @@
+{
+  "_meta": {},
+  "default": {
+    "django": { "version": "==3.2.0" },
+    "loose": { "version": ">=1.0" },
+    "gitdep": { "git": "https://example.test/x.git", "ref": "abc" }
+  },
+  "develop": {
+    "pytest": { "version": "==7.0.0" }
+  }
+}

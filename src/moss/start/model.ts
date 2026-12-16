@@ -15,7 +15,7 @@
 import type { IdeId } from '../ides.ts';
 
 /** A repo that Rumi knows (repo.list). */
-export interface RumiRepo {
+export interface EngineRepo {
   id: string;
   name: string;
   root: string;
@@ -39,7 +39,7 @@ export interface ProjectFacts {
   weeks?: readonly number[] | null;
 }
 
-export interface Project extends RumiRepo {
+export interface Project extends EngineRepo {
   /** The last time that Moss opened it (ISO), or null. */
   used: string | null;
   facts: ProjectFacts;
@@ -479,7 +479,7 @@ export function newProgressId(
 export type StartAction = 'open' | 'clone' | 'new' | 'remove' | 'choose';
 
 /** The words for a Rumi that does not have the calls of the start screen yet. */
-export const OLD_RUMI: Record<StartAction, string> = {
+export const OLD_ENGINE: Record<StartAction, string> = {
   open: 'The kernel of Moss cannot open folders yet. Update it.',
   clone:
     'The kernel of Moss cannot get projects yet. Update it, or clone the project in a terminal and open its folder.',
@@ -523,7 +523,7 @@ export function answerOf(action: StartAction, error: unknown): Answer {
     code === 'E_DENIED' ||
     (code === 'E_INVALID' && unknownArgument(details))
   )
-    return { kind: 'old', words: OLD_RUMI[action], output: null };
+    return { kind: 'old', words: OLD_ENGINE[action], output: null };
   if (code === 'E_CANCELLED' && action === 'clone')
     return { kind: 'stopped', words: message || 'The clone stopped.', output: null };
   if (code === 'E_TIMEOUT')

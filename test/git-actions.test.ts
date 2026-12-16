@@ -23,7 +23,7 @@ class KernelCallError extends Error {
   }
 }
 
-vi.mock('@rumi/app-sdk', () => ({
+vi.mock('@engine', () => ({
   KernelCallError,
   kernel: {
     state: 'online',

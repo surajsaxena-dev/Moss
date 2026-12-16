@@ -13,7 +13,7 @@
  * - The unsaved changes of a notebook go to its draft in the kernel
  *   (../drafts.ts). After a lock, restoreNotebookDraft opens it again.
  */
-import { type KernelCallError, kernel } from '@rumi/app-sdk';
+import { type KernelCallError, kernel, Turns } from '@engine';
 import { create } from 'zustand';
 import { useAccess } from '../../kernel/access.ts';
 import { toast } from '../../ui/toast.ts';
@@ -520,11 +520,20 @@ async function startKernel(key: string): Promise<Session | null> {
   }
 }
 
+/** The runs of each notebook: a second Run waits until the cells of the first have gone to the kernel. */
+const batches = new Turns();
+
 /**
- * Run cells in order. The kernel keeps the order of its runs, so all runs
- * go at once; a run that fails stops the runs after it (they are aborted).
+ * Run cells in order. The kernel keeps the order of its runs, so a run does
+ * not wait for the end of the one before it; a run that fails stops the runs
+ * after it (they are aborted). The cells of one Run go together: a Run that
+ * comes during them waits, so its cells never land between them.
  */
-export async function runCells(key: string, ids: readonly string[]): Promise<void> {
+export function runCells(key: string, ids: readonly string[]): Promise<void> {
+  return batches.run(key, () => sendCells(key, ids));
+}
+
+async function sendCells(key: string, ids: readonly string[]): Promise<void> {
   const d = docOf(key);
   if (!d?.nb) return;
   const cells = d.nb.cells.filter(

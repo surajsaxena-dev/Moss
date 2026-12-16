@@ -1,0 +1,4 @@
+github.com/gin-gonic/gin v1.6.3 h1:abc=
+github.com/gin-gonic/gin v1.6.3/go.mod h1:def=
+golang.org/x/text v0.3.5 h1:ghi=
+golang.org/x/net v0.0.0-2020/go.mod h1:jkl=

@@ -6,7 +6,7 @@
  * `/files/<token>` addresses of the desktop. Moss reads each file through a
  * syscall (`fs.read`).
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 
 export interface DirEntry {
   name: string;
@@ -24,8 +24,9 @@ export interface Listing {
 const listings = new Map<string, Promise<Listing>>();
 
 // A lock or the end of a session ends the copies of the page.
+// A drop of the link keeps the listings (you can read meanwhile). A new link drops them: events were missed.
 kernel.onState((s) => {
-  if (s !== 'online') listings.clear();
+  if (s === 'online' || s === 'closed') listings.clear();
 });
 
 kernel.onEvent((e) => {

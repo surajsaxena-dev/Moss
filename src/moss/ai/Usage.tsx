@@ -16,7 +16,7 @@ import {
   todayKey,
   usageView,
 } from './model.ts';
-import { listen, loadProviders, useAi } from './store.ts';
+import { ensureModels, listen, loadProviders, useAi } from './store.ts';
 
 export function AssistantSettings({ repoId }: { repoId: string | null }) {
   const [days, setDays] = useState<DayTotal[] | null>(null);
@@ -25,7 +25,7 @@ export function AssistantSettings({ repoId }: { repoId: string | null }) {
   const providers = useAi((s) => s.providers);
   useEffect(() => {
     listen();
-    void loadProviders();
+    void loadProviders().then(ensureModels);
     void k
       .ledger(14)
       .then((r) => setDays(r.days as DayTotal[]))

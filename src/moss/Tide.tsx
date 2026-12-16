@@ -1,10 +1,11 @@
 /**
  * Tide: content first. The code fills the window, and the controls float at
- * its edges: the capsule (the path, which is also the search field), the rail
- * of the views, the sheet of the view, the tray of the open files and the
- * pebble of the status. While you type, they ebb away (opacity only: nothing
- * moves or changes its size); when you stop, or move the pointer, they come
- * back. A setting keeps them in view.
+ * its edges: the capsule (the path, which is also the search field), the sheet
+ * of the view and the tray of the open files. The views, the status and
+ * Layouts are in the bottom bar of Moss (bar/), the same in every look. While
+ * you type, the controls ebb away (opacity only: nothing moves or changes its
+ * size); when you stop, or move the pointer, they come back. A setting keeps
+ * them in view.
  *
  * Tide shows the workbench engine (Soul, Gusto) and the science engine
  * (Atman) with the same parts and the same keys as the other looks.
@@ -15,10 +16,8 @@ import { Glyph } from '../ui/icons.tsx';
 import { ConsoleView, VariablesPane } from './AtmanViews.tsx';
 import {
   type AtmanModel,
-  AtmanStatus,
   BOTTOM_PANES,
   BottomPaneBody,
-  KernelChip,
   MenuBar,
   PaneTabs,
   Preferences,
@@ -29,30 +28,14 @@ import {
   useAtmanUi,
 } from './atman.tsx';
 import { CaretTag, cellNumberAt, useEbb } from './caret.tsx';
-import {
-  Capsule,
-  ConsentChip,
-  EditorArea,
-  LayoutControls,
-  type LayoutProps,
-  PanelView,
-  SideView,
-  TopBar,
-  Tray,
-  useLook,
-  ViewButtons,
-} from './chrome.tsx';
-import { DebugCapsule } from './DebugCapsule.tsx';
+import { EditorArea, type LayoutProps, PanelView, SideView, Tray, useLook } from './chrome.tsx';
 import { stateOf } from './docs.ts';
-import { LspChip, useCaret } from './Editor.tsx';
-import { BranchChip } from './git/BranchChip.tsx';
-import { interrupt, restart } from './jupyter.ts';
+import { PathParts, SymbolButton, useCaret } from './Editor.tsx';
 import { fitsAlone } from './layout/fit.ts';
 import {
   Berth,
   Docking,
   foldedByWindow,
-  LayoutsButton,
   opened,
   type Panes,
   panelFold,
@@ -60,21 +43,28 @@ import {
   setSheet,
   sideFold,
   useDocking,
-  useDropToFit,
   useLayoutProps,
   useWindowFit,
 } from './layout/index.ts';
 import { placeOf } from './layout/model.ts';
-import { MossMenu } from './MossMenu.tsx';
 import { togglePref } from './moss.ts';
 import { Orbit, useLinkMarks } from './Orbit.tsx';
+import { setPaletteCapsule } from './Palette.tsx';
 import { setRunCellTestId } from './polish.ts';
-import { RunCapsule } from './RunCapsule.tsx';
-import { StatusItems, useFrontTab, useIdeTerminal, useProblemTotals } from './soul.tsx';
-import { useCode } from './store.ts';
+import { useFrontTab, useIdeTerminal } from './soul.tsx';
+import { type CodeTab, useCode } from './store.ts';
 
 /** The order of the panes of the top pool: the values first, as you read them while a cell runs. */
-const POOL_ORDER = ['variables', 'plots', 'help', 'files', 'outline', 'find', 'debugger'] as const;
+const POOL_ORDER = [
+  'variables',
+  'plots',
+  'help',
+  'files',
+  'outline',
+  'find',
+  'debugger',
+  'problems',
+] as const;
 
 /** The name of a repo, for the capsule. */
 function useRepoName(repoId: string): string {
@@ -123,81 +113,57 @@ export function showPanes(): void {
 }
 
 /**
- * The pebble of Tide: the branch, the problems and the language server, the
- * drawer of the panel (⌘J), the layouts, and the other items of the status on
- * a click. In a narrow window the language server and the word of the drawer
- * drop out whole (useDropToFit); the "more" button keeps the rest in reach.
+ * The capsule of Tide: the path of the file in front is also the search field. A click on it opens
+ * Go to File out of the capsule; a click on a folder finds a file in that folder; the symbol lists
+ * the symbols. The Search button of the top bar does the same from the window bar.
  */
-function Pebble({
-  ide,
-  repoId,
-  writable,
+function TideCapsule({
+  repoName,
+  tab,
+  tail,
 }: {
-  ide: LayoutProps['def']['id'];
-  repoId: string;
-  writable: boolean;
+  repoName: string;
+  tab: CodeTab | null;
+  /** The end of the path, instead of the symbol (for example the cell of Atman). */
+  tail?: ReactNode;
 }) {
-  const tab = useFrontTab(repoId);
-  const panel = useCode((s) => s.panel);
-  const { errors, warnings } = useProblemTotals();
-  const [more, setMore] = useState(false);
-  const box = useRef<HTMLDivElement | null>(null);
-  const row = useRef<HTMLDivElement | null>(null);
-  useDropToFit(row);
+  const box = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (!more) return;
-    const down = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) setMore(false);
-    };
-    document.addEventListener('pointerdown', down, true);
-    return () => document.removeEventListener('pointerdown', down, true);
-  }, [more]);
+    setPaletteCapsule(box.current);
+    return () => setPaletteCapsule(null);
+  }, []);
+  const find = (scope: string | null) =>
+    useCode.setState({ palette: 'files', paletteScope: scope, paletteFromCapsule: true });
   return (
-    <div ref={box} className="rumi-pebble rumi-float rumi-ebb" data-testid="code-status">
-      <div ref={row} className="rumi-pebble-row">
-        <BranchChip repoId={repoId} />
-        <button
-          type="button"
-          className={`rumi-status-item ${errors ? 'is-err' : warnings ? 'is-warn' : ''}`}
-          onClick={() => useCode.setState({ panel: true, panelTab: 'problems' })}
-          aria-label={`${errors} errors and ${warnings} warnings`}
-          title="Problems"
-        >
-          <Glyph name="problems" size={12} /> {errors + warnings}
-        </button>
-        {tab ? (
-          <span className="rumi-drop" data-drop="2">
-            <LspChip repoId={repoId} tab={tab} />
-          </span>
-        ) : null}
-        <button
-          type="button"
-          className="rumi-status-item"
-          aria-pressed={panel}
-          onClick={() => useCode.setState({ panel: !panel, panelTab: 'terminal' })}
-          title="Terminal, Problems and Output (⌘J)"
-          data-drop="1"
-        >
-          <Glyph name="terminal" size={12} /> Terminal <kbd className="rumi-moss-kbd">⌘J</kbd>
-        </button>
-      </div>
+    <search ref={box} className="rumi-capsule">
       <button
         type="button"
-        className="rumi-status-item"
-        aria-expanded={more}
-        aria-label="More of the status"
-        onClick={() => setMore((m) => !m)}
-        data-testid="moss-status-more"
+        className="rumi-capsule-find"
+        onClick={() => find(null)}
+        aria-label="Go to File from the path (Command-P)"
+        title="Go to File (⌘P)"
+        data-testid="tide-capsule-find"
       >
-        <Glyph name="more" size={13} />
+        <Glyph name="seek" size={14} />
+        <span className="rumi-capsule-repo">{repoName}</span>
       </button>
-      {more ? (
-        <section className="rumi-pebble-more rumi-float" aria-label="The status">
-          <StatusItems repoId={repoId} tab={tab} writable={writable} part="more" />
-        </section>
-      ) : null}
-      <LayoutsButton ide={ide} />
-    </div>
+      {tab ? (
+        <span className="rumi-capsule-path">
+          <PathParts tab={tab} onFolder={(f) => find(f)} />
+          {tail ??
+            (!tab.loading && !tab.error && !tab.binary ? (
+              <SymbolButton tab={tab} group={0} />
+            ) : null)}
+        </span>
+      ) : (
+        <button type="button" className="rumi-capsule-hint" onClick={() => find(null)}>
+          Find a file, or type &gt; for commands
+        </button>
+      )}
+      <button type="button" className="rumi-capsule-kbd" onClick={() => find(null)} tabIndex={-1}>
+        <kbd className="rumi-moss-kbd">⌘P</kbd>
+      </button>
+    </search>
   );
 }
 
@@ -268,24 +234,11 @@ export function TideWorkbench({ def, repoId, access, islands }: LayoutProps) {
         data-look="tide"
         {...layout}
       >
-        <TopBar className="rumi-tide-top">
-          <MossMenu />
-          <Capsule repoName={repoName} tab={tab} />
-          {def.flavor === 'java' ? <RunCapsule repoId={repoId} def={def} /> : null}
-          <DebugCapsule repoId={repoId} def={def} />
-          <span className="flex-1" />
-          <span className="rumi-ebb">
-            <ConsentChip repoId={repoId} access={access} />
-          </span>
-          <span className="rumi-ebb">
-            <LayoutControls ide={def.id} orbit />
-          </span>
-        </TopBar>
+        <div className="rumi-tide-head">
+          <TideCapsule repoName={repoName} tab={tab} />
+        </div>
         {/* The side sheet and the drawer float at their places; any pane may dock at any of them. */}
         <Places look="tide" className="rumi-tide-body">
-          <div className="rumi-tide-rail rumi-float rumi-ebb">
-            <ViewButtons repoId={repoId} ide={def.id} variant="rail" />
-          </div>
           <Berth place="left" className="rumi-tide-berth" />
           <div className="rumi-tide-main">
             <main className="rumi-tide-code" data-moss-fill>
@@ -305,8 +258,6 @@ export function TideWorkbench({ def, repoId, access, islands }: LayoutProps) {
               <span className="rumi-ebb rumi-tide-tray">
                 <Tray repoId={repoId} />
               </span>
-              <span className="flex-1" />
-              <Pebble ide={def.id} repoId={repoId} writable={access?.write === true} />
             </footer>
           </div>
           <Berth place="right" className="rumi-tide-berth" />
@@ -343,37 +294,6 @@ function CellTail({ tab }: { tab: AtmanModel['tab'] }) {
       </span>
       {title}
     </span>
-  );
-}
-
-/** The kernel pebble of Atman: the kernel and its state, Interrupt and Restart. */
-export function KernelPebble({ model }: { model: AtmanModel }) {
-  const { session } = model;
-  return (
-    <div className="rumi-kernel-pebble rumi-float">
-      <KernelChip session={session} />
-      <button
-        type="button"
-        className="rumi-moss-icon"
-        aria-label="Interrupt the kernel"
-        title="Interrupt"
-        disabled={session?.state !== 'busy'}
-        onClick={() => session && void interrupt(session)}
-        data-testid="atman-interrupt"
-      >
-        <Glyph name="stop" size={12} />
-      </button>
-      <button
-        type="button"
-        className="rumi-moss-icon"
-        aria-label="Restart the kernel. Its variables go away."
-        title="Restart"
-        disabled={!session || session.state === 'dead'}
-        onClick={() => session && void restart(session)}
-      >
-        <Glyph name="refresh" size={13} />
-      </button>
-    </div>
   );
 }
 
@@ -488,14 +408,8 @@ export function TideScience({ def, repoId, access }: LayoutProps) {
         >
           <MenuBar menus={model.menus} className="rumi-float" />
         </div>
-        <TopBar className="rumi-tide-top">
-          <MossMenu />
-          <Capsule repoName={repoName} tab={model.tab} tail={<CellTail tab={model.tab} />} />
-          <DebugCapsule repoId={repoId} def={def} />
-          <span className="flex-1" />
-          <span className="rumi-ebb">
-            <ConsentChip repoId={repoId} access={access} />
-          </span>
+        <div className="rumi-tide-head">
+          <TideCapsule repoName={repoName} tab={model.tab} tail={<CellTail tab={model.tab} />} />
           <button
             type="button"
             className="rumi-run-file rumi-float"
@@ -505,8 +419,7 @@ export function TideScience({ def, repoId, access }: LayoutProps) {
           >
             <Glyph name="play" size={13} /> Run file <kbd className="rumi-moss-kbd">F5</kbd>
           </button>
-          <KernelPebble model={model} />
-        </TopBar>
+        </div>
         <Places look="tide" className="rumi-tide-science">
           <Berth place="left" className="rumi-tide-berth" />
           <div className="rumi-tide-main">
@@ -518,14 +431,6 @@ export function TideScience({ def, repoId, access }: LayoutProps) {
               <span className="rumi-ebb rumi-tide-tray">
                 <Tray repoId={repoId} />
               </span>
-              <span className="flex-1" />
-              <div className="rumi-pebble rumi-float rumi-ebb" data-testid="code-status">
-                <div className="rumi-pebble-row">
-                  <AtmanStatus repoId={repoId} model={model} part="main" />
-                </div>
-                <LayoutsButton ide={def.id} />
-              </div>
-              <span className="flex-1" />
             </footer>
           </div>
           <Berth place="right" className="rumi-tide-berth" />

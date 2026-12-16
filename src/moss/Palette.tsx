@@ -18,7 +18,8 @@
  * the language server of a file that is open ("workspace/symbol"); an empty
  * field sends no request. Tab goes to the next tab.
  */
-import { kernel } from '@rumi/app-sdk';
+
+import { kernel } from '@engine';
 import {
   Fragment,
   type RefObject,
@@ -29,6 +30,7 @@ import {
   useState,
 } from 'react';
 import { create } from 'zustand';
+import { Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { openFile, viewOf } from './docs.ts';
 import { fuzzyFilter } from './fuzzy.ts';
@@ -338,7 +340,9 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
           aria-label={isThemes ? 'Color themes' : isCommands ? 'Commands' : 'Files'}
         >
           {!isThemes && !isCommands && paths === null ? (
-            <li className="rumi-palette-note">Reading the files of the repo…</li>
+            <li className="rumi-palette-note">
+              <Wait activity="reading">Reading the files of the repo…</Wait>
+            </li>
           ) : null}
           {items.length === 0 && (isThemes || isCommands || paths !== null) ? (
             <li className="rumi-palette-note">No match.</li>
@@ -641,7 +645,11 @@ function Everywhere({ repoId, commands, onClosed }: PaletteProps) {
             aria-label="Find Anything"
             data-testid="code-palette-input"
           />
-          {asking ? <span className="gusto-ew-asking">Searching…</span> : null}
+          {asking ? (
+            <span className="gusto-ew-asking">
+              <Wait activity="reading">Searching…</Wait>
+            </span>
+          ) : null}
           <kbd className="rumi-moss-kbd">esc</kbd>
         </div>
         <div className="rumi-seg gusto-ew-tabs" role="tablist" aria-label="Where to search">
@@ -695,15 +703,17 @@ function Everywhere({ repoId, commands, onClosed }: PaletteProps) {
               ) : null}
               {tab !== 'all' && sec.items.length === 0 ? (
                 <p className="rumi-palette-note">
-                  {(sec.id === 'classes' || sec.id === 'symbols') && symbolNote
-                    ? symbolNote
-                    : (sec.id === 'classes' || sec.id === 'symbols') && !query.trim()
-                      ? 'Type a name: an empty field asks the language server nothing.'
-                      : sec.id === 'files' && files === null
-                        ? 'Reading the files of the repo…'
-                        : asking && sec.id !== 'files' && sec.id !== 'actions'
-                          ? 'Searching…'
-                          : SECTION_EMPTY[sec.id]}
+                  {(sec.id === 'classes' || sec.id === 'symbols') && symbolNote ? (
+                    symbolNote
+                  ) : (sec.id === 'classes' || sec.id === 'symbols') && !query.trim() ? (
+                    'Type a name: an empty field asks the language server nothing.'
+                  ) : sec.id === 'files' && files === null ? (
+                    <Wait activity="reading">Reading the files of the repo…</Wait>
+                  ) : asking && sec.id !== 'files' && sec.id !== 'actions' ? (
+                    <Wait activity="reading">Searching…</Wait>
+                  ) : (
+                    SECTION_EMPTY[sec.id]
+                  )}
                 </p>
               ) : null}
               {sec.items.map((item) => {
