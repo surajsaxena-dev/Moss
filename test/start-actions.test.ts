@@ -26,7 +26,7 @@ class KernelCallError extends Error {
   }
 }
 
-vi.mock('@rumi/app-sdk', () => ({
+vi.mock('@engine', () => ({
   KernelCallError,
   kernel: {
     state: 'online',
@@ -53,7 +53,7 @@ const { useStart, REST } = await import('../src/moss/start/store.ts');
 const { useCode } = await import('../src/moss/store.ts');
 const { useMoss } = await import('../src/moss/moss.ts');
 const { sayWords } = await import('../src/moss/start/parts.tsx');
-const { OLD_RUMI, SAID_NO, CHOSE_NONE } = await import('../src/moss/start/model.ts');
+const { OLD_ENGINE, SAID_NO, CHOSE_NONE } = await import('../src/moss/start/model.ts');
 const { starterFiles } = await import('../src/moss/start/starts.ts');
 const { GitLines } = await import('../src/moss/start/Sentence.tsx');
 const { PlainTag } = await import('../src/moss/start/parts.tsx');
@@ -142,7 +142,7 @@ describe('get a project from an address', () => {
     const id = String(args.progressId);
     expect(id).toMatch(/^[a-z0-9-]{1,64}$/);
     expect(sayWords(useStart.getState().say, '').words).toBe(
-      'Waiting for your answer in the Rumi dialog',
+      'Waiting for your answer in the dialog',
     );
 
     // Rumi said yes: the steps of git come on the bus. A step of another clone changes nothing.
@@ -246,7 +246,7 @@ describe('get a project from an address', () => {
     });
     actions.setAddress('https://github.com/someone/weather-api.git');
     await actions.getProject('/Users/ada/Projects');
-    expect(said()).toMatchObject({ kind: 'old', words: OLD_RUMI.clone });
+    expect(said()).toMatchObject({ kind: 'old', words: OLD_ENGINE.clone });
     expect(calls.some(([n]) => n === 'gitx.clone')).toBe(false);
     expect(useStart.getState().clone).toBeNull();
   });
@@ -334,7 +334,7 @@ describe('a new project', () => {
   it('says that an older Rumi cannot make projects', async () => {
     useStart.setState({ newName: 'sift', mode: 'new' });
     await actions.makeProject('/Users/ada/Projects');
-    expect(said()).toMatchObject({ kind: 'old', words: OLD_RUMI.new });
+    expect(said()).toMatchObject({ kind: 'old', words: OLD_ENGINE.new });
   });
 });
 
@@ -365,9 +365,7 @@ describe('open a folder and choose a folder', () => {
 
   it('says that an older Rumi cannot open folders, in the words of the owner', async () => {
     await actions.openFolder();
-    expect(said()?.words).toBe(
-      'This Rumi cannot open folders from Moss yet. Update Rumi, or use rumi connect in a terminal.',
-    );
+    expect(said()?.words).toBe('The kernel of Moss cannot open folders yet. Update it.');
   });
 });
 
@@ -381,7 +379,7 @@ describe('remove a project from the list', () => {
     await flush();
     expect(useStart.getState().removing).toEqual({
       repoId: 'r_shop000001',
-      words: 'Waiting for your answer in the Rumi dialog',
+      words: 'Waiting for your answer in the dialog',
     });
     unmount.resolve({ removed: true });
     await run;

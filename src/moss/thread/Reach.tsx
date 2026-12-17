@@ -16,9 +16,10 @@
  *   calm line says why.
  */
 
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { type CSSProperties, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { allowAccess, useAccess } from '../../kernel/access.ts';
+import { Wait } from '../../ui/fx/index.ts';
 import { useDev } from '../devtools.ts';
 import { openFile, stateOf } from '../docs.ts';
 import { useCaret } from '../Editor.tsx';
@@ -298,7 +299,7 @@ export function Calm({ repoId, note }: { repoId: string; note: CalmNote }) {
           onClick={() => void allowAccess(repoId, note.consent as 'write' | 'shell')}
         >
           <Icon name={note.consent === 'write' ? 'lock' : 'term'} size={13} />
-          {note.consent === 'write' ? 'Allow changes' : 'Allow terminals'}
+          {note.consent === 'write' ? 'Allow changes…' : 'Allow terminals…'}
         </button>
       ) : null}
       {note.get ? <GetButtons offer={note.get} /> : null}
@@ -339,16 +340,23 @@ export function WeightBar({ weight }: { weight: number }) {
 /** The numbered picks: the files that a change of the function reaches. */
 function Picks({ repoId, view }: { repoId: string; view: Extract<ReachView, { state: 'ready' }> }) {
   const name = view.member.name;
-  if (!view.refs) return <p className="tw-calm-line">Reading the uses of {name}…</p>;
+  if (!view.refs)
+    return (
+      <p className="tw-calm-line">
+        <Wait activity="reading">Reading the uses of {name}…</Wait>
+      </p>
+    );
   if (view.picks.length === 0) {
     const here = view.refs.filter((r) => r.path === view.tab.path).length;
     return (
       <p className="tw-calm-line">
-        {view.reach === null && view.refs.length > 0
-          ? `Reading the files that use ${name}…`
-          : here > 0
-            ? `No other file uses ${name}. It has ${plural(here, 'use', 'uses')} in this file.`
-            : `No code of the repo uses ${name}.`}
+        {view.reach === null && view.refs.length > 0 ? (
+          <Wait activity="reading">Reading the files that use {name}…</Wait>
+        ) : here > 0 ? (
+          `No other file uses ${name}. It has ${plural(here, 'use', 'uses')} in this file.`
+        ) : (
+          `No code of the repo uses ${name}.`
+        )}
       </p>
     );
   }
@@ -399,7 +407,12 @@ export function ReachBody({
 }) {
   if (view.state === 'note') return <Calm repoId={repoId} note={view.note} />;
   const wait = waitWords(view);
-  if (wait || view.state !== 'ready') return <p className="tw-calm-line">{wait}</p>;
+  if (wait || view.state !== 'ready')
+    return (
+      <p className="tw-calm-line">
+        {view.state === 'wait' ? <Wait activity="reading">{wait}</Wait> : wait}
+      </p>
+    );
   const t = view.tally;
   const showTests = () => useCode.setState({ panel: true, panelTab: 'tests' });
   return (

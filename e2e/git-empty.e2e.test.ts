@@ -7,29 +7,28 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { git, noProblems, openDesktop, openMoss, type Rumi, shot, startRumi } from './harness.ts';
+import { type Env, git, noProblems, openMoss, openPage, shot, startEnv } from './harness.ts';
 
-let rumi: Rumi;
+let env: Env;
 let root: string;
 
 beforeAll(async () => {
-  rumi = await startRumi({ name: 'git-empty' });
-  root = join(rumi.base, 'fresh');
+  env = await startEnv({ name: 'git-empty' });
+  root = join(env.base, 'fresh');
   mkdirSync(root, { recursive: true });
   writeFileSync(
-    join(rumi.user, '.gitconfig'),
+    join(env.user, '.gitconfig'),
     '[user]\n\tname = Ada Fixture\n\temail = ada@example.com\n',
   );
-  git(root, rumi.user, 'init', '-q', '-b', 'main');
+  git(root, env.user, 'init', '-q', '-b', 'main');
   writeFileSync(join(root, 'README.md'), '# Fresh\n');
   writeFileSync(join(root, 'index.ts'), 'export const hello = "world";\n');
-  const repoId = (await rumi.cli.call<{ repo: { id: string } }>('repo.mount', { path: root })).repo
-    .id;
-  await rumi.cli.call('repo.allow', { repoId, scope: 'write' });
+  const repoId = (await env.engine.mount(root)).repo.id;
+  await env.engine.call('repo.allow', { repoId, scope: 'write' });
 });
 
 afterAll(async () => {
-  await rumi?.stop();
+  await env?.stop();
 });
 
 const POLL = { timeout: 20_000, interval: 100 };
@@ -38,9 +37,9 @@ const attr = (l: Locator, name: string) => expect.poll(() => l.getAttribute(name
 
 describe('the Git sheet on a repo with no commit', () => {
   it('guides the first commit, step by step', async () => {
-    const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
-    const problems = await openDesktop(rumi, page, 'midnight', {
+    const problems = await openPage(env, page, 'midnight', {
       'rumi.moss.look.soul': 'constellation',
     });
     const moss = await openMoss(page, 'soul');
@@ -69,7 +68,7 @@ describe('the Git sheet on a repo with no commit', () => {
     await expect.poll(() => moss.getByTestId('git-amend').isDisabled(), POLL).toBe(true);
     await moss.getByTestId('git-message').press('Meta+Enter');
     await expect
-      .poll(() => git(root, rumi.user, 'log', '-1', '--format=%s'), { timeout: 20_000 })
+      .poll(() => git(root, env.user, 'log', '-1', '--format=%s'), { timeout: 20_000 })
       .toBe('Start the project');
     // The guide goes, and the first commit is the first row of the graph.
     await guide.waitFor({ state: 'detached' });

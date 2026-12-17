@@ -1,0 +1,2 @@
+ALTER TABLE orders ADD COLUMN status TEXT NOT NULL DEFAULT 'new';
+ALTER TABLE emails ADD COLUMN sent_at TEXT;

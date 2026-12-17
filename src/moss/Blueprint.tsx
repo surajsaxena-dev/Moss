@@ -15,9 +15,11 @@
  *   of its last run in the test lanes.
  * - Without a language server, Blueprint shows a plain note.
  */
-import { useEffect, useMemo, useRef } from 'react';
-import { ConsentBar } from '../ui/ConsentBar.tsx';
+
+import { type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
+import { NeedsConsent } from './bar/Needs.tsx';
 import { BlueprintDrop } from './blueprint/Drop.tsx';
 import { FileBlueprint, MultiBlueprint } from './blueprint/FileBlueprint.tsx';
 import { type BlueprintMode, useBlueprintMode } from './blueprint/mode.ts';
@@ -93,7 +95,7 @@ export function useNote(
       : `a language server for ${languageLabel(lang)}`;
     if (offer)
       return note(
-        `Blueprint needs ${words}. Rumi can get it for you: ${offer.sizeMB} MB, from the publisher.`,
+        `Blueprint needs ${words}. Moss can get it for you: ${offer.sizeMB} MB, from the publisher.`,
         null,
         { id: offer.id, label: offer.label, button: `Get it · ${offer.sizeMB} MB`, language: lang },
       );
@@ -108,7 +110,7 @@ export function useNote(
         status.runtime.have
           ? `This computer has Java ${status.runtime.have}.`
           : 'No Java is on this computer.'
-      }${need ? ` Rumi can get Java ${status.runtime.min} for the server only: ${need.sizeMB} MB.` : ''}`,
+      }${need ? ` Moss can get Java ${status.runtime.min} for the server only: ${need.sizeMB} MB.` : ''}`,
       null,
       need
         ? {
@@ -313,7 +315,7 @@ export function ServerNote({
 }: {
   repoId: string;
   note: ReturnType<typeof useNote>;
-  fallback?: string;
+  fallback?: ReactNode;
 }) {
   return (
     <>
@@ -322,7 +324,7 @@ export function ServerNote({
       </p>
       {note?.consent ? (
         <div className="gusto-bp-consent">
-          <ConsentBar repoId={repoId} scope={note.consent} variant="chip" />
+          <NeedsConsent repoId={repoId} scope={note.consent} />
         </div>
       ) : null}
       {note?.get ? (
@@ -398,11 +400,13 @@ function LspBlueprint({
           repoId={repoId}
           note={note}
           fallback={
-            shown === 'failed'
-              ? 'The language server did not give the symbols of this file. Blueprint asks again after the next change.'
-              : shown === 'none'
-                ? 'This file has no class and no function.'
-                : 'Reading the symbols of the file…'
+            shown === 'failed' ? (
+              'The language server did not give the symbols of this file. Blueprint asks again after the next change.'
+            ) : shown === 'none' ? (
+              'This file has no class and no function.'
+            ) : (
+              <Wait activity="reading">Reading the symbols of the file…</Wait>
+            )
           }
         />
       </div>
@@ -546,7 +550,9 @@ function LspBlueprint({
       >
         <h4 className="gusto-bp-head">Used by</h4>
         {v.usedBy === null ? (
-          <p className="gusto-bp-empty">Reading the uses of {v.name}…</p>
+          <p className="gusto-bp-empty">
+            <Wait activity="reading">Reading the uses of {v.name}…</Wait>
+          </p>
         ) : v.usedBy.length === 0 ? (
           <p className="gusto-bp-empty">No other file uses {v.name}.</p>
         ) : (

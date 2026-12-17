@@ -13,7 +13,9 @@
  * The model is the model of Blueprint (Blueprint.tsx): the symbols and the
  * uses come from the language server of this computer.
  */
+
 import type { ReactNode } from 'react';
+import { Wait } from '../../ui/fx/index.ts';
 import { ModeView, type useBlueprintModel } from '../Blueprint.tsx';
 import { useBlueprintMode } from '../blueprint/mode.ts';
 import { openFile } from '../docs.ts';
@@ -97,7 +99,15 @@ export function BlueprintCard({
   if (model.note) return <Calm repoId={repoId} note={model.note} />;
   const empty = emptyOf(model);
   if (empty || !model.shown || typeof model.shown === 'string')
-    return <p className="tw-calm-line">{empty}</p>;
+    return (
+      <p className="tw-calm-line">
+        {model.shown === 'wait' || model.shown === null ? (
+          <Wait activity="reading">{empty}</Wait>
+        ) : (
+          empty
+        )}
+      </p>
+    );
   const v = model.shown;
   const { uses, bars } = usesOf(v);
   const front = frontOf(v, focus);

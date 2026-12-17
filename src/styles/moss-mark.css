@@ -1,0 +1,106 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the dark finish follows the light one on purpose. */
+/*
+ * The mark of Moss (src/ui/MossMark.tsx): the Moss leaves in a glass block.
+ * Pastel glass by default; night glass with a teal rim in the dark finish.
+ * Motion only when it opens, with transform and opacity only. (The loader of Moss is an orb: ui/fx.)
+ */
+.moss-mark {
+  --mm-g1: #ffffff;
+  --mm-g2: #e6f6ee;
+  --mm-rim: #7fcba5;
+  --mm-floor: #d3efe1;
+  --mm-l1: #6ee7a0;
+  --mm-l2: #11804f;
+  --mm-vein: #0e6b42;
+  --mm-front: rgba(255, 255, 255, 0.34);
+  --mm-side: rgba(17, 128, 79, 0.1);
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+:root[data-theme="midnight"] .moss-mark,
+.is-dark .moss-mark {
+  --mm-g1: #1c3a33;
+  --mm-g2: #0d1f1b;
+  --mm-rim: #6ff0c4;
+  --mm-floor: #10302a;
+  --mm-l1: #9bffc9;
+  --mm-l2: #1fa868;
+  --mm-vein: #c9ffe4;
+  --mm-front: rgba(111, 240, 196, 0.07);
+  --mm-side: rgba(111, 240, 196, 0.12);
+}
+.moss-mark .mm-g1 {
+  stop-color: var(--mm-g1);
+}
+.moss-mark .mm-g2 {
+  stop-color: var(--mm-g2);
+}
+.moss-mark .mm-l1 {
+  stop-color: var(--mm-l1);
+}
+.moss-mark .mm-l2 {
+  stop-color: var(--mm-l2);
+}
+.moss-mark .mm-h1 {
+  stop-color: var(--mm-rim);
+  stop-opacity: 0.55;
+}
+.moss-mark .mm-h2 {
+  stop-color: var(--mm-rim);
+  stop-opacity: 0;
+}
+.moss-mark .mm-floor {
+  fill: var(--mm-floor);
+}
+.moss-mark .mm-front {
+  fill: var(--mm-front);
+}
+.moss-mark .mm-side {
+  fill: var(--mm-side);
+}
+.moss-mark .mm-rim {
+  fill: none;
+  stroke: var(--mm-rim);
+  stroke-linejoin: round;
+  stroke-opacity: 0.9;
+}
+.moss-mark .mm-vein {
+  fill: none;
+  stroke: var(--mm-vein);
+  stroke-linecap: round;
+}
+.moss-mark .mm-seed {
+  fill: var(--mm-vein);
+}
+.moss-mark .mm-l,
+.moss-mark .mm-r,
+.moss-mark .mm-grow,
+.moss-mark .mm-l {
+  transform-origin: 73% 100%;
+}
+.moss-mark .mm-r {
+  transform-origin: 0% 100%;
+}
+.moss-mark .mm-grow {
+  transform-origin: 50% 100%;
+}
+@keyframes mm-unfurl {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.moss-mark.is-open .mm-grow {
+  animation: mm-unfurl 0.9s cubic-bezier(0.34, 1.36, 0.5, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moss-mark.is-open .mm-grow {
+    animation: mm-unfurl 0.3s linear both;
+  }
+}

@@ -175,7 +175,7 @@ kbd {
   margin-top: 8px;
 }
 
-/* ---- The calm state of the window while Moss is not online (App.tsx) ---------- */
+/* ---- The calm state of the window before the first connection, or with no engine (App.tsx) ---------- */
 
 .moss-state {
   position: fixed;
@@ -192,13 +192,6 @@ kbd {
   text-align: center;
 }
 
-/* While the link to Rumi comes back, the IDE stays under a veil. */
-.moss-state.is-over {
-  background: color-mix(in srgb, var(--r-bg) 82%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-}
-
 .moss-state-title {
   margin: 4px 0 0;
   font-size: 15px;
@@ -212,9 +205,46 @@ kbd {
   font-size: 13px;
 }
 
+/* ---- The quiet note while the link to the engine comes back: the IDEs stay usable (App.tsx) ---------- */
+
+.moss-quiet-note {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  z-index: 8999;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--r-glass-border);
+  border-radius: var(--r-radius-pill);
+  background: var(--r-glass-strong);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  color: var(--r-ink-muted);
+  font-size: 12px;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: moss-quiet-in var(--r-base) var(--r-ease-enter) both;
+}
+
+@keyframes moss-quiet-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moss-quiet-note {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-transparency: reduce) {
-  .moss-state.is-over {
-    background: var(--r-bg);
+  .moss-quiet-note {
+    background: var(--r-bg-elevated);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

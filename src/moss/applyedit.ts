@@ -13,7 +13,7 @@
  *   of a server.
  */
 import type { EditorView } from '@codemirror/view';
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { changesOf } from './convert.ts';
 import { closeEverywhere, openFile, save, stateOf, viewOf } from './docs.ts';
 import type { EditParts } from './gustomodel.ts';
@@ -82,7 +82,7 @@ export async function applyEditParts(
     // The files move with what is on the disk: save first.
     for (const id of result.changed) {
       if (!(await save(id))) {
-        result.problem = 'Rumi could not save a changed file, so it did not rename any file.';
+        result.problem = 'Moss could not save a changed file, so it did not rename any file.';
         return result;
       }
     }
@@ -95,7 +95,7 @@ export async function applyEditParts(
       try {
         await kernel.call('fs.rename', { repoId: tab.repoId, from: r.from, to: r.to });
       } catch (error) {
-        result.problem = `Rumi could not rename ${r.from}: ${(error as Error).message}`;
+        result.problem = `Moss could not rename ${r.from}: ${(error as Error).message}`;
         break;
       }
       closeEverywhere(oldId);

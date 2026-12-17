@@ -19,7 +19,6 @@
  *   the IDE that fits it", and ⌃⌘M (the switcher, Switcher.tsx).
  */
 import { useMemo, useState } from 'react';
-import { useAccess } from '../kernel/access.ts';
 import { useWorld } from '../kernel/world.ts';
 import { useAtmanUi } from './atman.tsx';
 import { openFile } from './docs.ts';
@@ -31,7 +30,7 @@ import { openSwitcher } from './Switcher.tsx';
 import { useBranch } from './soul.tsx';
 import { useCode } from './store.ts';
 import { Icon } from './thread/art.tsx';
-import { FitSwitch, LayoutMenu, RepoCrumb } from './thread/HomeParts.tsx';
+import { FitSwitch, LayoutMenu } from './thread/HomeParts.tsx';
 import {
   useActivity,
   useHistory,
@@ -57,7 +56,7 @@ import {
   whyOf,
 } from './thread/homeModel.ts';
 import type { HomeData, HomeState } from './thread/homeView.ts';
-import { ConsentSwitch, TwFrame } from './thread/Window.tsx';
+import { TwFrame } from './thread/Window.tsx';
 
 /** The number of weeks of Home. */
 const WEEKS = 12;
@@ -110,7 +109,6 @@ export function MossHome({
   fit: RepoFit | null;
 }) {
   const island = useWorld((s) => s.islands.find((i) => i.repoId === repoId) ?? null);
-  const access = useAccess((s) => s.repos[repoId]);
   const mode = useMoss((s) => s.desktop);
   const layout = homeLayoutDef(useMoss(homeLayoutOf));
   const branch = useBranch(repoId);
@@ -230,32 +228,8 @@ export function MossHome({
   return (
     <>
       <TwFrame
-        room="home"
         hue="home"
-        crumb={[repoName]}
-        crumbNode={
-          <>
-            <RepoCrumb repoId={repoId} islands={islands} />
-            {/* An empty part of the top bar: it moves the window, as the rest of the bar does. */}
-            <span className="tw-home-grip" aria-hidden />
-          </>
-        }
-        chips={
-          <>
-            {island?.scannedAt ? (
-              <span
-                className="tw-chip tw-home-size"
-                title={`${repoName}: ${sizeText(island.bytes)} in ${island.files.toLocaleString('en-US')} files, from the last scan`}
-              >
-                <Icon name="gauge" size={13} />
-                <span className="tw-mono">{sizeText(island.bytes)}</span>
-              </span>
-            ) : null}
-            <ConsentSwitch repoId={repoId} access={access} scope="write" />
-            <ConsentSwitch repoId={repoId} access={access} scope="shell" />
-          </>
-        }
-        status={
+        foot={
           <>
             {branch ? (
               <span className="tw-home-branch">
@@ -263,11 +237,17 @@ export function MossHome({
                 <b>{branch}</b>
               </span>
             ) : null}
-            {island?.scannedAt ? <span>{island.files.toLocaleString('en-US')} files</span> : null}
+            {island?.scannedAt ? (
+              <span
+                title={`${repoName}: ${sizeText(island.bytes)} in ${island.files.toLocaleString('en-US')} files, from the last scan`}
+              >
+                {sizeText(island.bytes)} · {island.files.toLocaleString('en-US')} files
+              </span>
+            ) : null}
             <span>{IDES.length} IDEs</span>
           </>
         }
-        statusEnd={
+        footEnd={
           <>
             <LayoutMenu layouts={HOME_LAYOUTS} current={layout.id} onChoose={setHomeLayout} />
             <FitSwitch />

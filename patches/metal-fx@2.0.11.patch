@@ -1,0 +1,110 @@
+diff --git a/dist/index.es.js b/dist/index.es.js
+index 5602e033a20be070dcae2d9d2c4f3109289fcc2f..a1fe6af019fd75baa85b838bbfd2881ce93d2614 100644
+--- a/dist/index.es.js
++++ b/dist/index.es.js
+@@ -1,5 +1,25 @@
+ import { jsx as St, jsxs as ia } from "react/jsx-runtime";
+-import { forwardRef as Xa, useRef as vt, useState as sa, useMemo as xo, useImperativeHandle as Ya, useEffect as _t, useLayoutEffect as ja, useCallback as la } from "react";
++import { forwardRef as Xa, useRef as vt, useState as sa, useMemo as xo, useImperativeHandle as Ya, useEffect as _t, useLayoutEffect as ja, useCallback as la, useInsertionEffect as Mossjs } from "react";
++// Moss: the CSP of Moss has no inline <style>, so the sheets of metal-fx are constructable
++// stylesheets. One sheet per id, shared by its users; the last user takes it away.
++const mossSheets = new Map();
++function mossAdopt(id, css) {
++  if (typeof CSSStyleSheet === "undefined" || !document.adoptedStyleSheets) return;
++  let e = mossSheets.get(id);
++  if (!e) {
++    const sheet = new CSSStyleSheet();
++    sheet.replaceSync(css);
++    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
++    e = { sheet, n: 0 };
++    mossSheets.set(id, e);
++  }
++  e.n++;
++  return () => {
++    if (--e.n > 0) return;
++    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== e.sheet);
++    mossSheets.delete(id);
++  };
++}
+ function gs(t) {
+   let e = t.replace("#", "");
+   return e.length === 3 && (e = e[0] + e[0] + e[1] + e[1] + e[2] + e[2]), [parseInt(e.slice(0, 2), 16) / 255, parseInt(e.slice(2, 4), 16) / 255, parseInt(e.slice(4, 6), 16) / 255];
+@@ -2623,17 +2643,6 @@ const ea = "metal-fx-styles", es = (
+ }
+ `
+ );
+-let On = !1;
+-function ns() {
+-  if (On || typeof document > "u") return;
+-  if (document.getElementById(ea)) {
+-    On = !0;
+-    return;
+-  }
+-  const t = document.createElement("style");
+-  t.id = ea, t.textContent = es, document.head.appendChild(t), On = !0;
+-}
+-ns();
+ const os = { position: "absolute", inset: 0, width: "100%", height: "100%" }, as = { position: "absolute", inset: 3 }, rs = { position: "absolute", inset: 0, pointerEvents: "none", zIndex: 3, borderRadius: "inherit" }, is = { position: "absolute", inset: 0, pointerEvents: "none", zIndex: 4 }, ze = /* @__PURE__ */ new Map();
+ function ss() {
+   const t = globalThis;
+@@ -2679,6 +2688,7 @@ const no = Xa(function({
+ }, y) {
+   const C = vt(null), N = vt(null), E = vt(null), P = vt(null), G = vt(null), at = vt(null), F = vt(null), S = vt(null), B = vt("dark"), K = vt(0), [nt, U] = sa(!1), _ = ls(a), T = xo(() => mr(), []);
+   B.current = _;
++  Mossjs(() => mossAdopt(ea, es), []);
+   const V = n === "circle" ? "circle" : "pill", Z = !d;
+   Ya(y, () => C.current, []);
+   const Y = (L, O) => {
+@@ -2761,7 +2771,7 @@ const no = Xa(function({
+     const rt = (I) => {
+       if (!D) return;
+       const z = S.current;
+-      D.innerHTML = "", S.current = Ho(D, {
++      D.replaceChildren(), S.current = Ho(D, {
+         width: I.cssWidth,
+         height: I.cssHeight,
+         cornerRadius: I.cornerRadius,
+@@ -2813,7 +2823,7 @@ const no = Xa(function({
+     ), ht.observe(O)), F.current && S.current && (ze.set(F.current, { handles: S.current, themeRef: B }), _r(F.current)), Gr(), ss(), () => {
+       Wr(), Vo(G.current), G.current = null, Q.disconnect(), q == null || q.removeEventListener("change", bt), ht == null || ht.disconnect(), It(), ct !== 0 && cancelAnimationFrame(ct);
+       const I = F.current;
+-      I && (ze.delete(I), Sr(I), Mr(I)), F.current = null, S.current = null, D && (D.innerHTML = "");
++      I && (ze.delete(I), Sr(I), Mr(I)), F.current = null, S.current = null, D && D.replaceChildren();
+     };
+   }, [V]), _t(() => {
+     const L = F.current;
+@@ -2931,12 +2941,9 @@ function Is({
+   shaderScale: d = Ln.shaderScale
+ }) {
+   const h = vt(null), f = vt(null);
++  Mossjs(() => mossAdopt(na, ds), []);
+   _t(() => {
+     var b, w, M, y;
+-    if (!document.getElementById(na)) {
+-      const C = document.createElement("style");
+-      C.id = na, C.textContent = ds, document.head.appendChild(C);
+-    }
+     (b = h.current) == null || b.setAttribute("data-mfx-bare", "");
+     const v = (w = h.current) == null ? void 0 : w.querySelector("canvas.metal-fx-canvas");
+     v && (v.style.zIndex = "6");
+@@ -3121,10 +3128,7 @@ function Bs(t, e = () => ao) {
+     }, Y = { x: 0, y: 0 }, ut = (j, R, tt) => {
+       Z(j, R, Y), tt.x = j + Y.x, tt.y = R + Y.y;
+     }, L = "mfx-bend-style";
+-    if (!document.getElementById(L)) {
+-      const j = document.createElement("style");
+-      j.id = L, j.textContent = ".metal-fx-root[data-mfx-bend]::before,.metal-fx-root[data-mfx-bend]::after{box-shadow:none!important}", document.head.appendChild(j);
+-    }
++    const releaseBend = mossAdopt(L, ".metal-fx-root[data-mfx-bend]::before,.metal-fx-root[data-mfx-bend]::after{box-shadow:none!important}");
+     let O = !1, D = null;
+     const $ = n.style.background, W = (a == null ? void 0 : a.style.visibility) ?? "", et = (j) => {
+       if (!j || j === "none") return null;
+@@ -3257,7 +3261,7 @@ function Bs(t, e = () => ao) {
+       l = !1, Lt();
+     };
+     return document.addEventListener("pointermove", ro, { passive: !0 }), document.addEventListener("pointerleave", je), window.addEventListener("blur", je), n.addEventListener("pointerdown", io), document.addEventListener("pointerup", qe), document.addEventListener("pointercancel", qe), () => {
+-      E !== 0 && cancelAnimationFrame(E), document.removeEventListener("pointermove", ro), document.removeEventListener("pointerleave", je), window.removeEventListener("blur", je), n.removeEventListener("pointerdown", io), document.removeEventListener("pointerup", qe), document.removeEventListener("pointercancel", qe), st(), ce(), k.parentNode && k.parentNode.removeChild(k);
++      E !== 0 && cancelAnimationFrame(E), document.removeEventListener("pointermove", ro), document.removeEventListener("pointerleave", je), window.removeEventListener("blur", je), n.removeEventListener("pointerdown", io), document.removeEventListener("pointerup", qe), document.removeEventListener("pointercancel", qe), st(), ce(), k.parentNode && k.parentNode.removeChild(k), releaseBend && releaseBend();
+     };
+   }, [t, e]);
+ }

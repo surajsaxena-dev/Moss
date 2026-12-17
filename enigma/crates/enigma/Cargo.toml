@@ -1,0 +1,25 @@
+[package]
+name = "enigma"
+description = "Enigma, the engine of Moss: the core and every module, in one engine."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+enigma-core.workspace = true
+enigma-fs = { path = "../enigma-fs" }
+enigma-git = { path = "../enigma-git" }
+enigma-term = { path = "../enigma-term" }
+enigma-lsp = { path = "../enigma-lsp" }
+enigma-debug = { path = "../enigma-debug" }
+enigma-jupyter = { path = "../enigma-jupyter" }
+enigma-net = { path = "../enigma-net" }
+enigma-dev = { path = "../enigma-dev" }
+enigma-assist = { path = "../enigma-assist" }
+enigma-run = { path = "../enigma-run" }
+tokio.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true

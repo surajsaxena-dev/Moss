@@ -11,7 +11,9 @@
  * - A new pause brings its run to the front, opens its file at its line and
  *   shows the view of the debugger. Each IDE window listens once.
  */
+
 import { useEffect, useState } from 'react';
+import { Orb } from '../ui/fx/index.ts';
 import { Glyph, type GlyphName } from '../ui/icons.tsx';
 import {
   control,
@@ -190,7 +192,11 @@ export function DebugCapsule({ repoId, def }: { repoId: string; def: IdeDef }) {
         title={`${words}. Show the Debug panel.`}
         data-testid="debug-words"
       >
-        <span className="rumi-debug-dot" aria-hidden />
+        {run.state === 'building' || run.state === 'starting' ? (
+          <Orb activity="running" size={20} />
+        ) : (
+          <span className="rumi-debug-dot" aria-hidden />
+        )}
         <span className="rumi-debug-text">{words}</span>
       </button>
       {earlier ? (

@@ -1,9 +1,9 @@
 /**
  * The commands of Pulse in the palette of Moss: send, run the set (its plan
  * shows first), the sheet, a new request, the room and its place on the
- * rail, and "Forget the answers of this repo".
+ * bottom bar, and "Forget the answers of this repo".
  */
-import { KernelCallError, kernel } from '@rumi/app-sdk';
+import { KernelCallError, kernel } from '@engine';
 import { neededConsent } from '../../kernel/access.ts';
 import { toast } from '../../ui/toast.ts';
 import { openFile } from '../docs.ts';
@@ -139,7 +139,7 @@ export function pulseCommands(repoId: string | null, onRail = pulseOnRailOf()): 
     { id: 'pulse-room', title: 'Pulse: Open the room', keys: '⌃⌘5', run: () => openRoom('pulse') },
     {
       id: 'pulse-rail',
-      title: onRail ? 'Pulse: Hide from the rail' : 'Pulse: Show on the rail',
+      title: onRail ? 'Pulse: Hide from the bottom bar' : 'Pulse: Show in the bottom bar',
       run: () => setPulseOnRail(!onRail),
     },
   ];

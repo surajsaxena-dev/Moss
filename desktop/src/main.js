@@ -214,7 +214,7 @@ async function start() {
     applicationName: NAME,
     applicationVersion: app.getVersion(),
     copyright: 'Copyright © 2026 Suraj Saxena',
-    credits: 'Four workspaces in one app, with its own Rumi kernel.',
+    credits: 'Four workspaces in one app, with its own kernel.',
   });
   guardSession();
   buildMenu();
@@ -309,6 +309,7 @@ let reopening = null;
 function reopen() {
   if (reopening) return reopening;
   reopening = (async () => {
+    showSplash();
     try {
       if (!kernel) return startKernel();
       servers = serversOf(await kernel.up());
@@ -332,6 +333,7 @@ async function fail(error) {
   );
   log(`error: ${message}`);
   if (quitting) return;
+  showSplash(message);
   const options = {
     type: 'error',
     message: `${NAME} could not start its kernel.`,
@@ -442,18 +444,30 @@ function createWindow() {
 }
 
 /**
- * The start screen as a data address: one page with the icon in it. A page
- * from file:// gets no extra rights in the hardened app, so the start screen needs none.
+ * The start screen as a data address. A page from file:// gets no extra rights
+ * in the hardened app, so the start screen needs none. With a reason, the mark
+ * rests and the reason shows under it.
+ * @param {string | null} [why]
  */
-function splashUrl() {
-  let html = readFileSync(join(appDir, 'src', 'splash.html'), 'utf8');
-  const icon = join(appDir, 'src', 'moss-icon.svg');
-  if (existsSync(icon))
-    html = html.replace(
-      'src="moss-icon.svg"',
-      `src="data:image/svg+xml;base64,${readFileSync(icon).toString('base64')}"`,
-    );
+function splashUrl(why = null) {
+  const html = readFileSync(join(appDir, 'src', 'splash.html'), 'utf8')
+    .replace('{{state}}', why === null ? 'opening' : 'failed')
+    .replace('{{title}}', why === null ? 'Opening Moss' : `${NAME} could not start its kernel.`)
+    .replace('{{text}}', why === null ? '' : escapeHtml(why));
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+/** @param {string} text */
+function escapeHtml(text) {
+  return text.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
+  );
+}
+
+/** Show the state of the start on the start screen, while it still covers the window. */
+function showSplash(why = null) {
+  void splash?.webContents.loadURL(splashUrl(why)).catch(() => {});
 }
 
 /** Take away the start screen with a short fade. */

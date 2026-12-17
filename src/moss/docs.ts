@@ -60,8 +60,8 @@ import {
   lineNumbers,
   rectangularSelection,
 } from '@codemirror/view';
-import { type KernelCallError, kernel } from '@rumi/app-sdk';
-import { neededConsent, useAccess } from '../kernel/access.ts';
+import { type KernelCallError, kernel } from '@engine';
+import { allowAccess, neededConsent, useAccess } from '../kernel/access.ts';
 import { toast } from '../ui/toast.ts';
 import { lspCompletion, lspDefinition, lspFormatEdits, lspHover } from './assist.ts';
 import { cellMarks } from './cellMarks.ts';
@@ -141,13 +141,38 @@ const themeC = new Compartment();
 const completionC = new Compartment();
 const blameC = new Compartment();
 
-function readOnlyExt(on: boolean): Extension {
+/** A key that would change the text: a letter, Enter, Backspace, Delete or Tab, with no command key. */
+function changesText(e: KeyboardEvent): boolean {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return false;
+  return e.key.length === 1 || ['Enter', 'Backspace', 'Delete', 'Tab'].includes(e.key);
+}
+
+/**
+ * The editor is read-only while the repo has no consent for changes (or while it saves). `ask` is the
+ * repo to ask: a key that would change the text then asks in the question sheet, once at a time.
+ */
+function readOnlyExt(on: boolean, ask: string | null = null): Extension {
   return [
     EditorState.readOnly.of(on),
     EditorView.editable.of(!on),
     // A read-only file still takes the focus, so its keys work: run a cell, a breakpoint, find.
     on ? EditorView.contentAttributes.of({ tabindex: '0' }) : [],
+    on && ask
+      ? EditorView.domEventHandlers({
+          keydown: (e) => {
+            if (changesText(e)) void allowAccess(ask, 'write', 'Typing in a file changes it.');
+            return false;
+          },
+        })
+      : [],
   ];
+}
+
+/** The repo to ask for changes when you type in this tab, or null (it is read-only for another reason). */
+function askOf(tab: CodeTab): string | null {
+  return useAccess.getState().repos[tab.repoId]?.write === false && !tab.truncated
+    ? tab.repoId
+    : null;
 }
 
 function canWrite(tab: CodeTab): boolean {
@@ -271,7 +296,7 @@ function extensions(tab: CodeTab): Extension[] {
       indentWithTab,
     ]),
     languageC.of([]),
-    readOnlyC.of(readOnlyExt(!canWrite(tab))),
+    readOnlyC.of(readOnlyExt(!canWrite(tab), askOf(tab))),
     themeC.of(currentTheme()),
     completionC.of(autocompletion()),
     blameC.of([]),
@@ -331,7 +356,7 @@ export function attachView(group: 0 | 1, v: EditorView | null, id: string | null
   v.dispatch({
     effects: [
       themeC.reconfigure(currentTheme()),
-      readOnlyC.reconfigure(readOnlyExt(!tab || !canWrite(tab))),
+      readOnlyC.reconfigure(readOnlyExt(!tab || !canWrite(tab), tab ? askOf(tab) : null)),
     ],
   });
   applyJump(id);
@@ -453,10 +478,11 @@ export async function startLsp(id: string): Promise<void> {
 export async function save(id: string, overwrite = false): Promise<boolean> {
   const tab = getTab(id);
   if (!tab || tab.loading || tab.binary || tab.saving) return false;
-  if (useAccess.getState().repos[tab.repoId]?.write !== true) {
-    toast('Allow changes for this repo first.', { tone: 'error' });
+  if (
+    useAccess.getState().repos[tab.repoId]?.write !== true &&
+    !(await allowAccess(tab.repoId, 'write', 'A save changes the file on disk.'))
+  )
     return false;
-  }
   // Moss shows only the first part of a very large file: a save would cut the file on disk.
   if (tab.truncated) {
     toast(`Moss shows only the first part of ${tab.path}, so it does not save it.`, {
@@ -495,7 +521,7 @@ export async function save(id: string, overwrite = false): Promise<boolean> {
     const e = error as KernelCallError;
     logOutput(`The save of ${tab.path} stopped: ${e.message}`);
     if (e.code === 'E_CONFLICT' && tab.isNew) {
-      toast(`${tab.path} is on disk now. Rumi did not write over it.`, { tone: 'error' });
+      toast(`${tab.path} is on disk now. Moss did not write over it.`, { tone: 'error' });
     } else if (e.code === 'E_CONFLICT') {
       patchTab(id, {
         conflict: { sha: (e.details?.sha as string | undefined) ?? null, gone: false },
@@ -509,7 +535,7 @@ export async function save(id: string, overwrite = false): Promise<boolean> {
   } finally {
     patchTab(id, { saving: false });
     const t = getTab(id);
-    if (t) update(id, { effects: readOnlyC.reconfigure(readOnlyExt(!canWrite(t))) });
+    if (t) update(id, { effects: readOnlyC.reconfigure(readOnlyExt(!canWrite(t), askOf(t))) });
   }
 }
 
@@ -655,7 +681,7 @@ export async function definition(id: string, pos: number): Promise<void> {
   try {
     const place = await lspDefinition(tab.repoId, tab.path, s, pos, () => flushChange(id));
     if (!place) {
-      toast('Rumi found no definition here.');
+      toast('Moss found no definition here.');
       return;
     }
     if (place.path) await openFile(tab.repoId, place.path, place.line + 1, place.character + 1);
@@ -714,7 +740,7 @@ function applyTheme(): void {
 export function applyAccess(): void {
   for (const tab of useCode.getState().tabs) {
     if (!stateOf(tab.id)) continue;
-    update(tab.id, { effects: readOnlyC.reconfigure(readOnlyExt(!canWrite(tab))) });
+    update(tab.id, { effects: readOnlyC.reconfigure(readOnlyExt(!canWrite(tab), askOf(tab))) });
     if (canWrite(tab)) void startLsp(tab.id);
     else update(tab.id, { effects: completionC.reconfigure(autocompletion()) });
   }
@@ -833,7 +859,7 @@ export async function applySuggestion(
   change: { path: string; isNew: boolean; edits: Array<{ old: string; new: string }> },
 ): Promise<void> {
   const id = tabId(repoId, change.path);
-  const exists = `${change.path} is on disk now, so Rumi does not replace it. Ask Claude again.`;
+  const exists = `${change.path} is on disk now, so Moss does not replace it. Ask Claude again.`;
   // A tab of a file on disk is not the new file that Claude suggested.
   if (change.isNew && getTab(id) && !getTab(id)?.isNew) throw new Error(exists);
   if (change.isNew && !getTab(id)) {
@@ -855,7 +881,7 @@ export async function applySuggestion(
   const tab = getTab(id);
   const s = stateOf(id);
   if (!tab || !s || tab.binary || tab.error) {
-    throw new Error(tab?.error ?? `Rumi cannot open ${change.path} as text.`);
+    throw new Error(tab?.error ?? `Moss cannot open ${change.path} as text.`);
   }
   const before = s.doc.toString();
   let after = before;

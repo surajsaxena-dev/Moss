@@ -1,0 +1,1242 @@
+/*
+ * The two bars of Moss and the question sheet (moss/bar/).
+ *
+ * The top bar has the mark, the repo chip, the IDE pill and Search. The bottom bar has every feature
+ * as an icon, in four groups, and at its right the status chip, Layouts, Settings and the Assistant.
+ * They are the same in every IDE and every look; each look gives them its own material through a few
+ * properties (--bar-*), and the IDE gives them its hue (--moss-hue-fill).
+ *
+ * Motion uses transforms and opacity only. "Reduce transparency" gives solid colors; "reduce motion"
+ * gives fades, and the orb of a working icon shows one still frame.
+ */
+
+.rumi-moss {
+  --bar-h: 44px;
+  --bar-bg: var(--moss-bedrock);
+  --bar-line: var(--moss-line);
+  --bar-ink: var(--moss-ink2);
+  --bar-ink-on: var(--moss-ink);
+  --bar-hover: color-mix(in srgb, var(--moss-ink) 8%, transparent);
+  --bar-open: var(--moss-hue-fill, var(--moss-accent-fill));
+  --bar-open-ink: var(--moss-hue-fill-ink, var(--moss-accent-fill-ink));
+  --bar-radius: 8px;
+  --bar-pop: color-mix(in srgb, var(--moss-raised2) 96%, transparent);
+  --bar-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+}
+
+.rumi-moss.is-light {
+  --bar-shadow: 0 16px 38px rgba(40, 40, 80, 0.2);
+}
+
+/* The shell: the top bar, the room, the bottom bar. */
+.moss-shell-body {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+}
+
+/* ---- The top bar ------------------------------------------------------------------------------- */
+
+.moss-top {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  height: var(--bar-h);
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 12px 0 84px;
+  border-bottom: 1px solid var(--bar-line);
+  background: var(--bar-bg);
+  color: var(--moss-ink);
+}
+
+.moss-top-grow {
+  min-width: 8px;
+  flex: 1 1 24px;
+  align-self: stretch;
+}
+
+.moss-mark,
+.moss-repo,
+.moss-pill,
+.moss-search {
+  display: inline-flex;
+  height: 30px;
+  align-items: center;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--moss-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.moss-mark {
+  width: 30px;
+  justify-content: center;
+  border-radius: var(--bar-radius);
+}
+
+.moss-mark:hover,
+.moss-repo:hover,
+.moss-repo[aria-expanded="true"] {
+  background: var(--bar-hover);
+}
+
+.moss-repo {
+  min-width: 0;
+  max-width: 46vw;
+  gap: 8px;
+  padding: 0 8px 0 8px;
+  border-radius: var(--bar-radius);
+}
+
+.moss-repo-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moss-pill {
+  gap: 8px;
+  padding: 0 8px 0 12px;
+  border-color: var(--moss-line2);
+  border-radius: 999px;
+  background: var(--moss-raised);
+}
+
+.moss-pill:hover,
+.moss-pill[aria-expanded="true"] {
+  background: var(--moss-raised2);
+}
+
+.moss-pill svg {
+  color: var(--moss-ink2);
+}
+
+.moss-pill-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--moss-accent);
+}
+
+.moss-search {
+  min-width: 190px;
+  gap: 8px;
+  padding: 0 8px 0 10px;
+  border-color: var(--moss-line2);
+  border-radius: var(--bar-radius);
+  background: var(--moss-raised);
+  color: var(--moss-ink2);
+}
+
+.moss-search:hover {
+  background: var(--moss-raised2);
+  color: var(--moss-ink);
+}
+
+.moss-search span {
+  flex: 1;
+  text-align: left;
+}
+
+.moss-search kbd,
+.moss-pop-item kbd,
+.moss-more-pop kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 5px;
+  color: var(--moss-ink2);
+  font: 11px var(--r-font-mono, ui-monospace, monospace);
+}
+
+.moss-top .rumi-debug-capsule,
+.moss-top [data-testid="debug-capsule"] {
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .moss-top {
+    padding-right: 8px;
+  }
+  .moss-search {
+    min-width: 0;
+  }
+  .moss-search span {
+    display: none;
+  }
+  .moss-top .rgit-gname {
+    display: none;
+  }
+}
+
+/* ---- The bottom bar ----------------------------------------------------------------------------- */
+
+.moss-bar {
+  position: relative;
+  z-index: 30;
+  flex-shrink: 0;
+  border-top: 1px solid var(--bar-line);
+  background: var(--bar-bg);
+  color: var(--bar-ink);
+}
+
+.moss-bar-row {
+  display: flex;
+  min-height: var(--bar-h);
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 8px;
+}
+
+.moss-bar-group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  border-right: 1px solid var(--bar-line);
+}
+
+.moss-bar-group:last-of-type {
+  border-right: 0;
+}
+
+.moss-bar-grow {
+  min-width: 8px;
+  flex: 1 1 8px;
+}
+
+.moss-bar-btn {
+  position: relative;
+  display: inline-flex;
+  width: 34px;
+  height: 32px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--bar-radius);
+  background: transparent;
+  color: var(--bar-ink);
+  cursor: pointer;
+  transition:
+    background-color 120ms var(--moss-ease),
+    color 120ms var(--moss-ease);
+}
+
+.moss-bar-btn:hover {
+  background: var(--bar-hover);
+  color: var(--bar-ink-on);
+}
+
+.moss-bar-btn:active {
+  transform: scale(0.96);
+}
+
+/* Open: the fill of the hue of the IDE. */
+.moss-bar-btn.is-open,
+.moss-bar-btn.is-open:hover {
+  background: var(--bar-open);
+  color: var(--bar-open-ink);
+}
+
+/* More holds an open pane: a small mark, not a fill. */
+.moss-bar-btn.is-has-open::after {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--moss-accent);
+  content: "";
+}
+
+/* The icons that this IDE has no view for: quiet, in their places. */
+.moss-bar-btn.is-off {
+  color: var(--moss-ink3);
+  cursor: default;
+  opacity: 0.55;
+}
+
+.moss-bar-btn.is-off:hover {
+  background: transparent;
+  color: var(--moss-ink3);
+}
+
+/* The extras of an IDE, at the end of Make: the ink of the hue of the IDE. */
+.moss-bar-btn.is-extra {
+  color: var(--moss-accent);
+}
+
+.moss-bar-btn.is-extra:hover {
+  color: var(--moss-accent);
+}
+
+.moss-bar-btn.is-extra:first-of-type,
+.moss-bar-btn:not(.is-extra) + .moss-bar-btn.is-extra {
+  margin-left: 4px;
+}
+
+.moss-bar-btn.is-extra:not(.is-open)::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: -3px;
+  width: 1px;
+  background: var(--bar-line);
+  content: "";
+}
+
+.moss-bar-btn.is-extra + .moss-bar-btn.is-extra::before {
+  display: none;
+}
+
+/* Needs you: a count in a small bead. */
+.moss-bar-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  box-sizing: border-box;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--moss-accent-fill);
+  color: var(--moss-accent-fill-ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
+.moss-bar-badge.is-warn,
+.moss-bar-count.is-warn {
+  background: var(--moss-warn);
+  color: #1b1405;
+}
+
+.moss-bar-badge.is-bad,
+.moss-bar-count.is-bad {
+  background: var(--moss-err);
+  color: #fff;
+}
+
+.moss-bar-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--moss-accent-fill);
+  color: var(--moss-accent-fill-ink);
+  font-size: 10.5px;
+  line-height: 18px;
+  text-align: center;
+}
+
+/*
+ * Working: an orb takes the place of the glyph (src/ui/fx); the Run icon keeps its glyph and gets a
+ * beam on its border instead. With "reduce motion" the orb shows one still frame, and the beam
+ * becomes a calm ring.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .moss-bar-btn,
+  .moss-bar-btn:active {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Open: while the pill of the bar is live (src/ui/fx), it is the fill of an open icon. */
+.moss-bar-row[data-slide="on"] .moss-bar-btn.is-open,
+.moss-bar-row[data-slide="on"] .moss-bar-btn.is-open:hover {
+  background: transparent;
+}
+
+.moss-bar-note {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--moss-ink2);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moss-bar-note:not(:empty) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  animation: moss-bar-note-in 160ms var(--moss-ease) both;
+}
+
+.moss-bar-note:not(:empty)::before {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--moss-ok);
+  content: "";
+}
+
+@keyframes moss-bar-note-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The status chip: the language and the caret. */
+.moss-status {
+  display: inline-flex;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.moss-status-chip,
+.moss-kernel-chip {
+  display: inline-flex;
+  min-width: 0;
+  height: 28px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--bar-radius);
+  background: transparent;
+  color: var(--moss-ink2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+
+.moss-status-chip:hover,
+.moss-status-chip[aria-expanded="true"],
+.moss-kernel-chip:hover,
+.moss-kernel-chip[aria-expanded="true"] {
+  background: var(--bar-hover);
+  color: var(--moss-ink);
+}
+
+.moss-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moss-status-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--moss-warn);
+}
+
+.moss-kernel {
+  display: inline-flex;
+  flex: none;
+}
+
+.moss-kernel-chip i {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--moss-ink3);
+}
+
+.moss-kernel-chip.is-idle i {
+  background: var(--moss-ok);
+}
+
+.moss-kernel-chip.is-busy i {
+  background: var(--moss-warn);
+}
+
+.moss-kernel-chip small {
+  color: var(--moss-ink3);
+  font-size: 11px;
+}
+
+.moss-kernel-name {
+  white-space: nowrap;
+}
+
+.moss-status-pop {
+  min-width: 260px;
+}
+
+.moss-status-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+}
+
+.moss-status-row {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+
+.moss-status-row dt {
+  color: var(--moss-ink2);
+}
+
+.moss-status-row dd {
+  margin: 0;
+  color: var(--moss-ink);
+  text-align: right;
+}
+
+.moss-status-row .rumi-status-item,
+.moss-status-row .rumi-lsp-chip {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12.5px;
+}
+
+.moss-status-switch,
+.moss-status-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 7px;
+  background: var(--moss-raised);
+  color: var(--moss-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+
+.moss-status-knob {
+  position: relative;
+  width: 22px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--moss-line2);
+  transition: background-color 120ms var(--moss-ease);
+}
+
+.moss-status-knob::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--moss-ink);
+  transition: transform 140ms var(--moss-ease);
+  content: "";
+}
+
+.moss-status-switch[aria-checked="true"] .moss-status-knob {
+  background: var(--moss-accent-fill);
+}
+
+.moss-status-switch[aria-checked="true"] .moss-status-knob::after {
+  background: var(--moss-accent-fill-ink);
+  transform: translateX(10px);
+}
+
+.moss-status-action:disabled {
+  opacity: 0.5;
+}
+
+/* Layouts: its chips of the folded panes and its button. */
+.moss-bar .moss-lay {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.moss-bar .moss-lay-button {
+  display: inline-flex;
+  width: 34px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--bar-radius);
+  background: transparent;
+  color: var(--bar-ink);
+  cursor: pointer;
+}
+
+.moss-bar .moss-lay-button:hover,
+.moss-bar .moss-lay-button[aria-expanded="true"] {
+  background: var(--bar-hover);
+  color: var(--bar-ink-on);
+}
+
+/* The Assistant pill. */
+.moss-assist {
+  position: relative;
+  display: inline-flex;
+  height: 32px;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  margin-left: 4px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 999px;
+  background: var(--moss-raised);
+  color: var(--moss-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.moss-assist:hover {
+  background: var(--moss-raised2);
+}
+
+.moss-assist.is-open,
+.moss-assist.is-open:hover {
+  border-color: var(--bar-open);
+  background: var(--bar-open);
+  color: var(--bar-open-ink);
+}
+
+/* ---- The tooltip ------------------------------------------------------------------------------ */
+
+.moss-tip {
+  position: fixed;
+  z-index: 70;
+  padding: 4px 9px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 7px;
+  background: var(--moss-raised2);
+  box-shadow: var(--bar-shadow);
+  color: var(--moss-ink);
+  font-size: 12px;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 8px));
+  white-space: nowrap;
+  animation: moss-tip-in 120ms var(--moss-ease) both;
+}
+
+@keyframes moss-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- Popovers ----------------------------------------------------------------------------------- */
+
+.moss-pop {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  min-width: 220px;
+  max-width: min(380px, calc(100vw - 16px));
+  flex-direction: column;
+  gap: 1px;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 12px;
+  background: var(--bar-pop);
+  box-shadow: var(--bar-shadow);
+  color: var(--moss-ink);
+  font-size: 13px;
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  animation: moss-pop-in 150ms var(--moss-ease) both;
+}
+
+.moss-pop.is-above {
+  transform-origin: bottom center;
+}
+
+@keyframes moss-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.moss-pop.is-below {
+  animation-name: moss-pop-in-below;
+}
+
+@keyframes moss-pop-in-below {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moss-pop,
+  .moss-pop.is-below,
+  .moss-tip,
+  .moss-bar-note:not(:empty) {
+    animation-name: moss-tip-in;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .moss-pop {
+    background: var(--moss-raised2);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.moss-pop-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px 8px;
+}
+
+.moss-pop-head span {
+  color: var(--moss-ink2);
+  font-size: 12px;
+}
+
+.moss-pop-cap {
+  margin: 4px 0 2px;
+  padding: 0 8px;
+  color: var(--moss-ink3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.moss-pop-sep {
+  height: 1px;
+  margin: 4px 2px;
+  border: 0;
+  background: var(--moss-line);
+}
+
+.moss-pop-item,
+.moss-menu-item {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--moss-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.moss-pop-item > span,
+.moss-menu-item > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moss-pop-item small,
+.moss-menu-item small {
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+.moss-pop-item:hover:not(:disabled),
+.moss-menu-item:hover:not(:disabled),
+.moss-pop-item:focus-visible {
+  background: var(--bar-hover);
+}
+
+.moss-pop-item.is-open {
+  background: var(--bar-open);
+  color: var(--bar-open-ink);
+}
+
+.moss-pop-item[aria-disabled="true"] {
+  color: var(--moss-ink3);
+}
+
+.moss-menu-item:disabled {
+  color: var(--moss-ink3);
+  cursor: default;
+}
+
+.moss-pop-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.moss-pop-hosts:empty {
+  display: none;
+}
+
+.moss-repo-pop {
+  width: 340px;
+}
+
+.moss-ide-pop {
+  width: 340px;
+}
+
+/* The consents of the repo, as two switches. */
+.moss-access {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.moss-access-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.moss-access-mark {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: var(--moss-raised);
+  color: var(--moss-ink2);
+}
+
+.moss-access-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.moss-access-text small {
+  color: var(--moss-ink2);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+
+.moss-access-switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: var(--moss-line2);
+  cursor: pointer;
+  transition: background-color 140ms var(--moss-ease);
+}
+
+.moss-access-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--moss-ink);
+  transition: transform 160ms var(--moss-ease);
+}
+
+.moss-access-switch[aria-checked="true"] {
+  background: var(--moss-accent-fill);
+}
+
+.moss-access-switch[aria-checked="true"] .moss-access-knob {
+  background: var(--moss-accent-fill-ink);
+  transform: translateX(16px);
+}
+
+.moss-access-switch:disabled {
+  opacity: 0.5;
+}
+
+.moss-access-end {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 9px;
+  background: var(--moss-raised);
+  font-size: 12.5px;
+}
+
+.moss-access-end p {
+  margin: 0;
+}
+
+.moss-access-end > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.moss-btn {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--moss-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.moss-btn:hover:not(:disabled) {
+  background: var(--bar-hover);
+}
+
+.moss-btn.is-primary {
+  border-color: transparent;
+  background: var(--bar-open);
+  color: var(--bar-open-ink);
+  font-weight: 650;
+}
+
+.moss-btn.is-primary:hover:not(:disabled) {
+  background: var(--bar-open);
+  filter: brightness(1.06);
+}
+
+.moss-btn.is-danger {
+  border-color: transparent;
+  background: var(--moss-err);
+  color: #fff;
+}
+
+.moss-btn:disabled {
+  opacity: 0.6;
+}
+
+/* Run settings: the menu of the run configurations of Gusto, over its icon. */
+.moss-run-pop {
+  width: 360px;
+  padding: 0;
+}
+
+.moss-run-pop .gusto-menu {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+}
+
+/* ---- The question sheet ------------------------------------------------------------------------- */
+
+.moss-ask-layer {
+  position: absolute;
+  z-index: 80;
+  inset: var(--bar-h) 0 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.moss-ask-scrim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--moss-bedrock) 45%, transparent);
+  animation: moss-ask-fade 160ms var(--moss-ease) both;
+}
+
+.moss-ask {
+  position: relative;
+  display: flex;
+  width: min(92%, 380px);
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--moss-line2);
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  background: color-mix(in srgb, var(--moss-raised2) 96%, transparent);
+  box-shadow: var(--bar-shadow);
+  color: var(--moss-ink);
+  animation: moss-ask-drop 220ms var(--moss-ease) both;
+}
+
+.moss-ask h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
+.moss-ask p {
+  margin: 0;
+  color: var(--moss-ink2);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.moss-ask .moss-ask-back {
+  color: var(--moss-ink3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.moss-ask-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.moss-ask-wait {
+  text-align: right;
+}
+
+@keyframes moss-ask-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes moss-ask-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moss-ask {
+    animation-name: moss-ask-fade;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .moss-ask {
+    background: var(--moss-raised2);
+  }
+  .moss-ask-scrim {
+    background: var(--moss-bedrock);
+    opacity: 0.55;
+  }
+}
+
+/* ---- The looks give the bars their material -------------------------------------------------------- */
+
+/* Tide: the controls float, as glass, over the page. */
+.rumi-moss[data-look="tide"] {
+  --bar-radius: 10px;
+}
+
+.rumi-moss[data-look="tide"] .moss-bar,
+.rumi-moss[data-look="tide"] .moss-top {
+  background: color-mix(in srgb, var(--moss-bedrock) 82%, transparent);
+  -webkit-backdrop-filter: blur(var(--moss-float-blur)) saturate(1.4);
+  backdrop-filter: blur(var(--moss-float-blur)) saturate(1.4);
+}
+
+/* Strata: etched, flat layers. */
+.rumi-moss[data-look="strata"] {
+  --bar-radius: 6px;
+}
+
+.rumi-moss[data-look="strata"] .moss-bar {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--moss-ink) 6%, transparent);
+}
+
+/* Constellation: round icons, and a point of light on the one that is open. */
+.rumi-moss[data-look="constellation"] {
+  --bar-radius: 16px;
+}
+
+.rumi-moss[data-look="constellation"] .moss-bar-btn.is-open {
+  box-shadow: 0 0 14px color-mix(in srgb, var(--bar-open) 55%, transparent);
+}
+
+/* The notebook looks. */
+.rumi-moss[data-look="folio"] {
+  --bar-radius: 5px;
+}
+
+.rumi-moss[data-look="loom"] {
+  --bar-radius: 12px;
+}
+
+.rumi-moss[data-look="lens"] {
+  --bar-radius: 18px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .rumi-moss[data-look="tide"] .moss-bar,
+  .rumi-moss[data-look="tide"] .moss-top {
+    background: var(--moss-bedrock);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ---- The note in a view that needs a consent ---------------------------------------------------- */
+
+.moss-needs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 10px;
+  background: var(--moss-raised);
+  color: var(--moss-ink2);
+  font-size: 12.5px;
+}
+
+.moss-needs span {
+  min-width: 0;
+  flex: 1;
+}
+
+.moss-needs .moss-btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+/* ---- The menu of the editor --------------------------------------------------------------------- */
+
+.moss-editor-menu {
+  display: inline-flex;
+  flex: none;
+}
+
+.moss-editor-menu.is-floating {
+  position: absolute;
+  z-index: 6;
+  top: 4px;
+  right: 10px;
+}
+
+.moss-editor-menu-button {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--moss-ink3);
+  cursor: pointer;
+}
+
+.moss-editor-menu-button:hover,
+.moss-editor-menu-button[aria-expanded="true"] {
+  background: var(--bar-hover);
+  color: var(--moss-ink);
+}
+
+.moss-editor-pop {
+  width: 300px;
+}
+
+/* Settings over the start screen: a strip that moves the window, with room for its buttons. */
+.mset-drag {
+  height: var(--bar-h);
+  margin: 0 -10px;
+}
+
+/* ---- A narrow window ------------------------------------------------------------------------------- */
+
+/* The chips of the right end give way before the icons do: the state of the kernel, the names of the
+   folded panes (their grips stay, and the names are in their tooltips and for VoiceOver). */
+@media (max-width: 1300px) {
+  .moss-kernel-chip small {
+    display: none;
+  }
+  .moss-bar .moss-fold-chip {
+    font-size: 0;
+  }
+  .moss-bar .moss-fold-chip .moss-grip-chip {
+    font-size: initial;
+  }
+}
+
+@media (max-width: 900px) {
+  .moss-kernel-name {
+    display: none;
+  }
+  .moss-kernel-chip {
+    padding: 0 6px;
+  }
+}
+
+@media (max-width: 760px) {
+  .moss-bar-row {
+    padding: 4px 6px;
+  }
+  .moss-bar-group {
+    padding: 0 4px;
+  }
+  .moss-bar-btn {
+    width: 30px;
+  }
+  .moss-assist {
+    width: 32px;
+    justify-content: center;
+    padding: 0;
+  }
+  .moss-status-chip {
+    padding: 0 6px;
+  }
+}
+
+.moss-kernel-stop {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 7px;
+  background: var(--bar-open);
+  color: var(--bar-open-ink);
+  cursor: pointer;
+}
+
+.moss-kernel-stop:hover {
+  filter: brightness(1.08);
+}

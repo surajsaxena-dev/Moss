@@ -2,8 +2,8 @@
  * Threadwork for the notebook engine: Zeal, the way "Code, notes and charts
  * on one page".
  *
- * - The top bar: the path of the notebook (it opens Go to File), the rail of
- *   the rooms, the kernel chip, "Run all" in the hue, and the consents.
+ * - The top bar and the bottom bar belong to Moss (bar/). "Run all" is the Run
+ *   icon of the bottom bar here, and the kernel is a status item there.
  * - "O Contents": the headings of the notebook as dots on a line. The section
  *   of the cell in front has a full dot; a section with a cell that has old
  *   values has a dot in the warn color. A click goes to the heading.
@@ -17,12 +17,14 @@
  * - "L Loom · values": the values that the cells set, the cell of each one,
  *   the cells that use it ("→ 2") or "old". The values of the cell in front
  *   are in the pastel fill of the hue. A click goes to the cell.
- * - The status line: the branch, the code cells and the old ones, the save;
- *   at its end the kernel and its state.
+ * - The contents start on the left and the loom on the right; both dock at
+ *   any place (moss/layout/Dock.tsx) and never close. The foot under the page
+ *   is a place too.
  *
  * The cells, their keys (⇧↩, A, B, D D, M, Y…) and their test ids are the
  * cells of Zeal (Zeal.tsx, notebook/), so the looks of Zeal work the same.
  */
+
 import {
   type CSSProperties,
   type ReactNode,
@@ -33,25 +35,28 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useWorld } from '../../kernel/world.ts';
+import { Orb, Wait } from '../../ui/fx/index.ts';
 import { Glyph } from '../../ui/icons.tsx';
 import type { LayoutProps } from '../chrome.tsx';
-import { BranchChip } from '../git/BranchChip.tsx';
-import { useJupyter } from '../jupyter.ts';
-import { Edge, useLayoutProps } from '../layout/index.ts';
+import type { IdeId } from '../ides.ts';
+import {
+  Berth,
+  Docking,
+  type Panes,
+  useBerths,
+  useDocking,
+  useLayoutProps,
+} from '../layout/index.ts';
 import { themeOf, useMoss } from '../moss.ts';
 import {
   addCell,
   type CellRun,
   deleteSelection,
   focusCell,
-  interruptKernel,
   moveSelection,
   type NbDoc,
   openNotebook,
   reloadNotebook,
-  restartKernel,
-  runAll,
   runCells,
   saveNotebook,
 } from '../notebook/docs.ts';
@@ -70,18 +75,9 @@ import {
 } from '../Zeal.tsx';
 import { Icon } from './art.tsx';
 import { InfoButton } from './Info.tsx';
-import { KernelChip, kernelStatus } from './Kernel.tsx';
-import {
-  type Arc,
-  arcPlan,
-  cellSummary,
-  contentsOf,
-  type LoomValue,
-  linksOf,
-  loomValues,
-} from './nb.ts';
+import { type Arc, arcPlan, contentsOf, type LoomValue, linksOf, loomValues } from './nb.ts';
 import { Panel } from './parts.tsx';
-import { ConsentSwitch, TwFrame } from './Window.tsx';
+import { TwFrame } from './Window.tsx';
 
 /** The threads of the values of a notebook (notebook/threads.ts), or null with no notebook. */
 function useNbThreads(doc: NbDoc | null): Threads | null {
@@ -116,7 +112,7 @@ function Marker({ cell, run, old }: { cell: NbCell; run: CellRun | undefined; ol
       role="img"
       aria-label={busy ? 'Running' : n !== null ? `Run ${n}` : 'Not run yet'}
     >
-      {busy ? '*' : (n ?? '')}
+      {busy ? <Orb activity="running" size={20} /> : (n ?? '')}
     </span>
   );
 }
@@ -422,39 +418,14 @@ function Page({
   );
 }
 
-/** The start of the status line: the branch, the code cells and the old ones, the save. */
-function Status({ repoId, doc, old }: { repoId: string; doc: NbDoc | null; old: number }) {
-  const code = doc?.nb ? doc.nb.cells.filter((c) => c.type === 'code').length : 0;
-  return (
-    <span className="tw-nb-status">
-      <BranchChip repoId={repoId} />
-      {doc?.nb ? <span>{cellSummary(code, old)}</span> : null}
-      {doc?.nb ? (
-        <span>
-          {doc.saving
-            ? 'Saving…'
-            : doc.conflict
-              ? 'Changed on disk'
-              : doc.dirty
-                ? 'Not saved'
-                : 'Saved'}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
 export function ThreadworkNotebook({ def, repoId, access }: LayoutProps) {
   // The keys of the notebook work in the whole room: also after a click on the top bar.
   const root = useRef<HTMLDivElement | null>(null);
-  const layout = useLayoutProps(def.id);
   const doc = useFrontDoc(repoId);
   const theme = useMoss((s) => themeOf(def.id, s));
-  const repoName = useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name ?? 'repo');
   const front = useCode(
     (s) => s.tabs.find((t) => t.id === s.active && t.repoId === repoId)?.path ?? null,
   );
-  const session = useJupyter((s) => (doc?.session ? s.sessions[doc.session] : undefined));
   const [help, setHelp] = useState(false);
   const onHelp = useCallback(() => setHelp(true), []);
   const readOnly = access?.write !== true;
@@ -490,92 +461,100 @@ export function ThreadworkNotebook({ def, repoId, access }: LayoutProps) {
   let page: ReactNode;
   if (request) page = <ZealRequestPage tab={request} />;
   else if (!doc) page = <NoNotebook repoId={repoId} />;
-  else if (doc.loading) page = <p className="tw-empty">Opening {doc.path}…</p>;
+  else if (doc.loading)
+    page = (
+      <p className="tw-empty">
+        <Wait activity="opening">Opening {doc.path}…</Wait>
+      </p>
+    );
   else if (doc.error || !doc.nb)
     page = <p className="tw-empty is-error">{doc.error ?? 'This notebook did not open.'}</p>;
   else page = <Page doc={doc} theme={theme} readOnly={readOnly} threads={threads} arcs={arcs} />;
 
+  // The contents and the loom always show, at the place where you docked them.
+  const panes: Panes = {
+    side: {
+      name: 'Contents',
+      open: true,
+      node: <Contents doc={ready ? doc : null} threads={threads} />,
+    },
+    tools: {
+      name: 'Loom',
+      open: true,
+      node: <Loom doc={ready ? doc : null} values={values} />,
+    },
+  };
+
   return (
-    <TwFrame
-      room={def.id}
-      hue={def.id}
-      testId={`moss-${def.id}`}
-      crumb={[repoName, ...(doc ? doc.path.split('/') : [])]}
-      className="tw-nb"
-      bodyClassName="tw-nb-body"
-      rootRef={root}
-      chips={
-        <>
-          <KernelChip
-            session={session}
-            onInterrupt={() => doc && void interruptKernel(doc.key)}
-            onRestart={() => doc && void restartKernel(doc.key)}
-            testId="zeal-kernel"
-          />
-          <button
-            type="button"
-            className="tw-chip tw-runall"
-            onClick={() => doc && runAll(doc.key)}
-            disabled={!ready}
-            aria-label="Run all the cells (Control-Shift-Enter)"
-            title="Run all (⌃⇧↩)"
-            data-testid="zeal-run-all"
-          >
-            <Glyph name="play" size={11} />
-            Run all
-          </button>
-          <ConsentSwitch repoId={repoId} access={access} scope="write" />
-          <ConsentSwitch repoId={repoId} access={access} scope="shell" />
-        </>
-      }
-      status={<Status repoId={repoId} doc={doc} old={threads?.stale.size ?? 0} />}
-      statusEnd={<span>{kernelStatus(session)}</span>}
+    <Docking ide={def.id} panes={panes}>
+      <TwFrame
+        hue={def.id}
+        testId={`moss-${def.id}`}
+        className="tw-nb"
+        bodyClassName="tw-nb-body"
+        rootRef={root}
+      >
+        <NbGrid ide={def.id}>
+          <main className="tw-nb-page" aria-label={doc ? doc.path : 'Notebook'} data-moss-fill>
+            {doc?.conflict ? (
+              <div className="tw-nb-conflict" role="alert">
+                <p>
+                  This notebook changed on disk after you opened it. Reload it (your changes go
+                  away), or keep yours and save it over the file.
+                </p>
+                <button
+                  type="button"
+                  className="tw-btn"
+                  onClick={() => void reloadNotebook(doc.key)}
+                >
+                  Reload
+                </button>
+                <button
+                  type="button"
+                  className="tw-btn"
+                  onClick={() => void saveNotebook(doc.key, true)}
+                >
+                  Keep mine
+                </button>
+              </div>
+            ) : null}
+            {page}
+          </main>
+        </NbGrid>
+        {help ? <KeysSheet onClose={() => setHelp(false)} /> : null}
+      </TwFrame>
+    </Docking>
+  );
+}
+
+/**
+ * The grid of the notebook: the left place, the page over the foot, the right place. The first
+ * size of a place is the first size of the pane in front of it.
+ */
+function NbGrid({ ide, children }: { ide: IdeId; children: ReactNode }) {
+  const layout = useLayoutProps(ide);
+  const has = useBerths();
+  const lead = useDocking()?.lead;
+  let i = 0;
+  const step = () => ({ '--i': i++ }) as CSSProperties;
+  const style = {
+    ...layout.style,
+    '--moss-first-left': `var(--tw-first-${lead?.left ?? 'side'})`,
+    '--moss-first-right': `var(--tw-first-${lead?.right ?? 'tools'})`,
+    '--moss-first-bottom': `var(--tw-first-${lead?.bottom ?? 'tools'}-h)`,
+  } as CSSProperties;
+  return (
+    <div
+      className={`tw-nb-grid tw-cascade ${has.left ? 'has-left' : ''} ${has.right ? 'has-right' : ''}`}
+      data-moss-layout={layout['data-moss-layout']}
+      style={style}
     >
-      <div className="tw-nb-grid tw-cascade" {...layout}>
-        <Contents doc={ready ? doc : null} threads={threads} />
-        {/* The borders stand in the gaps of the grid: the column of a pane is their frame of reference. */}
-        <Edge
-          ide={def.id}
-          pane="side"
-          at="end"
-          name="The contents"
-          style={{ gridColumn: '1 / 2' }}
-          measure={(edge) =>
-            edge.parentElement?.querySelector<HTMLElement>('.tw-nb-contents') ?? null
-          }
-        />
-        <Edge
-          ide={def.id}
-          pane="tools"
-          at="start"
-          name="The loom"
-          style={{ gridColumn: '3 / 4' }}
-          measure={(edge) => edge.parentElement?.querySelector<HTMLElement>('.tw-nb-loom') ?? null}
-        />
-        <main className="tw-nb-page" aria-label={doc ? doc.path : 'Notebook'} data-moss-fill>
-          {doc?.conflict ? (
-            <div className="tw-nb-conflict" role="alert">
-              <p>
-                This notebook changed on disk after you opened it. Reload it (your changes go away),
-                or keep yours and save it over the file.
-              </p>
-              <button type="button" className="tw-btn" onClick={() => void reloadNotebook(doc.key)}>
-                Reload
-              </button>
-              <button
-                type="button"
-                className="tw-btn"
-                onClick={() => void saveNotebook(doc.key, true)}
-              >
-                Keep mine
-              </button>
-            </div>
-          ) : null}
-          {page}
-        </main>
-        <Loom doc={ready ? doc : null} values={values} />
+      <Berth place="left" className="tw-nb-west" style={step()} />
+      <div className="tw-nb-center" style={step()}>
+        {children}
+        <Berth place="bottom" className="tw-nb-foot" />
       </div>
-      {help ? <KeysSheet onClose={() => setHelp(false)} /> : null}
-    </TwFrame>
+      <Berth place="right" className="tw-nb-east" style={step()} />
+    </div>
   );
 }

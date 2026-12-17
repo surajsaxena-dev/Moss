@@ -6,7 +6,8 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@rumi/app-sdk', () => ({
+vi.mock('@engine', async () => ({
+  Turns: (await import('../src/engine/turns.ts')).Turns,
   kernel: { call: vi.fn(), onEvent: () => () => {}, onState: () => () => {}, state: 'online' },
   KernelCallError: class extends Error {},
   onTaskStop: () => () => {},

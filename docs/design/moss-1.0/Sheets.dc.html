@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moss sheets</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#52D69C}a:hover{color:#C9F2DE}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 780px; padding: 40px; background: #06070B; color: #ECEEF5; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif">
+<div style="max-width: 1360px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+
+<section aria-label="Opening" style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 650">Opening, and coming back</h2>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #A2A7BC">No lock screen and no "Still here?". After sleep or a restart of its engine, Moss reconnects under its own opening screen.</p>
+</div>
+<div style="flex: 1; min-height: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; border: 1px solid #252A39; border-radius: 14px; background: #0C1013">
+<svg width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#52D69C" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 4v10L12 21l-7.5-4V7z"></path><path d="M12 16c0-3 1.5-5.5 4-7 .5 3.5-1 6-4 7zM12 16c-2.5-1.5-4-4-3.5-7.5 2.5 1 3.8 3.5 3.5 7.5z"></path></svg>
+<span style="font-size: 22px; font-weight: 650">Moss</span>
+<span style="font-size: 13px; color: #A2A7BC">Opening Moss</span>
+</div>
+</section>
+
+<section aria-label="A question" style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 650">A question, in a sheet</h2>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #A2A7BC">Moss asks once, at the moment a feature needs the right. The sheet drops from the top of the window, as on any Mac app.</p>
+</div>
+<div style="flex: 1; min-height: 420px; display: flex; flex-direction: column; border: 1px solid #252A39; border-radius: 14px; background: #0C1013; overflow: hidden">
+<div aria-hidden="true" style="height: 36px; border-bottom: 1px solid #1C2130; background: #0C1013"></div>
+<div style="flex: 1; position: relative; background: #13161F">
+<div role="dialog" aria-labelledby="ask-title" style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(92%, 340px); display: flex; flex-direction: column; gap: 10px; padding: 18px; box-sizing: border-box; border: 1px solid #2B3142; border-top: 0; border-radius: 0 0 14px 14px; background: rgba(30, 34, 48, 0.96); box-shadow: 0 24px 50px -20px rgba(0, 0, 0, 0.8)">
+<h3 id="ask-title" style="margin: 0; font-size: 15px; font-weight: 650">Let Moss run commands in orders-service?</h3>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #A2A7BC">Run this step starts <code style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; color: #ECEEF5">./mvnw test</code>. Commands run as you, in this folder only.</p>
+<p style="margin: 0; font-size: 12px; line-height: 18px; color: #8B90A8">You can take it back in Settings › This repo.</p>
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px">
+<button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #2B3142; border-radius: 9px; background: transparent; color: #ECEEF5; font: inherit; font-size: 13px; cursor: pointer">Not now</button>
+<button type="button" style="height: 32px; padding: 0 14px; border: 0; border-radius: 9px; background: #C9F2DE; color: #0B3624; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer">Allow for this repo</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section aria-label="A preview before writing" style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 650">A preview before anything is written</h2>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #A2A7BC">When the assistant writes scripts for a step, every file shows first, line by line. Save writes them; Cancel leaves the repo as it was.</p>
+</div>
+<div style="flex: 1; min-height: 420px; display: flex; flex-direction: column; gap: 10px; padding: 16px; box-sizing: border-box; border: 1px solid #3A342A; border-radius: 14px; background: #17150F">
+<span style="font-size: 14px; font-weight: 650">The assistant wants to write 3 files</span>
+<sc-for list="{{files}}" as="f" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; border-radius: 10px; border: 1px solid #2A2620; background: #0F0D0A; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid #2A2620">
+<span style="flex: 1; font-size: 12px; font-family: ui-monospace, 'SF Mono', Menlo, monospace">{{f.path}}</span>
+<span style="font-size: 12px; color: #5FD39B">{{f.adds}}</span>
+</div>
+<pre style="margin: 0; padding: 8px 10px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11.5px; line-height: 17px; color: #9FE0BF; white-space: pre-wrap">{{f.head}}</pre>
+</div>
+</sc-for>
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: auto">
+<button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #3A342A; border-radius: 9px; background: transparent; color: #ECEEF5; font: inherit; font-size: 13px; cursor: pointer">Cancel</button>
+<button type="button" style="height: 32px; padding: 0 14px; border: 0; border-radius: 9px; background: #FFE2BB; color: #432805; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer">Save 3 files</button>
+</div>
+</div>
+</section>
+
+<section aria-label="Back where you left" style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 650">Back where you left</h2>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #A2A7BC">Moss never shows a stopped screen. If its engine stops, after sleep or a crash, Moss starts it again at once. When you quit and open Moss again, it opens where you left.</p>
+</div>
+<div style="flex: 1; min-height: 420px; display: flex; flex-direction: column; border: 1px solid #252A39; border-radius: 14px; background: #0C1013; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-bottom: 1px solid #1C2130">
+<span style="font-size: 12px; font-weight: 600">shop</span>
+<span style="flex: 1"></span>
+<span style="display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border: 1px solid #252A39; border-radius: 999px; font-size: 11px"><span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 3px; background: #52D69C"></span>Soul</span>
+<span style="flex: 1"></span>
+</div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 14px; background: #13161F; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; line-height: 20px">
+<span style="color: #8B90A8">orders.ts · Ln 5, Col 31</span>
+<span><span style="color: #C4B6FF">export async function </span><span style="color: #8FCFFF">createOrder</span>(body) {</span>
+<span style="background: rgba(82, 214, 156, 0.10)">  <span style="color: #C4B6FF">const </span>order = …</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-top: 1px solid #1C2130">
+<span style="font-size: 12px; font-weight: 650">Put back, exactly</span>
+<span style="font-size: 12px; line-height: 18px; color: #A2A7BC">The folder, the IDE, the open files, the caret, the panes, the layout, and unsaved changes.</span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #A2A7BC"><span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 3px; background: #52D69C"></span>The bottom bar says "Reconnected" for two seconds. Nothing else shows.</span>
+<span style="font-size: 12px; line-height: 18px; color: #8B90A8">Only if the engine fails three times in five minutes does Moss say so, in a quiet bar with Try Again and the logs.</span>
+</div>
+</div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":780}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      files: [
+        { path: 'compose.local.yml', adds: '+14 lines', head: 'services:\n  db:\n    image: postgres:16.6-alpine\n  aws:\n    image: floci/floci:2.4.0' },
+        { path: '.env.local', adds: '+6 lines', head: 'DB_URL=jdbc:postgresql://localhost:5432/orders\nAWS_ENDPOINT_URL=http://localhost:4566' },
+        { path: 'scripts/run-local.sh', adds: '+18 lines', head: 'docker compose -f compose.local.yml up -d\n./scripts/local-cloud-init.sh\n./mvnw spring-boot:run' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

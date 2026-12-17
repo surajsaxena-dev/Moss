@@ -4,7 +4,7 @@
  * that it changed; "Not committed yet" shows the change in the editor and on
  * disk that no commit has.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { lineDiff } from '../linediff.ts';
 
 export interface FileVersion {

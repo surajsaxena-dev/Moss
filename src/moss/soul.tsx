@@ -9,36 +9,32 @@
  * - The status: branch, problems, save, line and column, language server,
  *   format on save, format, blame, save, and the lock of changes.
  */
-import { kernel, openApp } from '@rumi/app-sdk';
+
+import { kernel, openApp } from '@engine';
 import type { ITheme } from '@xterm/xterm';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type RepoAccess, revokeAccess } from '../kernel/access.ts';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { RepoAccess } from '../kernel/access.ts';
 import { putTerm, setActiveTerm, type TermRow, useTerms } from '../terminal/store.ts';
 import { XtermView } from '../terminal/XtermView.tsx';
-import { ConsentBar } from '../ui/ConsentBar.tsx';
+import { Orb } from '../ui/fx/index.ts';
 import { Glyph, type GlyphName } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
 import { Blueprint } from './Blueprint.tsx';
+import { NeedsConsent } from './bar/Needs.tsx';
 import { DebugPanel } from './DebugPanel.tsx';
 import { DebugSide } from './DebugSide.tsx';
-import { format, openFile, save } from './docs.ts';
-import { LspChip, languageOfPath, useCaret } from './Editor.tsx';
+import { openFile } from './docs.ts';
+import { languageOfPath } from './Editor.tsx';
 import { FlamePanel } from './Flame.tsx';
-import { useMenuFocus } from './focus.ts';
 import { guardBeforeCommit } from './Guard.tsx';
-import { BranchChip } from './git/BranchChip.tsx';
 import { useRepoGit } from './git/store.ts';
-import { type IdeDef, type IdeId, ideDef } from './ides.ts';
+import { type IdeDef, ideDef } from './ides.ts';
 import { languageLabel } from './langtable.ts';
 import { foldedByWindow, opened } from './layout/fit.ts';
-import { looksOf } from './looks.ts';
 import { useLsp } from './lsp.ts';
-import { lookOf, setLook, themeOf, togglePref, useMoss, usePrefs } from './moss.ts';
+import { themeOf, useMoss } from './moss.ts';
 import { ProblemsPanel, SearchPanel } from './Panels.tsx';
 import { Paper } from './Paper.tsx';
-// Pulse: the place of a request page in the status line.
-import { RequestStatus } from './pulse/Status.tsx';
-import { toggleScrub, useScrub } from './Scrubber.tsx';
 import { type CodeTab, moveTab, type PanelTab, type SoulSide, unsplit, useCode } from './store.ts';
 import { TestLanes } from './TestLanes.tsx';
 import { CodeTree, type LinkMark } from './Tree.tsx';
@@ -71,7 +67,7 @@ export function useIdeTerminal(ide: string): ITheme {
   return terminalColors(theme);
 }
 
-/** The terminals of the repo, as in the Terminal app, in the colors of the IDE. */
+/** The terminals of the repo, in the colors of the IDE. */
 export function PanelTerminal({
   repoId,
   access,
@@ -113,7 +109,8 @@ export function PanelTerminal({
     }
   };
 
-  if (access && !access.shell) return <ConsentBar repoId={repoId} scope="shell" variant="chip" />;
+  if (access && !access.shell)
+    return <NeedsConsent repoId={repoId} scope="shell" why="A terminal starts a shell as you." />;
   return (
     <div className="flex min-h-0 flex-1">
       <div className="rumi-moss-term min-w-0 flex-1">
@@ -141,9 +138,11 @@ export function PanelTerminal({
               onClick={() => setActiveTerm(repoId, t.id)}
               title={t.command?.line ?? t.shell}
             >
-              <span
-                className={`rumi-term-dot is-${t.state === 'exited' ? 'off' : t.command ? 'busy' : 'idle'}`}
-              />
+              {t.state !== 'exited' && t.command ? (
+                <Orb activity="running" size={20} />
+              ) : (
+                <span className={`rumi-term-dot is-${t.state === 'exited' ? 'off' : 'idle'}`} />
+              )}
               {t.shell}
             </button>
           </li>
@@ -442,7 +441,8 @@ export function ScmView({ repoId, writable }: { repoId: string; writable: boolea
             disabled={!writable || busy || entries.length === 0}
             data-testid="moss-scm-commit"
           >
-            <Glyph name="check" size={13} /> {busy ? 'Committing…' : 'Commit'}
+            {busy ? <Orb activity="writing" size={20} /> : <Glyph name="check" size={13} />}{' '}
+            {busy ? 'Committing…' : 'Commit'}
             <kbd className="rumi-moss-kbd is-on-fill">⌘↩</kbd>
           </button>
         </div>
@@ -474,7 +474,7 @@ export function ScmView({ repoId, writable }: { repoId: string; writable: boolea
         className="rumi-moss-link m-3 self-start"
         onClick={() => openApp('git', { repoId })}
       >
-        <Glyph name="branch" size={12} /> Open the Git app (history, branches, stashes)
+        <Glyph name="branch" size={12} /> Open Git (history, branches, stashes)
       </button>
     </div>
   );
@@ -497,12 +497,6 @@ export const SIDE_VIEWS: readonly SideViewDef[] = [
   { id: 'debug', glyph: 'bug', title: 'Run and Debug', keys: '⇧⌘D' },
   { id: 'blueprint', glyph: 'blueprint', title: 'Blueprint', keys: '⌘7' },
 ];
-
-/** The side views of an IDE. */
-export function sideViewsOf(ide: IdeId): readonly SideViewDef[] {
-  const flavor = ideDef(ide).flavor;
-  return SIDE_VIEWS.filter((v) => !v.flavor || v.flavor === flavor);
-}
 
 /** A click on a view of the activity: open it, or close the side view when it shows already. */
 export function toggleSide(id: SoulSide): void {
@@ -536,20 +530,6 @@ export function useProblemCount(): number {
       (n, t) => n + (diagnostics[t.id]?.filter((d) => (d.severity ?? 1) <= 2).length ?? 0),
       0,
     );
-}
-
-/** The errors and the warnings of all files that a language server checked. */
-export function useProblemTotals(): { errors: number; warnings: number } {
-  const diagnostics = useLsp((s) => s.diagnostics);
-  let errors = 0;
-  let warnings = 0;
-  for (const list of Object.values(diagnostics)) {
-    for (const d of list) {
-      if ((d.severity ?? 1) === 1) errors++;
-      else if (d.severity === 2) warnings++;
-    }
-  }
-  return { errors, warnings };
 }
 
 /** The head of a side view: its title and the repo. */
@@ -608,327 +588,9 @@ export function SideBody({
   );
 }
 
-/** The buttons of the views and of the apps, for a rail, an activity bar or the lips of Strata. */
-export function useSoulActivity(repoId: string, ide: IdeId) {
-  const side = useCode((s) => s.side);
-  const sidebar = useCode((s) => s.sidebar);
-  const problems = useProblemCount();
-  const { status } = useGitStatus(repoId);
-  const changes = status?.entries.length ?? 0;
-  return {
-    views: sideViewsOf(ide).map((v) => ({
-      ...v,
-      on: sidebar && side === v.id,
-      badge: v.id === 'problems' ? problems : v.id === 'scm' ? changes : 0,
-      warn: v.id === 'problems',
-      label: `${v.title}${v.keys ? ` (${v.keys})` : ''}${v.id === 'problems' && problems ? ` (${problems})` : ''}`,
-    })),
-    run: () => openApp('run', { repoId }),
-    docs: () => openApp('docs', { repoId }),
-  };
-}
-
-/** The Manage menu: the commands, the color theme, the look and its settings, format on save and blame. */
-export function ManageMenu({
-  ide,
-  placement = 'up',
-  size = 18,
-}: {
-  ide: IdeId;
-  placement?: 'up' | 'down' | 'right';
-  size?: number;
-}) {
-  const [open, setOpen] = useState(false);
-  const formatOnSave = useCode((s) => s.formatOnSave);
-  const blame = useCode((s) => s.blame);
-  const prefs = usePrefs(ide);
-  const look = useMoss((s) => lookOf(ide, s));
-  const box = useRef<HTMLDivElement | null>(null);
-  const list = useRef<HTMLDivElement | null>(null);
-  const trigger = useRef<HTMLButtonElement | null>(null);
-  const shut = useCallback(() => setOpen(false), []);
-  useMenuFocus(open, list, trigger, shut);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', down, true);
-    return () => document.removeEventListener('pointerdown', down, true);
-  }, [open]);
-  const pick = (fn: () => void) => () => {
-    setOpen(false);
-    fn();
-  };
-  const check = (on: boolean) => (on ? <Glyph name="check" size={12} /> : null);
-  return (
-    <div ref={box} className="relative">
-      <button
-        ref={trigger}
-        type="button"
-        className="rumi-moss-icon"
-        aria-label="Manage"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title="Manage"
-        onClick={() => setOpen((o) => !o)}
-        data-testid="moss-manage"
-      >
-        <Glyph name="settings" size={size} />
-      </button>
-      {open ? (
-        <div
-          ref={list}
-          className={`rumi-moss-menu-list is-${placement}`}
-          role="menu"
-          aria-label="Manage"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={pick(() => useCode.setState({ palette: 'commands' }))}
-          >
-            <span className="flex-1">Commands…</span>
-            <kbd className="rumi-moss-kbd">⇧⌘P</kbd>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={pick(() => useCode.setState({ palette: 'themes' }))}
-            data-testid="moss-manage-theme"
-          >
-            <span className="flex-1">Color Theme…</span>
-            <kbd className="rumi-moss-kbd">⌘K ⌘T</kbd>
-          </button>
-          <hr className="rumi-moss-menu-sep" />
-          <p className="rumi-moss-menu-head">Look</p>
-          {looksOf('code').map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={look === l.id}
-              onClick={pick(() => setLook(ide, l.id))}
-              data-testid={`moss-look-${l.id}`}
-            >
-              <span className="flex-1">{l.name}</span>
-              {check(look === l.id)}
-            </button>
-          ))}
-          <hr className="rumi-moss-menu-sep" />
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={prefs.paletteAtCaret}
-            onClick={pick(() => togglePref(ide, 'paletteAtCaret'))}
-          >
-            <span className="flex-1">Palette at the Caret</span>
-            {check(prefs.paletteAtCaret)}
-          </button>
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={prefs.caretTag}
-            onClick={pick(() => togglePref(ide, 'caretTag'))}
-          >
-            <span className="flex-1">Line and Column at the Caret</span>
-            {check(prefs.caretTag)}
-          </button>
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={prefs.orbit}
-            onClick={pick(() => togglePref(ide, 'orbit'))}
-          >
-            <span className="flex-1">Orbit Map</span>
-            {check(prefs.orbit)}
-          </button>
-          {look === 'tide' ? (
-            <button
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={prefs.keepControls}
-              onClick={pick(() => togglePref(ide, 'keepControls'))}
-            >
-              <span className="flex-1">Keep the Controls in View</span>
-              {check(prefs.keepControls)}
-            </button>
-          ) : null}
-          <hr className="rumi-moss-menu-sep" />
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={formatOnSave}
-            onClick={pick(() => useCode.setState({ formatOnSave: !formatOnSave }))}
-          >
-            <span className="flex-1">Format on Save</span>
-            {check(formatOnSave)}
-          </button>
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={blame}
-            onClick={pick(() => useCode.setState({ blame: !blame }))}
-          >
-            <span className="flex-1">Git: Blame</span>
-            {check(blame)}
-          </button>
-          {/* Pulse on the rail: its home is Settings now ("Moving between rooms"). */}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 /** The branch of a repo, read again after each change of git (the store of the Git sheet). */
 export function useBranch(repoId: string): string | null {
   return useRepoGit(repoId).status?.branch ?? null;
-}
-
-/**
- * The items of the status. "main" gives the branch, the problems, the state
- * of the save and the language server; "more" gives the others; "all" gives
- * all of them.
- */
-export function StatusItems({
-  repoId,
-  tab,
-  writable,
-  part = 'all',
-  omit = [],
-}: {
-  repoId: string;
-  tab: CodeTab | null;
-  writable: boolean;
-  part?: 'all' | 'main' | 'more';
-  /** Items that the look shows in another place: the end of line, the language, the lock. */
-  omit?: ReadonlyArray<'eol' | 'language' | 'lock'>;
-}) {
-  const formatOnSave = useCode((s) => s.formatOnSave);
-  const blame = useCode((s) => s.blame);
-  const scrub = useScrub((s) => s.tabId);
-  const focus = useCode((s) => s.focus);
-  const c = useCaret((s) => s.pos[focus]);
-  const { errors, warnings } = useProblemTotals();
-  const main = part !== 'more';
-  const more = part !== 'main';
-  return (
-    <>
-      {/* The branch opens the Git sheet. */}
-      {main ? <BranchChip repoId={repoId} /> : null}
-      {main ? (
-        <button
-          type="button"
-          className={`rumi-status-item ${errors ? 'is-err' : warnings ? 'is-warn' : ''}`}
-          onClick={() => useCode.setState({ panel: true, panelTab: 'problems' })}
-          title="Show the problems"
-          aria-label={`${errors} errors and ${warnings} warnings`}
-        >
-          <Glyph name="problems" size={12} /> {errors} · {warnings}
-        </button>
-      ) : null}
-      {main && tab ? (
-        <span className="rumi-status-item" data-drop="2.5">
-          {tab.saving ? 'Saving…' : tab.dirty ? 'Not saved' : 'Saved'}
-        </span>
-      ) : null}
-      {main && tab?.truncated ? (
-        <span className="rumi-status-item">Read only: larger than 8 MB</span>
-      ) : null}
-      {main && tab ? <LspChip repoId={repoId} tab={tab} /> : null}
-      {/* Pulse: a request page tells its place. */}
-      {main && tab ? <RequestStatus repoId={repoId} path={tab.path} /> : null}
-      {more && tab ? (
-        <>
-          <span className="rumi-status-item" data-testid="code-cursor" data-drop="3">
-            Ln {c.line}, Col {c.col}
-          </span>
-          {/* In a narrow status bar (useDropToFit), the facts drop out before the controls, and Save never. */}
-          <span className="rumi-status-item" data-drop="9">
-            Spaces 2
-          </span>
-          <span className="rumi-status-item" data-drop="8">
-            UTF-8
-          </span>
-          {omit.includes('eol') ? null : (
-            <span className="rumi-status-item" data-drop="7">
-              LF
-            </span>
-          )}
-          {omit.includes('language') ? null : (
-            <span className="rumi-status-item" data-drop="5">
-              {languageName(tab.path)}
-            </span>
-          )}
-          <button
-            type="button"
-            className="rumi-status-item"
-            aria-pressed={formatOnSave}
-            data-drop="6"
-            onClick={() => useCode.setState({ formatOnSave: !formatOnSave })}
-            title="Format the file with its language server before each save"
-          >
-            Format on save
-          </button>
-          <button
-            type="button"
-            className="rumi-status-item"
-            onClick={() => void format(tab.id)}
-            data-drop="4"
-            disabled={!writable}
-            title="Format the file now (Shift-Option-F)"
-            aria-label="Format the file now"
-          >
-            <Glyph name="format" size={12} />
-          </button>
-          <button
-            type="button"
-            className="rumi-status-item"
-            aria-pressed={blame}
-            onClick={() => useCode.setState({ blame: !blame })}
-            title="Show the last commit of each line"
-            data-testid="code-blame"
-            data-drop="2"
-          >
-            <Glyph name="commit" size={12} /> Blame
-          </button>
-          <button
-            type="button"
-            className="rumi-status-item"
-            aria-pressed={scrub === tab.id}
-            onClick={() => toggleScrub(tab.id)}
-            title="Drag through the history of this file"
-            data-testid="moss-history"
-            data-drop="1"
-          >
-            <Glyph name="history" size={12} /> History
-          </button>
-          <button
-            type="button"
-            className="rumi-status-item"
-            onClick={() => void save(tab.id)}
-            disabled={!writable || tab.saving}
-            title="Save (Command-S)"
-            data-testid="code-save"
-          >
-            <Glyph name="save" size={12} /> Save
-          </button>
-          {writable && !omit.includes('lock') ? (
-            <button
-              type="button"
-              className="rumi-status-item"
-              onClick={() => void revokeAccess(repoId, 'write')}
-              title="Take back the consent for changes. The files become read-only."
-              aria-label="Take back the consent for changes"
-              data-drop="10"
-            >
-              <Glyph name="lock" size={12} />
-            </button>
-          ) : null}
-        </>
-      ) : null}
-    </>
-  );
 }
 
 /** What an empty editor shows: the name of the IDE and its main keys. */

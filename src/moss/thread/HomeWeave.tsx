@@ -421,8 +421,8 @@ function Cloth({
         className="tw-weave-head is-skipped"
         style={{ gridRow: 2, gridColumn: skipCol }}
         role="img"
-        aria-label={`${data.skipped.join(', ')}: not read. Rumi does not read folders of tools and downloads.`}
-        title="Rumi does not read folders of tools and downloads."
+        aria-label={`${data.skipped.join(', ')}: not read. Moss does not read folders of tools and downloads.`}
+        title="Moss does not read folders of tools and downloads."
       >
         {data.skipped.slice(0, 3).map((s) => (
           <span key={s} className="tw-weave-nm">

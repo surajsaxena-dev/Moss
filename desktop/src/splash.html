@@ -2,14 +2,50 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <!-- The start screen of Moss: the icon in the middle, on the background of the theme. No script. -->
+    <!--
+      The start screen of Moss: the mark of Moss (src/ui/MossMark.tsx), the name and a line.
+      While Moss opens, the leaves unfurl, then sway. When the start fails, the mark rests and
+      the reason shows under it. No script: main.js (splashUrl) fills in the state and the words.
+    -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"
+      content="default-src 'none'; style-src 'unsafe-inline'"
     />
     <meta name="color-scheme" content="dark light" />
     <title>Moss</title>
     <style>
+      :root {
+        --bg: #f6eef5;
+        --ink: #1d1b20;
+        --ink2: #5d5763;
+        --bad: #a3261e;
+        --g1: #ffffff;
+        --g2: #e6f6ee;
+        --rim: #7fcba5;
+        --floor: #d3efe1;
+        --l1: #6ee7a0;
+        --l2: #11804f;
+        --vein: #0e6b42;
+        --front: rgba(255, 255, 255, 0.34);
+        --side: rgba(17, 128, 79, 0.1);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0a10;
+          --ink: #f3f0f5;
+          --ink2: #a9a3ae;
+          --bad: #ff9b91;
+          --g1: #1c3a33;
+          --g2: #0d1f1b;
+          --rim: #6ff0c4;
+          --floor: #10302a;
+          --l1: #9bffc9;
+          --l2: #1fa868;
+          --vein: #c9ffe4;
+          --front: rgba(111, 240, 196, 0.07);
+          --side: rgba(111, 240, 196, 0.12);
+        }
+      }
       html,
       body {
         height: 100%;
@@ -18,24 +54,243 @@
       body {
         display: grid;
         place-items: center;
-        background: #0b0a10;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, "SF Pro Text", system-ui, sans-serif;
         -webkit-user-select: none;
         user-select: none;
         cursor: default;
       }
-      @media (prefers-color-scheme: light) {
-        body {
-          background: #f6eef5;
+      main {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        max-width: 440px;
+        padding: 0 24px;
+        text-align: center;
+        animation: fade 0.3s ease-out both;
+      }
+      h1 {
+        margin: 0;
+        font: 700 22px -apple-system, "SF Pro Display", system-ui, sans-serif;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: -8px 0 0;
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--ink2);
+      }
+      p:empty {
+        display: none;
+      }
+      .failed p.title {
+        color: var(--bad);
+        font-weight: 600;
+      }
+      .failed p.text {
+        margin-top: -10px;
+        overflow-wrap: anywhere;
+      }
+
+      svg {
+        display: block;
+        overflow: visible;
+      }
+      .l,
+      .r,
+      .grow,
+      .haze {
+        transform-box: fill-box;
+      }
+      .l {
+        transform-origin: 73% 100%;
+      }
+      .r {
+        transform-origin: 0% 100%;
+      }
+      .grow {
+        transform-origin: 50% 100%;
+      }
+      .haze {
+        transform-origin: center;
+      }
+      .glint {
+        opacity: 0;
+      }
+      .opening .grow {
+        animation: unfurl 0.9s cubic-bezier(0.34, 1.36, 0.5, 1) both;
+      }
+      .opening .l {
+        animation: sway-l 2.4s ease-in-out 0.9s infinite;
+      }
+      .opening .r {
+        animation: sway-r 2.4s ease-in-out 1.5s infinite;
+      }
+      .opening .glint {
+        animation: glint 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s infinite;
+      }
+      .opening .haze {
+        animation: haze 3.2s ease-in-out infinite;
+      }
+      .failed .haze {
+        opacity: 0.4;
+      }
+
+      @keyframes fade {
+        from {
+          opacity: 0;
         }
       }
-      img {
-        display: block;
-        width: 52px;
-        height: 52px;
+      @keyframes unfurl {
+        from {
+          transform: scale(0.4);
+          opacity: 0;
+        }
+        to {
+          transform: none;
+          opacity: 1;
+        }
+      }
+      @keyframes sway-l {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        50% {
+          transform: rotate(-5deg);
+        }
+      }
+      @keyframes sway-r {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        50% {
+          transform: rotate(6deg);
+        }
+      }
+      @keyframes glint {
+        0% {
+          transform: translateX(-40px);
+          opacity: 0;
+        }
+        20%,
+        80% {
+          opacity: 1;
+        }
+        100% {
+          transform: translateX(70px);
+          opacity: 0;
+        }
+      }
+      @keyframes haze {
+        0%,
+        100% {
+          opacity: 0.55;
+          transform: scale(0.92);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.04);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .opening .grow,
+        .opening .l,
+        .opening .r,
+        .opening .glint,
+        .opening .haze {
+          animation: none;
+        }
       }
     </style>
   </head>
-  <body>
-    <img src="moss-icon.svg" alt="" draggable="false" />
+  <body class="{{state}}">
+    <main role="status" aria-live="polite">
+      <svg width="96" height="96" viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="0.4" y2="1">
+            <stop offset="0" style="stop-color: var(--g1)" />
+            <stop offset="1" style="stop-color: var(--g2)" />
+          </linearGradient>
+          <linearGradient id="lf" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style="stop-color: var(--l1)" />
+            <stop offset="1" style="stop-color: var(--l2)" />
+          </linearGradient>
+          <radialGradient id="h">
+            <stop offset="0" style="stop-color: var(--rim); stop-opacity: 0.55" />
+            <stop offset="1" style="stop-color: var(--rim); stop-opacity: 0" />
+          </radialGradient>
+          <linearGradient id="t" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#fff" stop-opacity="0" />
+            <stop offset=".5" stop-color="#fff" stop-opacity="1" />
+            <stop offset="1" stop-color="#fff" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <ellipse class="haze" cx="100" cy="178" rx="70" ry="12" fill="url(#h)" />
+        <path d="M100 24 L164 58 L164 134 L100 168 L36 134 L36 58 Z" fill="url(#g)" />
+        <path d="M100 104 L156 132 L100 160 L44 132 Z" style="fill: var(--floor)" />
+        <g transform="translate(100 134) scale(.14) translate(-512 -812)">
+          <g class="grow">
+            <g class="r">
+              <path
+                d="M530 792C548 640 612 470 760 330C792 520 734 690 530 792Z"
+                fill="url(#lf)"
+                opacity=".62"
+              />
+              <path
+                d="M556 760C610 640 664 520 738 372"
+                fill="none"
+                style="stroke: var(--vein)"
+                stroke-opacity=".55"
+                stroke-width="22"
+                stroke-linecap="round"
+              />
+            </g>
+            <g class="l">
+              <path
+                d="M496 792C372 712 284 566 286 286C444 346 548 466 566 626C574 696 548 752 496 792Z"
+                fill="url(#lf)"
+              />
+              <path
+                d="M494 752C452 640 396 500 318 338"
+                fill="none"
+                style="stroke: var(--vein)"
+                stroke-opacity=".85"
+                stroke-width="26"
+                stroke-linecap="round"
+              />
+            </g>
+            <circle cx="512" cy="812" r="34" style="fill: var(--vein)" opacity=".9" />
+          </g>
+        </g>
+        <path d="M100 24 L164 58 L100 92 L36 58 Z" style="fill: var(--front)" />
+        <path d="M100 92 L164 58 L164 134 L100 168 Z" style="fill: var(--side)" />
+        <path
+          d="M100 24 L164 58 L164 134 L100 168 L36 134 L36 58 Z M36 58 L100 92 L164 58 M100 92 L100 168"
+          fill="none"
+          style="stroke: var(--rim)"
+          stroke-width="1.6"
+          stroke-linejoin="round"
+          stroke-opacity=".9"
+        />
+        <path
+          d="M38 57 L100 25 L140 46"
+          fill="none"
+          stroke="#fff"
+          stroke-opacity=".75"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+        <g transform="rotate(-28 68 151)">
+          <rect class="glint" x="40" y="150" width="56" height="2" rx="1" fill="url(#t)" />
+        </g>
+      </svg>
+      <h1>Moss</h1>
+      <p class="title">{{title}}</p>
+      <p class="text">{{text}}</p>
+    </main>
   </body>
 </html>

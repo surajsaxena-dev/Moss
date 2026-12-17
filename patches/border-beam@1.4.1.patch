@@ -1,0 +1,36 @@
+diff --git a/dist/index.es.js b/dist/index.es.js
+index b3a58bd2230c8ad60e948965099a7c09e52484f4..a766c97f4d768577eea6b3b2840df7117e57d97c 100644
+--- a/dist/index.es.js
++++ b/dist/index.es.js
+@@ -1,5 +1,18 @@
+ import { jsxs as ve, Fragment as Ie, jsx as We } from "react/jsx-runtime";
+-import { forwardRef as Le, useId as Be, useRef as Pe, useState as E, useEffect as A, useCallback as He, useMemo as Xe } from "react";
++import { forwardRef as Le, useId as Be, useRef as Pe, useState as E, useEffect as A, useCallback as He, useMemo as Xe, useInsertionEffect as Mossjs } from "react";
++// Moss: the CSP of Moss has no inline <style>, so the css of a beam goes into a constructable
++// stylesheet that lives as long as the beam does.
++function useAdoptedCss(css) {
++  Mossjs(() => {
++    if (typeof CSSStyleSheet === "undefined" || !document.adoptedStyleSheets) return;
++    const sheet = new CSSStyleSheet();
++    sheet.replaceSync(css);
++    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
++    return () => {
++      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== sheet);
++    };
++  }, [css]);
++}
+ const Ee = {
+   sm: {
+     borderRadius: 32,
+@@ -2277,9 +2290,9 @@ const Wo = Le(
+       "--beam-strength": Math.max(0, Math.min(1, f)),
+       ...o === "pulse-outside" ? { "--pulse-glow-sx": T.x, "--pulse-glow-sy": T.y } : {}
+     };
++    useAdoptedCss(d ? `${$e}
++${d.split("{id}").join(x)}` : $e);
+     return /* @__PURE__ */ ve(Ie, { children: [
+-      /* @__PURE__ */ We("style", { children: d ? `${$e}
+-${d.split("{id}").join(x)}` : $e }),
+       /* @__PURE__ */ ve(
+         "div",
+         {

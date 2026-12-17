@@ -36,7 +36,7 @@ import {
   looksLikeAddress,
   looksLikePath,
   newProgressId,
-  OLD_RUMI,
+  OLD_ENGINE,
   outputLines,
   type Project,
   parentOf,
@@ -478,12 +478,10 @@ describe('the answers of Rumi, in plain words', () => {
         code: 'E_UNKNOWN_CALL',
         message: 'The kernel has no syscall "repo.open".',
       }).words,
-    ).toBe(
-      'This Rumi cannot open folders from Moss yet. Update Rumi, or use rumi connect in a terminal.',
-    );
+    ).toBe('The kernel of Moss cannot open folders yet. Update it.');
     expect(answerOf('clone', { code: 'E_DENIED', message: 'no' })).toMatchObject({
       kind: 'old',
-      words: OLD_RUMI.clone,
+      words: OLD_ENGINE.clone,
     });
     // An older gitx.clone does not know the argument progressId.
     expect(
@@ -512,7 +510,7 @@ describe('the answers of Rumi, in plain words', () => {
       words: 'The clone stopped. Its unfinished folder is gone.',
     });
     expect(answerOf('new', { code: 'E_TIMEOUT', message: 'x' }).words).toBe(
-      'Rumi did not answer in time.',
+      'The kernel did not answer in time.',
     );
     expect(
       answerOf('clone', {
@@ -532,7 +530,7 @@ describe('the answers of Rumi, in plain words', () => {
   });
 
   it('never says that Moss may write in a project that it got', () => {
-    const words = [...Object.values(OLD_RUMI), SAID_NO].join(' ');
+    const words = [...Object.values(OLD_ENGINE), SAID_NO].join(' ');
     expect(words).not.toMatch(/may write/i);
   });
 });

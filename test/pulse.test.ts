@@ -42,7 +42,7 @@ const fake = vi.hoisted(() => {
   };
 });
 
-vi.mock('@rumi/app-sdk', () => ({
+vi.mock('@engine', () => ({
   KernelCallError: fake.KernelCallError,
   kernel: {
     state: 'online',
@@ -663,7 +663,7 @@ describe('the words of the group "net"', () => {
       'You said no. Nothing was sent.',
     );
     expect(net.problemText(net.problemOf(new E('E_UNKNOWN_CALL', 'x')))).toBe(
-      'This Rumi cannot send web requests yet. Update Rumi.',
+      'The kernel of Moss cannot send web requests yet. Update it.',
     );
     expect(
       net.problemOf(
@@ -673,8 +673,8 @@ describe('the words of the group "net"', () => {
     expect(
       net.problemText(net.problemOf(new E('E_TIMEOUT', 'The host did not answer in 30 s.'))),
     ).toBe('The host did not answer in 30 s.');
-    expect(net.WORDS.ask).toBe('Rumi asks you first');
-    expect(net.WORDS.waiting).toBe('Waiting for your answer in the Rumi dialog');
+    expect(net.WORDS.ask).toBe('Moss asks you first');
+    expect(net.WORDS.waiting).toBe('Waiting for your answer in the dialog');
   });
 });
 
@@ -765,7 +765,7 @@ describe('a send', () => {
     expect(shot).toBeNull();
     expect(run.runOf('r_1', 'requests/orders/get-one.http')).toMatchObject({
       phase: 'failed',
-      text: 'This Rumi cannot send web requests yet. Update Rumi.',
+      text: 'The kernel of Moss cannot send web requests yet. Update it.',
     });
   });
 

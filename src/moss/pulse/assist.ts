@@ -10,7 +10,7 @@
  *   Rumi masks their values in each answer.
  * - A run takes a few seconds; the card shows that Assist thinks.
  */
-import { KernelCallError, kernel } from '@rumi/app-sdk';
+import { KernelCallError, kernel } from '@engine';
 
 export type AssistKind = 'places' | 'checks' | 'explain' | 'fix' | 'script' | 'name';
 
@@ -80,9 +80,7 @@ function problemOf(error: unknown): AssistProblem {
       error.code === 'E_DENIED' &&
       (error.details?.consent === 'needed' || /give consent/i.test(error.message));
     if (error.code === 'E_DENIED' && /capabilit|assist/i.test(error.message) && !consent)
-      return new AssistProblem(
-        'This version of Rumi does not let Moss ask Claude yet. Update Rumi.',
-      );
+      return new AssistProblem('The kernel of Moss cannot ask Claude yet. Update it.');
     return new AssistProblem(error.message, consent);
   }
   return new AssistProblem(error instanceof Error ? error.message : 'Assist did not answer.');

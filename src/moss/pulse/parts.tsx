@@ -5,7 +5,9 @@
  * masked chip, the status of an answer, the picks of the checks and the line
  * of the hosts that you allowed for the repo.
  */
+
 import { Fragment, type ReactNode, useState } from 'react';
+import { Wait } from '../../ui/fx/index.ts';
 import type { CheckResult } from './checks.ts';
 import { HIDDEN, partsOf } from './format.ts';
 import { endHost, endingKey, type HostInfo, useHosts, useHostsOf, WORDS } from './net.ts';
@@ -127,7 +129,7 @@ export function SecretChip({
   return (
     <span
       className="pl-secret"
-      title={`The secret ${name} of the Rumi vault. Moss never sees its value.`}
+      title={`The secret ${name} of the vault. Moss never sees its value.`}
     >
       <PIcon name="lock" size={11} stroke={1.5} />
       <span>{prefix ? `secret:${name}` : name}</span>
@@ -378,11 +380,11 @@ function HostItem({ host, repoId }: { host: HostInfo; repoId: string }) {
         className="pl-end"
         disabled={ending}
         onClick={() => void endHost(host.host, repoId)}
-        title={`End the web requests of Moss to ${hostName(host)} for this repo. Rumi asks you first.`}
+        title={`End the web requests of Moss to ${hostName(host)} for this repo. Moss asks you first.`}
         aria-label={`End the web requests to ${hostName(host)}`}
         data-testid={`pulse-end-${hostName(host)}`}
       >
-        {ending ? WORDS.waiting : 'End'}
+        {ending ? <Wait activity="signin">{WORDS.waiting}</Wait> : 'End'}
       </button>
     </span>
   );
@@ -409,7 +411,7 @@ export function HostsLine({
     <span className="pl-hosts" data-testid="pulse-hosts">
       <Cap>{label}</Cap>
       {hosts.length === 0 ? (
-        <span className="pl-hosts-none">None yet. Rumi asks once for each host of this repo.</span>
+        <span className="pl-hosts-none">None yet. Moss asks once for each host of this repo.</span>
       ) : null}
       {hosts.map((h) => (
         <HostItem key={h.host} host={h} repoId={repoId} />

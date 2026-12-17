@@ -1,18 +1,18 @@
 /**
- * End to end: Pulse, the runner of web requests of Moss, in a window of Rumi.
- * The host is a small web server of the test on 127.0.0.1. It answers JSON
+ * End to end: Pulse, the runner of web requests of Moss, on the dev server of
+ * Enigma. The host is a small web server of the test on 127.0.0.1. It answers JSON
  * and it wants a bearer token. It keeps a list of the requests that it got.
  *
  * - The repo has a set of two requests (api/*.http) and a place
  *   (local.values). The requests name the token as {{secret:shop.token}}.
- *   The token is a user secret in the vault of Rumi.
- * - ⌘↩ sends the request in front. The host is new for this repo, so Rumi
- *   asks first (the test confirmations say yes); the consent is for this
- *   repo only. The answer shows its status, its time and its checks: one
+ *   The token is a user secret in the vault of the dev server (in memory).
+ * - ⌘↩ sends the request in front. The host is new for this repo, so Enigma
+ *   asks first (the dev server says yes, and keeps the dialog for the test);
+ *   the consent is for this repo only. The answer shows its status, its time and its checks: one
  *   check passes, one fails. The hosts chip shows the host.
- * - The secret value never shows: not in the frame of Moss, not in the
- *   desktop, not in the headers of the answer, not in the storage of Moss,
- *   not in the audit log and not in a file. The server got the right token.
+ * - The secret value never shows: not in the page of Moss, not in the
+ *   headers of the answer, not in the storage of Moss, not in a dialog and
+ *   not in a file. The server got the right token.
  * - ⇧⌘↩ shows the plan of the set first (each request, its host and where
  *   its secret goes) and sends nothing: Esc puts it away, ↩ runs the set in
  *   the order of the file names. ⌃⌘R opens the sheet over another IDE, and
@@ -25,10 +25,10 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { git, noProblems, openMoss, type Rumi, rumiModule, shot, startRumi } from './harness.ts';
+import { type Env, git, MASK, noProblems, openMoss, shot, startEnv } from './harness.ts';
 import {
-  auditOf as auditIn,
   closeRail,
+  dialogsOf,
   filesWith,
   goToFile,
   inRail,
@@ -41,9 +41,6 @@ import {
 
 /** The value of the secret. The test puts it in the vault; Moss must never see it. */
 const TOKEN = 'pulse-e2e-7c41d9a02f6b38e5';
-/** The text that Rumi puts in place of a secret value in an answer. */
-const { MASK } = await rumiModule<{ MASK: string }>('kernel/src/term/masker.ts');
-
 /** A request that the test server got. */
 interface Hit {
   method: string;
@@ -52,7 +49,7 @@ interface Hit {
   agent: string | null;
 }
 
-let rumi: Rumi;
+let env: Env;
 let server: Server;
 /** The repo of the requests: the consents of Moss are for it only. */
 let repoId: string;
@@ -65,7 +62,7 @@ const hits: Hit[] = [];
 /**
  * The test server. It wants the token, and it is careless: it puts the
  * Authorization header that it got back in the answer, in a header and in
- * the body. Rumi must mask it before Moss gets the answer.
+ * the body. Enigma must mask it before Moss gets the answer.
  */
 function answer(req: IncomingMessage, res: ServerResponse): void {
   req.resume();
@@ -94,12 +91,13 @@ function answer(req: IncomingMessage, res: ServerResponse): void {
   else send(404, { error: 'No such item.' });
 }
 
-const newPage = () => newPageOf(rumi);
-const auditOf = (call: string) => auditIn(rumi, call);
+const newPage = () => newPageOf(env);
+/** The dialogs of Enigma with a title (the dev server keeps them). */
+const asked = (title: string) => dialogsOf(env, title);
 const noSecret = (page: Page, shown: boolean) => noSecretIn(page, TOKEN, `Bearer ${MASK}`, shown);
 
 beforeAll(async () => {
-  rumi = await startRumi({ name: 'pulse' });
+  env = await startEnv({ name: 'pulse' });
   server = createServer(answer);
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const port = (server.address() as AddressInfo).port;
@@ -107,7 +105,7 @@ beforeAll(async () => {
   host = `127.0.0.1:${port}`;
 
   // The repo: a place with the values, and a set of two requests.
-  const root = join(rumi.base, 'shop-api');
+  const root = join(env.base, 'shop-api');
   mkdirSync(join(root, 'api'), { recursive: true });
   writeFileSync(
     join(root, 'local.values'),
@@ -145,22 +143,25 @@ beforeAll(async () => {
       '',
     ].join('\n'),
   );
-  git(root, rumi.user, 'init', '-q', '-b', 'main');
-  git(root, rumi.user, 'add', '-A');
-  git(root, rumi.user, 'commit', '-q', '-m', 'The requests of the shop API');
-  repoId = (await rumi.cli.call<{ repo: { id: string } }>('repo.mount', { path: root })).repo.id;
-  // The CLI has each capability of the user: it puts the token in the vault (a memory vault here).
-  await rumi.cli.call('secret.set', { name: 'shop.token', value: TOKEN });
+  git(root, env.user, 'init', '-q', '-b', 'main');
+  git(root, env.user, 'add', '-A');
+  git(root, env.user, 'commit', '-q', '-m', 'The requests of the shop API');
+  repoId = (await env.engine.mount(root)).repo.id;
+  // The pages of Moss write the files of the requests: the repo allows changes (the dev server gives the
+  // consent with no dialog, so the three dialogs of a minute stay for the dialogs that the tests are about).
+  await env.engine.grant(repoId, 'write');
+  // The token goes in the vault of the dev server (in memory), with no dialog.
+  await env.engine.setSecret('shop.token', TOKEN);
 });
 
 afterAll(async () => {
-  await rumi?.stop();
+  await env?.stop();
   server?.closeAllConnections();
   await new Promise<void>((done) => (server ? server.close(() => done()) : done()));
 });
 
 describe('Pulse: a request to a new host', () => {
-  it('asks Rumi for the host, then shows the status, the time and the checks of the answer', async () => {
+  it('asks Enigma for the host, then shows the status, the time and the checks of the answer', async () => {
     const { page, problems, close } = await newPage();
     const moss = await openMoss(page, 'soul');
     await goToFile(moss, 'api/get-item.http');
@@ -170,11 +171,16 @@ describe('Pulse: a request to a new host', () => {
     const editor = moss.getByTestId('code-editor');
     // The address with the values of the place, after the request line.
     await editor.locator('.pl-inlay', { hasText: `${origin}/items/42` }).waitFor();
-    // The host is new: Rumi asks first. No host is allowed yet.
+    // The host is new: Moss asks first. No host is allowed yet.
     await moss.getByTestId('pulse-answer-hold').getByText(`${host} is a new host`).waitFor();
-    await moss.getByTestId('pulse-hold-words').filter({ hasText: 'Rumi asks you first' }).waitFor();
+    await moss.getByTestId('pulse-hold-words').filter({ hasText: 'Moss asks you first' }).waitFor();
     await moss.getByTestId('pulse-hosts').getByText('None yet').waitFor();
+    // The hosts chip is in the popover of the repo chip, and it shows only when a host is allowed.
+    await moss.getByTestId('moss-repo').click();
+    await moss.getByTestId('moss-repo-pop').waitFor();
     expect(await moss.getByTestId('pulse-hosts-chip').count()).toBe(0);
+    await page.keyboard.press('Escape');
+    await moss.getByTestId('moss-repo-pop').waitFor({ state: 'detached' });
     await shot(page, 'pulse-new-host');
 
     // ⌘↩ in the request sends it.
@@ -183,27 +189,26 @@ describe('Pulse: a request to a new host', () => {
     const card = moss.getByTestId('pulse-answer');
     await card.waitFor({ timeout: 30_000 });
 
-    // Rumi asked in its dialog (the test confirmations said yes), and keeps the host with the
-    // secret, for this repo.
+    // Enigma asked in its dialog (the dev server said yes), for this host, this repo and this secret,
+    // and keeps the host with the secret, for this repo.
     await expect
       .poll(async () =>
-        (await auditOf('net.allow')).map((r) => [
-          r.principal.kind,
-          r.decision,
-          r.meta?.host,
-          r.meta?.repoId,
+        (await asked('Allow web requests')).map((d) => [
+          d.action,
+          d.message.includes(`send web requests to ${origin} for the repo shop-api?`),
+          d.message.includes('these secrets with this host: shop.token.'),
         ]),
       )
-      .toEqual([['app', 'confirm-allow', origin, repoId]]);
-    const hosts = await rumi.cli.call<{
+      .toEqual([['Allow', true, true]]);
+    const hosts = await env.engine.call<{
       hosts: Array<{ host: string; secrets: string[]; repoId: string }>;
     }>('net.hosts', { app: 'moss' });
     expect(hosts.hosts.map((h) => [h.host, h.secrets, h.repoId])).toEqual([
       [origin, ['shop.token'], repoId],
     ]);
-    // Rumi sent the request (its User-Agent), with the token in place of the name of the secret.
+    // Enigma sent the request (its User-Agent is Moss), with the token in place of the name of the secret.
     expect(hits).toEqual([
-      { method: 'GET', path: '/items/42', auth: `Bearer ${TOKEN}`, agent: 'Rumi' },
+      { method: 'GET', path: '/items/42', auth: `Bearer ${TOKEN}`, agent: 'Moss' },
     ]);
 
     // The status, and the time in its real phases (an address of this computer: no name lookup, no secure link).
@@ -233,15 +238,20 @@ describe('Pulse: a request to a new host', () => {
     expect(await editor.locator('.pl-picks .pl-pick.is-ok').allTextContents()).toEqual(['1']);
     expect(await editor.locator('.pl-picks .pl-pick.is-bad').allTextContents()).toEqual(['2']);
     expect(await card.getAttribute('class')).toContain('is-bad');
+    // The status of the request is in the status popover of the bottom bar.
+    await moss.getByTestId('moss-status-more').click();
     expect(await moss.getByTestId('pulse-status').textContent()).toBe('Request · local');
     expect(await moss.getByTestId('pulse-status').locator('.pl-req-dot.is-bad').count()).toBe(1);
+    await page.keyboard.press('Escape');
+    await moss.getByTestId('moss-status-pop').waitFor({ state: 'detached' });
     expect(await moss.getByTestId('pulse-send').textContent()).toContain('Send again');
     await still(card);
     await shot(page, 'pulse-answer');
 
-    // The host is on the page, with its End, and in the hosts chip of the top bar.
+    // The host is on the page, with its End, and in the hosts chip of the repo popover in the top bar.
     await moss.getByTestId('pulse-hosts').getByText(host).waitFor();
     await moss.getByTestId(`pulse-end-${host}`).waitFor();
+    await moss.getByTestId('moss-repo').click();
     const chip = moss.getByTestId('pulse-hosts-chip');
     expect(await chip.textContent()).toBe('1');
     await chip.click();
@@ -258,13 +268,13 @@ describe('Pulse: a request to a new host', () => {
   });
 });
 
-describe('Pulse: the secret stays in Rumi', () => {
-  it('masks the secret in the answer, and Moss, the desktop and the files of Rumi never have it', async () => {
+describe('Pulse: the secret stays in Enigma', () => {
+  it('masks the secret in the answer, and Moss, its page and the files of Enigma never have it', async () => {
     const { page, problems, close } = await newPage();
     const moss = await openMoss(page, 'soul');
     await goToFile(moss, 'api/get-item.http');
     await moss.getByTestId('pulse-page').waitFor();
-    // The host is known now: Rumi does not ask again.
+    // The host is known now: Moss does not ask again.
     await moss.getByTestId('pulse-hosts').getByText(host).waitFor();
     await moss
       .getByTestId('code-editor')
@@ -290,10 +300,10 @@ describe('Pulse: the secret stays in Rumi', () => {
       method: 'GET',
       path: '/items/42',
       auth: `Bearer ${TOKEN}`,
-      agent: 'Rumi',
+      agent: 'Moss',
     });
-    // Rumi asks once for each host: no new dialog.
-    expect(await auditOf('net.allow')).toHaveLength(1);
+    // Enigma asks once for each host: no new dialog.
+    expect(await asked('Allow web requests')).toHaveLength(1);
 
     // The headers of the answer: the header with the token shows the mask.
     await card.getByTestId('pulse-headers').click();
@@ -312,13 +322,12 @@ describe('Pulse: the secret stays in Rumi', () => {
     await shot(page, 'pulse-headers');
 
     await noSecret(page, true);
-    // The audit log keeps the host and the path, never a header or a secret.
-    await expect.poll(async () => (await auditOf('net.send')).length).toBeGreaterThanOrEqual(2);
-    const sends = await auditOf('net.send');
-    expect(sends.every((r) => r.meta?.host === origin && r.meta?.repoId === repoId)).toBe(true);
-    expect(JSON.stringify(sends)).not.toContain(TOKEN);
-    // No file of Rumi has the value: not its store, not its audit log, not the repo.
-    expect(filesWith(rumi.base, TOKEN)).toEqual([]);
+    // Enigma keeps no audit log of its calls. The dialogs that it asked name the host and the secret by
+    // name, never the value.
+    await expect.poll(() => hits.length).toBeGreaterThanOrEqual(2);
+    expect(JSON.stringify(await env.dialogs())).not.toContain(TOKEN);
+    // No file of Enigma has the value: not its sealed store, not the repo.
+    expect(filesWith(env.base, TOKEN)).toEqual([]);
     await noProblems(page, problems);
     await close();
   });
@@ -496,7 +505,7 @@ describe('Pulse: the room', () => {
     await lens.getByTestId('pulse-lens-equals').click();
     await req.getByTestId('pulse-tray').waitFor();
     // Nothing is written yet.
-    expect(readFileSync(join(rumi.base, 'shop-api', 'api', 'get-item.http'), 'utf8')).not.toContain(
+    expect(readFileSync(join(env.base, 'shop-api', 'api', 'get-item.http'), 'utf8')).not.toContain(
       'body.name ==',
     );
     await req.getByTestId('pulse-tray').click();
@@ -505,7 +514,7 @@ describe('Pulse: the room', () => {
     await shot(page, 'pulse-tray');
     await tray.getByTestId('pulse-write-all').click();
     await expect
-      .poll(() => readFileSync(join(rumi.base, 'shop-api', 'api', 'get-item.http'), 'utf8'))
+      .poll(() => readFileSync(join(env.base, 'shop-api', 'api', 'get-item.http'), 'utf8'))
       .toContain('> body.name == "Lamp"');
 
     // The tries: each send, the original pinned.
@@ -518,7 +527,8 @@ describe('Pulse: the room', () => {
     await req.getByTestId('pulse-copy-code').click();
     const copy = room.getByTestId('pulse-copy-text');
     await copy.waitFor();
-    expect(await copy.textContent()).toContain(`curl '${origin}/items/42'`);
+    // The card shows before the request has loaded: the code comes a moment later.
+    await expect.poll(() => copy.textContent()).toContain(`curl '${origin}/items/42'`);
     expect(await copy.textContent()).toContain('{{secret:shop.token}}');
     await shot(page, 'pulse-copy');
     await page.keyboard.press('Escape');
@@ -544,7 +554,7 @@ describe('Pulse: the room', () => {
     await studio.getByRole('button', { name: /Status is 2xx/ }).click();
     await studio.getByTestId('pulse-studio-save').click();
     await expect
-      .poll(() => readFileSync(join(rumi.base, 'shop-api', 'api', 'list-items.http'), 'utf8'))
+      .poll(() => readFileSync(join(env.base, 'shop-api', 'api', 'list-items.http'), 'utf8'))
       .toContain('pulse.values.set("id", pulse.response.json().id);');
     const before = hits.length;
     await studio.getByTestId('pulse-studio-send').click();
@@ -584,12 +594,12 @@ describe('Pulse: the room', () => {
     await shot(page, 'pulse-curl');
     await sheet.getByTestId('pulse-curl-save').click();
     await room.getByTestId('pulse-request').waitFor({ timeout: 30_000 });
-    const text = readFileSync(join(rumi.base, 'shop-api', 'api', 'all-items.http'), 'utf8');
+    const text = readFileSync(join(env.base, 'shop-api', 'api', 'all-items.http'), 'utf8');
     expect(text).toContain('GET {{baseUrl}}/items');
     expect(text).toContain('Authorization: Bearer {{secret:items.token}}');
     expect(text).not.toContain(TOKEN);
-    // Rumi asked to keep the secret, then the request goes with it.
-    await expect.poll(async () => (await auditOf('secret.add')).length).toBe(1);
+    // Enigma asked to keep the secret (the dev server said yes), then the request goes with it.
+    await expect.poll(async () => (await asked('Save a new secret')).length).toBe(1);
     const before = hits.length;
     await room.getByTestId('pulse-request').getByTestId('pulse-send').click();
     await expect.poll(() => hits.length).toBe(before + 1);
@@ -628,7 +638,7 @@ describe('Pulse: the room', () => {
     await expect
       .poll(() => {
         try {
-          return readFileSync(join(rumi.base, 'shop-api', 'api', 'staging.values'), 'utf8');
+          return readFileSync(join(env.base, 'shop-api', 'api', 'staging.values'), 'utf8');
         } catch {
           return '';
         }
@@ -696,7 +706,7 @@ describe('Pulse: the room', () => {
     await shot(page, 'pulse-new-collection');
     await card.getByTestId('pulse-newcoll-create').click();
     await inRail(room, 'pulse-ver-Shop-v1');
-    const root = join(rumi.base, 'shop-api');
+    const root = join(env.base, 'shop-api');
     expect(readFileSync(join(root, 'api', 'collection.pulse'), 'utf8')).toBe('name = Shop\n');
     expect(readFileSync(join(root, 'api', 'v1', 'get-item.http'), 'utf8')).toContain(
       '# Get one item',

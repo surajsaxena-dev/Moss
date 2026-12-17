@@ -17,7 +17,7 @@ import {
   ViewPlugin,
   WidgetType,
 } from '@codemirror/view';
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { loadCode, type Risk, risksOf, useGauge } from './gauge.ts';
 import type { CodeTab } from './store.ts';
 import { useCode } from './store.ts';

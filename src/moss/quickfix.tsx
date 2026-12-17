@@ -15,13 +15,17 @@
  * - A fix applies only to the text that it was made for. After a change,
  *   open the list again.
  */
+
 import { type Extension, Prec, type Text } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useAccess } from '../kernel/access.ts';
+import { Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
+// Assistant panels: the actions on the line or the selection.
+import { actOnSelection, SELECTION_ITEMS } from './ai/index.tsx';
 import { applyEditParts } from './applyedit.ts';
 import { positionOf } from './convert.ts';
 import { flushChange, viewOf } from './docs.ts';
@@ -190,7 +194,7 @@ export async function applyQuickFix(index = useQuickFix.getState().index): Promi
     if (!editOf(useQuickFix.getState(), index)) {
       useQuickFix.setState({
         note: action.command
-          ? 'This action runs a command of the language server. Rumi does not run it.'
+          ? 'This action runs a command of the language server. Moss does not run it.'
           : 'This action has no change to apply.',
       });
       return;
@@ -220,7 +224,7 @@ export async function applyQuickFix(index = useQuickFix.getState().index): Promi
     useQuickFix.setState({
       note:
         parts.fileOps > 0
-          ? 'This fix makes, renames or deletes files. Rumi does not apply it.'
+          ? 'This fix makes, renames or deletes files. Moss does not apply it.'
           : 'This fix has no change for the files of the repo.',
     });
     return;
@@ -232,7 +236,7 @@ export async function applyQuickFix(index = useQuickFix.getState().index): Promi
     const words = `${done.files} ${done.files === 1 ? 'file' : 'files'}`;
     toast(
       done.missed > 0
-        ? `The fix changed ${words}. Rumi could not open ${done.missed} more: their changes did not apply.`
+        ? `The fix changed ${words}. Moss could not open ${done.missed} more: their changes did not apply.`
         : `The fix changed ${words}. Save them to keep the change.`,
       done.missed > 0 ? { tone: 'error' } : {},
     );
@@ -397,7 +401,11 @@ export function QuickFixLayer(_props: { repoId: string }) {
             {tab ? fileName(tab.path) : ''} · line {s.line + 1}
           </span>
         </header>
-        {s.loading ? <p className="gusto-fix-note">Asking the language server…</p> : null}
+        {s.loading ? (
+          <p className="gusto-fix-note">
+            <Wait activity="reading">Asking the language server…</Wait>
+          </p>
+        ) : null}
         {s.actions.length > 0 ? (
           <div className="gusto-fix-list" role="listbox" aria-label="Actions">
             {s.actions.map((a, i) => (
@@ -429,16 +437,34 @@ export function QuickFixLayer(_props: { repoId: string }) {
             ))}
           </div>
         ) : null}
+        {/* Assistant panels: Explain, Fix, Write a test, or ask about the line or the selection. */}
+        <section className="gusto-fix-ai" aria-label="Ask the assistant">
+          {SELECTION_ITEMS.map((x) => (
+            <button
+              type="button"
+              key={x.act}
+              className="gusto-fix-ai-btn"
+              onClick={() => {
+                closeQuickFix(false);
+                actOnSelection(x.act);
+              }}
+            >
+              {x.title}
+            </button>
+          ))}
+        </section>
         {active ? (
           <section className="gusto-fix-preview" aria-label="Preview of the change">
             {active.disabled ? (
               <p className="gusto-fix-note">{active.disabled}</p>
             ) : commandOnly ? (
               <p className="gusto-fix-note">
-                This action runs a command of the language server. Rumi does not run it.
+                This action runs a command of the language server. Moss does not run it.
               </p>
             ) : loadingEdit ? (
-              <p className="gusto-fix-note">Asking for the change…</p>
+              <p className="gusto-fix-note">
+                <Wait activity="reading">Asking for the change…</Wait>
+              </p>
             ) : preview ? (
               <PreviewView path={tab?.path ?? ''} front={preview.front} parts={preview.parts} />
             ) : (
@@ -524,8 +550,8 @@ export function PreviewView({
         <div className="gusto-fix-others">
           <p className="gusto-fix-sub">
             {parts.others.length === 1
-              ? `This ${noun} changes 1 other file. Rumi opens it and applies the change.`
-              : `This ${noun} changes ${parts.others.length} other files. Rumi opens them and applies the change.`}
+              ? `This ${noun} changes 1 other file. Moss opens it and applies the change.`
+              : `This ${noun} changes ${parts.others.length} other files. Moss opens them and applies the change.`}
           </p>
           <ul>
             {parts.others.map((o) => {
@@ -546,8 +572,8 @@ export function PreviewView({
         <div className="gusto-fix-others">
           <p className="gusto-fix-sub">
             {parts.renames.length === 1
-              ? `This ${noun} also renames a file. Rumi saves the files first.`
-              : `This ${noun} also renames ${parts.renames.length} files. Rumi saves the files first.`}
+              ? `This ${noun} also renames a file. Moss saves the files first.`
+              : `This ${noun} also renames ${parts.renames.length} files. Moss saves the files first.`}
           </p>
           <ul>
             {parts.renames.map((r) => (
@@ -562,7 +588,7 @@ export function PreviewView({
       ) : null}
       {parts.outside + parts.fileOps - (renames ? parts.renames.length : 0) > 0 ? (
         <p className="gusto-fix-note is-warn">
-          Rumi does not apply the parts of this {noun} that{' '}
+          Moss does not apply the parts of this {noun} that{' '}
           {renames ? 'make or delete files' : 'make, rename or delete files'}, or that change files
           outside the repo.
         </p>

@@ -8,9 +8,9 @@
  *
  * All paths are repo paths ("api/server.ts"). Lines are 1-based.
  *
- * These are the types of @rumi/gauge (services/gauge/src/types.ts in Rumi).
- * The kernel makes the data, and Moss only shows it, so Moss keeps a copy of
- * the types only. Keep them in step with the kernel of Rumi.
+ * These are the types of the Gauge calls of Enigma (the module enigma-dev).
+ * Enigma makes the data, and Moss only shows it, so Moss keeps a copy of
+ * the types only. Keep them in step with Enigma.
  */
 
 /** A file of the repo, as the worker read it. Secret files never come here. */

@@ -4,7 +4,7 @@
  *
  * Moss needs only the repos. The maps of the desktop stay out of this store.
  */
-import { KernelCallError, kernel } from '@rumi/app-sdk';
+import { KernelCallError, kernel } from '@engine';
 import { create } from 'zustand';
 
 /** A top folder of a repo, with its counts. */
@@ -15,7 +15,7 @@ export interface DistrictData {
   maps: number;
 }
 
-/** A repo of Rumi. */
+/** A repo (a project) of Moss. */
 export interface IslandData {
   repoId: string;
   name: string;
@@ -70,9 +70,8 @@ function soon(): void {
 
 kernel.onState((s) => {
   if (s === 'online') soon();
-  // A locked or closed desktop keeps no repo data in the page.
-  else if (s === 'locked' || s === 'closed')
-    useWorld.setState({ islands: [], loaded: false, error: null });
+  // With no engine at all, the page keeps no repo data.
+  else if (s === 'closed') useWorld.setState({ islands: [], loaded: false, error: null });
 });
 
 kernel.onEvent((e) => {

@@ -6,7 +6,9 @@
  * opens its card. The address as text stays under it, and the answer
  * replies as a sentence too.
  */
+
 import { type CSSProperties, useLayoutEffect, useRef } from 'react';
+import { Orb } from '../../../ui/fx/index.ts';
 import { versionOf } from '../collections.ts';
 import type { RequestDoc } from '../format.ts';
 import type { RequestInfo } from '../repo.ts';
@@ -249,7 +251,11 @@ export function SentencePage({
             onClick={() => sendNow(repoId, info.path, doc, resolved.live)}
             data-testid="pulse-send"
           >
-            <Ico name="send" size={20} stroke={2} />
+            {out ? (
+              <Orb activity={run?.phase === 'waiting' ? 'signin' : 'running'} size={20} />
+            ) : (
+              <Ico name="send" size={20} stroke={2} />
+            )}
             <i className="pr-ring" aria-hidden />
           </button>
         </div>

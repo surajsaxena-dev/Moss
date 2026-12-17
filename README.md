@@ -19,17 +19,81 @@ When you go to an IDE, a soft light comes from a corner of the window.
 You choose the light (Bevel, Lamp or Corners) and its colors in Settings.
 
 Moss opens a file in the IDE that fits it. A setting stops this.
-Hold ⌃⌘ and press M to change the IDE. The file in front comes with you.
+Choose the IDE with the pill at the top, or hold ⌃⌘ and press M. The file in front comes with you.
 The switcher has three styles: Bead pull (the first), Shuttle and Rail breath.
 
 All IDEs share a debugger, test lanes, Gauge and the language servers of your computer.
 Moss can also open the VS Code that you installed, in a frame.
 
+## The window
+
+Moss has two bars, the same in every IDE and every look (Threadwork, Tide, Strata, Constellation, Folio,
+Loom and Lens), in Dark and in Pastel, and over Moss Home, Pulse and your VS Code.
+
+**The top bar** has only these:
+
+- room for the window buttons of your Mac (an empty part of the bar moves the window);
+- the mark of Moss, which opens Moss Home;
+- the repo: its name, and next to it a quiet chip for its branch and the number of changes. The chip
+  opens the Git sheet (⌃⌘G does too). The name opens a popover: "Open Git", the other repos, "Open
+  another project…", the two consents of the repo (changes, terminals) as switches, and the hosts that
+  you allowed for Pulse;
+- the IDE pill with a chevron. It opens a menu of the IDEs, Moss Home and your VS Code, and the
+  switcher (⌃⌘M);
+- Search (⌘P; double Shift in Gusto): Go to File and the commands of the palette.
+
+While a run is in front, the debug capsule (continue, step, stop) shows next to the pill.
+
+**The bottom bar** has every feature as an icon, in four groups, in the same place in every IDE:
+
+| Group | Icons |
+|---|---|
+| Explore | Files, Search in files, Blueprint, Orbit |
+| Make | Run, Debug, Tests, Terminal, then the icons of the IDE in its hue |
+| Check | Problems and Git (each with a count), Gauge, Security check |
+| Connect | Pulse, Local cloud, Languages |
+
+The IDEs add at most two icons at the end of Make: Atman has Variables and Plots, Zeal has Cells (the
+outline of the notebook), Gusto has Launch path and Run settings (the run configurations). A feature
+that an IDE has no view for (Zeal has no terminal, debugger or Gauge) keeps its icon, quiet, and its
+tooltip says so.
+
+Point at an icon: its name and its key show after half a second ("Tests · ⌃⇧T"). An icon opens or
+focuses the view of its feature at its dock place; a second click closes it. It has five states:
+rest, pointer over, open (the fill of the hue of the IDE), working (a thin thread runs under it while a
+run, a test run or a terminal command goes on, also with Reduce motion, then standing still), and
+needs you (a count in a bead: problems, changed files, failed tests). The bar is one toolbar for the
+keyboard: Tab enters it, the arrows, Home and End move along it.
+
+The keys are the keys of board 39 where no command uses them already. An IDE keeps the key that it
+has for a feature: Files is ⇧⌘E in Soul and ⌘1 in Gusto, Debug is ⇧⌘D in Soul and ⌃D in Gusto, Run is
+⌃R in Gusto and F5 in Atman, Git is ⌃⇧G in Soul (the Source Control view) and ⌘9 in Gusto, and Orbit has
+no key in Gusto, where ⇧⌘O is Find Anything. The bar adds ⌘7 (Blueprint), ⇧⌘O (Orbit), ⌃R (Run, in
+Soul), ⌃⇧T (Tests), ⇧⌘M (Problems), ⌃⌘P (Gauge), ⌃⌘S (Security check), ⌃⌘L (Local cloud) and ⌃⌘J
+(Languages). Pulse is ⌃⌘R: its icon opens the quick sheet, and the sheet has a button to the room (⌃⌘5).
+
+At the right end of the bar: the kernel (Atman and Zeal: its name and state, Interrupt and Restart),
+one status chip, Layouts, Settings and the Assistant (⌃⌘A). The chip shows the language and the caret;
+a click opens a popover with the save, the language server, spaces, encoding, line ends, format on
+save and Format. Blame, History and Save are in the menu of the editor (the ⋯ button of the file) and in
+the palette, with the same keys. "Reconnected" shows next to the chip for two seconds when the link to
+the engine comes back.
+
+**A narrow window.** From 1200 px the bar shows all four groups. Below 1200 px, Connect folds into one
+More button; below 900 px, Check folds into it too. Explore, Make, the status chip and the Assistant
+always stay, and nothing wraps to a second line. Below 1000 px the chip shows only the caret; below
+760 px the icons are narrower and the Assistant shows only its icon.
+
+**The question sheet.** A feature that needs a consent of the repo asks once, in a sheet that drops from
+the top bar ("Let Moss run commands in shop?"), with "Not now" and "Allow for this repo". "Allow" goes on
+to the dialog of your Mac, which still asks. Esc and "Not now" close the sheet. The focus stays in it
+while it shows. You take a consent back in the popover of the repo chip, or in Settings › This repo.
+
 ## Settings
 
 Settings shows every choice of Moss on one sheet.
 It has what Moss shows when it opens, the start screen and the layout of Home.
-It also has the switcher, the light, its colors, Pulse on the rail, the IDE that fits and the look of the Git graph.
+It also has the switcher, the light, its colors, Pulse in the bottom bar, the IDE that fits and the look of the Git graph.
 Then it has the finish (Dark, Pastel, or as the system is), and the look and the colors of each IDE.
 
 Each option shows as a small picture.
@@ -38,47 +102,42 @@ A click applies the option at once. While Settings shows, ⌘Z takes the change 
 A click on an IDE shows all its looks and colors, a sample of code in the colors, and the settings of its look.
 "Back to the defaults" sets all the choices to their first values.
 
-To open Settings, use the Moss menu ("Settings… ⌘,"), ⌘, or the palette ("Moss: Settings").
-Esc goes back to the room before.
+To open Settings, use the Settings icon of the bottom bar, ⌘, or the palette ("Moss: Settings").
+Esc, or the icon again, goes back to the room before. "This repo" has the two consents of the repo.
 
 ## Panes
 
-Each IDE has panes: the side view, the tools on the right, the panel at the foot, and the two
-groups of the editor. In Atman, the two panes on the right (the variables above, the console below)
-share their column, and you move the border between them. You change their size with the mouse.
+Each IDE has four panes that you can move: the side view, the tools, the panel and the assistant.
+Each pane docks at a place: the left, the right or the foot. Two panes at one place share it as tabs.
 
-- Point at the border of a pane. The pointer changes to the arrows of a resize. Drag, and the pane
-  and the editor change size together. The text in them follows.
-- Drag a pane below its fold size and let go. The pane closes, and a note with "Open" brings it
-  back with the size that it had.
-- Double-click a border to give the pane its first size.
-- A border with the focus moves with the arrow keys: 8 px, or 32 px with Shift. Home gives the first
-  size back, and Enter closes the pane.
-- The command "View: Give the Panes Their First Sizes" does this for all the panes of the IDE in
-  front.
-- Moss saves the sizes for each IDE and each look.
-- In a small window, the panes get smaller than their size, down to their smallest size. The editor
-  keeps its room (320 px) first. Your sizes stay as they are, and a larger window shows them again.
-- A narrow window folds a pane of Threadwork: the tools first, or the pane that you did not open
-  last. The button of a folded pane shows it in the place of the other one. A wider window shows
-  both again, and your choice does not change.
-- In a window where the tools do not fit even alone (about 640 px), their button shows them as a
-  sheet over the editor. Esc or the same button closes it, and the focus goes back to the button.
-- In the Pulse room, a window narrower than 760 px folds the collections rail. The "Collections"
-  button shows it as a sheet; Esc closes it, and a pick of a set closes it too.
-- In Strata, the status bar drops its low items whole in a narrow window ("Spaces 2", "UTF-8" and
-  "LF" first, History last). Save stays. A dropped item is out of the Tab order too.
-- With Reduce motion, the borders and the folds do not move, and the sheet of the tools only fades.
-  With Reduce transparency, the sheets are solid.
-- Moss 0.4 has no docking of panes and no presets of layouts.
+- **Move a pane.** Drag its grip (its colour and its name). Three berths rise at the left, the
+  right and the foot; let go on one. The ⋯ menu of the place does the same ("Move to Left", "Move
+  to Right", "Move to Foot"), and so does ⌃⌥ with an arrow on a grip.
+- **Change the size.** Drag the border of a place. A place keeps its size when you switch its tabs.
+  Drag it below its fold size and let go: the pane in front closes, and "Open" brings it back.
+  Double-click a border, or press Home on it, to give the first size back. The arrow keys move a
+  border by 8 px, or 32 px with Shift.
+- **Layouts.** The Layouts icon of the bottom bar (the same in every IDE, Zeal too) opens the cards: Focus,
+  Balanced, Wide and your own. Each card draws its layout. Save keeps the layout of now under a
+  name; Reset gives every pane its first place and size. The palette has "Layout: …" for each, and
+  the sheet of each IDE in Settings has the same cards.
+- Moss keeps the places, the sizes and your layouts for each IDE and each look.
+- **A narrow window** folds a side: the right first, or the side where you did not open a pane
+  last. A chip next to Layouts shows a folded pane, in the place of the other side or as a sheet
+  over the editor. Below 640 px, the assistant opens over the whole width. Esc closes a sheet.
+- The bottom bar folds its groups into More when the window is narrow (see "The window").
+- In the Pulse room, a window narrower than 760 px folds the collections rail into a sheet.
+- With Reduce motion, the window does not draw back and the berths and sheets only fade. With
+  Reduce transparency, the berths and the sheets are solid.
 
 ## Languages
 
 Moss knows 30 languages. For each one it has colors, and for most it can use a language server.
 A server gives errors, hints, Go to Definition and rename while you type.
 
-- Click the language chip at the foot of the IDE (for example "Java · needs a server"), or use the
-  command "Languages: Show the Language Servers of This Repo". The Languages sheet opens.
+- Click the Languages icon of the bottom bar (⌃⌘J), or the language server in the popover of the
+  status chip (for example "Java · needs a server"), or use the command "Languages: Show the Language
+  Servers of This Repo". The Languages sheet opens.
 - The sheet has one row for each language of the repo. A row says if its server runs, if Rumi found
   one on this computer, or if Rumi can get one. A thread runs from the language to its server.
 - "Get it" asks Rumi to get the server. Rumi shows a dialog with the name, the size, the host and the
@@ -106,9 +165,10 @@ files first, then Rumi moves the file.
 
 ## Git
 
-The branch in the status bar of each IDE is a chip. It shows the branch, the commits to send (↑) and
-to bring in (↓), and the number of changed files. A click on the chip opens the Git sheet. So does
-⌃⌘G, and the command "Git: Show the Git Sheet". The chip grows into the header of the sheet.
+The chip next to the repo name in the top bar shows the branch, the commits to send (↑) and to bring
+in (↓), and the number of changed files. A click on the chip opens the Git sheet. So does ⌃⌘G, and the
+command "Git: Show the Git Sheet". The chip grows into the header of the sheet. In Soul and Gusto, the Git icon of the
+bottom bar shows the Source Control view of the side; in Atman and Zeal it opens the sheet.
 
 - The header has the branch, Fetch, Pull and Push with their counts, and one line that tells what
   happens. A branch with no copy on the remote shows "Publish" in place of "Push".
@@ -122,8 +182,8 @@ to bring in (↓), and the number of changed files. A click on the chip opens th
 - A click on a commit shows its message and its files. "Make a branch here" starts a branch at it.
 - The name of the branch opens the branch menu: search, switch, "New branch…", and a grip to drag a
   branch.
-- Terminals are off for the repo: Fetch, Pull and Push wait, and a bar offers the consent. A repo that
-  is read only waits for the consent for changes.
+- Terminals are off for the repo: Fetch, Pull and Push wait, and the question sheet offers the consent.
+  A repo that is read only waits for the consent for changes.
 
 To merge, drag a branch chip onto another branch, or onto the name of the current branch in the header.
 A card says what comes in: the commits, the files, and the files that would conflict. Nothing changes
@@ -175,15 +235,16 @@ There are three ways in:
 
 - **The request page.** Open a `.http` file in any IDE. The file stays the editor, with its line
   numbers. The answer opens between the request and its checks. Moss never writes it to the file.
-- **The sheet.** ⌃⌘R brings a sheet down over any room. Type a few words of the title of a request.
-  Then ⌘↩ sends it.
-- **The room.** "Pulse" on the rail (⌃⌘5) shows the collections of the repo with their versions,
-  the page of each set and of each request, and "Where the values come from". A setting hides the
-  room from the rail. ⌃⌘5 and the palette still open it.
+- **The sheet.** The Pulse icon of the bottom bar, or ⌃⌘R, brings a sheet down over any room. Type a
+  few words of the title of a request. Then ⌘↩ sends it. The sheet has a button for the room.
+- **The room.** ⌃⌘5 (or the Room button of the sheet) shows the collections of the repo with their
+  versions, the page of each set and of each request, and "Where the values come from". While the room
+  shows, the Pulse icon is open, and a click on it goes back to your IDE. A setting hides the icon from
+  the bottom bar. ⌃⌘R, ⌃⌘5 and the palette still open Pulse.
 
 ⌘↩ sends the request in front, and ⇧⌘↩ runs its set.
 The palette has these commands of Pulse: "Send", "Run the set", "Open the sheet" and "New request".
-It also has "Forget the answers of this repo" and "Show on the rail" (or "Hide from the rail").
+It also has "Forget the answers of this repo" and "Show in the bottom bar" (or "Hide from the bottom bar").
 
 ### The room
 
@@ -221,8 +282,8 @@ It also has "Forget the answers of this repo" and "Show on the rail" (or "Hide f
 - **Places found in the code.** The Places page lists the web addresses of the API that Rumi finds in
   the repo (configs, deploy files, .env files, the API description, the docs), each with its file
   and line. Accept writes one `<env>.values` file.
-- **Assist.** A switch asks Claude about the request and its answer: checks, an explanation, a fix,
-  a script or a name. Rumi masks each secret first. Claude only proposes.
+- **Assist.** A switch asks the agent of Rumi about the request and its answer: checks, an explanation, a fix,
+  a script or a name. Rumi masks each secret first. The agent only proposes.
 
 ### The plan of a set
 
@@ -293,7 +354,7 @@ Authorization: Bearer {{secret:shop.token}}
 - Rumi sends each request only to a host that you allowed for Moss in this repo.
   A consent is for one repo: a host that you allowed for one repo does not open another.
 - The first send to a new host asks you in a dialog of Rumi. The dialog names the repo.
-- The hosts of the repo show under each request page, in the sheet, in the room and as a chip in the top bar.
+- The hosts of the repo show under each request page, in the sheet, in the room and in the popover of the repo chip.
   Each host has End. Rumi asks first, and End stops the consent of this repo only.
 - Rumi adds the values of secrets and masks them in the answers. The host gets the values.
 - The answers stay on this computer, never in git. Moss keeps the last five answers of each request
@@ -303,6 +364,39 @@ Authorization: Bearer {{secret:shop.token}}
   An image larger than 8 MB does not show.
 - The history of a request (History in the status line) shows its versions in git.
   It also shows the lines that each version changed, and the change that is not in a commit yet.
+
+## The assistant panels
+
+Moss has a panel for three assistants that you install yourself: the agent of Rumi, ChatGPT
+(Codex) and Antigravity (the Antigravity CLI of Google). Moss bundles none of them.
+⌃⌘A opens or closes the panel; it is a pane, so it docks like the others.
+
+- Each assistant needs its own consent for each repo. The dialog says where the code goes.
+- An assistant never writes a file. Each change comes as a card; you keep it or skip it.
+- A command waits for your answer, and only a repo with the consent "shell" can have one.
+- Antigravity reads only the repo and never a secret file: Rumi checks each of its tool calls. It
+  does not start in a repo that has its own settings for the CLI (`.agents` and the like).
+- **Sessions** keep each conversation. **Relay** plans, writes and reviews with up to three assistants;
+  **Duet** asks two at once. **Proof runs** start the app and a browser to check a change.
+- **Accounts** keeps a profile for each sign-in, and a budget for each session and each day.
+  "By model today" shows the usage of each model.
+- Skills and MCP servers stay off until you turn one on for a session, and each use asks first.
+- Select code and ask: "Ask about the selection", "Explain", "Fix" and "Write a test". A failed
+  test, a conflict, a Pulse error and a failed command each have "Ask" too.
+- "What leaves your Mac" lists what each assistant sent.
+
+### The security check
+
+The security check of the panel looks at the packages of the repo with OSV.dev, at the updates of
+the assistant tools, and at the assistant extensions of the room. A dialog shows what goes to
+OSV.dev first: only the names and versions of the packages. The check never changes the repo; it
+shows the command of each fix.
+
+## The mark of Moss
+
+The mark of Moss is a block of glass that holds the two leaves of Moss. It shows on the start
+screen, while Moss opens, in the Moss menu, in the Dock and the Store of Rumi, and as the icon of
+Moss Desktop.
 
 ## Install Moss into Rumi
 
@@ -343,7 +437,7 @@ You approve the install. Then Moss opens from the Dock of Rumi.
 
 Moss Desktop is Moss in its own Mac app.
 It has its own Rumi kernel inside, so it does not need your Rumi.
-Moss fills the window, and the window buttons of your Mac sit at the start of its top bar.
+Moss fills the window, and the window buttons of your Mac sit at the start of its top bar (the bar leaves room for them and moves the window).
 
 ### Build the app
 
@@ -482,7 +576,7 @@ They need these things:
 `pnpm e2e` builds Moss and signs an installer with a new key for the run.
 Each test file starts a Rumi kernel in its own temporary home.
 Then it installs Moss and opens the desktop of the checkout.
-The tests use the mock driver of Rumi, not your Claude account.
+The tests use the mock driver of Rumi, not your own account.
 
 | Variable | What it does |
 | --- | --- |

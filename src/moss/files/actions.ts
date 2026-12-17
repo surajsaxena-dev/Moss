@@ -10,7 +10,7 @@
  *
  * A file with unsaved changes is never renamed, moved or deleted: save first.
  */
-import { KernelCallError, kernel } from '@rumi/app-sdk';
+import { KernelCallError, kernel } from '@engine';
 import { allowAccess, useAccess } from '../../kernel/access.ts';
 import { toast } from '../../ui/toast.ts';
 import { closeEverywhere, openFile } from '../docs.ts';

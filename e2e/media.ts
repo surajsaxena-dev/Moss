@@ -320,19 +320,13 @@ function auditHere(
   };
 }
 
-/** The audit of the desktop and of the page of Moss. */
+/** The audit of the page of Moss. */
 export async function audit(page: Page): Promise<{
   frames: Record<string, ReturnType<typeof auditHere>>;
 }> {
   const rm = LOOK?.reduceMotion ?? false;
   const rt = LOOK?.reduceTransparency ?? false;
-  const frames: Record<string, ReturnType<typeof auditHere>> = {};
   // The build of the tests can wrap a function in __name(): the page has no such helper.
   const code = `var __name = (f) => f; (${auditHere.toString()})(${rm}, ${rt})`;
-  frames.desktop = (await page.evaluate(code)) as ReturnType<typeof auditHere>;
-  const moss = page
-    .frames()
-    .find((f) => /^http:\/\/moss\.localhost:\d+\//.test(f.url()) && !f.url().includes('/__rumi/'));
-  if (moss) frames.moss = (await moss.evaluate(code)) as ReturnType<typeof auditHere>;
-  return { frames };
+  return { frames: { moss: (await page.evaluate(code)) as ReturnType<typeof auditHere> } };
 }

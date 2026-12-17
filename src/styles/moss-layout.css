@@ -6,10 +6,11 @@
  * thin line of the hue shows where it is. A pane that a release will close
  * is dim, and its line has the color of a warning.
  *
- * The sizes are CSS properties of the root of the look: --moss-size-side,
- * --moss-size-tools, --moss-size-panel and --moss-size-split. A look reads
- * one with its own first size as the fallback: var(--moss-size-side, 296px).
- * A size that you never changed is not set, so the look keeps its first size.
+ * The sizes are CSS properties of the root of the look, one for each place:
+ * --moss-size-left, --moss-size-right, --moss-size-bottom, and the shares
+ * --moss-size-split and --moss-size-stack. A look reads one with the first
+ * size of the pane in front as the fallback (moss-dock.css). A size that you
+ * never changed is not set, so the look keeps its first size.
  */
 
 .rumi-edge {
@@ -195,10 +196,6 @@ html[data-moss-resizing] {
 }
 
 /* The places in the looks: the gap that the look leaves between its parts is not counted twice. */
-.rumi-tide-body > .rumi-edge-slot {
-  margin-right: -10px;
-}
-
 .rumi-tide-pools > .rumi-edge-slot,
 .rumi-strata-panes > .rumi-edge-slot {
   margin-top: -12px;

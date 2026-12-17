@@ -1,42 +1,42 @@
 /**
- * End to end: the tools of Moss in a window of Rumi, on a copy of the Gauge
- * sample repo of Rumi (an API, a worker, a web app, Postgres and Redis, with
+ * End to end: the tools of Moss on the dev server of Enigma, on a copy of the
+ * Gauge sample repo (an API, a worker, a web app, Postgres and Redis, with
  * known risks under load).
  *
  * - The IDE that fits: a notebook opens in Zeal, with the images of its
  *   cells from the notebook itself.
  * - Gauge: Load with an input, the risks of Code, Data, Deploy (written only
  *   with the consent "write"), Now, and the risk marks in the editor.
- * - The test lanes, the commit guard and the env doctor.
+ * - The test lanes, the commit guard (a staged secret of the vault) and the env doctor.
  * - The debugger: a breakpoint, the river of the pauses and the output.
- * - Gusto: its run capsule and Find Anything.
+ * - Gusto: its run settings and Find Anything.
  * - No CSP violation and no console error.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FrameLocator, Page } from 'playwright-core';
+import type { Locator, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  type Env,
+  FIXTURES,
   git,
   MOSS,
   noProblems,
-  openDesktop,
   openMoss,
-  RUMI,
-  type Rumi,
+  openPage,
   shot,
-  startRumi,
+  startEnv,
 } from './harness.ts';
 
-const FIXTURE = join(RUMI, 'services', 'gauge', 'test', 'fixtures', 'shop');
+const FIXTURE = join(FIXTURES, 'gauge-shop');
 const NOTEBOOK = join(MOSS, 'test', 'fixtures', 'ledger.ipynb');
 
-let rumi: Rumi;
+let env: Env;
 let root: string;
 let repoId: string;
 
 /** Run a command of the palette by its title. */
-async function command(moss: FrameLocator, title: string): Promise<void> {
+async function command(moss: Locator, title: string): Promise<void> {
   await moss.getByTestId('moss-app').press('Meta+Shift+p');
   await moss.getByTestId('code-palette-input').fill(`>${title}`);
   await moss.getByTestId('code-palette').getByText(title).first().waitFor();
@@ -44,7 +44,7 @@ async function command(moss: FrameLocator, title: string): Promise<void> {
 }
 
 /** Open a file with Go to File. */
-async function goToFile(moss: FrameLocator, name: string): Promise<void> {
+async function goToFile(moss: Locator, name: string): Promise<void> {
   await moss.getByTestId('moss-app').press('Meta+p');
   await moss.getByTestId('code-palette-input').fill(name);
   await moss
@@ -56,15 +56,15 @@ async function goToFile(moss: FrameLocator, name: string): Promise<void> {
 }
 
 async function newPage(): Promise<{ page: Page; problems: string[]; close(): Promise<void> }> {
-  const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  const problems = await openDesktop(rumi, page);
+  const problems = await openPage(env, page);
   return { page, problems, close: () => context.close() };
 }
 
 beforeAll(async () => {
-  rumi = await startRumi({ name: 'tools' });
-  root = join(rumi.base, 'shop');
+  env = await startEnv({ name: 'tools' });
+  root = join(env.base, 'shop');
   cpSync(FIXTURE, root, { recursive: true });
   cpSync(NOTEBOOK, join(root, 'ledger.ipynb'));
   // Tests for the test lanes: node --test, one test that passes and one that fails.
@@ -100,17 +100,17 @@ beforeAll(async () => {
     ].join('\n'),
   );
   writeFileSync(
-    join(rumi.user, '.gitconfig'),
+    join(env.user, '.gitconfig'),
     '[user]\n\tname = Ada Fixture\n\temail = ada@example.com\n',
   );
-  git(root, rumi.user, 'init', '-q', '-b', 'main');
-  git(root, rumi.user, 'add', '-A');
-  git(root, rumi.user, 'commit', '-q', '-m', 'base');
-  repoId = (await rumi.cli.call<{ repo: { id: string } }>('repo.mount', { path: root })).repo.id;
+  git(root, env.user, 'init', '-q', '-b', 'main');
+  git(root, env.user, 'add', '-A');
+  git(root, env.user, 'commit', '-q', '-m', 'base');
+  repoId = (await env.engine.mount(root)).repo.id;
 });
 
 afterAll(async () => {
-  await rumi?.stop();
+  await env?.stop();
 });
 
 describe('Moss: the IDE that fits', () => {
@@ -144,7 +144,7 @@ describe('Moss: Gauge', () => {
     await gauge.getByText('1,333').first().waitFor();
     await moss
       .getByTestId('gauge-clouds')
-      .getByText(/From a price table in Rumi/)
+      .getByText(/From a price table in Moss/)
       .waitFor();
     await shot(page, 'tools-gauge-load');
     // Code: the risks under load, with their places.
@@ -162,7 +162,10 @@ describe('Moss: Gauge', () => {
     await moss.getByTestId('gauge-file-main.tf').waitFor();
     await moss.getByTestId('gauge-format-helm').click();
     await moss.getByTestId('gauge-file-values.yaml').waitFor();
+    // The files are written only with the consent "write": its note asks in the question sheet of Moss.
     await moss.getByTestId('gauge-deploy').getByTestId('allow-write').click();
+    await moss.getByTestId('moss-ask').getByTestId('ask-allow-write').click();
+    await moss.getByTestId('moss-ask').waitFor({ state: 'detached' });
     await moss.getByTestId('gauge-write').click();
     await expect.poll(() => existsSync(join(root, 'deploy'))).toBe(true);
     await moss.getByTestId('gauge-write').filter({ hasText: 'The repo has these files' }).waitFor();
@@ -181,11 +184,10 @@ describe('Moss: Gauge', () => {
   });
 });
 
-describe('Moss: the test lanes, the commit guard and the env doctor', () => {
-  it('runs the tests, stops a commit with a secret, and shows the tools of the repo', async () => {
-    await rumi.cli.call('repo.allow', { repoId, scope: 'shell' });
-    await rumi.cli.call('repo.allow', { repoId, scope: 'write' });
-    await rumi.cli.call('secret.set', { name: 'pay', value: 'sk-e2e-guard-4d7f2a91' });
+describe('Moss: the test lanes', () => {
+  it('runs the tests and shows the lanes of the repo', async () => {
+    await env.engine.grant(repoId, 'shell');
+    await env.engine.grant(repoId, 'write');
     const { page, problems, close } = await newPage();
     const moss = await openMoss(page, 'soul');
     // The test lanes: one test passes, one fails.
@@ -198,10 +200,26 @@ describe('Moss: the test lanes, the commit guard and the env doctor', () => {
       .waitFor({ timeout: 60_000 });
     await moss.getByTestId('tests-panel').getByText('adds two numbers').waitFor();
     await shot(page, 'tools-test-lanes');
-    // The commit guard: a staged file with a value of the vault stops the commit.
-    writeFileSync(join(root, 'lib', 'pay.js'), "export const key = 'sk-e2e-guard-4d7f2a91';\n");
-    git(root, rumi.user, 'add', 'lib/pay.js');
+    await noProblems(page, problems);
+    await close();
+  });
+});
+
+// Enigma's commit guard finds a secret by its shape (a known token, or a key such as `apiKey` with a
+// value that looks like a secret). It does not look for the values of the vault, as Rumi's did, so this
+// file holds a value of that shape. The sheet names the kind of the secret, never the value.
+describe('Moss: the commit guard and the env doctor', () => {
+  it('stops a commit with a secret, and shows the tools of the repo', async () => {
+    await env.engine.grant(repoId, 'shell');
+    await env.engine.grant(repoId, 'write');
+    const { page, problems, close } = await newPage();
+    const moss = await openMoss(page, 'soul');
+    // The commit guard: a staged file with a secret stops the commit.
+    writeFileSync(join(root, 'lib', 'pay.js'), "export const apiKey = 'sk-e2e-guard-4d7f2a91';\n");
+    git(root, env.user, 'add', 'lib/pay.js');
     await moss.getByTestId('code-side-scm').click();
+    // Moss hears the change of the index (the watcher of Enigma): the staged file is in the list.
+    await moss.getByTestId('moss-scm-staged-lib/pay.js').waitFor();
     await moss.getByTestId('moss-scm-message').fill('Add the pay key');
     await moss.getByTestId('moss-scm-commit').click();
     await moss.getByTestId('guard-sheet').waitFor();
@@ -211,8 +229,8 @@ describe('Moss: the test lanes, the commit guard and the env doctor', () => {
     await shot(page, 'tools-commit-guard');
     await moss.getByTestId('guard-cancel').click();
     await moss.getByTestId('guard-sheet').waitFor({ state: 'detached' });
-    expect(git(root, rumi.user, 'log', '-1', '--format=%s')).toBe('base');
-    git(root, rumi.user, 'reset', '-q', 'lib/pay.js');
+    expect(git(root, env.user, 'log', '-1', '--format=%s')).toBe('base');
+    git(root, env.user, 'reset', '-q', 'lib/pay.js');
     // The env doctor: Node is ready.
     await command(moss, 'Moss: Env Doctor');
     await moss.getByTestId('env-sheet').waitFor();
@@ -227,7 +245,7 @@ describe('Moss: the test lanes, the commit guard and the env doctor', () => {
 
 describe('Moss: the debugger and Gusto', () => {
   it('pauses at a breakpoint, steps, keeps the pauses on the river, and runs to the end', async () => {
-    await rumi.cli.call('repo.allow', { repoId, scope: 'shell' });
+    await env.engine.grant(repoId, 'shell');
     const { page, problems, close } = await newPage();
     const moss = await openMoss(page, 'soul');
     await goToFile(moss, 'tools/demo.js');
@@ -265,10 +283,17 @@ describe('Moss: the debugger and Gusto', () => {
     await close();
   });
 
-  it('shows the run capsule of Gusto and its Find Anything', async () => {
+  it('shows the run settings of Gusto and its Find Anything', async () => {
     const { page, problems, close } = await newPage();
     const moss = await openMoss(page, 'gusto');
-    await moss.getByTestId('gusto-run-capsule').waitFor();
+    // Gusto opens to its launch path; its old workbench is the code view.
+    await moss.getByTestId('launch-view-code').click();
+    // The run capsule is "Run settings" in the bottom bar now: a click opens the menu of the run configurations.
+    await moss.getByTestId('bar-run').waitFor();
+    await moss.getByTestId('bar-runsettings').click();
+    await moss.getByTestId('gusto-config-menu').waitFor();
+    await page.keyboard.press('Escape');
+    await moss.getByTestId('gusto-config-menu').waitFor({ state: 'detached' });
     // Shift, Shift: Find Anything, with its tabs.
     await moss.getByTestId('moss-app').press('Shift');
     await moss.getByTestId('moss-app').press('Shift');

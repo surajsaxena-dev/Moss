@@ -7,7 +7,11 @@
  *   under the block before you choose, when the pointer is on a button.
  * - Nothing is written until you press Finish. Stop puts everything back.
  */
+
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Wait } from '../../ui/fx/index.ts';
+// Assistant panels: ask from anywhere.
+import { askAbout } from '../ai/index.tsx';
 import { type ConflictFile, finishOperation, loadConflicts, resolveFile } from './actions.ts';
 import {
   bannerWords,
@@ -189,6 +193,23 @@ export function Conflicts({ repoId }: { repoId: string }) {
               Skip this commit
             </button>
           ) : null}
+          {/* Assistant panels: ask from anywhere. */}
+          <button
+            type="button"
+            className="rgit-gbtn"
+            disabled={busy || !files?.length}
+            onClick={() => {
+              const paths = (files ?? []).map((f) => f.path);
+              void askAbout(
+                repoId,
+                'conflict',
+                current ?? paths[0] ?? 'the repo',
+                paths.join('\n'),
+              );
+            }}
+          >
+            Resolve with the assistant
+          </button>
           <button
             type="button"
             className="rgit-gbtn"
@@ -217,10 +238,12 @@ export function Conflicts({ repoId }: { repoId: string }) {
         <div className="rgit-cv-files">
           <span className="rgit-cap">Files · {sum.files}</span>
           {files === null && !problem ? (
-            <span className="rgit-note">Looking for the conflicts…</span>
+            <span className="rgit-note">
+              <Wait activity="reading">Looking for the conflicts…</Wait>
+            </span>
           ) : null}
           {problem ? (
-            <span className="rgit-note">Rumi could not read the conflicts. {problem}</span>
+            <span className="rgit-note">Moss could not read the conflicts. {problem}</span>
           ) : null}
           {list.map((f, i) => {
             const p = progress.find((x) => x.path === f.path) ?? {

@@ -11,10 +11,12 @@
  *   record), not the values of now.
  * - The earlier runs of the repo: bring one to the front, or forget it.
  */
+
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { useAccess } from '../kernel/access.ts';
-import { ConsentBar } from '../ui/ConsentBar.tsx';
+import { Orb, Wait } from '../ui/fx/index.ts';
 import { Glyph, type GlyphName } from '../ui/icons.tsx';
+import { NeedsConsent } from './bar/Needs.tsx';
 import {
   addWatch,
   type BreakpointResult,
@@ -92,9 +94,9 @@ const MODES: Array<[RunMode, string, string]> = [
 ];
 
 const MISSING_TOOL: Partial<Record<DebugLanguage, string>> = {
-  python: 'Python needs Python 3 on this computer. Rumi installs nothing.',
-  go: 'To debug Go, this computer needs Go and Delve (dlv). Rumi installs nothing.',
-  java: 'Java needs a JDK on this computer. Rumi installs nothing.',
+  python: 'Python needs Python 3 on this computer. Moss installs nothing.',
+  go: 'To debug Go, this computer needs Go and Delve (dlv). Moss installs nothing.',
+  java: 'Java needs a JDK on this computer. Moss installs nothing.',
 };
 
 const EXCEPTIONS: Array<[ExceptionMode, string, string]> = [
@@ -411,10 +413,10 @@ function StartArea({ repoId, def }: { repoId: string; def: IdeDef }) {
       ) : null}
       {shell === false ? (
         <div className="rumi-debug-consent">
-          <ConsentBar
+          <NeedsConsent
             repoId={repoId}
             scope="shell"
-            variant="chip"
+            why="A run starts your code."
             note="A run starts your code as you, in the folder of the repo. Allow terminals for this repo to run it."
           />
           <p className="rumi-debug-quiet">A run starts your code as you. Allow terminals first.</p>
@@ -431,6 +433,7 @@ function StartArea({ repoId, def }: { repoId: string; def: IdeDef }) {
           name={mode === 'profile' ? 'flame' : mode === 'watch' ? 'pulse' : 'play'}
           size={13}
         />
+        {starting ? <Orb activity="running" size={20} /> : null}
         {starting ? 'Starting…' : label}
         {keys && !starting ? <kbd className="rumi-moss-kbd">{keys}</kbd> : null}
       </button>
@@ -726,7 +729,11 @@ function LiveValues({
     >
       {frame === null ? (
         <p className="rumi-debug-quiet">
-          {run.state === 'paused' ? 'Moss reads the values…' : 'The values show at a pause.'}
+          {run.state === 'paused' ? (
+            <Wait activity="reading">Moss reads the values…</Wait>
+          ) : (
+            'The values show at a pause.'
+          )}
         </p>
       ) : (
         <ul className={`rumi-debug-vars ${stale ? 'is-stale' : ''}`} aria-label="Values">
@@ -1017,7 +1024,11 @@ function ThreadsSection({
     >
       {!threads || threads.length === 0 ? (
         <p className="rumi-debug-quiet">
-          {live ? 'Moss reads the threads…' : 'The threads show while the program runs.'}
+          {live ? (
+            <Wait activity="reading">Moss reads the threads…</Wait>
+          ) : (
+            'The threads show while the program runs.'
+          )}
         </p>
       ) : (
         <ul className="rumi-debug-threads">

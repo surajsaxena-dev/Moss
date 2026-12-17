@@ -7,7 +7,7 @@
  *   the kept history after an attach does not show twice.
  * - A kernel runs your code, so a session needs the consent "shell".
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel, Turns } from '@engine';
 import { create } from 'zustand';
 import { endTask, putTask, useTasks } from '../kernel/tasks.ts';
 import { openMoss } from '../nav.ts';
@@ -446,14 +446,22 @@ export async function attachSessions(repoId: string): Promise<void> {
   }
 }
 
+/**
+ * The runs of a kernel reach it in the order of the page (engine/turns.ts): run `x = 1` and then
+ * `print(x)` fast, and the second never starts first.
+ */
+const runs = new Turns();
+
 /** Run code in the console. The answer is the id of the run, or null. */
 export async function execute(session: Session, code: string): Promise<string | null> {
   try {
-    const r = await kernel.call<{ msgId: string }>('jupyter.execute', {
-      repoId: session.repoId,
-      id: session.id,
-      code,
-    });
+    const r = await runs.run(session.id, () =>
+      kernel.call<{ msgId: string }>('jupyter.execute', {
+        repoId: session.repoId,
+        id: session.id,
+        code,
+      }),
+    );
     return r.msgId;
   } catch (e) {
     toast((e as Error).message, { tone: 'error' });

@@ -1,12 +1,12 @@
 /**
- * End to end: edits in Soul, in a window of Rumi, on a copy of the shop
- * fixture repo of Rumi.
+ * End to end: edits in Soul, on the dev server of Enigma, on a copy of the
+ * shop fixture repo.
  *
  * - Soul is read-only until you allow changes. Then the TypeScript server
- *   of Rumi helps, and a save writes the file. A save that finds a newer
+ *   of Enigma helps, and a save writes the file. A save that finds a newer
  *   file on disk stops and asks.
- * - Ask (the Ask app of Rumi): Claude (the mocked driver) suggests a change.
- *   "Open in Moss" puts it in Soul as an unsaved edit, and a save writes it.
+ * - An assistant suggests a change (the stand-in for Claude Code, in the assistant panel). Write puts
+ *   it in Soul as an edit and saves the file.
  * - Soul: the list of commands, Go to File, a split and a panel with a
  *   terminal.
  * - No CSP violation and no console error.
@@ -15,73 +15,76 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  type MockDriver,
+  type Env,
+  fileState,
+  lspChipText,
   makeShopRepo,
   noProblems,
-  openDesktop,
   openMoss,
-  type Rumi,
-  rumiModule,
+  openPage,
+  say,
   shot,
-  startRumi,
-  windowSettled,
+  startEnv,
+  suggest,
+  unsaved,
 } from './harness.ts';
-
-const agent = await rumiModule<{
-  MockDriver: new () => MockDriver;
-  changeScript(o: unknown): unknown;
-}>('services/agent/src/index.ts');
-const driver = new agent.MockDriver();
 
 /** These tests check the workbench of Soul with its full status bar: the Constellation look has it. */
 const LOOK = { 'rumi.moss.look.soul': 'constellation' };
 
-let rumi: Rumi;
+let env: Env;
 let root: string;
 let repoId: string;
 
 beforeAll(async () => {
-  rumi = await startRumi({ name: 'edit', claude: driver });
-  root = (await makeShopRepo(rumi.base)).root;
-  repoId = (await rumi.cli.call<{ repo: { id: string } }>('repo.mount', { path: root })).repo.id;
+  env = await startEnv({ name: 'edit', claude: true });
+  root = (await makeShopRepo(env.base)).root;
+  repoId = (await env.engine.mount(root)).repo.id;
 });
 
 afterAll(async () => {
-  await rumi?.stop();
+  await env?.stop();
 });
 
-describe('Soul in a window of Rumi', () => {
+describe('Soul in Moss', () => {
   it('edits and saves a file with the language server, and asks before it saves over a newer file', async () => {
-    const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
-    const problems = await openDesktop(rumi, page, 'midnight', LOOK);
+    const problems = await openPage(env, page, 'midnight', LOOK);
     const moss = await openMoss(page, 'soul');
 
-    // Read-only first, then allow changes.
-    await moss.getByTestId('consent-write').waitFor();
+    // Read-only first: a key in the editor asks to allow changes, in the question sheet of Moss.
     await moss.getByTestId('code-dir-api').click();
     await moss.getByTestId('code-file-api/orders.ts').click();
     await moss.getByTestId('code-editor').locator('.cm-content').waitFor();
     await shot(page, 'edit-read-only');
-    await moss.getByTestId('allow-write').click();
-    await moss.getByTestId('consent-write').waitFor({ state: 'detached' });
-    await moss
-      .getByTestId('code-lsp')
-      .filter({ hasText: 'TypeScript · ready' })
-      .waitFor({ timeout: 30_000 });
-    // Turn format on save off, so the file keeps its exact form.
-    await moss.getByRole('button', { name: 'Format on save' }).click();
+    await moss.getByTestId('code-editor').locator('.cm-content').click();
+    await page.keyboard.press('a');
+    await moss.getByTestId('moss-ask').waitFor();
+    expect(readFileSync(join(root, 'api', 'orders.ts'), 'utf8')).not.toContain('aexport');
+    await shot(page, 'edit-ask');
+    await moss.getByTestId('ask-allow-write').click();
+    await moss.getByTestId('moss-ask').waitFor({ state: 'detached' });
+    await expect.poll(() => lspChipText(moss), { timeout: 30_000 }).toBe('TypeScript · ready');
+    // Turn format on save off (in the status popover), so the file keeps its exact form.
+    await moss.getByTestId('status-format-on-save').click();
+    expect(await moss.getByTestId('status-format-on-save').textContent()).toContain('Off');
+    await page.keyboard.press('Escape');
+    await moss.getByTestId('moss-status-pop').waitFor({ state: 'detached' });
     const line = moss.getByTestId('code-editor').locator('.cm-line', { hasText: 'const order = ' });
     await line.click();
     await page.keyboard.press('End');
     await page.keyboard.type(' // checked in Moss');
-    await expect.poll(() => moss.getByTestId('code-status').textContent()).toContain('Not saved');
+    await expect.poll(() => unsaved(moss)).toBe(true);
+    expect(await fileState(moss)).toBe('Not saved');
+    await moss.getByTestId('code-editor').locator('.cm-content').click();
     await page.keyboard.press('Meta+s');
-    await expect.poll(() => moss.getByTestId('code-status').textContent()).toContain('Saved');
+    await expect.poll(() => unsaved(moss)).toBe(false);
+    expect(await fileState(moss)).toBe('Saved');
     expect(readFileSync(join(root, 'api', 'orders.ts'), 'utf8')).toContain(
       'items: body.items ?? [] }; // checked in Moss',
     );
-    // Hover help from the TypeScript server of Rumi.
+    // Hover help from the TypeScript server of Enigma.
     await moss
       .getByTestId('code-editor')
       .locator('.cm-line', { hasText: 'export async function createOrder' })
@@ -96,6 +99,8 @@ describe('Soul in a window of Rumi', () => {
     await page.keyboard.type('// mine\n');
     const path = join(root, 'api', 'payments.ts');
     writeFileSync(path, `// theirs\n${readFileSync(path, 'utf8')}`);
+    // Save is in the menu of the editor.
+    await moss.getByTestId('moss-editor-menu').click();
     await moss.getByTestId('code-save').click();
     await moss.getByTestId('code-conflict').waitFor();
     await shot(page, 'edit-conflict');
@@ -109,58 +114,70 @@ describe('Soul in a window of Rumi', () => {
     await context.close();
   });
 
-  it('applies a change that Claude suggests, and uses the palette, a split and the panel', async () => {
-    driver.script = agent.changeScript({
-      changes: [
-        {
-          path: 'api/orders.ts',
-          edits: [
-            {
-              old: 'export async function listOrders() {\n  return selectOrders();\n}',
-              new: 'export async function listOrders(limit = 50) {\n  const orders = await selectOrders();\n  return orders.slice(0, limit);\n}',
-            },
-          ],
-          summary: 'Return at most 50 orders, so a large shop stays fast.',
-        },
-      ],
-      answer:
-        'I suggest one change. `listOrders` now returns at most 50 orders (`api/orders.ts:11-13`). Review the diff, then apply it in Moss.',
-    });
-    await rumi.cli.call('agent.consent', { repoId });
+  // The change comes from the assistant panel of Moss (the stand-in for Claude Code plays the answer). Write puts
+  // the kept hunks into the editor of Soul as an edit and saves the file with the consent "write".
+  it('applies a change that an assistant suggests', async () => {
+    env.claude.play([
+      say(
+        'I suggest one change. `listOrders` now returns at most 50 orders (`api/orders.ts:11-13`). Review the diff, then write it.',
+      ),
+      suggest(
+        'api/orders.ts',
+        [
+          {
+            old: 'export async function listOrders() {\n  return selectOrders();\n}',
+            new: 'export async function listOrders(limit = 50) {\n  const orders = await selectOrders();\n  return orders.slice(0, limit);\n}',
+          },
+        ],
+        'Return at most 50 orders, so a large shop stays fast.',
+      ),
+    ]);
     // Each test works alone: changes and terminals are allowed here too.
-    await rumi.cli.call('repo.allow', { repoId, scope: 'write' });
-    await rumi.cli.call('repo.allow', { repoId, scope: 'shell' });
-    const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await env.engine.grant(repoId, 'write');
+    await env.engine.grant(repoId, 'shell');
+    const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
-    const problems = await openDesktop(rumi, page, 'midnight', LOOK);
-    await page.getByRole('button', { name: 'Ask', exact: true }).click();
-    await page.getByTestId('ask-input').fill('Make listOrders return at most 50 orders.');
-    await page.getByTestId('ask-send').click();
-    await page.getByTestId('ask-suggestion').waitFor({ timeout: 20_000 });
-    await page.getByTestId('ask-diff').getByText('return orders.slice(0, limit);').waitFor();
+    const problems = await openPage(env, page, 'midnight', LOOK);
+    const moss = await openMoss(page, 'soul');
+    await moss.getByTestId('moss-app').focus();
+    await page.keyboard.press('Control+Meta+KeyA');
+    const panel = moss.getByTestId('ai-panel');
+    await panel.waitFor();
+    await panel.getByTestId('ai-input').fill('Make listOrders return at most 50 orders.');
+    await panel.getByTestId('ai-input').press('Enter');
+    const card = panel.getByTestId('ai-change');
+    await card.waitFor({ timeout: 30_000 });
+    await card.getByText('return orders.slice(0, limit);').waitFor();
     await shot(page, 'edit-ask-diff');
-    // Moss edits .ts files: the button names it, and the change opens in Soul.
-    await page.getByTestId('ask-apply').filter({ hasText: 'Open in Moss' }).click();
-    await page.getByTestId('appframe-frame-moss').waitFor();
-    await windowSettled(page);
-    const moss = page.frameLocator('[data-testid="appframe-frame-moss"]');
+    // The change waits for you: nothing changed on disk yet.
+    expect(readFileSync(join(root, 'api', 'orders.ts'), 'utf8')).not.toContain('slice(0, limit)');
+    await card.getByTestId('ai-write').click();
+    // The change is in the editor of Soul, and saved: the file on disk has it.
     await moss.getByTestId('moss-soul').waitFor({ timeout: 30_000 });
-    await expect
-      .poll(() => moss.getByTestId('code-status').textContent(), { timeout: 15_000 })
-      .toContain('Not saved');
     await moss
       .getByTestId('code-editor')
       .locator('.cm-line', { hasText: 'orders.slice(0, limit)' })
       .waitFor();
-    // Nothing changed on disk yet.
-    expect(readFileSync(join(root, 'api', 'orders.ts'), 'utf8')).not.toContain('slice(0, limit)');
-    await shot(page, 'edit-suggestion');
-    // The keys go to the frame that has the focus: a click in the editor first.
-    await moss.getByTestId('code-editor').locator('.cm-content').click();
-    await page.keyboard.press('Meta+s');
     await expect
-      .poll(() => readFileSync(join(root, 'api', 'orders.ts'), 'utf8'))
+      .poll(() => readFileSync(join(root, 'api', 'orders.ts'), 'utf8'), { timeout: 20_000 })
       .toContain('slice(0, limit)');
+    await expect.poll(() => card.innerText()).toContain('Written.');
+    expect(await unsaved(moss)).toBe(false);
+    await shot(page, 'edit-suggestion');
+
+    await noProblems(page, problems);
+    await context.close();
+  });
+
+  it('uses the palette, a split and the panel', async () => {
+    await env.engine.call('repo.allow', { repoId, scope: 'shell' });
+    const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    const problems = await openPage(env, page, 'midnight', LOOK);
+    const moss = await openMoss(page, 'soul');
+    await moss.getByTestId('code-dir-api').click();
+    await moss.getByTestId('code-file-api/orders.ts').click();
+    await moss.getByTestId('code-editor').locator('.cm-content').waitFor();
 
     // The list of commands splits the editor, Go to File opens a file on the left, the panel has a terminal.
     await moss.getByTestId('code-editor').locator('.cm-content').click();

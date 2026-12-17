@@ -1,0 +1,202 @@
+.win{--wf:#FFE6B3;--wi:#5E3F00}
+.win.dk{--wf:#46380F;--wi:#FFDE99}
+.col.mid{width:560px}
+@keyframes wave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes bead{0%{transform:translateY(-16px);opacity:0}25%{opacity:1}100%{transform:translateY(170px);opacity:0}}
+@keyframes printin{from{transform:translateY(-104%)}to{transform:none}}
+
+/* the session line */
+.sess{align-self:center;display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--ink3);background:var(--sunk);border-radius:999px;padding:3px 10px}
+.sess i{width:6px;height:6px;border-radius:50%;background:var(--addi)}
+
+/* the live status: the four bars of the chip become the loader */
+.live{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ink)}
+.live time{font-weight:500;font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.wave{display:inline-flex;align-items:center;gap:3px;height:14px;flex:none}
+.wave i{width:4px;height:14px;border-radius:2px;background:var(--ai);animation:wave 1.1s ease-in-out infinite}
+.wave i:nth-child(2){animation-delay:.12s}
+.wave i:nth-child(3){animation-delay:.24s}
+.wave i:nth-child(4){animation-delay:.36s}
+.rail.busy i,.rail.wait i{animation:breathe 1.6s ease-in-out infinite}
+.rail.busy b{position:relative;overflow:hidden}
+.rail.busy b::after{content:"";position:absolute;left:-1px;top:0;width:4px;height:16px;border-radius:2px;background:var(--ai);animation:bead 1.8s var(--ease) infinite}
+.disc{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--ink3);font:600 12px -apple-system,system-ui,sans-serif;min-height:28px;padding:0;margin-top:4px}
+.disc svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.thought{font-size:12px;color:var(--ink3);font-style:italic;margin:2px 0 0;padding-left:10px;border-left:2px solid var(--line)}
+
+/* steps of the run */
+.steps{display:flex;flex-direction:column;gap:1px;margin:0 0 8px;padding:6px 10px 8px;border-radius:14px;background:var(--sunk)}
+.steps header{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;color:var(--ink2);padding:2px 0 4px}
+.steps header svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.step{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink3);min-height:24px;animation:rise .35s var(--ease) both}
+.step:nth-child(3){animation-delay:.12s}
+.step:nth-child(4){animation-delay:.24s}
+.step code{font:500 12px ui-monospace,"SF Mono",monospace;color:var(--ink2)}
+.step.now{color:var(--ink)}
+.step svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.step.now svg{color:var(--ai)}
+.spin{animation:spin .9s linear infinite;transform-box:fill-box;transform-origin:center}
+
+/* the stream: the newest words settle in, a bead marks the end */
+.streamt{margin:0 0 8px;color:var(--ink)}
+.streamt code,.said code{font:500 12.5px ui-monospace,"SF Mono",monospace;background:var(--sunk);border-radius:6px;padding:1px 5px}
+.t1{opacity:.78}
+.t2{opacity:.52}
+.t3{opacity:.3}
+.caret{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ai);margin-left:4px;vertical-align:middle;animation:breathe 1s ease-in-out infinite}
+.code{background:var(--sunk);border-radius:12px;overflow:hidden;margin:0 0 8px;animation:rise .4s var(--ease) both}
+.code header{display:flex;justify-content:space-between;align-items:center;font:600 11px -apple-system,system-ui,sans-serif;color:var(--ink3);padding:4px 6px 4px 10px;border-bottom:1px solid var(--line);letter-spacing:.04em}
+.code header button{min-height:28px;border:0;border-radius:8px;background:transparent;color:var(--ink2);font:600 11px -apple-system,system-ui,sans-serif;padding:0 8px}
+.code pre{margin:0;padding:8px 10px;font:12px/1.6 ui-monospace,"SF Mono",monospace;color:var(--ink);white-space:pre}
+
+/* busy composer: the chip becomes a live meter, send becomes stop */
+.mode.busy{cursor:default}
+.mode.busy em{font-variant-numeric:tabular-nums;font-weight:600}
+.mode.busy small{font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stopb{width:40px;height:40px;border-radius:14px;border:0;background:var(--af);color:var(--ai);display:flex;align-items:center;justify-content:center;flex:none;transition:transform .18s var(--spring)}
+.stopb:active{transform:scale(.94)}
+.stopb svg{width:26px;height:26px}
+.queued{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);background:var(--sunk);border-radius:12px;padding:6px 6px 6px 10px;animation:pop .4s var(--spring) both}
+.queued b{font-weight:600;color:var(--ink)}
+.queued span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.queued button{width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--ink3);display:flex;align-items:center;justify-content:center}
+.queued svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+
+/* it asks you */
+.ask{background:var(--raise);border:1px solid var(--ai);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 0 0 4px color-mix(in srgb,var(--ai) 12%,transparent);animation:pop .45s var(--spring) .1s both}
+.ask header{display:flex;align-items:center;gap:6px;font:600 12px -apple-system,system-ui,sans-serif;color:var(--ai)}
+.ask header svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ask>p{margin:0 0 4px;font-weight:600;font-size:15px}
+.choice{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 13px -apple-system,system-ui,sans-serif;text-align:left;width:100%;transition:transform .15s var(--ease)}
+.choice:active{transform:scale(.98)}
+.choice i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink3);flex:none;box-sizing:border-box}
+.choice span{flex:1}
+.choice small{font-size:11px;font-weight:600;color:var(--ink3)}
+.choice.on{background:var(--af);color:var(--ai);border-color:transparent}
+.choice.on i{border:5px solid var(--ai)}
+.choice.on small{color:var(--ai)}
+
+/* done: the change assembles, the receipt prints, next steps */
+.assemble .cardh{animation:fade .3s var(--ease) both}
+.assemble .hunk{animation:rise .4s var(--ease) both}
+.assemble .hunk:nth-child(2){animation-delay:.15s}
+.print{overflow:hidden;margin-top:10px;border-radius:16px}
+.print .receipt{margin-top:0;animation:printin .8s var(--ease) .45s both}
+.next{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.next button{min-height:32px;border:1px solid var(--line);border-radius:999px;background:var(--raise);color:var(--ink);font:600 12px -apple-system,system-ui,sans-serif;padding:0 12px;animation:rise .4s var(--ease) both;transition:transform .15s var(--ease)}
+.next button:hover{transform:translateY(-1px)}
+.next button:nth-child(1){animation-delay:.9s}
+.next button:nth-child(2){animation-delay:.98s}
+.next button:nth-child(3){animation-delay:1.06s}
+
+/* when something goes wrong */
+.notice{display:grid;grid-template-columns:36px 1fr;gap:10px;padding:12px;border-radius:18px;background:var(--raise);border:1px solid var(--line)}
+.ni{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.ni svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ni.w{background:var(--wf);color:var(--wi)}
+.ni.e{background:var(--delb);color:var(--deli)}
+.ni.i{background:var(--af);color:var(--ai)}
+.notice strong{display:block;font:600 14px -apple-system,system-ui,sans-serif}
+.notice p{margin:2px 0 8px;font-size:12px;color:var(--ink2)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.btn.s{min-height:34px;padding:0 12px;font-size:13px;border-radius:11px}
+
+/* presence in the editor */
+.ed{height:688px;border-radius:24px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);display:grid;grid-template-columns:150px minmax(0,1fr);overflow:hidden;position:relative}
+.tree{background:var(--sunk);padding:14px 8px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line)}
+.tree h4{margin:0 8px 6px;font:600 11px -apple-system,system-ui,sans-serif;color:var(--ink3);letter-spacing:.06em}
+.tf{display:flex;align-items:center;gap:6px;min-height:26px;padding:0 8px;border-radius:8px;color:var(--ink2);font:500 12px ui-monospace,"SF Mono",monospace}
+.tf.on{background:var(--raise);color:var(--ink)}
+.tf u{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--ci);flex:none}
+.tf u.g{background:var(--gi)}
+.tf u.read{animation:breathe 1.4s ease-in-out infinite}
+.edm{display:flex;flex-direction:column;min-width:0}
+.tabs{display:flex;gap:2px;padding:8px 8px 0;border-bottom:1px solid var(--line)}
+.tab{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px 10px 0 0;font:500 12px ui-monospace,"SF Mono",monospace;color:var(--ink3)}
+.tab.on{background:var(--raise);color:var(--ink)}
+.who{display:inline-flex;align-items:center;gap:5px;font:600 11px -apple-system,system-ui,sans-serif;color:var(--ci);background:var(--cf);border-radius:999px;padding:1px 8px}
+.who .dot{animation:breathe 1.4s ease-in-out infinite}
+.band{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--raise);border-bottom:1px solid var(--line);font-size:12px;color:var(--ink2)}
+.band span{flex:1}
+.band .btn{min-height:30px;font-size:12px;padding:0 10px;border-radius:10px}
+.codea{flex:1;background:var(--raise);padding:8px 0;font:12px/1.8 ui-monospace,"SF Mono",monospace;position:relative}
+.cl{display:grid;grid-template-columns:44px 4px minmax(0,1fr);white-space:pre;color:var(--ink)}
+.cl s{text-decoration:none;text-align:right;padding-right:10px;color:var(--ink3)}
+.cl b{border-radius:2px}
+.cl.gh{background:color-mix(in srgb,var(--cf) 55%,transparent)}
+.cl.gh b{background:var(--ci)}
+.cl.gg{background:color-mix(in srgb,var(--gf) 55%,transparent)}
+.cl.gg b{background:var(--gi)}
+.cl em{font-style:normal;color:var(--ink3)}
+/* the suggestion card under a line: a pointer to its line, a word-level change, one clear action */
+.ghost{position:absolute;left:48px;right:12px;background:var(--raise);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;transform-origin:24px 0;animation:pop .4s var(--spring) .35s both}
+.ghost::before{content:"";position:absolute;left:18px;top:-7px;width:12px;height:12px;background:var(--raise);border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
+.ghost header{display:flex;align-items:center;gap:8px;font:600 13px -apple-system,system-ui,sans-serif;color:var(--ink)}
+.ghost header .dot{color:var(--ai)}
+.ghost header .gl{flex:1}
+.ghost header small{font:500 12px ui-monospace,"SF Mono",monospace;color:var(--ink3)}
+.gx{width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--ink3);display:flex;align-items:center;justify-content:center;flex:none;transition:transform .15s var(--ease)}
+.gx:hover{background:var(--sunk)}
+.gx:active{transform:scale(.92)}
+.gx svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.wd{font:12.5px/1.8 ui-monospace,"SF Mono",monospace;color:var(--ink);background:var(--sunk);border-radius:10px;padding:7px 10px;white-space:pre-wrap}
+.wd del{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--deli);background:var(--delb);border-radius:5px;padding:1px 4px}
+.wd ins{text-decoration:none;color:var(--addi);background:var(--addb);border-radius:5px;padding:1px 4px;margin-left:4px}
+.why{margin:-2px 0 0;font-size:12px;color:var(--ink2)}
+.gacts{display:flex;align-items:center;gap:6px}
+.gacts .btn{min-height:34px;padding:0 12px;font-size:13px;border-radius:11px;gap:6px}
+.gacts .btn svg{width:14px;height:14px;stroke-width:2.4}
+.gacts kbd{font:600 11px -apple-system,system-ui,sans-serif;opacity:.7}
+.gopen{margin-left:auto;display:inline-flex;align-items:center;gap:4px;min-height:34px;border:0;background:transparent;color:var(--ink2);font:600 13px -apple-system,system-ui,sans-serif;padding:0 4px;border-radius:8px;transition:transform .15s var(--ease)}
+.gopen:hover{color:var(--ink);transform:translateX(1px)}
+.gopen svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* duet */
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dcol{background:var(--raise);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;animation:rise .45s var(--ease) both}
+.dcol:nth-child(2){animation-delay:.12s}
+.dtop{display:flex;align-items:center;gap:6px;padding:8px 10px;font:600 12px -apple-system,system-ui,sans-serif}
+.dtop.c{background:var(--cf);color:var(--ci)}
+.dtop.g{background:var(--gf);color:var(--gi)}
+.dtop span{flex:1}
+.dtop small{font-weight:500;font-variant-numeric:tabular-nums}
+.dbody{padding:10px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.dbody p{margin:0}
+.mini{display:flex;align-items:center;gap:6px;font:500 12px ui-monospace,"SF Mono",monospace;color:var(--ink2);background:var(--sunk);border-radius:10px;padding:6px 8px}
+.mini b{font-weight:600;color:var(--addi)}
+.mini i{font-style:normal;color:var(--deli)}
+.same{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:var(--addb);color:var(--addi);font-size:12px;font-weight:600}
+.same svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.row3{display:flex;gap:8px}
+.row3 .btn{flex:1;padding:0 10px;font-size:13px}
+
+/* what leaves your Mac */
+.ctxrow{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:40px;padding:0 4px;border-bottom:1px solid var(--line);font-size:13px}
+.ctxrow svg{width:16px;height:16px;fill:none;stroke:var(--ink2);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;justify-self:center}
+.ctxrow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px ui-monospace,"SF Mono",monospace}
+.ctxrow em{font-style:normal;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px}
+.tag{font-size:10px;font-weight:700;letter-spacing:.04em;border-radius:999px;padding:1px 7px}
+.tag.warm{background:var(--addb);color:var(--addi)}
+.tag.fresh{background:var(--sunk);color:var(--ink2)}
+.shield{display:grid;grid-template-columns:36px 1fr;gap:10px;align-items:start;padding:12px;border-radius:18px;background:var(--raise);border:1px solid var(--line)}
+.shield strong{display:block;font:600 14px -apple-system,system-ui,sans-serif}
+.shield p{margin:2px 0 0;font-size:12px;color:var(--ink2)}
+.out{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:18px;background:var(--raise);border:1px solid var(--line)}
+.orow{display:flex;align-items:center;gap:8px;min-height:32px;font-size:13px}
+.orow span{flex:1}
+.orow em{font-style:normal;font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums}
+
+/* proof run */
+.proof{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:var(--raise);border:1px solid var(--line)}
+.pass{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--addb);color:var(--addi);animation:pop .45s var(--spring) .5s both}
+.pass strong{font:700 15px -apple-system,"SF Pro Display",system-ui,sans-serif}
+.pass small{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums}
+.pass svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.anywhere{display:flex;flex-direction:column;gap:6px}
+.spot{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 6px 0 10px;border-radius:12px;background:var(--sunk);font-size:12px;color:var(--ink2);animation:rise .4s var(--ease) both}
+.spot:nth-child(3){animation-delay:.08s}
+.spot:nth-child(4){animation-delay:.16s}
+.spot svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.spot span{flex:1}
+.spot button{min-height:30px;border:0;border-radius:9px;background:var(--af);color:var(--ai);font:600 12px -apple-system,system-ui,sans-serif;padding:0 10px}

@@ -13,7 +13,7 @@
  * - Flags that Pulse cannot follow show as notes.
  * - Send sends the paste as it would be saved; Save writes the new file.
  */
-import { KernelCallError, kernel } from '@rumi/app-sdk';
+import { KernelCallError, kernel } from '@engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../../../ui/toast.ts';
 import { useFocusBack } from '../../focus.ts';
@@ -248,7 +248,9 @@ export function CurlSheet({ repoId }: { repoId: string }) {
         await kernel.call('secret.add', { name: m.name, value: m.secret.value }, 120_000);
       } catch (error) {
         if (error instanceof KernelCallError && error.code === 'E_CONFLICT') {
-          if (!window.confirm(`Rumi has a secret "${m.name}" already. Use it for this request?`))
+          if (
+            !window.confirm(`The vault has a secret "${m.name}" already. Use it for this request?`)
+          )
             return false;
         } else {
           if (!(error instanceof KernelCallError && error.code === 'E_CONFIRM_DENIED'))
@@ -526,7 +528,7 @@ export function CurlSheet({ repoId }: { repoId: string }) {
                   {m.stored
                     ? 'in the vault'
                     : m.keep
-                      ? 'Rumi asks you, then the file names it'
+                      ? 'Moss asks you, then the file names it'
                       : 'anyone with the repo can read it'}
                 </span>
                 {!m.stored ? (
@@ -577,7 +579,7 @@ export function CurlSheet({ repoId }: { repoId: string }) {
                 className="pr-send"
                 aria-label="Send"
                 disabled={busy}
-                title={toMove ? 'Send: Rumi asks you to keep the secrets first' : 'Send ⌘↩'}
+                title={toMove ? 'Send: Moss asks you to keep the secrets first' : 'Send ⌘↩'}
                 onClick={() => void send()}
                 data-send={sendPath}
                 data-testid="pulse-curl-send"

@@ -1,0 +1,442 @@
+// The boot code of the scripts of Pulse (script.rs): a port of the code of workers/script.mts of Rumi, with
+// the changes that QuickJS needs. It runs once in each new context, before the first script.
+// This file has no ".js" in its name on purpose: a tool that formats or fixes ".js" files (biome does, in this
+// repository) would change the form of its functions (for example an arrow function cannot be a constructor).
+// "@MAX_OUT@" is the most text that a run gives back.
+(function (inputText) {
+  'use strict';
+  var parse = JSON.parse, stringify = JSON.stringify, keys = Object.keys, isArray = Array.isArray;
+  var now = Date.now, defineProperty = Object.defineProperty, freeze = Object.freeze, S = String;
+  var input = parse(inputText);
+  var MAX_LOGS = 200, MAX_TEXT = 4000;
+  var out = { values: {}, tests: [], logs: [], visual: null, saves: [], signs: [], error: null, request: null };
+  var k;
+  for (k in input.values) out.values[k] = S(input.values[k]);
+  var uuids = input.uuids;
+
+  // The context is made with the code of QuickJS that it needs and nothing else. What is left over goes now.
+  ['FinalizationRegistry', 'WeakRef', 'Atomics', 'SharedArrayBuffer', 'WebAssembly', 'eval', 'std', 'os', 'print', 'scriptArgs', 'setTimeout', 'setInterval', 'queueMicrotask', 'structuredClone'].forEach(function (n) {
+    try { delete globalThis[n]; } catch (e) {}
+  });
+  // No code from strings. The engine can compile (the host needs that), so each way to the
+  // constructor of a function is closed here: the global, and the "constructor" of each kind of
+  // function (plain, async, generator, async generator).
+  var blocked = function () { throw new EvalError('Code generation from strings disallowed for this context'); };
+  [Object.getPrototypeOf(function () {}), Object.getPrototypeOf(async function () {}), Object.getPrototypeOf(function* () {}), Object.getPrototypeOf(async function* () {})].forEach(function (p) {
+    try { defineProperty(p, 'constructor', { value: blocked, writable: false, configurable: false }); } catch (e) {}
+  });
+  try { defineProperty(globalThis, 'Function', { value: blocked, writable: false, configurable: false }); } catch (e) {}
+  // The engine checks its time only in the code of the script, in a call of a function of the script and in
+  // a regular expression, never inside a loop of a function that it has built in. A script could ask such a
+  // loop to run over an array of 4 billion empty places, and nothing would stop it. So the methods of an
+  // array refuse an array that is longer than any array that fits in the 64 MB of a script, and JSON.stringify
+  // gets a function that it calls for each value, which is a place where the time is checked.
+  var MAX_ITEMS = 4194304, rapply = Reflect.apply, toNumber = Number, itemsOf = Object.getOwnPropertyDescriptor;
+  var tooLong = function () { throw new RangeError('An array of a script of Pulse can have 4194304 items at most.'); };
+  var closed = ['constructor', 'push', 'pop', 'at', 'keys', 'entries', 'values'];
+  Object.getOwnPropertyNames(Array.prototype).forEach(function (name) {
+    var d = itemsOf(Array.prototype, name);
+    if (closed.indexOf(name) >= 0 || !d || typeof d.value !== 'function') return;
+    var orig = d.value;
+    var guard = function () {
+      var self = this, i, a;
+      if (self !== null && self !== undefined && toNumber(self.length) > MAX_ITEMS) tooLong();
+      if (name === 'concat') {
+        for (i = 0; i < arguments.length; i++) {
+          a = arguments[i];
+          if (a !== null && typeof a === 'object' && toNumber(a.length) > MAX_ITEMS) tooLong();
+        }
+      }
+      return rapply(orig, self, arguments);
+    };
+    try { defineProperty(guard, 'name', { value: name, configurable: true }); defineProperty(guard, 'length', { value: orig.length, configurable: true }); } catch (e) {}
+    try { defineProperty(Array.prototype, name, { value: guard, writable: d.writable, enumerable: d.enumerable, configurable: d.configurable }); } catch (e) {}
+  });
+  var plainStringify = JSON.stringify;
+  var watched = function (k, v) { return v; };
+  stringify = function (value, replacer, space) {
+    return plainStringify(value, replacer === undefined || replacer === null ? watched : replacer, space);
+  };
+  try { defineProperty(JSON, 'stringify', { value: stringify, writable: true, enumerable: false, configurable: true }); } catch (e) {}
+  // The results go out through JSON.stringify: a toJSON of a script on a prototype must not change
+  // them. A toJSON of a script on its own object still works.
+  [Object.prototype, Array.prototype].forEach(function (p) {
+    try {
+      defineProperty(p, 'toJSON', {
+        get: function () { return undefined; },
+        set: function (v) { if (this !== p) defineProperty(this, 'toJSON', { value: v, writable: true, configurable: true, enumerable: true }); },
+        configurable: false
+      });
+    } catch (e) {}
+  });
+
+  function short(v) {
+    var t;
+    if (typeof v === 'string') t = v;
+    else { try { t = stringify(v); } catch (e) { t = S(v); } if (t === undefined) t = S(v); }
+    return t.length > MAX_TEXT ? t.slice(0, MAX_TEXT) + '…' : t;
+  }
+  function log() {
+    if (out.logs.length >= MAX_LOGS) return;
+    var parts = [];
+    for (var i = 0; i < arguments.length; i++) parts[parts.length] = short(arguments[i]);
+    out.logs[out.logs.length] = parts.join(' ');
+  }
+
+  // The request: method, url, headers as a plain object, body. The script may change each one.
+  var request = { method: S(input.request.method), url: S(input.request.url), headers: {}, body: input.request.body };
+  input.request.headers.forEach(function (h) {
+    request.headers[h[0]] = request.headers[h[0]] === undefined ? h[1] : request.headers[h[0]] + ', ' + h[1];
+  });
+  function decode(s) { try { return decodeURIComponent(s.replace(/\+/g, ' ')); } catch (e) { return s; } }
+  request.query = freeze({
+    get: function (name) {
+      var q = request.url.split('#')[0].split('?').slice(1).join('?').split('&');
+      for (var i = 0; i < q.length; i++) {
+        var eq = q[i].indexOf('=');
+        if (decode(eq < 0 ? q[i] : q[i].slice(0, eq)) === name) return eq < 0 ? '' : decode(q[i].slice(eq + 1));
+      }
+      return null;
+    },
+    set: function (name, value) {
+      var hash = request.url.indexOf('#') < 0 ? '' : request.url.slice(request.url.indexOf('#'));
+      var base = hash ? request.url.slice(0, request.url.indexOf('#')) : request.url;
+      var at = base.indexOf('?');
+      var head = at < 0 ? base : base.slice(0, at);
+      var q = at < 0 ? [] : base.slice(at + 1).split('&').filter(function (p) { return p !== ''; });
+      var pair = encodeURIComponent(name) + '=' + encodeURIComponent(S(value));
+      var done = false;
+      q = q.map(function (p) {
+        var eq = p.indexOf('=');
+        if (!done && decode(eq < 0 ? p : p.slice(0, eq)) === name) { done = true; return pair; }
+        return p;
+      });
+      if (!done) q[q.length] = pair;
+      request.url = head + '?' + q.join('&') + hash;
+    },
+    remove: function (name) {
+      var at = request.url.indexOf('?');
+      if (at < 0) return;
+      var hashAt = request.url.indexOf('#');
+      var hash = hashAt < 0 ? '' : request.url.slice(hashAt);
+      var rest = (hashAt < 0 ? request.url.slice(at + 1) : request.url.slice(at + 1, hashAt)).split('&').filter(function (p) {
+        var eq = p.indexOf('=');
+        return p !== '' && decode(eq < 0 ? p : p.slice(0, eq)) !== name;
+      });
+      request.url = request.url.slice(0, at) + (rest.length ? '?' + rest.join('&') : '') + hash;
+    }
+  });
+
+  // The answer (post-response scripts only).
+  var response = null;
+  if (input.response) {
+    var r = input.response;
+    var lower = {};
+    r.headers.forEach(function (h) { var n = h[0].toLowerCase(); lower[n] = lower[n] === undefined ? h[1] : lower[n] + ', ' + h[1]; });
+    var parsed, parsedOnce = false;
+    response = freeze({
+      status: r.status,
+      statusText: r.statusText,
+      time: r.time,
+      size: r.bytes,
+      body: r.body === undefined ? null : r.body,
+      headers: freeze({
+        get: function (name) { var v = lower[S(name).toLowerCase()]; return v === undefined ? null : v; },
+        has: function (name) { return lower[S(name).toLowerCase()] !== undefined; },
+        all: function () { var o = {}; for (var n in lower) o[n] = lower[n]; return o; }
+      }),
+      json: function () {
+        if (!parsedOnce) {
+          parsedOnce = true;
+          if (r.body === undefined) throw new Error('The answer has no text body.');
+          parsed = parse(r.body);
+        }
+        return parsed;
+      },
+      text: function () { return r.body === undefined ? '' : r.body; }
+    });
+  }
+
+  // Values: get the values of the place and of earlier scripts; set them for the next requests.
+  var values = freeze({
+    get: function (name) { var v = out.values[S(name)]; return v === undefined ? null : v; },
+    set: function (name, value) {
+      name = S(name);
+      if (!/^[A-Za-z_][\w.-]{0,63}$/.test(name)) throw new Error('A value name is a word: letters, digits, "_", "." or "-".');
+      // No value (undefined) takes the value away, so a later request does not send "undefined".
+      if (value === undefined) delete out.values[name];
+      else out.values[name] = short(value);
+    },
+    unset: function (name) { delete out.values[S(name)]; },
+    has: function (name) { return out.values[S(name)] !== undefined; },
+    // A value for the file of the place: it waits in "Changes to write" in Moss.
+    save: function (name, value) {
+      name = S(name);
+      if (!/^[A-Za-z_][\w.-]{0,63}$/.test(name)) throw new Error('A value name is a word: letters, digits, "_", "." or "-".');
+      if (out.saves.length < 50) out.saves[out.saves.length] = { name: name, value: short(value) };
+      out.values[name] = short(value);
+    }
+  });
+
+  // pulse.sign: Rumi signs with a secret of the vault when it sends. The script gets a placeholder.
+  function sign(alg, secret, data, encoding) {
+    alg = S(alg).toLowerCase();
+    if (alg !== 'hmac-sha256' && alg !== 'hmac-sha512') throw new Error('pulse.sign knows hmac-sha256 and hmac-sha512.');
+    secret = S(secret);
+    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(secret)) throw new Error('Give the name of a secret of Rumi, for example "payments.signing".');
+    encoding = encoding === undefined ? 'hex' : S(encoding);
+    if (encoding !== 'hex' && encoding !== 'base64' && encoding !== 'base64url') throw new Error('pulse.sign writes hex, base64 or base64url.');
+    data = data === null || data === undefined ? '' : S(data);
+    if (data.indexOf('{{sign:') >= 0) throw new Error('A signature cannot sign another signature.');
+    if (out.signs.length >= 8) throw new Error('A request can have 8 signatures at most.');
+    out.signs[out.signs.length] = { alg: alg, secret: secret, data: data, encoding: encoding };
+    return '{{sign:' + (out.signs.length - 1) + '}}';
+  }
+
+  // pulse.test and pulse.expect: tests that run at once.
+  function Fail(message) { this.message = message; }
+  function show(v) { var t = short(v); return t.length > 120 ? t.slice(0, 120) + '…' : t; }
+  function same(a, b) {
+    if (a === b) return true;
+    if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return a !== a && b !== b;
+    if (isArray(a) !== isArray(b)) return false;
+    var ka = keys(a), kb = keys(b);
+    if (ka.length !== kb.length) return false;
+    for (var i = 0; i < ka.length; i++) if (!same(a[ka[i]], b[ka[i]])) return false;
+    return true;
+  }
+  function typeName(v) { return v === null ? 'null' : isArray(v) ? 'array' : typeof v; }
+  function expect(actual) {
+    var negate = false;
+    var self = {};
+    function check(ok, what) {
+      if (negate ? ok : !ok) throw new Fail('expected ' + show(actual) + (negate ? ' not ' : ' ') + what);
+      return self;
+    }
+    ['to', 'be', 'been', 'is', 'that', 'which', 'and', 'has', 'have', 'with', 'at', 'of', 'same', 'does', 'deep'].forEach(function (w) {
+      defineProperty(self, w, { get: function () { return self; } });
+    });
+    defineProperty(self, 'not', { get: function () { negate = !negate; return self; } });
+    self.equal = self.equals = function (v) { return check(actual === v, 'to equal ' + show(v)); };
+    self.eql = function (v) { return check(same(actual, v), 'to deeply equal ' + show(v)); };
+    self.a = self.an = function (t) { return check(typeName(actual) === S(t).toLowerCase(), 'to be ' + (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t); };
+    self.above = self.greaterThan = function (n) { return check(actual > n, 'to be above ' + n); };
+    self.below = self.lessThan = function (n) { return check(actual < n, 'to be below ' + n); };
+    self.least = function (n) { return check(actual >= n, 'to be at least ' + n); };
+    self.most = function (n) { return check(actual <= n, 'to be at most ' + n); };
+    self.within = function (a, b) { return check(actual >= a && actual <= b, 'to be within ' + a + '..' + b); };
+    self.oneOf = function (list) { var hit = false; for (var i = 0; i < list.length; i++) if (same(list[i], actual)) hit = true; return check(hit, 'to be one of ' + show(list)); };
+    self.include = self.includes = self.contain = self.contains = function (v) {
+      var hit = typeof actual === 'string' ? actual.indexOf(S(v)) >= 0 : isArray(actual) ? actual.some(function (x) { return same(x, v); }) : actual !== null && typeof actual === 'object' && keys(v || {}).every(function (key) { return same(actual[key], v[key]); });
+      return check(hit, 'to include ' + show(v));
+    };
+    self.property = function (name, value) {
+      var has = actual !== null && actual !== undefined && Object.prototype.hasOwnProperty.call(Object(actual), name);
+      if (arguments.length < 2) return check(has, 'to have the property ' + show(name));
+      return check(has && same(actual[name], value), 'to have the property ' + show(name) + ' equal to ' + show(value));
+    };
+    self.length = self.lengthOf = function (n) { return check(actual !== null && actual !== undefined && actual.length === n, 'to have the length ' + n); };
+    self.match = function (re) { return check(typeof actual === 'string' && re.test(actual), 'to match ' + S(re)); };
+    defineProperty(self, 'exist', { get: function () { return check(actual !== null && actual !== undefined, 'to exist'); } });
+    defineProperty(self, 'ok', { get: function () { return check(!!actual, 'to be truthy'); } });
+    defineProperty(self, 'true', { get: function () { return check(actual === true, 'to be true'); } });
+    defineProperty(self, 'false', { get: function () { return check(actual === false, 'to be false'); } });
+    defineProperty(self, 'null', { get: function () { return check(actual === null, 'to be null'); } });
+    defineProperty(self, 'undefined', { get: function () { return check(actual === undefined, 'to be undefined'); } });
+    defineProperty(self, 'empty', { get: function () {
+      var n = actual === null || actual === undefined ? 0 : typeof actual === 'string' || isArray(actual) ? actual.length : keys(actual).length;
+      return check(n === 0, 'to be empty');
+    } });
+    self.status = function (code) { return check(actual && actual.status === code, 'to have the status ' + code); };
+    return self;
+  }
+  function test(name, fn) {
+    name = short(name);
+    if (out.tests.length >= 200) return;
+    var start = now();
+    try {
+      var r = fn();
+      if (r && typeof r.then === 'function') throw new Fail('a test runs at once: it cannot wait for a promise');
+      out.tests[out.tests.length] = { name: name, ok: true, ms: now() - start };
+    } catch (e) {
+      var message = e instanceof Fail ? e.message : e && typeof e.message === 'string' ? e.message : short(e);
+      out.tests[out.tests.length] = { name: name, ok: false, message: short(message), ms: now() - start };
+    }
+  }
+
+  function visualize(spec) {
+    if (!spec || typeof spec !== 'object') throw new Error('pulse.visualize takes { type, rows, x, y }.');
+    var type = S(spec.type || 'table');
+    if (type !== 'table' && type !== 'bar' && type !== 'line') throw new Error('pulse.visualize draws a table, a bar chart or a line.');
+    var rows = isArray(spec.rows) ? spec.rows.slice(0, 500) : [];
+    var v = { type: type, rows: parse(stringify(rows)) };
+    if (isArray(spec.columns)) v.columns = spec.columns.slice(0, 30).map(S);
+    if (spec.x !== undefined) v.x = S(spec.x);
+    if (spec.y !== undefined) v.y = S(spec.y);
+    out.visual = v;
+  }
+
+  function b64encode(text) {
+    var bytes = unescape(encodeURIComponent(S(text)));
+    var map = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', res = '';
+    for (var i = 0; i < bytes.length; i += 3) {
+      var a = bytes.charCodeAt(i), b = bytes.charCodeAt(i + 1), c = bytes.charCodeAt(i + 2);
+      var n = (a << 16) | ((b || 0) << 8) | (c || 0);
+      res += map[(n >> 18) & 63] + map[(n >> 12) & 63] + (i + 1 < bytes.length ? map[(n >> 6) & 63] : '=') + (i + 2 < bytes.length ? map[n & 63] : '=');
+    }
+    return res;
+  }
+  function b64decode(text) {
+    var map = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', bytes = '', bits = 0, n = 0;
+    text = S(text).replace(/-/g, '+').replace(/_/g, '/').replace(/[=\s]/g, '');
+    for (var i = 0; i < text.length; i++) {
+      var v = map.indexOf(text[i]);
+      if (v < 0) throw new Error('This is not base64.');
+      n = (n << 6) | v; bits += 6;
+      if (bits >= 8) { bits -= 8; bytes += String.fromCharCode((n >> bits) & 255); }
+    }
+    try { return decodeURIComponent(escape(bytes)); } catch (e) { return bytes; }
+  }
+
+  var pulse = freeze({
+    phase: input.phase,
+    request: request,
+    response: response,
+    values: values,
+    sign: sign,
+    test: test,
+    expect: expect,
+    visualize: visualize,
+    log: log,
+    base64: freeze({ encode: b64encode, decode: b64decode })
+  });
+  // pm: the words of scripts copied from other API tools, on top of pulse. Any other word of pm
+  // stops with a plain error, so a copied script never runs half of its work in silence.
+  var store = freeze({ get: values.get, set: values.set, unset: values.unset, has: values.has });
+  function headerKey(name) {
+    name = S(name).toLowerCase();
+    for (var n in request.headers) if (n.toLowerCase() === name) return n;
+    return null;
+  }
+  function headerPut(h, keep) {
+    if (!h || typeof h !== 'object') throw new Error('Give a header as { key, value }.');
+    var key = S(h.key), at = headerKey(key);
+    if (at !== null && !keep) request.headers[at] = S(h.value);
+    else if (at !== null) request.headers[at] = request.headers[at] + ', ' + S(h.value);
+    else request.headers[key] = S(h.value);
+  }
+  var pmHeaders = freeze({
+    get: function (name) { var at = headerKey(name); return at === null ? undefined : request.headers[at]; },
+    has: function (name) { return headerKey(name) !== null; },
+    add: function (h) { headerPut(h, true); },
+    upsert: function (h) { headerPut(h, false); },
+    remove: function (name) { var at = headerKey(name); if (at !== null) delete request.headers[at]; },
+    toObject: function () { var o = {}; for (var n in request.headers) o[n] = request.headers[n]; return o; }
+  });
+  var pmBody = {};
+  defineProperty(pmBody, 'mode', { value: 'raw', enumerable: true });
+  defineProperty(pmBody, 'raw', {
+    get: function () { return request.body === null || request.body === undefined ? '' : S(request.body); },
+    set: function (v) { request.body = v === null || v === undefined ? null : S(v); },
+    enumerable: true
+  });
+  pmBody.toString = function () { return pmBody.raw; };
+  pmBody.update = function (v) { pmBody.raw = v && typeof v === 'object' && 'raw' in v ? v.raw : v; };
+  freeze(pmBody);
+  var pmRequest = {};
+  ['url', 'method'].forEach(function (n) {
+    defineProperty(pmRequest, n, {
+      get: function () { return request[n]; },
+      set: function (v) { request[n] = S(v); },
+      enumerable: true
+    });
+  });
+  defineProperty(pmRequest, 'headers', { value: pmHeaders, enumerable: true });
+  defineProperty(pmRequest, 'body', {
+    get: function () { return pmBody; },
+    set: function (v) { pmBody.raw = v; },
+    enumerable: true
+  });
+  freeze(pmRequest);
+  var pmResponse = null;
+  if (response) {
+    pmResponse = freeze({
+      code: response.status,
+      status: response.statusText,
+      responseTime: response.time,
+      json: response.json,
+      text: response.text,
+      headers: freeze({ get: function (name) { var v = response.headers.get(name); return v === null ? undefined : v; }, has: response.headers.has }),
+      to: freeze({ have: freeze({ status: function (code) {
+        if (response.status !== code) throw new Fail('expected the status ' + response.status + ' to be ' + show(code));
+      } }) })
+    });
+  }
+  var pmWords = {
+    environment: store,
+    variables: store,
+    collectionVariables: store,
+    request: pmRequest,
+    response: pmResponse,
+    test: test,
+    expect: expect
+  };
+  var pmKnown = keys(pmWords).map(function (n) { return 'pm.' + n; }).join(', ');
+  var pm = new Proxy(freeze(pmWords), {
+    get: function (target, name) {
+      if (typeof name === 'symbol' || name in target || name === 'then' || name === 'toJSON') return target[name];
+      throw new Error('Pulse has no pm.' + S(name) + '. A script of Pulse knows ' + pmKnown + ', and all of pulse.');
+    }
+  });
+
+  var cryptoLite = freeze({
+    randomUUID: function () {
+      if (uuids.length === 0) throw new Error('A run can make ' + input.uuidCount + ' ids at most.');
+      return uuids.pop();
+    }
+  });
+  var consoleLite = freeze({ log: log, info: log, warn: log, error: log, debug: log });
+  defineProperty(globalThis, 'pulse', { value: pulse, enumerable: true });
+  defineProperty(globalThis, 'pm', { value: pm, enumerable: true });
+  defineProperty(globalThis, 'crypto', { value: cryptoLite });
+  defineProperty(globalThis, 'console', { value: consoleLite });
+  globalThis.request = request;
+  globalThis.headers = request.headers;
+  defineProperty(globalThis, 'body', { get: function () { return request.body; }, configurable: true });
+  globalThis.expect = expect;
+  globalThis.test = test;
+  globalThis.btoa = b64encode;
+  globalThis.atob = b64decode;
+  if (response) {
+    globalThis.response = response;
+    globalThis.status = response.status;
+    globalThis.json = response.json;
+  }
+
+  var finish = function () {
+    var req = null;
+    if (input.phase === 'pre') {
+      var hs = [];
+      var h = request.headers;
+      if (h && typeof h === 'object') for (var n in h) if (h[n] !== undefined && h[n] !== null) hs[hs.length] = [S(n), S(h[n])];
+      req = { method: S(request.method), url: S(request.url), headers: hs, body: request.body === null || request.body === undefined ? null : S(request.body) };
+    }
+    var text = stringify({ values: out.values, request: req, tests: out.tests, logs: out.logs, visual: out.visual, saves: out.saves, signs: out.signs, error: out.error });
+    return text.length > @MAX_OUT@ ? stringify({ values: {}, request: null, tests: [], logs: [], visual: null, saves: [], signs: [], error: { index: -1, message: 'The script gave back more than 2 MB.' } }) : text;
+  };
+  var describe = function (index) {
+    var e = globalThis.__lastError, message = 'The script stopped.', line;
+    try {
+      if (e instanceof Fail) message = e.message;
+      else if (e && typeof e === 'object' && typeof e.message === 'string') message = (typeof e.name === 'string' && e.name !== 'Error' ? e.name + ': ' : '') + e.message;
+      else message = 'The script threw ' + short(e);
+      var stack = e && typeof e.stack === 'string' ? e.stack : '';
+      var m = new RegExp('pulse-' + index + '\\.js:(\\d+)').exec(stack);
+      if (m) line = Number(m[1]);
+    } catch (x) {}
+    out.error = { index: index, message: short(message).slice(0, 500), line: line };
+    try { delete globalThis.__lastError; } catch (x) {}
+  };
+  defineProperty(globalThis, '__finish', { value: finish });
+  defineProperty(globalThis, '__describe', { value: describe });
+})(globalThis.__input);

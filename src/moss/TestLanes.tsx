@@ -11,7 +11,8 @@
  * - While a run goes, the head shows its progress, and the output comes in
  *   a drawer, with crash links.
  */
-import { kernel } from '@rumi/app-sdk';
+
+import { kernel } from '@engine';
 import {
   memo,
   type ReactNode,
@@ -23,8 +24,11 @@ import {
   useState,
 } from 'react';
 import { useAccess } from '../kernel/access.ts';
-import { ConsentBar } from '../ui/ConsentBar.tsx';
+import { Orb, Wait } from '../ui/fx/index.ts';
 import { Glyph, type GlyphName } from '../ui/icons.tsx';
+import { askAbout } from './ai/index.tsx';
+// Assistant panels: ask from anywhere.
+import { NeedsConsent } from './bar/Needs.tsx';
 import { CrashText, useResolver } from './CrashText.tsx';
 import { failurePlace, lastLine, type Resolver } from './crashlinks.ts';
 import {
@@ -335,6 +339,18 @@ function LaneRow({
           <CrashText repoId={repoId} text={lane.message} />
         </pre>
       ) : null}
+      {/* Assistant panels: ask from anywhere. */}
+      {open && lane.message && tone === 'failed' ? (
+        <button
+          type="button"
+          className="gusto-fix-ai-btn rumi-lane-ask"
+          onClick={() =>
+            void askAbout(repoId, 'tests', lane.file ?? lane.name, `${lane.name}\n${lane.message}`)
+          }
+        >
+          Fix it with the assistant
+        </button>
+      ) : null}
     </li>
   );
 }
@@ -519,7 +535,11 @@ export function TestLanes({ repoId }: { repoId: string }) {
 
   let body: ReactNode;
   if (!info && !looked) {
-    body = <p className="rumi-lanes-empty">Moss looks for the test runners of this repo…</p>;
+    body = (
+      <p className="rumi-lanes-empty">
+        <Wait activity="reading">Moss looks for the test runners of this repo…</Wait>
+      </p>
+    );
   } else if (!info) {
     body = <p className="rumi-lanes-empty">Moss could not read the test runners of this repo.</p>;
   } else if (groups.length === 0) {
@@ -539,9 +559,13 @@ export function TestLanes({ repoId }: { repoId: string }) {
       <div className="rumi-lanes-empty">
         <Glyph name="flask" size={22} />
         <p>
-          {running
-            ? 'The tests run now. Each test gets its lane when the run ends.'
-            : 'Run the tests: each test gets a lane of its last 8 runs.'}
+          {running ? (
+            <Wait activity="running">
+              The tests run now. Each test gets its lane when the run ends.
+            </Wait>
+          ) : (
+            'Run the tests: each test gets a lane of its last 8 runs.'
+          )}
         </p>
       </div>
     );
@@ -553,7 +577,7 @@ export function TestLanes({ repoId }: { repoId: string }) {
     <div className="rumi-lanes" data-testid="tests-panel">
       <header className="rumi-lanes-head">
         <span className={`rumi-lanes-mark ${tone}`} aria-hidden>
-          <Glyph name={glyph} size={14} />
+          {running ? <Orb activity="running" size={20} /> : <Glyph name={glyph} size={14} />}
         </span>
         <h3 className="rumi-lanes-title">Test lanes</h3>
         {groups.length > 1 && group ? (
@@ -585,7 +609,7 @@ export function TestLanes({ repoId }: { repoId: string }) {
         <span className="rumi-lanes-gap" />
         {!canRun ? (
           <span className="rumi-lanes-actions">
-            <ConsentBar repoId={repoId} scope="shell" variant="chip" />
+            <NeedsConsent repoId={repoId} scope="shell" why="A test run starts commands." />
           </span>
         ) : running && run ? (
           <span className="rumi-lanes-actions">

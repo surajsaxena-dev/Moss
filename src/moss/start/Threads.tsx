@@ -223,7 +223,7 @@ function CloneCard({ parent, home }: { parent: string | null; home: string | nul
           {clone.said && !clone.done ? (
             <span className="mst-tm-said">
               <StartIcon name="check" size={12} weight={1.8} />
-              Rumi said yes
+              You said yes
             </span>
           ) : say.kind !== 'rest' ? (
             <span className={`mst-tm-said ${words.tone}`} data-testid="moss-start-say">
@@ -271,7 +271,7 @@ function CloneCard({ parent, home }: { parent: string | null; home: string | nul
         </span>
         <span className={`mst-tm-said ${words.tone}`} data-testid="moss-start-say">
           {say.kind === 'rest' ? (
-            'Rumi asks you first'
+            'Moss asks you first'
           ) : (
             <>
               <StartIcon name={words.icon} size={12} />
@@ -355,7 +355,7 @@ function NewCard({ parent, home }: { parent: string | null; home: string | null 
           <span>git starts in the new folder</span>
           <span className={`mst-tm-said ${words.tone}`} data-testid="moss-start-say">
             {say.kind === 'rest' ? (
-              'Rumi asks you first'
+              'Moss asks you first'
             ) : (
               <>
                 <StartIcon name={words.icon} size={12} />

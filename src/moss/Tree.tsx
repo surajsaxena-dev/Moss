@@ -12,7 +12,8 @@
  * With marks (Constellation), a row shows how it links to the file in
  * front: "uses" for a file that it uses, "used by" for a file that uses it.
  */
-import { kernel } from '@rumi/app-sdk';
+
+import { kernel } from '@engine';
 import {
   createContext,
   type DragEvent,
@@ -24,6 +25,7 @@ import {
   useState,
 } from 'react';
 import { type DirEntry, listDir } from '../files/access.ts';
+import { Wait } from '../ui/fx/index.ts';
 import { openFile } from './docs.ts';
 import {
   duplicatePath,
@@ -165,7 +167,7 @@ function Folder({
   if (!entries)
     return (
       <li className="rumi-tree-note" style={{ paddingLeft: depth * 12 + 8 }}>
-        Loading…
+        <Wait activity="reading">Loading…</Wait>
       </li>
     );
   const many = picked.length > 1;

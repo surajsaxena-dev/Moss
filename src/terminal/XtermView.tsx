@@ -10,18 +10,19 @@
  *   while it was locked.
  * - A file path in the output is a link: it opens the file in Moss.
  */
-import { kernel } from '@rumi/app-sdk';
-import { fonts, type ThemeName, themes } from '@rumi/design';
+import { kernel } from '@engine';
 import { FitAddon } from '@xterm/addon-fit';
 import { SearchAddon } from '@xterm/addon-search';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { type ITheme, Terminal as XTerm } from '@xterm/xterm';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import { fonts, type ThemeName, themes } from '../design/index.ts';
 import { openMoss } from '../nav.ts';
 import { useThemeName } from '../theme.ts';
 import { toast } from '../ui/toast.ts';
 import { findPaths, resolvePath } from './links.ts';
+import { termCall } from './send.ts';
 import { putTerm, type TermRow, useTerms } from './store.ts';
 import { dropSheets, withInertStyles } from './styles.ts';
 
@@ -185,7 +186,7 @@ export const XtermView = forwardRef<
       const data = pending;
       pending = '';
       if (!data) return;
-      kernel.call('term.input', { repoId, id, data }).catch((error: Error) => {
+      termCall('term.input', repoId, id, { data }).catch((error: Error) => {
         if (live) toast(error.message, { tone: 'error' });
       });
     };
@@ -241,7 +242,7 @@ export const XtermView = forwardRef<
     const onResize = t.onResize(({ cols, rows }) => {
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {
-        kernel.call('term.resize', { repoId, id, cols, rows }).catch(() => {});
+        termCall('term.resize', repoId, id, { cols, rows }).catch(() => {});
       }, 80);
     });
     const observer = new ResizeObserver(() => resize());
@@ -264,13 +265,13 @@ export const XtermView = forwardRef<
         for (const q of queue) write(q.seq, q.data);
       } catch (error) {
         if (live)
-          t.write(`\r\n[Rumi could not show this terminal: ${(error as Error).message}]\r\n`);
+          t.write(`\r\n[Moss could not show this terminal: ${(error as Error).message}]\r\n`);
       } finally {
         attaching = false;
         queue.length = 0;
         resize();
         const { cols, rows } = t;
-        kernel.call('term.resize', { repoId, id, cols, rows }).catch(() => {});
+        termCall('term.resize', repoId, id, { cols, rows }).catch(() => {});
       }
     };
     void document.fonts.load(`13px ${fonts.mono}`).finally(() => {
@@ -278,7 +279,7 @@ export const XtermView = forwardRef<
       resize();
       void attach();
     });
-    // After a lock, the page attaches again: the output of the locked time shows.
+    // After the link comes back, the page attaches again: the output of the time away shows.
     const offState = kernel.onState((s) => {
       if (s === 'online' && live) void attach();
     });

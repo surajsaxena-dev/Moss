@@ -1429,7 +1429,7 @@ export function runConfigs(projects: readonly ProjectLike[]): RunConfig[] {
   return out;
 }
 
-/** The tasks of the build tools of the projects (not the main classes): Gusto shows them, the Run app runs them. */
+/** The tasks of the build tools of the projects (not the main classes): Gusto shows them, and the terminal runs them. */
 export function buildTasks(
   projects: readonly ProjectLike[],
 ): Array<{ id: string; label: string; project: string }> {

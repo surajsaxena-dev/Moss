@@ -20,6 +20,17 @@
   flex: 0 40 auto;
 }
 
+/* A narrow window: the capsule may get smaller, and keeps the start of the name. */
+@media (max-width: 760px) {
+  .gusto-capsule-box {
+    min-width: 116px;
+  }
+
+  .gusto-config-mark {
+    display: none;
+  }
+}
+
 .gusto-capsule {
   display: inline-flex;
   min-width: 0;
@@ -230,6 +241,16 @@ button.gusto-state.is-err:hover {
 .gusto-state-pass {
   color: var(--moss-ok);
   font-weight: 650;
+}
+
+/* No room even for the start of the name: it leaves the capsule but stays for VoiceOver. */
+.gusto-capsule-box.is-bare .gusto-config-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* A narrow top bar: the small words go first (RunCapsule.tsx sets the classes). */

@@ -13,7 +13,7 @@
  *   scripts" on the Places page shows them, with Clear). A value that a
  *   script saves (pulse.values.save) waits in "Changes to write".
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { create } from 'zustand';
 
 export type ScriptLevel = 'collection' | 'version' | 'request';

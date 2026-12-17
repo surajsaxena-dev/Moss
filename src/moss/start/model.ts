@@ -15,7 +15,7 @@
 import type { IdeId } from '../ides.ts';
 
 /** A repo that Rumi knows (repo.list). */
-export interface RumiRepo {
+export interface EngineRepo {
   id: string;
   name: string;
   root: string;
@@ -39,7 +39,7 @@ export interface ProjectFacts {
   weeks?: readonly number[] | null;
 }
 
-export interface Project extends RumiRepo {
+export interface Project extends EngineRepo {
   /** The last time that Moss opened it (ISO), or null. */
   used: string | null;
   facts: ProjectFacts;
@@ -479,13 +479,13 @@ export function newProgressId(
 export type StartAction = 'open' | 'clone' | 'new' | 'remove' | 'choose';
 
 /** The words for a Rumi that does not have the calls of the start screen yet. */
-export const OLD_RUMI: Record<StartAction, string> = {
-  open: 'This Rumi cannot open folders from Moss yet. Update Rumi, or use rumi connect in a terminal.',
+export const OLD_ENGINE: Record<StartAction, string> = {
+  open: 'The kernel of Moss cannot open folders yet. Update it.',
   clone:
-    'This Rumi cannot get projects for Moss yet. Update Rumi, or clone the project in a terminal and use rumi connect.',
-  new: 'This Rumi cannot make projects for Moss yet. Update Rumi, or make the folder in a terminal and use rumi connect.',
-  remove: 'This Rumi cannot remove projects for Moss yet. Update Rumi.',
-  choose: 'This Rumi cannot show a folder chooser to Moss yet. Update Rumi.',
+    'The kernel of Moss cannot get projects yet. Update it, or clone the project in a terminal and open its folder.',
+  new: 'The kernel of Moss cannot make projects yet. Update it, or make the folder in a terminal and open it.',
+  remove: 'The kernel of Moss cannot remove projects yet. Update it.',
+  choose: 'The kernel of Moss cannot show a folder chooser yet. Update it.',
 };
 
 export const SAID_NO = 'You said no. Nothing changed.';
@@ -523,16 +523,16 @@ export function answerOf(action: StartAction, error: unknown): Answer {
     code === 'E_DENIED' ||
     (code === 'E_INVALID' && unknownArgument(details))
   )
-    return { kind: 'old', words: OLD_RUMI[action], output: null };
+    return { kind: 'old', words: OLD_ENGINE[action], output: null };
   if (code === 'E_CANCELLED' && action === 'clone')
     return { kind: 'stopped', words: message || 'The clone stopped.', output: null };
   if (code === 'E_TIMEOUT')
-    return { kind: 'failed', words: 'Rumi did not answer in time.', output };
+    return { kind: 'failed', words: 'The kernel did not answer in time.', output };
   if (output && action === 'clone')
     return { kind: 'failed', words: 'Git could not get the project.', output };
   return {
     kind: 'failed',
-    words: message || `Rumi gave the error ${code || 'with no code'}.`,
+    words: message || `The kernel gave the error ${code || 'with no code'}.`,
     output,
   };
 }

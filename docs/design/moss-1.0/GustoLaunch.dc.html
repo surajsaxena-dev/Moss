@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gusto, the launch path</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#F2B066}a:hover{color:#FFE2BB}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 1000px; padding: 32px 32px 40px; background: #06070B; display: flex; justify-content: center; align-items: flex-start; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif; color: #ECEEF5">
+<div style="width: 100%; max-width: 1376px; min-height: 928px; display: flex; flex-direction: column; background: #110F0C; border: 1px solid #2A2620; border-radius: 14px; overflow: hidden; box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.75)">
+
+<header style="min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid #221F1A">
+<div aria-hidden="true" style="display: flex; gap: 8px; padding-right: 6px">
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #FF5F57"></span>
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #FEBC2E"></span>
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #28C840"></span>
+</div>
+<span style="font-size: 13px; font-weight: 600">orders-service</span>
+<span style="font-size: 12px; color: #A2A7BC; padding: 3px 8px; border: 1px solid #2E2A23; border-radius: 999px">main</span>
+<div style="flex: 1 1 40px"></div>
+<button type="button" aria-label="Switch IDE, now Gusto" style="display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border: 1px solid #2E2A23; border-radius: 999px; background: #17150F; color: #ECEEF5; font: inherit; font-size: 13px; cursor: pointer">
+<span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: #F2B066"></span>Gusto
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A2A7BC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"></path></svg>
+</button>
+<div style="flex: 1 1 40px"></div>
+<button type="button" aria-label="Search files and commands" style="display: flex; align-items: center; gap: 8px; height: 30px; min-width: 200px; padding: 0 8px 0 10px; border: 1px solid #2E2A23; border-radius: 8px; background: #17150F; color: #8B90A8; font: inherit; font-size: 13px; cursor: pointer">
+<span style="flex: 1; text-align: left">Search</span>
+<span style="font-size: 11px; padding: 2px 6px; border: 1px solid #2E2A23; border-radius: 5px">⌘P</span>
+</button>
+</header>
+
+<div style="flex: 1; display: flex; flex-direction: column; gap: 22px; padding: 28px 28px 20px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 28px">
+<div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 650; letter-spacing: -0.01em">Launch orders-service</h1>
+<p style="margin: 0; max-width: 640px; font-size: 14px; line-height: 21px; color: #A2A7BC">Six steps from a fresh clone to a running app. Each step says what it does and runs on its own. The assistant stands next to every step.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #2A2620; border-radius: 12px; background: #17150F">
+<span style="font-size: 12px; color: #8B90A8">Steps that pass</span>
+<span style="font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums">3 of 6</span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #2A2620; border-radius: 12px; background: #17150F">
+<span style="font-size: 12px; color: #8B90A8">Last run</span>
+<span style="font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums">2 min ago</span>
+</span>
+</div>
+<div style="display: flex; gap: 8px">
+<button type="button" style="height: 36px; padding: 0 14px; border: 1px solid #2E2A23; border-radius: 10px; background: transparent; color: #ECEEF5; font: inherit; font-size: 13px; cursor: pointer">Start over</button>
+<button type="button" style="height: 36px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFE2BB; color: #432805; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer">Run from step 4</button>
+</div>
+</div>
+
+<nav aria-label="The steps" style="overflow-x: auto; padding: 6px 0 2px">
+<div style="min-width: 760px; display: flex">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="6">
+<div style="flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 10px">
+<div style="width: 100%; display: flex; align-items: center">
+<span aria-hidden="true" style="flex: 1; height: 0; border-top: 2px {{s.leftStyle}} {{s.leftColor}}"></span>
+<button type="button" aria-label="Step {{s.n}}, {{s.name}}: {{s.status}}" aria-current="{{s.current}}" onClick="{{s.pick}}" style="width: 66px; height: 66px; flex: none; padding: 3px; box-sizing: border-box; border: {{s.border}}; border-radius: 33px; background: {{s.ring}}; box-shadow: {{s.glow}}; cursor: pointer">
+<span style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 30px; background: #17150F; color: {{s.numInk}}; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums">{{s.n}}</span>
+</button>
+<span aria-hidden="true" style="flex: 1; height: 0; border-top: 2px {{s.rightStyle}} {{s.rightColor}}"></span>
+</div>
+<span style="font-size: 14px; font-weight: {{s.weight}}">{{s.name}}</span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: {{s.statusInk}}"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 4px; background: {{s.statusInk}}"></span>{{s.status}}</span>
+</div>
+</sc-for>
+</div>
+</nav>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+
+<section aria-label="Step {{cur.n}}, {{cur.name}}" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border: 1px solid #2A2620; border-radius: 14px; background: #17150F">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<h2 style="margin: 0; flex: 1 1 240px; font-size: 18px; font-weight: 650">{{cur.n}} · {{cur.name}}</h2>
+<div role="group" aria-label="View" style="display: flex; padding: 3px; border-radius: 10px; background: #0F0D0A; border: 1px solid #2A2620">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="height: 28px; padding: 0 14px; border: 0; border-radius: 7px; background: {{t.bg}}; color: {{t.ink}}; font: inherit; font-size: 13px; cursor: pointer">{{t.name}}</button>
+</sc-for>
+</div>
+<button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #3A342A; border-radius: 9px; background: transparent; color: #F2B066; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Run this step</button>
+</div>
+
+<sc-if value="{{showPlan}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<p style="margin: 0; font-size: 14px; line-height: 21px">{{cur.does}}</p>
+<sc-if value="{{cur.hasCommand}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #0F0D0A; border: 1px solid #2A2620">
+<span style="font-size: 12px; color: #8B90A8">Runs</span>
+<code style="flex: 1 1 260px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; color: #FFE2BB">{{cur.command}}</code>
+<span style="font-size: 12px; color: #8B90A8">in {{cur.where}}</span>
+</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{cur.facts}}" as="f" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px">
+<span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: {{f.dot}}; flex: none"></span>
+<span style="flex: 1">{{f.text}}</span>
+<span style="font-size: 12px; color: #8B90A8">{{f.from}}</span>
+</div>
+</sc-for>
+</div>
+<details style="padding: 10px 12px; border-radius: 10px; background: #0F0D0A; border: 1px solid #2A2620">
+<summary style="cursor: pointer; font-size: 13px; color: #F2B066">Why this step</summary>
+<p style="margin: 8px 0 0; font-size: 13px; line-height: 20px; color: #A2A7BC">{{cur.why}}</p>
+</details>
+</div>
+</sc-if>
+
+<sc-if value="{{showRun}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{cur.bars}}" as="b" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 18px; color: {{b.ink}}; font-size: 13px; text-align: center">{{b.mark}}</span>
+<span style="width: 200px; flex: none; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{b.name}}</span>
+<span style="flex: 1; height: 10px; border-radius: 5px; background: #0F0D0A; position: relative; overflow: hidden">
+<span style="position: absolute; top: 0; bottom: 0; left: {{b.from}}%; width: {{b.width}}%; border-radius: 5px; background: {{b.color}}"></span>
+</span>
+<span style="width: 48px; text-align: right; font-size: 12px; color: #A2A7BC; font-variant-numeric: tabular-nums">{{b.secs}}</span>
+</div>
+</sc-for>
+<pre style="margin: 4px 0 0; padding: 10px 12px; border-radius: 10px; background: #0F0D0A; border: 1px solid #2A2620; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; line-height: 19px; color: #A2A7BC; white-space: pre-wrap">{{cur.output}}</pre>
+</div>
+</sc-if>
+
+<sc-if value="{{showLogs}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{cur.logs}}" as="l" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid #221F1A; font-size: 13px">
+<span style="width: 64px; color: #8B90A8; font-variant-numeric: tabular-nums">Run {{l.run}}</span>
+<span style="flex: 1">{{l.when}}</span>
+<span style="padding: 2px 8px; border-radius: 999px; font-size: 12px; background: {{l.bg}}; color: {{l.ink}}">{{l.result}}</span>
+<span style="width: 56px; text-align: right; color: #A2A7BC; font-variant-numeric: tabular-nums">{{l.time}}</span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</section>
+
+<aside aria-label="The assistant for this step" style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 12px; padding: 18px; border: 1px solid #3A342A; border-radius: 14px; background: linear-gradient(180deg, #1D1912, #17150F)">
+<div style="display: flex; align-items: center; gap: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F2B066" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.8 4.7 4.7 1.8-4.7 1.8-1.8 4.7-1.8-4.7-4.7-1.8 4.7-1.8zM18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"></path></svg>
+<span style="flex: 1; font-size: 13px; font-weight: 650">Assistant · step {{cur.n}}</span>
+<span style="font-size: 12px; color: #A2A7BC">Claude · Opus 5.5</span>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 21px; font-weight: 600">{{cur.aiTitle}}</p>
+<p style="margin: 0; font-size: 13px; line-height: 20px; color: #A2A7BC">{{cur.aiText}}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{cur.aiActions}}" as="a" hint-placeholder-count="3">
+<button type="button" style="height: 32px; padding: 0 12px; border: 1px solid {{a.line}}; border-radius: 9px; background: {{a.bg}}; color: {{a.ink}}; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">{{a.name}}</button>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 18px; color: #8B90A8">The assistant reads this step: its command, its output and the files it names. A change shows as a preview first. Nothing is written until you press Save.</p>
+<label style="display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding: 10px 12px; border: 1px solid #2E2A23; border-radius: 12px; background: #110F0C">
+<span style="font-size: 12px; color: #8B90A8">Ask about this step</span>
+<textarea rows="2" style="resize: none; border: 0; outline: none; background: transparent; color: #ECEEF5; font: inherit; font-size: 13px"></textarea>
+</label>
+</aside>
+
+</div>
+</div>
+
+<footer style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 44px; padding: 4px 16px; border-top: 1px solid #221F1A; background: #110F0C">
+<span style="font-size: 13px; font-weight: 600">Run 12</span>
+<span style="font-size: 13px; color: #A2A7BC">Stopped at step 4 of 6 · 1 min 42 s</span>
+<span aria-hidden="true" style="flex: 1 1 160px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #F2B066 0 50%, #FF7B7B 50% 66%, #2A2620 66% 100%)"></span>
+<button type="button" style="height: 30px; padding: 0 12px; border: 1px solid #2E2A23; border-radius: 8px; background: transparent; color: #ECEEF5; font: inherit; font-size: 13px; cursor: pointer">Open the log</button>
+</footer>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const sel = s.sel || 4;
+    const tab = s.tab || 'plan';
+    const OK = '#5FD39B', BAD = '#FF7B7B', HUE = '#F2B066', TRACK = '#2E2A23', DIM = '#8B90A8';
+    const fact = (text, dot, from) => ({ text, dot, from: from || '' });
+    const bar = (name, from, width, secs, color, mark, ink) => ({ name, from, width, secs, color, mark, ink });
+    const log = (run, when, result, time, good) => ({ run, when, result, time, bg: good ? 'rgba(95, 211, 155, 0.14)' : 'rgba(255, 123, 123, 0.14)', ink: good ? OK : BAD });
+    const act = (name, primary) => primary
+      ? { name, bg: '#FFE2BB', ink: '#432805', line: '#FFE2BB' }
+      : { name, bg: 'transparent', ink: '#ECEEF5', line: '#3A342A' };
+    const STEPS = [
+      { n: 1, name: 'Read', state: 'pass', status: 'Java 21 · Maven',
+        does: 'Moss reads the repo: its languages, how it builds, where it starts and what it talks to. It runs nothing.',
+        command: null, where: '',
+        facts: [fact('Java 21', OK, 'pom.xml'), fact('Builds with the Maven wrapper', OK, 'mvnw'), fact('Starts at OrdersApplication', OK, 'src/main/java'), fact('Talks to PostgreSQL, AWS S3 and AWS SQS', HUE, 'application.yml, pom.xml')],
+        why: 'Every later step comes from this reading. When Moss reads something wrong, fix it here and the steps change with it.',
+        bars: [bar('Read the files', 0, 100, '0.4 s', OK, '✓', OK)], output: 'Read 214 files in 0.4 s.',
+        logs: [log(12, 'Today 09:41', 'Passed', '0.4 s', true)],
+        aiTitle: 'A Spring Boot service for orders.', aiText: 'It takes orders over HTTP, keeps them in PostgreSQL, puts receipts in S3 and sends a message on SQS for each refund.', aiActions: [act('Explain the repo', true), act('Show the entry point')] },
+      { n: 2, name: 'Prepare', state: 'pass', status: 'Tools ready',
+        does: 'Moss checks the tools on this Mac against what the repo asks for, and the settings it needs to start.',
+        command: null, where: '',
+        facts: [fact('JDK 21.0.5 found', OK, 'java -version'), fact('Docker 29 runs', OK, 'docker version'), fact('3 settings have no value yet: DB_PASSWORD, AWS_REGION, RECEIPTS_BUCKET', HUE, '.env.example')],
+        why: 'Most "it does not run on my machine" problems are a missing tool or a missing setting. This step finds them before the build does.',
+        bars: [bar('Check the tools', 0, 60, '1.1 s', OK, '✓', OK), bar('Check the settings', 60, 40, '0.2 s', OK, '✓', OK)], output: 'java 21.0.5 · docker 29.0.1 · 3 settings to fill',
+        logs: [log(12, 'Today 09:41', 'Passed', '1.3 s', true)],
+        aiTitle: 'Three settings have no value.', aiText: 'I can write .env.local with safe values for this Mac: a local password, the region us-east-1 and a receipts bucket on the local cloud.', aiActions: [act('Write .env.local', true), act('Explain each setting')] },
+      { n: 3, name: 'Build', state: 'pass', status: 'Passed in 41 s',
+        does: 'Moss builds the app without the tests, with the build tool of the repo.',
+        command: './mvnw -q -DskipTests package', where: 'the repo folder',
+        facts: [fact('Needs: terminals for this repo', OK, 'allowed'), fact('Makes target/orders-service.jar', OK, '58 MB')],
+        why: 'A build that passes alone tells you that the code compiles and the libraries come down. A test failure later is then about the logic.',
+        bars: [bar('Get the libraries', 0, 44, '18 s', OK, '✓', OK), bar('Compile', 44, 37, '15 s', OK, '✓', OK), bar('Package', 81, 19, '8 s', OK, '✓', OK)], output: '[INFO] BUILD SUCCESS\n[INFO] Total time: 41.2 s',
+        logs: [log(12, 'Today 09:41', 'Passed', '41 s', true), log(11, 'Yesterday 18:02', 'Failed', '9 s', false)],
+        aiTitle: 'The build passed.', aiText: 'Run 11 failed because the wrapper could not reach Maven Central. Run 12 used the libraries it had saved.', aiActions: [act('Explain run 11'), act('Make the build faster')] },
+      { n: 4, name: 'Test', state: 'fail', status: '1 failed',
+        does: 'Moss runs every test of the repo and shows each one in the lanes of the last runs.',
+        command: './mvnw test', where: 'the repo folder',
+        facts: [fact('38 passed', OK, 'JUnit 5'), fact('RefundServiceTest › refundsPaidOrder failed', BAD, 'RefundService.java:42')],
+        why: 'Tests are the cheapest proof that the app does what it says. A failure here would be a bug for a customer later.',
+        bars: [bar('Compile the tests', 0, 16, '6 s', OK, '✓', OK), bar('OrderServiceTest', 16, 32, '12 s', OK, '✓', OK), bar('RefundServiceTest', 48, 8, '3 s', BAD, '✕', BAD), bar('PaymentsIT', 56, 44, '17 s', OK, '✓', OK)], output: 'refundsPaidOrder\n  expected: 25.00\n  but was: -25.00\n  at RefundService.refund(RefundService.java:42)',
+        logs: [log(12, 'Today 09:42', 'Failed', '38 s', false), log(10, 'Yesterday 17:20', 'Passed', '36 s', true)],
+        aiTitle: 'The refund is turned negative twice.', aiText: 'Line 42 negates the amount, but Payment.amount() is already negative for a refund. Removing the minus makes the test pass. Nothing else calls this line.', aiActions: [act('Show the fix', true), act('Explain the test'), act('Run it again')] },
+      { n: 5, name: 'Run locally', state: 'needs', status: 'Not set up yet',
+        does: 'Moss starts the app with everything it talks to, on this Mac: PostgreSQL in a container and S3 and SQS on the local cloud.',
+        command: null, where: '',
+        facts: [fact('No way to start it here yet', HUE, 'no compose file, no run script'), fact('Needs PostgreSQL 16', DIM, 'application.yml'), fact('Needs S3 and SQS', DIM, 'software.amazon.awssdk')],
+        why: 'Running it here, with copies of its services, lets you try every change before anyone else sees it. Nothing reaches a real cloud.',
+        bars: [], output: 'Not run yet.',
+        logs: [],
+        aiTitle: 'This repo cannot start here yet.', aiText: 'I can write three files: compose.local.yml with PostgreSQL 16 and the local AWS cloud, .env.local with their addresses, and scripts/run-local.sh to start it all in order.', aiActions: [act('Write the launch files', true), act('Set up the local cloud')] },
+      { n: 6, name: 'Ship', state: 'wait', status: 'Waits for step 5',
+        does: 'Moss rehearses the deploy on the local cloud: it builds the image, pushes it to the local registry and starts it as a service. Nothing leaves your Mac.',
+        command: 'scripts/deploy.sh --target local', where: 'the repo folder',
+        facts: [fact('Rehearse on the local cloud', DIM, 'Floci AWS'), fact('A real cloud: Moss writes the script, you run it', DIM, 'your own sign-in')],
+        why: 'A rehearsal finds a missing setting or a wrong port before a real deploy. Moss never holds the keys of a real cloud account.',
+        bars: [], output: 'Not run yet.',
+        logs: [],
+        aiTitle: 'Ready when step 5 runs.', aiText: 'After the app runs here, I can write a Dockerfile and a deploy script with a local target and a real target.', aiActions: [act('Write the deploy script')] }
+    ];
+    const RING = { pass: OK, fail: BAD, needs: HUE, wait: TRACK };
+    const steps = STEPS.map((st, i) => {
+      const c = RING[st.state];
+      const reached = st.state === 'pass';
+      const prevReached = i > 0 && STEPS[i - 1].state === 'pass';
+      const dashed = st.state === 'needs' || st.state === 'wait';
+      return {
+        n: st.n, name: st.name, status: st.status,
+        current: st.n === sel ? 'step' : 'false',
+        weight: st.n === sel ? '650' : '500',
+        ring: dashed ? 'transparent' : c,
+        border: dashed ? '2px dashed ' + (st.state === 'needs' ? HUE : '#4A4436') : '0',
+        glow: st.n === sel ? '0 0 0 5px rgba(242, 176, 102, 0.22)' : 'none',
+        numInk: st.state === 'wait' ? DIM : '#ECEEF5',
+        statusInk: st.state === 'pass' ? OK : st.state === 'fail' ? BAD : st.state === 'needs' ? HUE : DIM,
+        leftStyle: prevReached ? 'solid' : 'dashed',
+        leftColor: i === 0 ? 'transparent' : prevReached ? HUE : '#3A342A',
+        rightStyle: reached ? 'solid' : 'dashed',
+        rightColor: i === STEPS.length - 1 ? 'transparent' : reached ? HUE : '#3A342A',
+        pick: () => this.setState({ sel: st.n })
+      };
+    });
+    const cur = STEPS.find((x) => x.n === sel);
+    const tabs = ['plan', 'run', 'logs'].map((t) => ({
+      name: t === 'plan' ? 'Plan' : t === 'run' ? 'Run' : 'Logs',
+      pressed: tab === t ? 'true' : 'false',
+      bg: tab === t ? '#2A251C' : 'transparent',
+      ink: tab === t ? '#ECEEF5' : '#A2A7BC',
+      pick: () => this.setState({ tab: t })
+    }));
+    return {
+      steps,
+      tabs,
+      cur: Object.assign({}, cur, { hasCommand: !!cur.command }),
+      showPlan: tab === 'plan',
+      showRun: tab === 'run',
+      showLogs: tab === 'logs'
+    };
+  }
+}
+</script>
+</body>
+</html>

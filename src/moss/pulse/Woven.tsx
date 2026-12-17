@@ -11,8 +11,10 @@
  * - Before a send to a new host: "Rumi asks you first"; while the dialog of
  *   Rumi is open, and after a "no", the true words of each state.
  */
+
 import { useLayoutEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
+import { Orb } from '../../ui/fx/index.ts';
 import {
   AnswerBody,
   AnswerCaption,
@@ -155,7 +157,11 @@ function HoldCard({ text, phase }: { text: string; phase: RequestRun['phase'] })
           className={`pl-state ${phase === 'no' ? 'is-bad' : ''}`}
           data-testid="pulse-hold-words"
         >
-          <PIcon name={phase === 'no' ? 'x' : 'clock'} size={12} />
+          {phase === 'waiting' ? (
+            <Orb activity="signin" size={20} />
+          ) : (
+            <PIcon name={phase === 'no' ? 'x' : 'clock'} size={12} />
+          )}
           {words}
         </span>
       </div>
@@ -304,7 +310,7 @@ function FullCard({
         {headers ? <HeadersList answer={shot.answer} /> : null}
         <AnswerBody answer={shot.answer} change={change} folds={folds} onFold={onFold} />
         {shot.answer.truncated ? (
-          <p className="pl-more">Rumi kept the first 10 MB of this answer.</p>
+          <p className="pl-more">Moss kept the first 10 MB of this answer.</p>
         ) : null}
       </div>
       <FailThread shot={shot} card={card} />

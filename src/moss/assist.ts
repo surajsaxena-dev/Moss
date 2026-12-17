@@ -9,7 +9,7 @@
 import type { Completion, CompletionContext, CompletionSource } from '@codemirror/autocomplete';
 import { EditorState } from '@codemirror/state';
 import { type EditorView, hoverTooltip, type Tooltip } from '@codemirror/view';
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import {
   changesOf,
   completionType,

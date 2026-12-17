@@ -17,7 +17,7 @@
  * - Files from Finder drop on the map. The new node comes in from the bottom
  *   with its links.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -325,7 +325,7 @@ export function Orbit({
     setError(null);
     loadGraph(repoId).then(
       (g) => live && setGraph(g),
-      () => live && setError('Rumi could not read the links of the files.'),
+      () => live && setError('Moss could not read the links of the files.'),
     );
     return () => {
       live = false;

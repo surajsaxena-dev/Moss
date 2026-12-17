@@ -1,0 +1,121 @@
+===== compose.local.yml =====
+why: Starts a local copy of the cloud services your code calls, on this Mac, so nothing reaches a real cloud.
+----- text -----
+# Moss: a local copy of the cloud that your code calls. It runs on this Mac only.
+# Start:  docker compose -f compose.local.yml up -d
+# Stop:   docker compose -f compose.local.yml down
+services:
+  aws:
+    image: floci/floci:2.7.0
+    ports:
+      - "127.0.0.1:4566:4566"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+  azure:
+    image: floci/floci-az:0.20.0
+    ports:
+      - "127.0.0.1:4577:4577"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+  gcp:
+    image: floci/floci-gcp:0.16.0
+    ports:
+      - "127.0.0.1:4588:4588"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+  oci:
+    image: floci/floci-oci:0.9.0
+    ports:
+      - "127.0.0.1:4599:4599"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+----- explain -----
+- services: lists what the container engine starts. There is one entry for each local cloud.
+- image: floci/floci:2.7.0 is the local copy of AWS. Its version is fixed, so it behaves the same tomorrow.
+- ports: "127.0.0.1:4566:4566" opens port 4566 on this Mac only. Other computers on your network cannot reach it.
+- image: floci/floci-az:0.20.0 is the local copy of Azure. Its version is fixed, so it behaves the same tomorrow.
+- ports: "127.0.0.1:4577:4577" opens port 4577 on this Mac only. Other computers on your network cannot reach it.
+- image: floci/floci-gcp:0.16.0 is the local copy of Google Cloud. Its version is fixed, so it behaves the same tomorrow.
+- ports: "127.0.0.1:4588:4588" opens port 4588 on this Mac only. Other computers on your network cannot reach it.
+- image: floci/floci-oci:0.9.0 is the local copy of Oracle Cloud. Its version is fixed, so it behaves the same tomorrow.
+- ports: "127.0.0.1:4599:4599" opens port 4599 on this Mac only. Other computers on your network cannot reach it.
+- volumes: /var/run/docker.sock gives the local cloud control of Docker on this Mac, so it can start containers for these services: AWS (Lambda, RDS, ECS); Azure (Functions); Google Cloud (Kafka, PostgreSQL, Kubernetes); Oracle Cloud (Kubernetes). Remove the line to turn it off.
+
+===== .env.local =====
+why: Points your code at the local cloud with dummy keys, so it never needs a real key here.
+----- text -----
+# Moss: settings for the local cloud on this Mac. They open nothing real.
+# Keep real keys out of this file, and keep this file out of git: add ".env.local" to .gitignore.
+
+# AWS
+AWS_ENDPOINT_URL=http://localhost:4566
+AWS_REGION=us-east-1
+AWS_DEFAULT_REGION=us-east-1
+AWS_ACCESS_KEY_ID=local
+AWS_SECRET_ACCESS_KEY=local
+
+# Azure
+AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://localhost:4577/devstoreaccount1;QueueEndpoint=http://localhost:4577/devstoreaccount1-queue;TableEndpoint=http://localhost:4577/devstoreaccount1-table;
+
+# Google Cloud
+STORAGE_EMULATOR_HOST=http://localhost:4588
+PUBSUB_EMULATOR_HOST=localhost:4588
+FIRESTORE_EMULATOR_HOST=localhost:4588
+GOOGLE_CLOUD_PROJECT=floci-local
+
+# Oracle Cloud
+# The OCI SDK has no variable for this.
+# Moss shows the one line to add where your client is made:
+# client.setEndpoint("http://localhost:4599")
+----- explain -----
+- AWS_ENDPOINT_URL sends every AWS call of your code to this Mac. The AWS SDKs and the AWS CLI read it.
+- AWS_REGION and AWS_DEFAULT_REGION name the region. The first is read by the Java, JavaScript and Go SDKs, the second by Python (boto3).
+- Any key works here: the local cloud does not check it. Your real AWS keys are never read.
+- The standard development connection string points every Azure storage client at this Mac.
+- Its key is the public development key. It opens nothing real.
+- Each Google client library reads its own …_EMULATOR_HOST and then talks to this Mac.
+- GOOGLE_CLOUD_PROJECT names a project that exists only here. No key is checked, and your Google account is never used.
+- The OCI SDK takes the address in code, so Moss shows the line instead of writing a variable.
+- Any key works here: the signature is read, never checked.
+- 127.0.0.1 in the compose file keeps the local cloud closed to other computers on your network.
+
+===== scripts/run-local.sh =====
+why: Starts the local cloud, waits until it answers, then starts the app with its settings, all in order.
+----- text -----
+#!/bin/sh
+# Moss: start the local cloud, wait until it answers, then start the app.
+# Run it from anywhere: sh scripts/run-local.sh
+set -eu
+cd "$(dirname "$0")/.."
+
+docker compose -f compose.local.yml up -d
+
+for port in 4566 4577 4588 4599; do
+  tries=0
+  until nc -z 127.0.0.1 "$port" 2>/dev/null; do
+    tries=$((tries + 1))
+    if [ "$tries" -gt 60 ]; then
+      echo "The local cloud did not answer on port $port." >&2
+      exit 1
+    fi
+    sleep 1
+  done
+done
+
+if [ -f .env.local ]; then
+  while IFS= read -r line; do
+    case "$line" in
+      ''|'#'*) ;;
+      *=*) export "$line" ;;
+    esac
+  done < .env.local
+fi
+
+exec npm run dev
+----- explain -----
+- cd "$(dirname "$0")/.." goes to the folder of the project, wherever you start the script from.
+- docker compose -f compose.local.yml up -d starts the local cloud in the background.
+- The loop waits, for at most a minute, until each local cloud answers on its port.
+- The next block reads each setting of .env.local, so the app that starts next sees them.
+- The last line starts the app with npm run dev.
+

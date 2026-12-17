@@ -1,16 +1,17 @@
 /**
- * The theme of the Rumi desktop: "midnight" (dark) or "pastel" (light).
+ * The theme of the system: "midnight" (dark) or "pastel" (light).
  *
- * The desktop sends its theme to the app: in the "context" message when the
- * app starts, and in a "theme" message when you change it (main.tsx reads
- * them). Before the first message, and outside Rumi, the theme is midnight.
+ * Moss follows the appearance of the system: main.tsx reads
+ * `prefers-color-scheme` at its start and again at each change. Before that,
+ * the theme is midnight.
  *
- * Each IDE of Moss has its own color theme (moss/themes.ts). The desktop
- * theme colors only the parts that follow the desktop: the terminal and the
+ * Each IDE of Moss has its own color theme (moss/themes.ts). The system
+ * theme colors only the parts that follow the system: the terminal and the
  * small editors without an IDE theme, and the code of a Markdown preview.
  */
-import type { ThemeName } from '@rumi/design';
+
 import { create } from 'zustand';
+import type { ThemeName } from './design/index.ts';
 
 export const DEFAULT_THEME: ThemeName = 'midnight';
 

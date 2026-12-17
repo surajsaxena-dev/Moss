@@ -4,7 +4,7 @@
  * Every function here is pure. The sheet (Sheet.tsx) only draws the rows.
  *
  * A row is in one of these states:
- * - ready: a server runs, or Rumi installed it, or it is built into Rumi;
+ * - ready: a server runs, or Moss installed it, or it is built into Moss;
  * - found: a server is on this computer (in a folder of a package manager,
  *   or in an editor) and starts when a file opens;
  * - missing: no server here, and Rumi can get one ("Get it");
@@ -114,12 +114,23 @@ function busyRow(base: SheetRow, p: InstallProgress, prefix: string): SheetRow {
     status: prefix ? `${prefix}${words.charAt(0).toLowerCase()}${words.slice(1)}` : words,
     detail:
       p.phase === 'download'
-        ? 'Rumi checks the file against the SHA-256 that comes with it.'
+        ? 'Moss checks the file against the SHA-256 that comes with it.'
         : 'Nothing is installed until the check passes.',
     pct: pctOf(p),
     primary: null,
     remove: null,
   };
+}
+
+/** A server that the engine carries itself. The old kernel said "built into Rumi"; Enigma says "built into Moss". */
+function isBuiltIn(from: string): boolean {
+  return from === 'built into Moss' || from === 'built into Rumi';
+}
+
+/** The words for where a server came from. */
+function fromWords(from: string): string {
+  if (isBuiltIn(from)) return 'built in';
+  return from === 'Rumi' ? 'Moss' : from;
 }
 
 /**
@@ -147,7 +158,7 @@ export function rowOf(
   // A server is here.
   if (s.server && s.found) {
     const name = serverWords(s.label);
-    const from = s.found.from;
+    const from = fromWords(s.found.from);
     const version = s.found.version ? ` · ${s.found.version}` : '';
     // A server that Rumi installed can go away, also while it runs: the kernel stops it first.
     const remove = s.found.recipe ? { id: s.found.recipe } : null;
@@ -181,15 +192,14 @@ export function rowOf(
         : s.needs === 'shell'
           ? ' · starts when you allow terminals'
           : '';
-    if (s.found.source === 'installed' || s.found.from === 'built into Rumi') {
+    if (s.found.source === 'installed' || isBuiltIn(s.found.from)) {
       return {
         ...base,
         state: 'ready',
         status: 'Ready',
-        detail:
-          s.found.from === 'built into Rumi'
-            ? `${name} · built into Rumi`
-            : `Installed by Rumi${version}${consent}`,
+        detail: isBuiltIn(s.found.from)
+          ? `${name} · built in`
+          : `Installed by Moss${version}${consent}`,
         remove,
         primary: allowOf(s),
       };
@@ -343,7 +353,7 @@ export function othersOf(
       name: s.languageLabel || languageLabel(s.language),
       state: s.found
         ? s.found.source === 'installed'
-          ? 'Rumi'
+          ? 'Moss'
           : 'found'
         : s.install
           ? 'can get'

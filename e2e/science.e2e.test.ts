@@ -1,10 +1,10 @@
 /**
- * End to end: Atman and your VS Code, in a window of Rumi.
+ * End to end: Atman and your VS Code, on the dev server of Enigma.
  *
  * - Atman runs cells with a real IPython kernel, when this computer has one:
  *   the console, the variables and a plot.
  * - Your VS Code: a fake OpenVSCode Server of this computer shows in a frame
- *   inside Moss.
+ *   inside Moss. The dev server finds it in the folder that its test hooks name.
  * - No CSP violation and no console error.
  */
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,26 +12,25 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
+  type Env,
   findPython,
   makeShopRepo,
+  matplotlibCache,
   noProblems,
-  openDesktop,
   openMoss,
-  pythonFor,
-  type Rumi,
+  openPage,
+  pythonEnv,
   shot,
-  startRumi,
+  startEnv,
 } from './harness.ts';
 
 const python = await findPython();
-const PATH_BEFORE = process.env.PATH;
 
-let rumi: Rumi;
+let env: Env;
 let repoId: string;
 let bin: string;
-let restore: () => void = () => {};
 
-/** A fake OpenVSCode Server: a small page on the port that the kernel gives. */
+/** A fake OpenVSCode Server: a small page on the port that Enigma gives. */
 function fakeVsCode(dir: string): void {
   writeFileSync(
     join(dir, 'openvscode-server'),
@@ -49,14 +48,19 @@ require('node:http').createServer((q, r) => {
 }
 
 beforeAll(async () => {
-  // The kernel finds the programs of this computer on the PATH.
+  // The dev server finds the fake VS Code server in this folder only (its test hooks name it), so the
+  // VS Code of this computer never shows in the test.
   bin = realpathSync(mkdtempSync(join(tmpdir(), 'moss-e2e-bin-')));
   mkdirSync(bin, { recursive: true });
   fakeVsCode(bin);
-  process.env.PATH = `${bin}:${PATH_BEFORE}`;
-  rumi = await startRumi({ name: 'science' });
-  restore = pythonFor(rumi.user, python);
-  const shop = await makeShopRepo(rumi.base);
+  env = await startEnv({
+    name: 'science',
+    // The kernel gets the user packages of Python (numpy, matplotlib) from PYTHONUSERBASE.
+    env: pythonEnv(python),
+    hooks: () => ({ net: { vscode: { searchDirs: [bin], codePaths: [] } } }),
+  });
+  matplotlibCache(env.user);
+  const shop = makeShopRepo(env.base);
   writeFileSync(
     join(shop.root, 'analysis.py'),
     [
@@ -74,23 +78,20 @@ beforeAll(async () => {
       '',
     ].join('\n'),
   );
-  repoId = (await rumi.cli.call<{ repo: { id: string } }>('repo.mount', { path: shop.root })).repo
-    .id;
+  repoId = (await env.engine.mount(shop.root)).repo.id;
 });
 
 afterAll(async () => {
-  process.env.PATH = PATH_BEFORE;
-  restore();
-  await rumi?.stop();
+  await env?.stop();
   if (bin) rmSync(bin, { recursive: true, force: true });
 });
 
-describe('Atman and your VS Code in a window of Rumi', () => {
+describe('Atman and your VS Code on the dev server', () => {
   it.skipIf(!python)('runs cells in Atman: console, variables and a plot', async () => {
-    await rumi.cli.call('repo.allow', { repoId, scope: 'shell' });
-    const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await env.engine.grant(repoId, 'shell');
+    const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
-    const problems = await openDesktop(rumi, page);
+    const problems = await openPage(env, page);
     const moss = await openMoss(page, 'atman');
     await moss.getByTestId('atman-tab-files').click();
     await moss.getByTestId('code-file-analysis.py').click();
@@ -124,10 +125,10 @@ describe('Atman and your VS Code in a window of Rumi', () => {
   });
 
   it('opens the repo in the VS Code server of this computer, in Moss', async () => {
-    await rumi.cli.call('repo.allow', { repoId, scope: 'shell' });
-    const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await env.engine.grant(repoId, 'shell');
+    const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
-    const problems = await openDesktop(rumi, page);
+    const problems = await openPage(env, page);
     const moss = await openMoss(page, 'vscode');
     await moss.getByTestId('vscode-start').click();
     const frame = moss.frameLocator('[data-testid="vscode-frame"]');

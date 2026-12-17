@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-enigma-call"
+description = "Enables the enigma_call command without any pre-configured scope."
+commands.allow = ["enigma_call"]
+
+[[permission]]
+identifier = "deny-enigma-call"
+description = "Denies the enigma_call command without any pre-configured scope."
+commands.deny = ["enigma_call"]

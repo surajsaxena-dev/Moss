@@ -443,10 +443,6 @@
   gap: 6px;
 }
 
-.rumi-debug-consent .rumi-consent-chip {
-  align-self: flex-start;
-}
-
 .rumi-debug-go {
   justify-content: center;
 }

@@ -790,7 +790,7 @@ function asNet(a: StoredAnswer): NetAnswer {
 /** The words of a call of net.script that failed (an older Rumi has none). */
 function scriptCallText(error: unknown): string {
   const p = problemOf(error);
-  if (p.kind === 'old') return 'This Rumi cannot run the scripts of Pulse yet. Update Rumi.';
+  if (p.kind === 'old') return 'The kernel of Moss cannot run the scripts of Pulse yet. Update it.';
   if (p.kind === 'blocked') return WORDS.blocked;
   return `The scripts did not run: ${problemText(p)}`;
 }
@@ -818,7 +818,7 @@ export async function compareWith(
   if (needsConsent(repoId, request))
     return {
       ok: false,
-      problem: `Send once on ${place} first: Rumi asks you about ${request.host} then.`,
+      problem: `Send once on ${place} first: Moss asks you about ${request.host} then.`,
     };
   try {
     const answer = await netSend({

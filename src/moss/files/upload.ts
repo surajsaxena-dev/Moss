@@ -4,7 +4,7 @@
  * and `fs.upload.end`. Rumi checks the size, the name and the consent each
  * time. A failure or a stop calls `fs.upload.abort`, so no half file stays.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { CHUNK } from './model.ts';
 
 export interface Uploaded {

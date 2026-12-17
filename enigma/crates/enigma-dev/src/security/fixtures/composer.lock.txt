@@ -1,0 +1,10 @@
+{
+  "packages": [
+    { "name": "symfony/http-kernel", "version": "v4.4.0" },
+    { "name": "local/lib", "version": "1.0.0", "dist": { "type": "path", "url": "../lib" } },
+    { "name": "dev/branch", "version": "dev-main" }
+  ],
+  "packages-dev": [
+    { "name": "phpunit/phpunit", "version": "9.5.0" }
+  ]
+}

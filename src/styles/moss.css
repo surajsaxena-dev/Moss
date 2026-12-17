@@ -449,25 +449,6 @@
   color: var(--moss-ink-muted);
 }
 
-/* The consent bars of Moss: one short line; the long text is in the tooltip. */
-.rumi-moss .rumi-consent-bar {
-  gap: 10px;
-  margin: 6px 8px 0;
-  padding: 5px 6px 5px 10px;
-  border-radius: 10px;
-}
-
-.rumi-moss .rumi-consent-body {
-  display: none;
-}
-
-.rumi-moss .rumi-consent-bar .rumi-button {
-  min-height: 26px;
-  padding: 0 12px;
-  border-radius: 7px;
-  font-size: 12px;
-}
-
 /* The terminals of an IDE. */
 .rumi-moss-term {
   background: var(--moss-panel);

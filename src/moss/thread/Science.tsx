@@ -2,29 +2,37 @@
  * Threadwork for the science engine: Atman, the way "Run a line, see the
  * result".
  *
- * - The top bar: the path of the file in front (it opens Go to File), the
- *   rail of the rooms, the capsule of a debug run while one lives, the kernel
- *   chip (its name and its state, Interrupt and Restart), and the consents.
+ * - The top bar and the bottom bar belong to Moss (bar/). The kernel (its name
+ *   and its state, Interrupt and Restart) is a status item of the bottom bar.
  * - The editor panel: the open files as tabs, the menus of Atman, and the
  *   run control "Run file · Cell · Line". Each cell ("# %%") has a square in
  *   the gutter and a line over it; the line of the caret takes the soft hue
  *   (cellMarks.ts).
- * - The right column: the values of the console (or the files, the outline,
- *   find and the debugger: the tabs of its panel), and the plots under it.
- * - The bottom panel: the console, its history, the help, a terminal, the
- *   tests and the debug output, with the dots of the river of the last runs.
+ * - The column of the values (first on the right): the values of the console
+ *   (or the files, the outline, find and the debugger: the tabs of its
+ *   panel), and the plots under it.
+ * - The console (first at the foot): the console, its history, the help, a
+ *   terminal, the tests and the debug output, with the dots of the river of
+ *   the last runs. Both dock at any place (moss/layout/Dock.tsx) and never
+ *   close.
  * - A thread links the cell that ran last to the values that it changed:
  *   from the line that set each value to its row.
- * - The status line: the branch, the cell of the caret and the save; at its
- *   end the language server, the line and the column, and the kernel.
- *
+
  * The parts, the keys and the test ids come from the engine (atman.tsx), so
  * the other looks of Atman and this one work the same.
  */
-import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { create } from 'zustand';
 import { allowAccess, type RepoAccess } from '../../kernel/access.ts';
-import { useWorld } from '../../kernel/world.ts';
 import { Glyph } from '../../ui/icons.tsx';
 import { ConsoleView, VarLarge } from '../AtmanViews.tsx';
 import {
@@ -39,16 +47,22 @@ import {
 } from '../atman.tsx';
 import { CaretTag } from '../caret.tsx';
 import { EditorArea, type LayoutProps, useLook } from '../chrome.tsx';
-import { DebugCapsule } from '../DebugCapsule.tsx';
 import { DebugPanel } from '../DebugPanel.tsx';
 import { DebugSide } from '../DebugSide.tsx';
 import { closeTab, stateOf, viewOf } from '../docs.ts';
-import { LspChip, useCaret } from '../Editor.tsx';
-import { BranchChip } from '../git/BranchChip.tsx';
+import { useCaret } from '../Editor.tsx';
 import type { IdeDef } from '../ides.ts';
-import { interrupt, restart, type Session, useJupyter } from '../jupyter.ts';
-import { Edge, useLayoutProps } from '../layout/index.ts';
-import { SearchPanel } from '../Panels.tsx';
+import { interrupt, type Session, useJupyter } from '../jupyter.ts';
+import {
+  Berth,
+  Docking,
+  Edge,
+  type Panes,
+  useBerths,
+  useDocking,
+  useLayoutProps,
+} from '../layout/index.ts';
+import { ProblemsPanel, SearchPanel } from '../Panels.tsx';
 import { tintOf } from '../Paper.tsx';
 import { setRunCellTestId } from '../polish.ts';
 import { MadeFrom, useChangedNames, useRuns, VarSnapshot } from '../River.tsx';
@@ -59,7 +73,6 @@ import { TestLanes } from '../TestLanes.tsx';
 import { AtmanDialogs } from '../Tide.tsx';
 import { CodeTree } from '../Tree.tsx';
 import { InfoButton } from './Info.tsx';
-import { KernelChip, kernelStatus } from './Kernel.tsx';
 import { Key, onTabKeys, Panel } from './parts.tsx';
 import {
   assignLineOf,
@@ -74,16 +87,18 @@ import {
 } from './sci.ts';
 import { type Thread, Threads } from './Threads.tsx';
 import { PlotsBody, PlotTools, VarRows } from './Vars.tsx';
-import { ConsentSwitch, TwFrame } from './Window.tsx';
+import { TwFrame } from './Window.tsx';
 
 /** The glyphs of the tabs of the right column. */
-const SIDE_GLYPH: Record<SidePane, 'variable' | 'files' | 'outline' | 'seek' | 'bug'> = {
-  variables: 'variable',
-  files: 'files',
-  outline: 'outline',
-  find: 'seek',
-  debugger: 'bug',
-};
+const SIDE_GLYPH: Record<SidePane, 'variable' | 'files' | 'outline' | 'seek' | 'bug' | 'problems'> =
+  {
+    variables: 'variable',
+    files: 'files',
+    outline: 'outline',
+    find: 'seek',
+    debugger: 'bug',
+    problems: 'problems',
+  };
 
 /**
  * The pane in front of the right column and of the bottom panel. They follow
@@ -480,6 +495,7 @@ function SidePanels({
         {pane === 'outline' ? <Outline tab={model.tab} /> : null}
         {pane === 'find' ? <SearchPanel repoId={repoId} /> : null}
         {pane === 'debugger' ? <DebugSide repoId={repoId} def={def} /> : null}
+        {pane === 'problems' ? <ProblemsPanel /> : null}
       </Panel>
       <Panel
         k="P"
@@ -637,74 +653,11 @@ function LowPanel({
   );
 }
 
-/** The offsets of the cells ("# %%") of a text, read once for each version of the text. */
-const startsOf = new WeakMap<object, number[]>();
-function cellStarts(doc: { iterLines(): Iterable<string> }): number[] {
-  const known = startsOf.get(doc);
-  if (known) return known;
-  const mark = /^\s*#\s*(%%|In\[|<codecell>)/;
-  const out: number[] = [];
-  let at = 0;
-  for (const line of doc.iterLines()) {
-    if (mark.test(line)) out.push(at);
-    at += line.length + 1;
-  }
-  startsOf.set(doc, out);
-  return out;
-}
-
-/** The start of the status line: the branch, the cell of the caret and the save. */
-function Status({ repoId, tab }: { repoId: string; tab: CodeTab | null }) {
-  const head = useCaret((s) => s.pos[0].head);
-  const cell = useMemo(() => {
-    const st = tab ? stateOf(tab.id) : undefined;
-    if (!st) return null;
-    const starts = cellStarts(st.doc);
-    if (starts.length === 0) return null;
-    let n = 0;
-    for (const at of starts) {
-      if (at > head) break;
-      n++;
-    }
-    return { n: Math.max(1, n), of: starts.length };
-  }, [tab, head]);
-  return (
-    <span className="tw-sci-status" data-testid="code-status">
-      <BranchChip repoId={repoId} />
-      {cell ? (
-        <span>
-          cell {cell.n} of {cell.of}
-        </span>
-      ) : null}
-      {tab ? <span>{tab.saving ? 'Saving…' : tab.dirty ? 'Not saved' : 'Saved'}</span> : null}
-    </span>
-  );
-}
-
-/** The end of the status line: the language server, the line and the column, and the kernel. */
-function StatusEnd({ repoId, model }: { repoId: string; model: AtmanModel }) {
-  const c = useCaret((s) => s.pos[0]);
-  const { tab, session } = model;
-  return (
-    <>
-      {tab ? <LspChip repoId={repoId} tab={tab} /> : null}
-      {tab ? (
-        <span data-testid="code-cursor">
-          Ln {c.line}, Col {c.col}
-        </span>
-      ) : null}
-      <span>{kernelStatus(session)}</span>
-    </>
-  );
-}
-
 export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
   const root = useRef<HTMLDivElement | null>(null);
-  const layout = useLayoutProps(def.id);
   const { prefs } = useLook(def.id);
   const model = useAtman(def, repoId, access);
   const { session, tab } = model;
-  const repoName = useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name ?? 'repo');
   const panes = usePanes(session);
   const changed = useChangedNames(session);
   const run = useLinks((s) => s.run);
@@ -727,49 +680,12 @@ export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
         }))
       : [];
 
-  return (
-    <TwFrame
-      room={def.id}
-      hue={def.id}
-      testId={`moss-${def.id}`}
-      crumb={[repoName, ...(tab ? tab.path.split('/') : [])]}
-      className="tw-sci"
-      bodyClassName="tw-sci-body"
-      chips={
-        <>
-          <DebugCapsule repoId={repoId} def={def} />
-          <KernelChip
-            session={session}
-            onInterrupt={() => session && void interrupt(session)}
-            onRestart={() => session && void restart(session)}
-            testId="atman-kernel"
-            interruptTestId="atman-interrupt"
-          />
-          <ConsentSwitch repoId={repoId} access={access} scope="write" />
-          <ConsentSwitch repoId={repoId} access={access} scope="shell" />
-        </>
-      }
-      status={<Status repoId={repoId} tab={tab} />}
-      statusEnd={<StatusEnd repoId={repoId} model={model} />}
-    >
-      <RunLinksWatcher session={session} tab={tab} />
-      <div ref={root} className="tw-sci-grid tw-cascade" data-tw-root {...layout}>
-        <CodePanel def={def} repoId={repoId} model={model} links={links} />
-        {/* The borders stand in the gaps of the grid: the area of a pane is their frame of reference. */}
-        <Edge
-          ide={def.id}
-          pane="tools"
-          at="start"
-          style={{ gridArea: 'side' }}
-          measure={(edge) => edge.parentElement?.querySelector<HTMLElement>('.tw-sci-side') ?? null}
-        />
-        <Edge
-          ide={def.id}
-          pane="panel"
-          at="start"
-          style={{ gridArea: 'low' }}
-          measure={(edge) => edge.parentElement?.querySelector<HTMLElement>('.tw-sci-low') ?? null}
-        />
+  // The values and the plots, and the console: both always show, at the place where you docked them.
+  const docked: Panes = {
+    tools: {
+      name: 'Variables and plots',
+      open: true,
+      node: (
         <SidePanels
           def={def}
           repoId={repoId}
@@ -778,6 +694,12 @@ export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
           onPane={panes.pickSide}
           changed={changed}
         />
+      ),
+    },
+    panel: {
+      name: 'Console',
+      open: true,
+      node: (
         <LowPanel
           repoId={repoId}
           access={access}
@@ -786,10 +708,79 @@ export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
           onPane={panes.pickLow}
           consoleView={prefs.consoleView}
         />
-        <Threads root={root} threads={threads} />
-        {prefs.caretTag ? <CaretTag root={root} cells /> : null}
+      ),
+    },
+  };
+
+  return (
+    <Docking ide={def.id} panes={docked}>
+      <TwFrame
+        hue={def.id}
+        testId={`moss-${def.id}`}
+        className="tw-sci"
+        bodyClassName="tw-sci-body"
+      >
+        <RunLinksWatcher session={session} tab={tab} />
+        <SciGrid ide={def.id} root={root} threads={threads} caretTag={prefs.caretTag}>
+          <CodePanel def={def} repoId={repoId} model={model} links={links} />
+        </SciGrid>
+        <AtmanDialogs model={model} def={def} />
+      </TwFrame>
+    </Docking>
+  );
+}
+
+/**
+ * The grid of Atman: the left place, the code over the foot, the right place. The first size of a
+ * place is the first size of the pane in front of it. The threads and the tag of the caret draw over
+ * the whole grid, so they stand in the grid, never in a berth (a berth hides what overflows it).
+ */
+function SciGrid({
+  ide,
+  root,
+  threads,
+  caretTag,
+  children,
+}: {
+  ide: IdeDef['id'];
+  root: RefObject<HTMLDivElement | null>;
+  threads: Thread[];
+  caretTag: boolean;
+  children: ReactNode;
+}) {
+  const layout = useLayoutProps(ide);
+  const has = useBerths();
+  const d = useDocking();
+  const front = d?.front;
+  const lead = d?.lead;
+  // A thread runs from the end of a line of code to its value, so it shows when the values stand
+  // to the right of the code, in their place. On the left or at the foot it would cross the code.
+  const toRight =
+    has.right && d?.dock.tools === 'right' && front?.right === 'tools' && d.sheet !== 'tools';
+  let i = 0;
+  const step = () => ({ '--i': i++ }) as CSSProperties;
+  const style = {
+    ...layout.style,
+    '--moss-first-left': `var(--tw-first-${lead?.left ?? 'tools'})`,
+    '--moss-first-right': `var(--tw-first-${lead?.right ?? 'tools'})`,
+    '--moss-first-bottom': `var(--tw-first-${lead?.bottom ?? 'panel'}-h)`,
+  } as CSSProperties;
+  return (
+    <div
+      ref={root}
+      className={`tw-sci-grid tw-cascade ${has.left ? 'has-left' : ''} ${has.right ? 'has-right' : ''}`}
+      data-tw-root
+      data-moss-layout={layout['data-moss-layout']}
+      style={style}
+    >
+      <Berth place="left" className="tw-sci-west" style={step()} />
+      <div className="tw-sci-center" style={step()}>
+        {children}
+        <Berth place="bottom" className="tw-sci-foot" />
       </div>
-      <AtmanDialogs model={model} def={def} />
-    </TwFrame>
+      <Berth place="right" className="tw-sci-east" style={step()} />
+      <Threads root={root} threads={toRight ? threads : []} />
+      {caretTag ? <CaretTag root={root} cells /> : null}
+    </div>
   );
 }

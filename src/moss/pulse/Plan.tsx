@@ -11,7 +11,9 @@
  * - "Send N requests" (↩) and Cancel (Esc). The card rises in once when it
  *   comes (a fade with "reduce motion").
  */
+
 import { type CSSProperties, useEffect, useLayoutEffect, useRef } from 'react';
+import { Orb } from '../../ui/fx/index.ts';
 import { useMoss } from '../moss.ts';
 import { hueVars } from '../thread/parts.tsx';
 import { baseOf } from './format.ts';
@@ -123,7 +125,7 @@ export function PlanCard({ plan, where }: { plan: SetPlan; where: PlanWhere }) {
         <span className="pl-plan-rule">
           {plan.single
             ? 'It goes to this host only. A script can sign it, but no secret goes to another host.'
-            : 'The set stops at the first “no” in a Rumi dialog, and when a request with a secret fails.'}
+            : 'The set stops at the first “no” in a dialog, and when a request with a secret fails.'}
         </span>
         <span className="pl-plan-acts">
           <button
@@ -143,6 +145,7 @@ export function PlanCard({ plan, where }: { plan: SetPlan; where: PlanWhere }) {
             disabled={n === 0 || busy}
             data-testid="pulse-plan-send"
           >
+            {busy ? <Orb activity="running" size={20} /> : null}
             {n === 0
               ? 'Nothing can go'
               : plan.live && plan.single
@@ -181,9 +184,9 @@ function PlanRow({ item, n }: { item: PlanItem; n: number }) {
         </span>
       )}
       {item.ask ? (
-        <span className="pl-plan-ask" title="Rumi asks you in its dialog before this request goes">
+        <span className="pl-plan-ask" title="Moss asks you in a dialog before this request goes">
           <PIcon name="clock" size={11} />
-          Rumi asks first
+          Moss asks first
         </span>
       ) : (
         <span className="pl-plan-ask" />

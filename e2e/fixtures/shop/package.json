@@ -1,0 +1,9 @@
+{
+  "name": "shop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "api": "node api/server.ts",
+    "worker": "node worker/emails.ts"
+  }
+}

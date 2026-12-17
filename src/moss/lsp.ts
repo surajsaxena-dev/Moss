@@ -7,7 +7,7 @@
  *   change first before a request (see docs.ts).
  * - Diagnostics come as "lsp.diagnostics" events.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel, Turns } from '@engine';
 import { create } from 'zustand';
 import { DIALOG_CAP } from '../kernel/access.ts';
 import { toast } from '../ui/toast.ts';
@@ -202,10 +202,21 @@ export async function lspOpen(repoId: string, path: string, text: string): Promi
   }
 }
 
+/**
+ * The messages about one file reach its server in the order that Moss sends them. Enigma runs the
+ * calls of a page side by side, so a change waits for the change before it, and a request waits
+ * for the changes before it: else the server could keep an older text, or answer for one.
+ */
+const turns = new Turns();
+
+function inTurn(k: string, send: () => Promise<unknown>): void {
+  turns.run(k, send).catch(() => {});
+}
+
 /** Give the server the new text of an open file. */
 export function lspChange(repoId: string, path: string, text: string): void {
   if (!isOpenInServer(repoId, path)) return;
-  kernel.call('lsp.change', { repoId, path, text }).catch(() => {});
+  inTurn(key(repoId, path), () => kernel.call('lsp.change', { repoId, path, text }));
 }
 
 export function lspClose(repoId: string, path: string): void {
@@ -218,7 +229,7 @@ export function lspClose(repoId: string, path: string): void {
     delete diagnostics[k];
     return { open, diagnostics };
   });
-  kernel.call('lsp.close', { repoId, path }).catch(() => {});
+  inTurn(k, () => kernel.call('lsp.close', { repoId, path }));
 }
 
 export async function lspRequest<T>(
@@ -228,6 +239,7 @@ export async function lspRequest<T>(
   params: Record<string, unknown>,
 ): Promise<T | null> {
   if (!isOpenInServer(repoId, path)) return null;
+  await turns.settled(key(repoId, path));
   const r = await kernel.call<{ result: T | null }>(
     'lsp.request',
     { repoId, path, method, params },

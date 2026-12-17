@@ -1,11 +1,10 @@
 /**
- * The run capsule of Gusto, in the top bar: the run configuration (a main
- * class of the repo), Run and Debug, and the state of the last build and of
- * the tests.
+ * The run configurations of Gusto, behind "Run settings" in the bottom bar: the run configuration
+ * (a main class of the repo), Run, Debug and Profile, and the tasks of the build.
  *
  * - The configurations are the main classes of the Java model of the repo
- *   (dev.java). The tasks of Gradle and Maven show in the menu; the Run app
- *   runs them.
+ *   (dev.java). The tasks of Gradle and Maven show in the menu; they run in the
+ *   terminal.
  * - Run starts the main class with a watch, Debug starts it with the
  *   debugger, and Profile (in the menu) with a CPU profile. The kernel builds
  *   the class first: Gradle or Maven offline, or javac into the Rumi home.
@@ -15,22 +14,19 @@
  *   (the keys of IntelliJ IDEA, in debugkeys.ts) run it. A program that you
  *   choose there shows here too.
  */
-import { openApp } from '@rumi/app-sdk';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+
+import { openApp } from '@engine';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { allowAccess, useAccess } from '../kernel/access.ts';
+import { Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
+import { Pop } from './bar/Pop.tsx';
 import { type RunMode, useDebug, useDebugUi } from './debug.ts';
 import { startProgram, targetKey } from './debugkeys.ts';
 import { loadJava, useDev } from './devtools.ts';
-import {
-  buildTasks,
-  javaLaneSummary,
-  type RunConfig,
-  runConfigs,
-  secondsWords,
-} from './gustomodel.ts';
+import { buildTasks, type RunConfig, runConfigs } from './gustomodel.ts';
 import { type IdeDef, ideDef } from './ides.ts';
 import { useCode } from './store.ts';
 
@@ -204,250 +200,60 @@ const MODE_WORDS: Record<RunMode, string> = {
   profile: 'Profile',
 };
 
-/** The state of the last build of the Java run in front, or null. */
-function useBuildState(
-  repoId: string,
-): { word: string; text: string; tone: 'ok' | 'err' | 'busy'; title: string } | null {
-  const run = useDebug((s) => {
-    const id = s.front[repoId];
-    const r = id ? s.runs[id] : undefined;
-    return r && r.language === 'java' ? r : null;
-  });
-  const ms = useRunCapsule((s) => (run ? s.builds[run.id] : undefined));
-  if (!run) return null;
-  const name = run.program.split('.').pop() ?? run.program;
-  if (ms !== undefined)
-    return {
-      word: 'Build',
-      text: secondsWords(ms),
-      tone: 'ok',
-      title: `The build of ${name} took ${secondsWords(ms)}.`,
-    };
-  if (run.state === 'building')
-    return { word: '', text: 'Building…', tone: 'busy', title: `Building ${name}…` };
-  if (run.state === 'starting')
-    return { word: '', text: 'Starting…', tone: 'busy', title: `Starting ${name}…` };
-  if (run.state === 'ended' && sawBuild.has(run.id))
-    return {
-      word: 'Build',
-      text: 'failed',
-      tone: 'err',
-      title: run.message ?? `The build of ${name} stopped. The Debug panel shows the output.`,
-    };
-  return null;
-}
-
-/** The state of the Java tests of a repo: a run now, or the last result of each test. */
-function useTestState(
-  repoId: string,
-): { word: string; text: string; failed: number; busy: boolean } | null {
-  const frontId = useDev((s) => s.front[repoId] ?? null);
-  const run = useDev((s) => (frontId ? s.runs[frontId] : undefined));
-  const lanes = useDev((s) => s.lanes[repoId]);
-  return useMemo(() => {
-    const java = run && (run.runner === 'gradle' || run.runner === 'maven');
-    if (java && run.state === 'running')
-      return { word: '', text: 'Testing…', failed: 0, busy: true };
-    const sum = javaLaneSummary(lanes ?? {});
-    if (sum.total === 0) return null;
-    return { word: 'Tests', text: String(sum.total), failed: sum.failed, busy: false };
-  }, [run, lanes]);
-}
-
 /**
- * Fit the capsule into the top bar. Its room is the width of all its words
- * (measured once for each change of the words). In a narrow top bar it gets
- * less: then it hides the name of the build tool, next the small words of
- * its chips, and next the time of the build, before it cuts the name of the
- * configuration. A resize observer does this only when the room changes.
+ * Run settings: the menu of the run configurations, over its icon in the bottom bar (Gusto). It
+ * also keeps what the capsule kept: the Java model of the repo is read when Gusto shows, and the
+ * configuration that you chose last is the program of Run and Debug, so Control-R runs it.
  */
-function useFit(
-  outer: React.RefObject<HTMLDivElement | null>,
-  inner: React.RefObject<HTMLDivElement | null>,
-  words: string,
-): void {
-  // biome-ignore lint/correctness/useExhaustiveDependencies: new words measure the capsule again
-  useLayoutEffect(() => {
-    const el = outer.current;
-    const cap = inner.current;
-    if (!el || !cap) return;
-    let live = true;
-    const fit = () => {
-      el.classList.remove('is-tight', 'is-tighter', 'is-tightest');
-      const name = cap.querySelector<HTMLElement>('.gusto-config-name');
-      const cut = () => !!name && name.scrollWidth > name.clientWidth + 1;
-      for (const level of ['is-tight', 'is-tighter', 'is-tightest'])
-        if (cut()) el.classList.add(level);
-    };
-    const measure = () => {
-      el.classList.remove('is-tight', 'is-tighter', 'is-tightest');
-      // The width with all the words: no limit of the room while it measures.
-      cap.style.width = 'max-content';
-      cap.style.maxWidth = 'none';
-      cap.style.flexShrink = '0';
-      const full = cap.getBoundingClientRect().width;
-      cap.style.width = '';
-      cap.style.maxWidth = '';
-      cap.style.flexShrink = '';
-      el.style.flexBasis = `${Math.ceil(full) + 1}px`;
-      fit();
-    };
-    measure();
-    // The font of the words can come after the first measure.
-    void document.fonts?.ready.then(() => {
-      if (live) measure();
-    });
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => {
-      live = false;
-      ro.disconnect();
-    };
-  }, [words]);
-}
-
-/** The run capsule: the configuration, Run, Debug, and the state of the build and the tests. */
-export function RunCapsule({ repoId, def }: { repoId: string; def: IdeDef }) {
-  const projects = useDev((s) => s.java[repoId]);
-  const chosenId = useRunCapsule((s) => s.chosen[repoId]);
-  const program = useDebugUi((s) => s.program[repoId]);
-  const failed = useRunCapsule((s) => s.failed[repoId] === true);
+export function RunSettings({ repoId }: { repoId: string | null }) {
+  const projects = useDev((s) => (repoId ? s.java[repoId] : undefined));
+  const chosenId = useRunCapsule((s) => (repoId ? s.chosen[repoId] : undefined));
+  const program = useDebugUi((s) => (repoId ? s.program[repoId] : undefined));
+  const failed = useRunCapsule((s) => (repoId ? s.failed[repoId] === true : false));
   const menu = useRunCapsule((s) => s.menu);
-  const starting = useDebug((s) => s.starting[repoId] === true);
-  const build = useBuildState(repoId);
-  const tests = useTestState(repoId);
-  const box = useRef<HTMLDivElement | null>(null);
-  const outer = useRef<HTMLDivElement | null>(null);
   const configs = useMemo(() => runConfigs(projects ?? []), [projects]);
   const tasks = useMemo(() => buildTasks(projects ?? []), [projects]);
   const chosen = pick(configs, program, chosenId);
+  const anchor = useRef<HTMLElement | null>(null);
+  const close = useCallback(() => useRunCapsule.setState({ menu: false }), []);
 
   useEffect(() => {
-    refreshJava(repoId, 60_000);
+    if (repoId) refreshJava(repoId, 60_000);
   }, [repoId]);
 
   // A choice of an earlier visit is the program of Run and Debug again, so Control-R runs it.
   useEffect(() => {
+    if (!repoId) return;
     const stored = configs.find((c) => c.id === chosenId);
     if (stored && !useDebugUi.getState().program[repoId])
       useDebugUi.setState((s) => ({ program: { ...s.program, [repoId]: programKey(stored) } }));
   }, [configs, chosenId, repoId]);
 
-  const loading = projects === undefined && !failed;
-  const name = chosen ? chosen.label : loading ? 'Reading the project…' : 'No main class';
-  const run = (mode: RunMode) => {
-    if (chosen) void runConfig(repoId, chosen, mode, def);
-  };
-  useFit(
-    outer,
-    box,
-    [
-      name,
-      chosen?.build ?? '',
-      build ? `${build.word} ${build.text}` : '',
-      tests ? `${tests.word} ${tests.text} ${tests.failed}` : '',
-    ].join('|'),
-  );
+  // The menu hangs from the icon of Run settings in the bar.
+  anchor.current = document.querySelector<HTMLElement>('[data-bar="runsettings"]');
+  if (!repoId) return null;
   return (
-    <div ref={outer} className="gusto-capsule-box">
-      <div
-        ref={box}
-        className="gusto-capsule"
-        role="toolbar"
-        aria-label="Run configuration"
-        data-testid="gusto-run-capsule"
-      >
-        <div className="gusto-config-box">
-          <button
-            type="button"
-            className={`gusto-config ${chosen ? '' : 'is-empty'}`}
-            aria-haspopup="menu"
-            aria-expanded={menu}
-            title={
-              chosen
-                ? `${chosen.className} · ${chosen.build}: choose the run configuration`
-                : loading
-                  ? 'Gusto reads the Java projects of the repo.'
-                  : 'Gusto runs a class with "public static void main(String[] args)". Add one, then choose it here.'
-            }
-            onClick={() => {
-              if (!menu) refreshJava(repoId);
-              useRunCapsule.setState({ menu: !menu });
-            }}
-            data-testid="gusto-config"
-          >
-            <span className="gusto-config-mark" aria-hidden />
-            <span className="gusto-config-name">{name}</span>
-            {chosen ? <span className="gusto-config-build">{chosen.build}</span> : null}
-            <Glyph name="chevron-down" size={11} />
-          </button>
-          {menu ? (
-            <ConfigMenu
-              repoId={repoId}
-              configs={configs}
-              chosen={chosen}
-              tasks={tasks}
-              loading={loading}
-              anchor={box}
-              onRun={(c, mode) => void runConfig(repoId, c, mode, def)}
-            />
-          ) : null}
-        </div>
-        <button
-          type="button"
-          className="gusto-run"
-          disabled={!chosen || starting}
-          aria-label={chosen ? `Run ${chosen.label} (Control-R)` : 'Run: no main class'}
-          title={chosen ? `Run ${chosen.label} (⌃R)` : 'No main class to run'}
-          onClick={() => run('watch')}
-          data-testid="gusto-run"
-        >
-          <Glyph name="play" size={12} />
-        </button>
-        <button
-          type="button"
-          className="gusto-debug"
-          disabled={!chosen || starting}
-          aria-label={chosen ? `Debug ${chosen.label} (Control-D)` : 'Debug: no main class'}
-          title={chosen ? `Debug ${chosen.label} (⌃D)` : 'No main class to debug'}
-          onClick={() => run('debug')}
-          data-testid="gusto-debug"
-        >
-          <Glyph name="bug" size={14} />
-        </button>
-        {build || tests ? <span className="gusto-capsule-sep" aria-hidden /> : null}
-        {build ? (
-          <span
-            className={`gusto-state is-build is-${build.tone}`}
-            title={build.title}
-            data-testid="gusto-build"
-          >
-            <i aria-hidden />
-            {build.word ? <span className="gusto-state-word">{build.word} </span> : null}
-            {build.text}
-          </span>
-        ) : null}
-        {tests ? (
-          <button
-            type="button"
-            className={`gusto-state ${tests.busy ? 'is-busy' : tests.failed ? 'is-err' : 'is-ok'}`}
-            title="Show the Tests panel (⌘4)"
-            aria-label={`${tests.word} ${tests.text}${tests.failed ? `, ${tests.failed} failed` : ''}: show the Tests panel`}
-            onClick={() => useCode.setState({ panel: true, panelTab: 'tests' })}
-            data-testid="gusto-tests"
-          >
-            <i aria-hidden />
-            {tests.word ? <span className="gusto-state-word">{tests.word} </span> : null}
-            {tests.text}
-            {tests.busy ? null : tests.failed ? (
-              <span className="gusto-state-fail"> · {tests.failed} ✕</span>
-            ) : (
-              <span className="gusto-state-pass"> ✓</span>
-            )}
-          </button>
-        ) : null}
-      </div>
-    </div>
+    <Pop
+      anchor={anchor}
+      open={menu}
+      onClose={close}
+      above
+      align="start"
+      label="Run settings"
+      className="moss-run-pop"
+      focus={false}
+      testId="gusto-run-pop"
+    >
+      <ConfigMenu
+        repoId={repoId}
+        configs={configs}
+        chosen={chosen}
+        tasks={tasks}
+        loading={projects === undefined && !failed}
+        anchor={anchor}
+        onRun={(c, mode) => void runConfig(repoId, c, mode)}
+      />
+    </Pop>
   );
 }
 
@@ -466,17 +272,14 @@ function ConfigMenu({
   chosen: RunConfig | null;
   tasks: Array<{ id: string; label: string; project: string }>;
   loading: boolean;
-  anchor: React.RefObject<HTMLDivElement | null>;
+  anchor: React.RefObject<HTMLElement | null>;
   onRun(config: RunConfig, mode: RunMode): void;
 }) {
   const list = useRef<HTMLDivElement | null>(null);
   const [ready, setReady] = useState(false);
   const close = (focus = true) => {
     useRunCapsule.setState({ menu: false });
-    if (focus)
-      anchor.current
-        ?.querySelector<HTMLElement>('[data-testid="gusto-config"]')
-        ?.focus({ preventScroll: true });
+    if (focus) anchor.current?.focus({ preventScroll: true });
   };
 
   // The chosen row takes the focus; a click outside closes the menu.
@@ -486,7 +289,9 @@ function ConfigMenu({
     (on ?? items?.[0])?.focus({ preventScroll: true });
     setReady(true);
     const down = (e: PointerEvent) => {
-      if (!anchor.current?.contains(e.target as Node)) useRunCapsule.setState({ menu: false });
+      const t = e.target as Node;
+      if (!anchor.current?.contains(t) && !list.current?.contains(t))
+        useRunCapsule.setState({ menu: false });
     };
     document.addEventListener('pointerdown', down, true);
     return () => document.removeEventListener('pointerdown', down, true);
@@ -529,9 +334,11 @@ function ConfigMenu({
       <p className="gusto-menu-head">Main classes</p>
       {configs.length === 0 ? (
         <p className="gusto-menu-note">
-          {loading
-            ? 'Gusto reads the Java projects of the repo…'
-            : 'No main class. Gusto runs a class with "public static void main(String[] args)".'}
+          {loading ? (
+            <Wait activity="reading">Gusto reads the Java projects of the repo…</Wait>
+          ) : (
+            'No main class. Gusto runs a class with "public static void main(String[] args)".'
+          )}
         </p>
       ) : (
         configs.map((c) => (
@@ -586,15 +393,15 @@ function ConfigMenu({
       {tasks.length > 0 ? (
         <>
           <hr className="gusto-menu-sep" />
-          <p className="gusto-menu-head">Tasks of the build · in the Run app</p>
+          <p className="gusto-menu-head">Tasks of the build · in the terminal</p>
           {tasks.map((t) => (
             <button
               key={t.id}
               type="button"
               role="menuitem"
               className="gusto-menu-item is-task"
-              onClick={act(() => openApp('run', { repoId }))}
-              title="The Run app runs the tasks of the build"
+              onClick={act(() => openApp('terminal', { repoId }))}
+              title="The tasks of the build run in the terminal"
             >
               <span className="gusto-menu-check" aria-hidden />
               <span className="gusto-menu-name">{t.label}</span>

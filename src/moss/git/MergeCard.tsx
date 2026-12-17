@@ -142,7 +142,7 @@ export function MergeCard({
         <div className="rgit-mc-fc rgit-bad" role="alert">
           <GitIcon name="warn" size={16} />
           <span>
-            <b>Rumi could not look.</b> {preview.error}
+            <b>Moss could not look.</b> {preview.error}
           </span>
         </div>
       ) : null}

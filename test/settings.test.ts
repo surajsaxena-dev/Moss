@@ -126,7 +126,7 @@ describe('the rows of the sheet', () => {
       'Switcher',
       'Light',
       'Light colors',
-      'Show Pulse on the rail',
+      'Show Pulse in the bottom bar',
       'Open each file in the IDE that fits',
     ]);
     expect(rowsOf('looks').map((r) => r.name)).toEqual([
@@ -315,7 +315,7 @@ describe('a change and its Undo', () => {
     const start = applyChoice('start-screen', 'threads');
     expect(start && sentenceOf(start)).toBe('Start screen: Threads, was Sentence.');
     const rail = applyChoice('pulse-rail', 'off');
-    expect(rail && sentenceOf(rail)).toBe('Pulse on the rail: Off, was On.');
+    expect(rail && sentenceOf(rail)).toBe('Pulse in the bottom bar: Off, was On.');
     const look = applyChoice('look.zeal', 'loom');
     expect(look && sentenceOf(look)).toBe('Zeal look: Loom, was Threadwork.');
   });
@@ -398,13 +398,13 @@ describe('the finish of Moss', () => {
     expect(finishOf()).toBe('dark');
   });
 
-  it('as the system: Dark or Pastel, as the desktop is', () => {
+  it('as the system: Dark or Pastel, as macOS is, whatever the desktop is', () => {
+    const mac = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'pastel';
     setFinish('system');
-    useThemeStore.setState({ theme: 'pastel' });
-    expect(useMoss.getState().desktop).toBe('pastel');
-    expect(themeOf('atman')).toBe('atman-pastel');
-    useThemeStore.setState({ theme: 'midnight' });
-    expect(useMoss.getState().desktop).toBe('dark');
+    expect(useMoss.getState().desktop).toBe(mac);
+    expect(themeOf('atman')).toBe(`atman-${mac}`);
+    useThemeStore.setState({ theme: mac === 'pastel' ? 'midnight' : 'pastel' });
+    expect(useMoss.getState().desktop).toBe(mac);
     expect(rowOf('finish')?.now()).toBe('system');
   });
 });

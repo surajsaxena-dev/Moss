@@ -11,17 +11,23 @@
  * The order: the last use in Moss, then the last change. It holds while the
  * start screen shows, so a row never jumps under the pointer.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { repoFit } from '../fit.ts';
 import { filesOf } from '../Palette.tsx';
-import { type Project, type ProjectFacts, type RumiRepo, sortProjects, weeksOf } from './model.ts';
+import {
+  type EngineRepo,
+  type Project,
+  type ProjectFacts,
+  sortProjects,
+  weeksOf,
+} from './model.ts';
 import { useUsed } from './used.ts';
 
 interface RecentStore {
   /** The repos that Rumi knows, or null while the first list loads. */
-  repos: RumiRepo[] | null;
+  repos: EngineRepo[] | null;
   /** What went wrong with the list, in the words of Rumi. */
   failed: string | null;
   facts: Record<string, ProjectFacts>;
@@ -134,7 +140,7 @@ function readFiles(repoId: string): void {
 
 const asked = new Set<string>();
 
-function readFacts(repo: RumiRepo): void {
+function readFacts(repo: EngineRepo): void {
   if (asked.has(repo.id)) return;
   asked.add(repo.id);
   if (repo.state === 'missing') {
@@ -152,7 +158,7 @@ let listing: Promise<void> | null = null;
 /** Read the list of Rumi again, and the facts of the projects that are new in it. */
 export function loadProjects(): Promise<void> {
   listing ??= kernel
-    .call<{ repos: RumiRepo[] }>('repo.list', {}, 20_000)
+    .call<{ repos: EngineRepo[] }>('repo.list', {}, 20_000)
     .then(
       (r) => {
         useRecent.setState({ repos: r.repos, failed: null });
@@ -160,7 +166,7 @@ export function loadProjects(): Promise<void> {
       },
       (e: unknown) =>
         useRecent.setState({
-          failed: (e as Error).message || 'Moss could not read the projects of Rumi.',
+          failed: (e as Error).message || 'Moss could not read its projects.',
         }),
     )
     .finally(() => {
@@ -194,7 +200,7 @@ kernel.onEvent((e) => {
 });
 
 kernel.onState((s) => {
-  if (s === 'locked' || s === 'closed') {
+  if (s === 'closed') {
     asked.clear();
     weekReads.clear();
     useRecent.setState({ repos: null, failed: null, facts: {} });

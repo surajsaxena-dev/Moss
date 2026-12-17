@@ -6,7 +6,7 @@
  * Staged files are linked by a thread. The thread has a bead for each file,
  * and it turns to the hue of the IDE between two staged files.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useAccess } from '../../kernel/access.ts';
 import { commit, discardPaths, stageAll, stagePaths, unstageAll, unstagePaths } from './actions.ts';

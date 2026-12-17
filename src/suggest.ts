@@ -1,7 +1,7 @@
 /**
- * A change that Claude suggests for a file, from the Ask app of Rumi.
+ * A change that an assistant suggests for a file.
  *
- * The desktop opens Moss with the params repoId, path and "change" (JSON).
+ * Moss opens with the params repoId, path and "change" (JSON).
  * Moss puts the change into the file as an unsaved edit (moss/docs.ts,
  * applySuggestion), and then it opens the file in the IDE that fits it. You
  * review the change, then save it (Command-S) or undo it (Command-Z).

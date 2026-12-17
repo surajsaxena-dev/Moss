@@ -9,7 +9,7 @@
  * - A link to a file of the repo opens the file in Moss.
  * - A web link opens in a new tab of the browser: the desktop opens it.
  */
-import { kernel, openUrl } from '@rumi/app-sdk';
+import { kernel, openUrl } from '@engine';
 import type { Nodes, Root, RootContent } from 'mdast';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { ThemedToken } from 'shiki/core';

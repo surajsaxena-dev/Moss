@@ -10,8 +10,10 @@
  * - Values from scripts: the values that the scripts of this session keep,
  *   in memory, with Clear. The cookies of the places too.
  */
-import { kernel } from '@rumi/app-sdk';
+
+import { kernel } from '@engine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Orb, Wait } from '../../../ui/fx/index.ts';
 import { toast } from '../../../ui/toast.ts';
 import { openFile } from '../../docs.ts';
 import { useDialogFocus } from '../../focus.ts';
@@ -94,7 +96,7 @@ export function FoundPlaces({ repoId, repo }: { repoId: string; repo: RepoReques
     setAsking(true);
     try {
       const context = [
-        'The places that Rumi found in the code of the repo (env, origin, file:line):',
+        'The places that Moss found in the code of the repo (env, origin, file:line):',
         ...found
           .slice(0, 60)
           .map((c) => `${c.env} ${c.origin}${c.basePath ?? ''} ${c.source.path}:${c.source.line}`),
@@ -153,7 +155,11 @@ export function FoundPlaces({ repoId, repo }: { repoId: string; repo: RepoReques
             onClick={() => void ask()}
             data-testid="pulse-found-claude"
           >
-            <Ico name="spark" size={12} stroke={1.7} />
+            {asking ? (
+              <Orb activity="reading" size={20} />
+            ) : (
+              <Ico name="spark" size={12} stroke={1.7} />
+            )}
             {asking ? 'Claude is reading…' : claude.length ? 'Ask Claude again' : 'Ask Claude'}
           </button>
           <button type="button" className="pr-btn is-ghost is-sm" onClick={() => void look(true)}>
@@ -163,13 +169,10 @@ export function FoundPlaces({ repoId, repo }: { repoId: string; repo: RepoReques
       </div>
       {state === 'scan' ? (
         <div className="pr-scan" role="status">
-          <span>Reading the files of this repo…</span>
-          <span className="pr-bar">
-            <i />
-          </span>
+          <Wait activity="reading">Reading the files of this repo…</Wait>
         </div>
       ) : state === 'old' ? (
-        <p className="pr-empty">This Rumi does not find places yet. Update Rumi.</p>
+        <p className="pr-empty">The kernel of Moss does not find places yet. Update it.</p>
       ) : groups.length === 0 ? (
         <p className="pr-empty">Pulse found no web address of this API in the code.</p>
       ) : (

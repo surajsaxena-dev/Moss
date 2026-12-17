@@ -16,53 +16,29 @@
 
 /* ---- The frame -------------------------------------------------------------------------------- */
 
-/*
- * The path leaves room for the rail of the rooms in the middle of the top
- * bar. (The percents count the content of the top bar: it has 84 px of
- * padding on the left, for the dots of the window, and 12 px on the right.)
- */
-.tw-code .tw-crumb {
-  max-width: min(340px, calc(50% - 284px));
-}
-
-/* In a short room the folders get shorter first: the name of the file stays whole. */
-.tw-code .tw-crumb-path {
-  display: flex;
-  min-width: 0;
-}
-
-.tw-code .tw-crumb-path > span {
-  min-width: 0;
-  flex: 0 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: pre;
-}
-
-.tw-code .tw-crumb-path > b {
-  flex: none;
-}
-
-/* The part next to the file (its folder, or "…") gives way last. */
-.tw-code .tw-crumb-path > span:nth-last-child(2) {
-  flex-shrink: 0;
-}
-
 .tw-code-body {
   display: flex;
-  padding: 0 10px;
+  padding: 10px;
 }
 
 .tw-code-grid {
-  --tw-rail-w: 52px;
   /*
    * A size that you set by a drag (--moss-size-*, moss/layout) takes the place of the first size.
    * The side view and the tools may get narrower than their size when the window is small, but
    * not narrower than their smallest size: the editor keeps its room first (a track "minmax").
    */
-  --tw-side-w: var(--moss-size-side, clamp(208px, 19vw, 262px));
-  --tw-tools-w: var(--moss-size-tools, clamp(264px, 24vw, 330px));
-  --tw-panel-h: var(--moss-size-panel, clamp(150px, 26vh, 232px));
+  /* The first size of a place is the first size of the pane in front of it (moss/layout/Dock.tsx). */
+  --tw-first-side: clamp(208px, 19vw, 262px);
+  --tw-first-tools: clamp(264px, 24vw, 330px);
+  --tw-first-panel: clamp(264px, 24vw, 330px);
+  --tw-first-ai: clamp(320px, 28vw, 400px);
+  --tw-first-panel-h: clamp(150px, 26vh, 232px);
+  --tw-first-side-h: clamp(170px, 30vh, 260px);
+  --tw-first-tools-h: clamp(170px, 30vh, 260px);
+  --tw-first-ai-h: clamp(200px, 36vh, 320px);
+  --tw-side-w: var(--moss-size-left, var(--moss-first-left));
+  --tw-tools-w: var(--moss-size-right, var(--moss-first-right));
+  --tw-panel-h: var(--moss-size-bottom, var(--moss-first-bottom));
   --tw-side-min: 170px;
   --tw-tools-min: 220px;
   --tw-panel-min: 110px;
@@ -70,7 +46,7 @@
   position: relative;
   display: grid;
   flex: 1;
-  grid-template-columns: var(--tw-rail-w) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: 10px;
   min-width: 0;
@@ -78,31 +54,29 @@
 }
 
 .tw-code.is-java .tw-code-grid {
-  --tw-rail-w: 40px;
-  --tw-side-w: var(--moss-size-side, clamp(200px, 18vw, 250px));
-  --tw-tools-w: var(--moss-size-tools, clamp(264px, 23vw, 320px));
-  --tw-panel-h: var(--moss-size-panel, clamp(150px, 24vh, 210px));
+  --tw-first-side: clamp(200px, 18vw, 250px);
+  --tw-first-tools: clamp(264px, 23vw, 320px);
+  --tw-first-panel-h: clamp(150px, 24vh, 210px);
 }
 
 .tw-code-grid.has-side {
   grid-template-columns:
-    var(--tw-rail-w) minmax(var(--tw-side-min), var(--tw-side-w))
+    minmax(var(--tw-side-min), var(--tw-side-w))
     minmax(var(--tw-center-min), 1fr);
 }
 
 .tw-code-grid.has-tools {
   grid-template-columns:
-    var(--tw-rail-w) minmax(var(--tw-center-min), 1fr)
+    minmax(var(--tw-center-min), 1fr)
     minmax(var(--tw-tools-min), var(--tw-tools-w));
 }
 
 .tw-code-grid.has-side.has-tools {
   grid-template-columns:
-    var(--tw-rail-w) minmax(var(--tw-side-min), var(--tw-side-w))
+    minmax(var(--tw-side-min), var(--tw-side-w))
     minmax(var(--tw-center-min), 1fr) minmax(var(--tw-tools-min), var(--tw-tools-w));
 }
 
-.tw-code-rail,
 .tw-code-side,
 .tw-code-center,
 .tw-code-tools {
@@ -113,18 +87,31 @@
   flex-direction: column;
 }
 
-.tw-code-side > .tw-panel,
-.tw-code-tools > .tw-panel {
-  flex: 1;
+/* A place in the grid: its track has its size. */
+.tw-code-grid > .moss-berth.is-left,
+.tw-code-grid > .moss-berth.is-right {
+  width: auto;
+}
+.tw-code-grid > .moss-berth.is-right[data-front="ai"] {
+  min-width: 0;
+}
+.tw-code-grid.has-tools:has(> .moss-berth.is-right[data-front="ai"]) {
+  --tw-tools-min: 320px;
+}
+
+/* The place at the foot gets lower when the window is low, down to its smallest size. */
+.tw-code-center > .moss-berth.is-bottom {
+  flex: 0 1 var(--tw-panel-h);
+  height: auto;
+  min-height: var(--tw-panel-min);
+}
+/* The pauses of a run and its output, or a flame view, need more room than a list. */
+.tw-code-center > .moss-berth.is-bottom:has(.tw-bottom.is-tall) {
+  flex-basis: var(--moss-size-bottom, clamp(190px, 34vh, 300px));
 }
 
 .tw-code-center {
   gap: 10px;
-}
-
-/* The place of the border of the panel: in the gap of 10 px above it, with no room of its own. */
-.tw-code-center > .rumi-edge-slot {
-  margin-top: -10px;
 }
 
 /* The anchor of the thread from the lens in the code: it takes the place of the lens. */
@@ -135,154 +122,6 @@
 }
 
 /* ---- The rail of the views and the tools --------------------------------------------------------- */
-
-/* The rail stands over the panels: its Manage menu opens over the side view. */
-.tw-code-rail {
-  position: relative;
-  z-index: 3;
-  align-items: stretch;
-  border: 1px solid var(--tw-line);
-  border-radius: 13px;
-  background: var(--tw-panel);
-}
-
-.tw-acts {
-  display: flex;
-  height: 100%;
-  min-height: 0;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 0;
-}
-
-.tw-act {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--tw-ink-3);
-  cursor: pointer;
-  transition:
-    background-color 200ms var(--tw-curve),
-    color 200ms var(--tw-curve);
-}
-
-.tw-act:hover {
-  background: var(--tw-panel-2);
-  color: var(--tw-ink);
-}
-
-.tw-act.is-on {
-  background: var(--hue-soft);
-  color: var(--hue);
-}
-
-/* The view in front: a small bar at the left edge of the rail. */
-.tw-act.is-on::before {
-  position: absolute;
-  top: 9px;
-  left: -9px;
-  width: 3px;
-  height: 16px;
-  border-radius: 2px;
-  background: var(--hue);
-  content: "";
-}
-
-.tw-act:focus-visible {
-  outline: 2px solid var(--hue);
-  outline-offset: 1px;
-}
-
-.tw-act-badge {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 3px;
-  border-radius: 7px;
-  background: var(--tw-hue-text);
-  color: var(--tw-bg);
-  font: 700 9px / 14px var(--tw-mono);
-  text-align: center;
-}
-
-.tw-act-badge.is-warn {
-  background: var(--tw-warn);
-}
-
-.tw-acts-sep {
-  flex: none;
-  width: 18px;
-  height: 1px;
-  margin: 4px 0;
-  background: var(--tw-line);
-}
-
-.tw-acts-gap {
-  flex: 1;
-}
-
-/* The Manage menu of the rail opens to the right, at the foot. */
-.tw-acts .rumi-moss-icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  color: var(--tw-ink-3);
-}
-
-.tw-acts .rumi-moss-icon:hover,
-.tw-acts .rumi-moss-icon[aria-expanded="true"] {
-  background: var(--tw-panel-2);
-  color: var(--tw-ink);
-}
-
-.tw-acts .rumi-moss-menu-list.is-up {
-  left: calc(100% + 12px);
-}
-
-/* Gusto: a narrow rail with the numbers of the tool windows. */
-.tw-acts.is-narrow {
-  gap: 8px;
-}
-
-.tw-acts.is-narrow .tw-act,
-.tw-acts.is-narrow .rumi-moss-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-}
-
-.tw-acts.is-narrow .tw-act.is-on::before {
-  top: 6px;
-  left: -6px;
-}
-
-.tw-act-num {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  color: var(--tw-ink-3);
-  font: 700 8.5px var(--tw-mono);
-}
-
-.tw-act.is-on .tw-act-num {
-  color: var(--tw-hue-text);
-}
-
-.tw-acts.is-narrow .tw-act-badge {
-  top: -3px;
-  right: -3px;
-}
 
 /* ---- The side view: the files, and the orbit map under them -------------------------------------- */
 
@@ -1114,92 +953,7 @@ button.tw-pill:hover {
   font: 600 9px var(--tw-mono);
 }
 
-/* ---- The status line and the chips of the top bar ------------------------------------------------ */
-
-.tw-code-status {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 10px;
-}
-
-.tw-code .tw-status .rumi-status-item,
-.tw-code .tw-status .rumi-lsp-chip {
-  height: 22px;
-  gap: 6px;
-  padding: 0 6px;
-  border-radius: 6px;
-  color: var(--tw-ink-3);
-  font: 11px var(--tw-mono);
-  filter: none;
-}
-
-/*
- * The chip of the language server and the place of a request give way in a narrow window: their words
- * end in "…" (the title has them all). So they never run under the items at the end of the bar.
- */
-.tw-code .tw-status .pl-status-req {
-  display: block;
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  line-height: 22px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tw-code .tw-status .pl-status-req .pl-req-dot {
-  margin-right: 6px;
-  vertical-align: 1px;
-}
-
-.tw-code .tw-status .rumi-lsp-chip {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  line-height: 22px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tw-code .tw-status button.rumi-status-item:hover:not(:disabled) {
-  background: var(--tw-panel);
-  box-shadow: none;
-  color: var(--tw-ink);
-}
-
-.tw-code .tw-status button.rumi-status-item[aria-pressed="true"] {
-  color: var(--tw-hue-text);
-}
-
-.tw-code .tw-status .rumi-status-item.is-err {
-  color: var(--tw-bad);
-}
-
-.tw-code .tw-status .rumi-status-item.is-warn {
-  color: var(--tw-warn);
-}
-
-.tw-code .tw-status-end {
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.tw-status-fact {
-  color: var(--tw-ink-3);
-  white-space: nowrap;
-}
-
-/* The chips stay on the right of the rail of the rooms: a capsule gives way first. */
-.tw-code .tw-chips {
-  min-width: 0;
-  max-width: calc(50% - 172px);
-}
-
-.tw-code .tw-chips .tw-chip {
-  flex-shrink: 0;
-}
+/* A narrow window: the rail stands in the row (moss-threadwork.css), so the chips take the rest. */
 
 /*
  * The debug capsule, while a run is in front: a chip of the top bar. It needs
@@ -1343,15 +1097,8 @@ button.tw-pill:hover {
 /* ---- The panel at the foot ----------------------------------------------------------------------- */
 
 .tw-bottom {
-  /* The panel gets lower when the window is low, down to its smallest size; the editor keeps its room first. */
-  flex: 0 1 var(--tw-panel-h);
-  min-height: var(--tw-panel-min);
+  min-height: 0;
   container: tw-bottom / inline-size;
-}
-
-/* The pauses of a run and its output, or a flame view, need more room than a list. */
-.tw-bottom.is-tall {
-  flex-basis: var(--moss-size-panel, clamp(190px, 34vh, 300px));
 }
 
 .tw-bottom > .tw-panel-head {
@@ -1599,51 +1346,18 @@ button.tw-pill:hover {
   padding: 14px 16px;
 }
 
-/* While a run is in front (see the debug capsule above). */
-.tw-code:has(.rumi-debug-capsule) .tw-top .tw-chips {
-  max-width: calc(50% - 70px);
-}
-
-.tw-code:has(.rumi-debug-capsule) .tw-rail button {
-  gap: 0;
-  padding: 0 9px;
-  font-size: 0;
-}
-
-/*
- * The tools as a sheet over the editor, in a window where they do not fit even alone. The sheet is
- * solid (no glass), so the code under it does not show through, and it comes in from the edge once.
- */
-.tw-code-tools.is-sheet {
-  position: absolute;
-  z-index: 30;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(var(--tw-tools-w), calc(100% - var(--tw-rail-w) - 48px));
+/* A pane as a sheet over the editor: solid, so the code under it does not show through. */
+.tw-code-grid > .moss-berth.is-sheet:not(.is-full) {
   border-radius: 13px;
-  outline: none;
   background: var(--tw-panel);
   box-shadow:
     0 18px 40px rgba(0, 0, 0, 0.28),
     0 0 0 1px var(--tw-line);
-  animation: tw-sheet-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes tw-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
 }
 
 /* ---- Motion ---------------------------------------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .tw-code-tools.is-sheet {
-    animation: tw-fade 160ms ease both;
-  }
-
   .tw-reach-picks > li {
     animation: tw-fade 160ms ease both;
     animation-delay: 0ms;

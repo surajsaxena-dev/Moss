@@ -9,7 +9,9 @@
  * - The console as its log, or as a stack of run cards: the newest run in
  *   front with its output, the older runs behind it.
  */
+
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import {
   ConsoleInput,
@@ -151,7 +153,11 @@ export function VarCards({
     );
   }
   if (rows === null || rows === undefined)
-    return <p className="rumi-moss-note">Reading the variables…</p>;
+    return (
+      <p className="rumi-moss-note">
+        <Wait activity="reading">Reading the variables…</Wait>
+      </p>
+    );
   if (rows.length === 0) return <p className="rumi-moss-note">No variable yet.</p>;
   return (
     <div className="rumi-cards" data-testid="atman-variables" role="listbox" aria-label="Variables">
@@ -254,7 +260,11 @@ export function VarLarge({
             <Glyph name="close" size={14} />
           </button>
         </div>
-        {!detail ? <p className="rumi-moss-note">Reading the value…</p> : null}
+        {!detail ? (
+          <p className="rumi-moss-note">
+            <Wait activity="reading">Reading the value…</Wait>
+          </p>
+        ) : null}
         {detail && nums ? (
           <div className="rumi-var-large-chart">
             <Spark values={nums} w={560} h={180} />
@@ -390,7 +400,11 @@ export function RunStack({ session, theme }: { session: Session; theme: string }
             <div className="rumi-stack-out">
               {shown.outputs.length === 0 ? (
                 <p className="rumi-moss-note">
-                  {shown.status === 'running' ? 'Running…' : 'No output.'}
+                  {shown.status === 'running' ? (
+                    <Wait activity="running">Running…</Wait>
+                  ) : (
+                    'No output.'
+                  )}
                 </p>
               ) : (
                 shown.outputs.map((o, i) => (

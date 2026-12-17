@@ -253,8 +253,18 @@ export function savedTheme(ide: IdeId): ThemeChoice {
   return ideDef(ide).theme;
 }
 
-/** The finish of the desktop: Midnight is Dark, Pastel is Pastel. */
+/** The appearance of macOS, as the page sees it (null outside a browser). */
+const macDark =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)')
+    : null;
+
+/**
+ * The finish of the system: Dark or Pastel, as macOS is. Outside a browser,
+ * the finish of the Rumi desktop (Midnight is Dark, Pastel is Pastel).
+ */
 function desktopMode(): ThreadMode {
+  if (macDark) return macDark.matches ? 'dark' : 'pastel';
   return useThemeStore.getState().theme === 'pastel' ? 'pastel' : 'dark';
 }
 
@@ -415,7 +425,16 @@ useThemeStore.subscribe((s, before) => {
   useMoss.setState({ desktop: mode });
   paintFinish(mode);
 });
-if (finishOf() !== 'system') paintFinish(useMoss.getState().desktop);
+// The finish paints the page at once: a choice of Settings, or the appearance of macOS.
+paintFinish(useMoss.getState().desktop);
+
+// "Follow the system": a change of the appearance of macOS changes the finish at once.
+macDark?.addEventListener('change', () => {
+  if (finishOf() !== 'system') return;
+  const mode = finishMode(null);
+  useMoss.setState({ desktop: mode });
+  paintFinish(mode);
+});
 
 // The open files follow the IDE that Moss shows first.
 const first = useMoss.getState().room;

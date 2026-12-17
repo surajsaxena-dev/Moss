@@ -5,7 +5,9 @@
  * answer opens wide, with its views. The capsule and the chips wait at the
  * bottom, like a composer, so the next try is one change and one Send away.
  */
+
 import { useLayoutEffect, useRef, useState } from 'react';
+import { Orb } from '../../../ui/fx/index.ts';
 import type { RequestInfo } from '../repo.ts';
 import { runKey, usePulse } from '../run.ts';
 import { type Try, triesDiff, useTriesOf } from '../tries.ts';
@@ -198,13 +200,11 @@ export function DialoguePage({
                 role="status"
                 aria-label="Waiting for the answer"
               >
-                <i />
-                <i />
-                <i />
+                <Orb activity={run?.phase === 'waiting' ? 'signin' : 'running'} size={20} />
               </div>
               <span className="pr-who">
                 {run?.phase === 'waiting'
-                  ? 'Waiting for your answer in the Rumi dialog'
+                  ? 'Waiting for your answer in the dialog'
                   : `Out to ${run?.host ?? 'the host'}`}
               </span>
             </div>

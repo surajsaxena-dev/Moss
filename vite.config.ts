@@ -1,24 +1,23 @@
-import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { mossDesign } from './vite/design.ts';
 import { thirdPartyNotices } from './vite/notices.ts';
 import { plainEntities } from './vite/plain-entities.ts';
-import { rumiDesign } from './vite/rumi-design.ts';
-
-const { version } = JSON.parse(
-  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
-) as {
-  version: string;
-};
 
 export default defineConfig({
-  // Rumi serves the app at the root of its own origin: http://moss.localhost:<port>/.
+  // Moss.app and the dev server serve the page at the root of their own origin.
   base: '/',
-  plugins: [rumiDesign(), plainEntities(), react(), tailwindcss(), thirdPartyNotices()],
-  define: {
-    // The version of Moss for the hello to the kernel (main.tsx).
-    'import.meta.env.MOSS_VERSION': JSON.stringify(version),
+  plugins: [mossDesign(), plainEntities(), react(), tailwindcss(), thirdPartyNotices()],
+  resolve: {
+    // The client of Enigma (src/engine). The screens import it as "@engine".
+    alias: [
+      {
+        find: /^@engine$/,
+        replacement: fileURLToPath(new URL('./src/engine/index.ts', import.meta.url)),
+      },
+    ],
   },
   build: {
     // Release builds have no source maps. The page must not reveal the source.
@@ -28,7 +27,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 1000,
   },
   server: {
-    // For local work on the look. The data comes only inside Rumi (a ticket of the desktop).
+    // For local work on the look. The engine comes only with a dev server token (#enigma=...).
     host: '127.0.0.1',
     port: 7378,
     strictPort: true,

@@ -15,7 +15,7 @@
  * - The largest file: the folders that can hold a file of one megabyte or
  *   more are listed, the largest first, with a limit on the folders to list.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { useEffect, useState } from 'react';
 import { listDir } from '../../files/access.ts';
 import { filesOf } from '../Palette.tsx';

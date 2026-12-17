@@ -5,12 +5,12 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Frame, FrameLocator, Locator, Page } from 'playwright-core';
+import type { Frame, Locator, Page } from 'playwright-core';
 import { expect } from 'vitest';
-import { openDesktop, type Rumi } from './harness.ts';
+import { type Dialog, type Env, openPage } from './harness.ts';
 
 /** Open a file with Go to File. */
-export async function goToFile(moss: FrameLocator, name: string): Promise<void> {
+export async function goToFile(moss: Locator, name: string): Promise<void> {
   await moss.getByTestId('moss-app').press('Meta+p');
   await moss.getByTestId('code-palette-input').fill(name);
   await moss
@@ -22,11 +22,11 @@ export async function goToFile(moss: FrameLocator, name: string): Promise<void> 
 }
 
 export async function newPage(
-  rumi: Rumi,
+  env: Env,
 ): Promise<{ page: Page; problems: string[]; close(): Promise<void> }> {
-  const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  const problems = await openDesktop(rumi, page);
+  const problems = await openPage(env, page);
   return { page, problems, close: () => context.close() };
 }
 
@@ -43,13 +43,9 @@ export async function still(part: Locator): Promise<void> {
     .toBe(true);
 }
 
-/** The page of Moss in its frame (not the frame that clears the storage of a removed app). */
+/** The page of Moss: its main frame. */
 export function mossPage(page: Page): Frame {
-  const frame = page
-    .frames()
-    .find((f) => /^http:\/\/moss\.localhost:\d+\//.test(f.url()) && !f.url().includes('/__rumi/'));
-  if (!frame) throw new Error('The page has no frame of Moss.');
-  return frame;
+  return page.mainFrame();
 }
 
 /**
@@ -94,10 +90,10 @@ export function mossStorage(frame: Frame): Promise<string> {
 }
 
 /**
- * The secret value is in no frame of the page (Moss, the desktop and each
- * other frame), and not in the storage of Moss. The masked text (`masked`:
- * the test server put the value in its answer) is in the kept answers, and
- * on the screen when an answer with it shows (`shown`).
+ * The secret value is in no frame of the page (Moss and each other frame),
+ * and not in the storage of Moss. The masked text (`masked`: the test
+ * server put the value in its answer) is in the kept answers, and on the
+ * screen when an answer with it shows (`shown`).
  */
 export async function noSecret(
   page: Page,
@@ -109,9 +105,6 @@ export async function noSecret(
   expect(app).toContain('data-testid="moss-app"');
   if (shown) expect(app).toContain(masked);
   expect(app).not.toContain(secret);
-  const desktop = await deepText(page.mainFrame());
-  expect(desktop).toContain('data-testid="appframe-frame-moss"');
-  expect(desktop).not.toContain(secret);
   for (const frame of page.frames())
     if (!frame.isDetached()) expect(await deepText(frame)).not.toContain(secret);
   const kept = await mossStorage(mossPage(page));
@@ -130,16 +123,13 @@ export function filesWith(dir: string, text: string): string[] {
   return out;
 }
 
-export interface AuditRecord {
-  call: string;
-  decision: string;
-  principal: { kind: string; id: string };
-  meta?: Record<string, unknown>;
-}
-
-export async function auditOf(rumi: Rumi, call: string): Promise<AuditRecord[]> {
-  const r = await rumi.cli.call<{ records: AuditRecord[] }>('audit.tail', { limit: 2000 });
-  return r.records.filter((x) => x.call === call);
+/**
+ * The dialogs of Enigma with a title, oldest first. Enigma has no audit log of its calls: the dev server
+ * keeps the dialogs that it asked (each one names a host or a secret by name, never a value), and a
+ * test reads them to see which consent was asked for.
+ */
+export async function dialogsOf(env: Env, title: string): Promise<Dialog[]> {
+  return (await env.dialogs()).filter((d) => d.title === title);
 }
 
 /** The collections rail of the room. A narrow window folds it: its button shows it as a sheet first. */

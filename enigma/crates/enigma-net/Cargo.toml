@@ -1,0 +1,48 @@
+[package]
+name = "enigma-net"
+description = "Web requests for Enigma: Pulse requests and scripts, hosts that you allow, secrets in the Keychain, and your VS Code in a frame."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+enigma-core.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+ring.workspace = true
+# The HTTP client of Enigma: rustls only (aws-lc-rs, so the post-quantum key exchange
+# X25519MLKEM768 is offered), the trust store of macOS, HTTP/1.1, no cookies, no proxy.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "stream"] }
+# The reason phrase that a server writes in its status line (reqwest has only the canonical one).
+hyper = { version = "1.13.1", default-features = false, features = ["http1"] }
+# The answer body as a stream, and its decoders (gzip, deflate, br): Enigma decodes it itself, so the
+# masks see the real text, and it stops reading at 10 MB of decoded text.
+futures-util = "0.3.34"
+bytes = "1.12.2"
+tokio-util = { version = "0.7.20", features = ["io"] }
+async-compression = { version = "0.4.54", features = ["tokio", "gzip", "zlib", "brotli"] }
+# A layer around the connector of the client notes when the connection is open (for the timings).
+tower-layer = "0.3.3"
+tower-service = "0.3.3"
+# The masks of the secrets: one automaton for all the forms of all the values.
+aho-corasick = "1.1.5"
+base64 = "0.23.1"
+# Wipe the value of a secret after its use.
+zeroize = "1.9.2"
+# The scripts of Pulse: QuickJS in a context with no host object. "allocator": a heap with a limit that notes a refusal.
+rquickjs = { version = "0.15.0", default-features = false, features = ["std", "allocator"] }
+# Stop the process group of a VS Code server.
+libc = "0.2.191"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3.7"
+
+[dev-dependencies]
+tempfile.workspace = true
+# A server with TLS for the tests: a CA and a certificate that the test trusts, and the group of the key exchange.
+rcgen = "0.14.12"
+rustls = { version = "0.23.49", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws-lc-rs"] }

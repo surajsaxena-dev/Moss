@@ -1,6 +1,6 @@
 /**
  * End to end: Blueprint and Orbit for every file, the file actions and the
- * drop from Finder, in a window of a real Rumi.
+ * drop from Finder, on the dev server of Enigma.
  *
  * - Blueprint outlines a JSON file (keys with types) and a picture (size).
  * - Three files selected with ⌘-click: Blueprint shows what they share, and
@@ -8,18 +8,18 @@
  * - The menu of a file: duplicate, delete with Undo, and a move by drag.
  * - Files dropped from Finder (a DataTransfer with files): a name clash asks,
  *   "Keep both" uploads with progress, the files are on disk byte for byte,
- *   and Rumi refuses a secret name.
+ *   and Moss skips a secret name (.env).
  * - No CSP violation and no console error.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
-import type { FrameLocator, Locator, Page } from 'playwright-core';
+import type { Locator, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { noProblems, openDesktop, openMoss, type Rumi, shot, startRumi } from './harness.ts';
+import { type Env, noProblems, openMoss, openPage, shot, startEnv } from './harness.ts';
 
-let rumi: Rumi;
+let env: Env;
 let root: string;
 let repoId: string;
 
@@ -71,8 +71,8 @@ function png(size: number, rgb: [number, number, number]): Buffer {
 const HERO = png(24, [200, 90, 60]);
 
 beforeAll(async () => {
-  rumi = await startRumi({ name: 'files' });
-  root = join(rumi.base, 'filesshop');
+  env = await startEnv({ name: 'files' });
+  root = join(env.base, 'filesshop');
   for (const d of ['config', 'docs', 'db', 'src/ui/assets'])
     mkdirSync(join(root, d), { recursive: true });
   writeFileSync(
@@ -120,12 +120,12 @@ beforeAll(async () => {
     join(root, 'lib', 'util.lua'),
     'local M = {}\nfunction M.greet(name)\n  return "hi " .. name\nend\nreturn M\n',
   );
-  repoId = (await rumi.cli.call<{ repo: { id: string } }>('repo.mount', { path: root })).repo.id;
-  await rumi.cli.call('repo.allow', { repoId, scope: 'write' });
+  repoId = (await env.engine.mount(root)).repo.id;
+  await env.engine.call('repo.allow', { repoId, scope: 'write' });
 });
 
 afterAll(async () => {
-  await rumi?.stop();
+  await env?.stop();
 });
 
 async function newPage(
@@ -134,37 +134,39 @@ async function newPage(
   look: string | null = 'constellation',
 ): Promise<{
   page: Page;
-  moss: FrameLocator;
+  moss: Locator;
   problems: string[];
   close(): Promise<void>;
 }> {
-  const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  const problems = await openDesktop(
-    rumi,
+  const problems = await openPage(
+    env,
     page,
     theme,
     look ? { [`rumi.moss.look.${room}`]: look } : {},
   );
   const moss = await openMoss(page, room);
+  // Gusto opens to its launch path; its old workbench is the code view.
+  if (room === 'gusto') await moss.getByTestId('launch-view-code').click();
   return { page, moss, problems, close: () => context.close() };
 }
 
-const file = (moss: FrameLocator, path: string) => moss.getByTestId(`code-file-${path}`);
-const dir = (moss: FrameLocator, path: string) => moss.getByTestId(`code-dir-${path}`);
+const file = (moss: Locator, path: string) => moss.getByTestId(`code-file-${path}`);
+const dir = (moss: Locator, path: string) => moss.getByTestId(`code-dir-${path}`);
 
 /** Open a folder of the tree when it is closed. */
-async function openDir(moss: FrameLocator, path: string): Promise<void> {
+async function openDir(moss: Locator, path: string): Promise<void> {
   const d = dir(moss, path);
   await d.waitFor({ timeout: 30_000 });
   if ((await d.getAttribute('aria-expanded')) !== 'true') await d.click();
 }
 
 /** The views of the side bar: Files and Blueprint (⌘7). */
-async function showFiles(moss: FrameLocator): Promise<void> {
+async function showFiles(moss: Locator): Promise<void> {
   await moss.getByTestId('code-side-files').click();
 }
-async function showBlueprint(moss: FrameLocator): Promise<void> {
+async function showBlueprint(moss: Locator): Promise<void> {
   await moss.getByTestId('code-side-blueprint').click();
 }
 
@@ -303,7 +305,12 @@ describe('the file actions', () => {
     await file(moss, 'src/ui/Nav copy.tsx').click({ button: 'right' });
     await moss.getByTestId('file-menu-delete').click();
     await expect.poll(() => onDisk('src/ui/Nav copy.tsx'), POLL).toBe(false);
-    await moss.getByRole('button', { name: 'Undo' }).last().click();
+    // The Undo of this delete, not the Undo of the duplicate: its note can still show.
+    await moss
+      .getByRole('status')
+      .filter({ hasText: 'Deleted Nav copy.tsx.' })
+      .getByRole('button', { name: 'Undo' })
+      .click();
     await expect.poll(() => onDisk('src/ui/Nav copy.tsx'), POLL).toBe(true);
 
     // A move by drag: the copy goes to the folder "src".

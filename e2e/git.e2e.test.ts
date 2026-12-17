@@ -1,5 +1,5 @@
 /**
- * End to end: the Git sheet in a window of a real Rumi, on a real git repo
+ * End to end: the Git sheet on the dev server of Enigma, on a real git repo
  * with a local remote.
  *
  * - The branch chip in the status bar shows the state of the repo and opens the
@@ -15,31 +15,31 @@
  */
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FrameLocator, Locator, Page } from 'playwright-core';
+import type { Locator, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { git, noProblems, openDesktop, openMoss, type Rumi, shot, startRumi } from './harness.ts';
+import { type Env, git, noProblems, openMoss, openPage, shot, startEnv } from './harness.ts';
 
-let rumi: Rumi;
+let env: Env;
 let root: string;
 let remote: string;
 let repoId: string;
 
-const g = (...args: string[]) => git(root, rumi.user, ...args);
+const g = (...args: string[]) => git(root, env.user, ...args);
 const money = (line: string) =>
   ['export const CURRENCY = "USD";', '// Every amount is a whole number of cents.', line, ''].join(
     '\n',
   );
 
 beforeAll(async () => {
-  rumi = await startRumi({ name: 'git' });
-  root = join(rumi.base, 'gitshop');
-  remote = join(rumi.base, 'gitshop-remote.git');
+  env = await startEnv({ name: 'git' });
+  root = join(env.base, 'gitshop');
+  remote = join(env.base, 'gitshop-remote.git');
   mkdirSync(join(root, 'src'), { recursive: true });
   writeFileSync(
-    join(rumi.user, '.gitconfig'),
+    join(env.user, '.gitconfig'),
     '[user]\n\tname = Ada Fixture\n\temail = ada@example.com\n',
   );
-  git(rumi.base, rumi.user, 'init', '-q', '--bare', '-b', 'main', remote);
+  git(env.base, env.user, 'init', '-q', '--bare', '-b', 'main', remote);
   g('init', '-q', '-b', 'main');
   writeFileSync(join(root, 'README.md'), '# Shop\n\nThe shop of the test.\n');
   writeFileSync(join(root, 'src', 'cart.ts'), 'export const cart = [];\n');
@@ -78,21 +78,21 @@ beforeAll(async () => {
   // Changes that are not committed: one file changed, one file new.
   writeFileSync(join(root, 'README.md'), '# Shop\n\nThe shop of the test.\n\nRun it with npm.\n');
   writeFileSync(join(root, 'notes.txt'), 'Ask about the shipping rules.\n');
-  repoId = (await rumi.cli.call<{ repo: { id: string } }>('repo.mount', { path: root })).repo.id;
-  await rumi.cli.call('repo.allow', { repoId, scope: 'write' });
+  repoId = (await env.engine.mount(root)).repo.id;
+  await env.engine.call('repo.allow', { repoId, scope: 'write' });
 });
 
 afterAll(async () => {
-  await rumi?.stop();
+  await env?.stop();
 });
 
 async function newPage(
   width = 1440,
   theme: 'midnight' | 'pastel' = 'midnight',
-): Promise<{ page: Page; moss: FrameLocator; problems: string[]; close(): Promise<void> }> {
-  const context = await rumi.browser.newContext({ viewport: { width, height: 900 } });
+): Promise<{ page: Page; moss: Locator; problems: string[]; close(): Promise<void> }> {
+  const context = await env.browser.newContext({ viewport: { width, height: 900 } });
   const page = await context.newPage();
-  const problems = await openDesktop(rumi, page, theme, {
+  const problems = await openPage(env, page, theme, {
     'rumi.moss.look.soul': 'constellation',
   });
   const moss = await openMoss(page, 'soul');
@@ -160,7 +160,7 @@ const isChecked = (l: Locator) => expect.poll(() => l.isChecked(), POLL).toBe(tr
 const hasCount = (l: Locator, n: number) => expect.poll(() => l.count(), POLL).toBe(n);
 const hasValue = (l: Locator, v: string) => expect.poll(() => l.inputValue(), POLL).toBe(v);
 
-const sheet = (moss: FrameLocator) => moss.getByTestId('git-sheet');
+const sheet = (moss: Locator) => moss.getByTestId('git-sheet');
 
 describe('the Git sheet', () => {
   it('shows the branch in the status bar, opens the sheet, stages all and commits', async () => {
@@ -222,14 +222,17 @@ describe('the Git sheet', () => {
     await canClick(moss.getByTestId('git-push'), false);
     await moss.getByTestId('git-bar-shell').waitFor();
     await shot(page, 'git-5-need-terminals');
+    // Moss asks first, in its question sheet; then Enigma asks in its dialog (the dev server says yes).
     await moss.getByTestId('git-allow-shell').click();
+    await moss.getByTestId('moss-ask').waitFor();
+    await moss.getByTestId('ask-allow-shell').click();
     await moss.getByTestId('git-bar-shell').waitFor({ state: 'detached' });
     await canClick(moss.getByTestId('git-push'), true);
     await hasText(moss.getByTestId('git-push'), 'Push');
     await moss.getByTestId('git-push').click();
     await expect
       .poll(
-        () => git(rumi.base, rumi.user, '--git-dir', remote, 'log', '-1', '--format=%s', 'main'),
+        () => git(env.base, env.user, '--git-dir', remote, 'log', '-1', '--format=%s', 'main'),
         {
           timeout: 30_000,
         },
@@ -418,7 +421,7 @@ describe('the Git sheet', () => {
   });
 
   it('commits and pushes in one step with ⇧⌘↩', async () => {
-    await rumi.cli.call('repo.allow', { repoId, scope: 'shell' });
+    await env.engine.call('repo.allow', { repoId, scope: 'shell' });
     writeFileSync(join(root, 'notes.txt'), 'Ask about the shipping rules.\nAnd the tax rules.\n');
     const { page, moss, problems, close } = await newPage();
     await moss.getByTestId('git-chip').click();
@@ -430,7 +433,7 @@ describe('the Git sheet', () => {
     await moss.getByTestId('git-message').press('Meta+Shift+Enter');
     await expect
       .poll(
-        () => git(rumi.base, rumi.user, '--git-dir', remote, 'log', '-1', '--format=%s', 'main'),
+        () => git(env.base, env.user, '--git-dir', remote, 'log', '-1', '--format=%s', 'main'),
         {
           timeout: 40_000,
         },
@@ -439,15 +442,16 @@ describe('the Git sheet', () => {
     // Everything that was waiting went with it: nothing is left to send.
     await hasAttr(moss.getByTestId('git-chip'), 'data-state', 'clean');
     expect(g('rev-parse', 'HEAD')).toBe(
-      git(rumi.base, rumi.user, '--git-dir', remote, 'rev-parse', 'main'),
+      git(env.base, env.user, '--git-dir', remote, 'rev-parse', 'main'),
     );
     await noProblems(page, problems);
     await close();
   });
 
+  // The guard of Enigma finds a secret by its shape (a key such as `apiKey` with a value like a secret), not
+  // by the values of the vault as Rumi's did: the file holds a value of that shape.
   it('stops a commit that has a secret, with the guard above the sheet', async () => {
-    await rumi.cli.call('secret.set', { name: 'pay', value: 'sk-e2e-guard-4d7f2a91' });
-    writeFileSync(join(root, 'src', 'pay.ts'), "export const key = 'sk-e2e-guard-4d7f2a91';\n");
+    writeFileSync(join(root, 'src', 'pay.ts'), "export const apiKey = 'sk-e2e-guard-4d7f2a91';\n");
     const before = g('rev-parse', 'HEAD');
     const { page, moss, problems, close } = await newPage();
     await moss.getByTestId('git-chip').click();
@@ -596,9 +600,9 @@ describe('the Git sheet', () => {
       ['zeal', 'folio'],
     ];
     for (const [room, look] of combos) {
-      const context = await rumi.browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
       const page = await context.newPage();
-      const problems = await openDesktop(rumi, page, 'midnight', {
+      const problems = await openPage(env, page, 'midnight', {
         [`rumi.moss.look.${room}`]: look,
       });
       const moss = await openMoss(page, room);
@@ -616,7 +620,7 @@ describe('the Git sheet', () => {
   }, 400_000);
 
   it('is read only when changes are not allowed, and the pastel theme looks right', async () => {
-    await rumi.cli.call('repo.revoke', { repoId, scope: 'write' });
+    await env.engine.call('repo.revoke', { repoId, scope: 'write' });
     const { page, moss, problems, close } = await newPage(1440, 'pastel');
     const chip = moss.getByTestId('git-chip');
     await hasAttr(chip, 'data-state', 'locked');
@@ -627,6 +631,8 @@ describe('the Git sheet', () => {
     await canClick(moss.getByTestId('git-message'), false);
     await shot(page, 'git-20-readonly-pastel');
     await moss.getByTestId('git-allow-write').click();
+    await moss.getByTestId('moss-ask').waitFor();
+    await moss.getByTestId('ask-allow-write').click();
     await moss.getByTestId('git-bar-write').waitFor({ state: 'detached' });
     await lacksAttr(chip, 'data-state', 'locked');
     await noProblems(page, problems);

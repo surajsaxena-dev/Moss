@@ -5,7 +5,9 @@
  * list under a hairline; a thread in the margin ties the lit project to the
  * chooser of the top bar, or the chosen start to its blank.
  */
+
 import { type ReactNode, useEffect, useRef } from 'react';
+import { Wait } from '../../ui/fx/index.ts';
 import { ideDef } from '../ides.ts';
 import {
   chooseFolder,
@@ -229,11 +231,16 @@ export function ListState({
   failed: string | null;
 }): ReactNode {
   if (failed && !projects) return <p className="mst-empty is-bad">{failed}</p>;
-  if (!projects) return <p className="mst-empty">Moss reads the projects of Rumi…</p>;
+  if (!projects)
+    return (
+      <p className="mst-empty">
+        <Wait activity="reading">Moss reads its projects…</Wait>
+      </p>
+    );
   if (projects.length === 0)
     return (
       <p className="mst-empty">
-        Rumi knows no project yet. Open a folder, get a project from an address, or start a new one.
+        Moss knows no project yet. Open a folder, get a project from an address, or start a new one.
       </p>
     );
   return null;
@@ -356,12 +363,12 @@ function CloneSentence({ parent, home }: { parent: string | null; home: string |
         <p className="mst-say is-yes" role="status">
           <StartIcon name="check" size={14} weight={1.7} />
           <span>
-            Rumi said yes. Git copies the project into <b>{where}</b>
+            You said yes. Git copies the project into <b>{where}</b>
           </span>
         </p>
       ) : (
         <SayLine
-          rest={hint ?? 'Rumi asks you first.'}
+          rest={hint ?? 'Moss asks you first.'}
           only={['clone', 'choose']}
           className={hint && url.trim() ? 'is-hint' : ''}
         />
@@ -369,7 +376,13 @@ function CloneSentence({ parent, home }: { parent: string | null; home: string |
       {clone ? (
         <div className="mst-prog" data-testid="moss-start-progress">
           <div className="mst-prog-head">
-            <span>{phaseName(clone.phase) ?? 'Git'}</span>
+            <span>
+              {running ? (
+                <Wait activity="running">{phaseName(clone.phase) ?? 'Git'}</Wait>
+              ) : (
+                (phaseName(clone.phase) ?? 'Git')
+              )}
+            </span>
             <span className="mst-pct">
               {clone.percent !== null ? `${Math.round(clone.percent)}%` : ''}
               <small>{countsText(clone.counts)}</small>
@@ -437,12 +450,12 @@ function CloneSentence({ parent, home }: { parent: string | null; home: string |
           <span className="mst-q">
             {ready ? (
               <>
-                Git copies it into <b>{where}</b>. Rumi mounts it read-only.
+                Git copies it into <b>{where}</b>. Moss mounts it read-only.
                 <br />
                 Then Moss opens its Home.
               </>
             ) : (
-              'Rumi mounts the new folder read-only. Then Moss opens its Home.'
+              'Moss mounts the new folder read-only. Then Moss opens its Home.'
             )}
           </span>
         </div>
@@ -530,7 +543,7 @@ function NewSentence({ parent, home }: { parent: string | null; home: string | n
             {name.trim() && !nameOk
               ? 'Give the project a name with letters, digits, ".", "-" or "_".'
               : parent
-                ? 'Git starts in the new folder. Rumi asks you first.'
+                ? 'Git starts in the new folder. Moss asks you first.'
                 : 'Choose the folder for the project.'}
             <br />
             Then it opens in <b>{ideDef(start.ide).name}</b>.

@@ -1,0 +1,38 @@
+[package]
+name = "enigma-assist"
+description = "Assistants for Enigma: Claude Code, Codex and Antigravity, with modes that Enigma enforces, proof runs and the ledger."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+enigma-core.workspace = true
+# Only for `Terms::open_task`, the terminal of a sign-in or an install.
+enigma-term = { path = "../enigma-term" }
+# The one vault of Enigma (the Keychain): the API keys of the assistants live in it.
+enigma-net = { path = "../enigma-net" }
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+ring.workspace = true
+# kill(2) for a process group, localtime_r for the day of the ledger. Already in the lock file.
+libc = "0.2.191"
+# The summary of a test run, the places of the APIs, the front matter of a skill.
+regex = "1.13"
+# The config.toml of Codex (its MCP servers and skills).
+toml = { version = "1.2", default-features = false, features = ["std", "parse", "serde"] }
+# The files that you drop into a session come as base64.
+base64 = "0.23"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+# A fake Claude Code for the tests of a whole session. It speaks stream-json and the control
+# protocol of the Agent SDK. Nothing ships it: the app does not build it.
+[[bin]]
+name = "fake-claude"
+path = "src/bin/fake_claude.rs"
+test = false
+doc = false

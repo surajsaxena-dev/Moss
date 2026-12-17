@@ -10,12 +10,14 @@
  *   you can undo. Nothing goes to the disk before you save.
  * - Left and Right move between the stops; Escape closes the scrubber.
  */
+
 import { EditorState, RangeSetBuilder, StateField } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, lineNumbers } from '@codemirror/view';
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useAccess } from '../kernel/access.ts';
+import { Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
 import { stateOf, viewOf } from './docs.ts';
@@ -260,7 +262,7 @@ export function TimeScrubber({ tab }: { tab: CodeTab }) {
               this file
             </>
           ) : (
-            (error ?? 'Reading the history…')
+            (error ?? <Wait activity="reading">Reading the history…</Wait>)
           )}
         </span>
         <div

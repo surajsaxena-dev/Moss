@@ -42,7 +42,7 @@ import {
   type ViewUpdate,
   WidgetType,
 } from '@codemirror/view';
-import { fonts } from '@rumi/design';
+import { fonts } from '../design/index.ts';
 import {
   type BreakpointResult,
   breakpointText,

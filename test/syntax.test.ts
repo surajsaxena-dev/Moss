@@ -2,22 +2,18 @@
  * The syntax of the files of Moss (moss/languages.ts):
  *
  * - each name and each extension of the language table of Rumi has colors,
- *   and so has each text file that the app opens (rumi.app.json);
- * - each extension of that table is in the "opens" list of the app;
+ *   and so has each text file that the app opens (moss/opens.ts);
+ * - each extension of that table is in the list of the files that Moss opens;
  * - the small parsers of this app (Terraform and HCL, Elixir, Zig, GraphQL and
  *   the ignore files) read what they should, and never stop on any text.
  */
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: the samples of Terraform have "${" in their strings
-import { readFileSync } from 'node:fs';
 import { ensureSyntaxTree, type Language, language as languageFacet } from '@codemirror/language';
 import { EditorState, type Extension } from '@codemirror/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LANGUAGE_ROWS } from '../src/moss/langtable.ts';
 import { languageOf, syntaxKey } from '../src/moss/languages.ts';
-
-const manifest = JSON.parse(readFileSync(new URL('../rumi.app.json', import.meta.url), 'utf8')) as {
-  opens: string[];
-};
+import { OPENED_EXTENSIONS } from '../src/moss/opens.ts';
 
 /** The files that have a viewer of their own: Moss has no colors for them. */
 const OWN_VIEWER = new Set(['.ipynb', '.txt', '.http']);
@@ -191,17 +187,17 @@ describe('the files that the app opens', () => {
   it('lists each extension of the table of languages', () => {
     for (const row of LANGUAGE_ROWS)
       for (const ext of Object.keys(row.files))
-        expect(manifest.opens, `${ext} of ${row.id}`).toContain(ext);
+        expect(OPENED_EXTENSIONS, `${ext} of ${row.id}`).toContain(ext);
   });
 
   it('has colors for each text file that it lists', async () => {
-    const texts = manifest.opens.filter((end) => !OWN_VIEWER.has(end));
+    const texts = OPENED_EXTENSIONS.filter((end) => !OWN_VIEWER.has(end));
     expect(texts.length).toBeGreaterThan(80);
     for (const end of texts) {
       expect(syntaxKey(`file${end}`), end).not.toBeNull();
       expect(installed(await languageOf(`file${end}`)), end).not.toBeNull();
     }
-    for (const end of OWN_VIEWER) expect(manifest.opens, end).toContain(end);
+    for (const end of OWN_VIEWER) expect(OPENED_EXTENSIONS, end).toContain(end);
   });
 });
 

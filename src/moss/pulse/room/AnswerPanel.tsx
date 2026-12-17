@@ -5,7 +5,9 @@
  * pill. A new answer lands once (its shot is fresh): the spark flies from
  * Send, the status rises, the lines of the view rise in order.
  */
+
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Orb } from '../../../ui/fx/index.ts';
 import { contentType } from '../Answer.tsx';
 import { type JsonNode, jsonDiff, parseJson } from '../json.ts';
 import { changeOf, compareWith, type RequestRun, runKey, settleShot, usePulse } from '../run.ts';
@@ -138,9 +140,9 @@ export function AnswerPanel({
     return (
       <section className="pr-ans" ref={box}>
         <div className="pr-problem is-wait" role="status">
-          <Ico name={run.phase === 'waiting' ? 'lock' : 'globe'} />
+          <Orb activity={run.phase === 'waiting' ? 'signin' : 'running'} size={20} />
           {run.phase === 'waiting'
-            ? (run.text ?? 'Waiting for your answer in the Rumi dialog')
+            ? (run.text ?? 'Waiting for your answer in the dialog')
             : `Out to ${run.host ?? 'the host'}`}
         </div>
       </section>

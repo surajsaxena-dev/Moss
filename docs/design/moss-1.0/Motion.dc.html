@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Motion from libraries.dev</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#52D69C}a:hover{color:#C9F2DE}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 780px; padding: 40px; background: #0C1013; color: #ECEEF5; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px">
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -0.01em">Motion from libraries.dev, in Moss colors</h1>
+<p style="margin: 0; max-width: 820px; font-size: 14px; line-height: 21px; color: #A2A7BC">Four of its MIT libraries, each used for one kind of moment. They move only while something happens and rest when it ends. Reduce Motion shows a still frame. The pictures here are still sketches; the real motion shows in the app.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<sc-for list="{{libs}}" as="l" hint-placeholder-count="4">
+<section aria-label="{{l.name}}" style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 12px; padding: 18px; border: 1px solid #252A39; border-radius: 14px; background: #13161F">
+<div style="height: 96px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #0C1013">
+<sc-if value="{{l.isOrb}}" hint-placeholder-val="{{ false }}">
+<svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><g fill="#ECEEF5"><circle cx="32" cy="8" r="2"></circle><circle cx="49" cy="15" r="1.6"></circle><circle cx="56" cy="32" r="2"></circle><circle cx="49" cy="49" r="1.4"></circle><circle cx="32" cy="56" r="2"></circle><circle cx="15" cy="49" r="1.6"></circle><circle cx="8" cy="32" r="1.2"></circle><circle cx="15" cy="15" r="1.8"></circle><circle cx="32" cy="20" r="1.4"></circle><circle cx="44" cy="32" r="1.6"></circle><circle cx="32" cy="44" r="1.2"></circle><circle cx="20" cy="32" r="1.8"></circle></g></svg>
+</sc-if>
+<sc-if value="{{l.isBeam}}" hint-placeholder-val="{{ false }}">
+<span style="display: flex; align-items: center; justify-content: center; width: 150px; height: 46px; border-radius: 12px; padding: 2px; box-sizing: border-box; background: conic-gradient(from 200deg, transparent 0 55%, #F2B066 70%, #FFE2BB 75%, transparent 85%)"><span style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #17150F; font-size: 13px; font-weight: 600">4 · Test</span></span>
+</sc-if>
+<sc-if value="{{l.isGoo}}" hint-placeholder-val="{{ false }}">
+<span style="display: flex; align-items: center; gap: 0">
+<span style="width: 34px; height: 32px; border-radius: 10px; background: #C9F2DE"></span>
+<span style="width: 16px; height: 14px; margin: 0 -4px; border-radius: 7px; background: #C9F2DE"></span>
+<span style="width: 26px; height: 24px; border-radius: 10px; background: #C9F2DE; opacity: 0.85"></span>
+<span style="width: 34px; height: 32px; margin-left: 18px; border-radius: 10px; background: #1E2230"></span>
+</span>
+</sc-if>
+<sc-if value="{{l.isMetal}}" hint-placeholder-val="{{ false }}">
+<span style="display: flex; align-items: center; justify-content: center; height: 38px; padding: 0 18px; border-radius: 11px; background: linear-gradient(160deg, #F4F5F8 0%, #9EA3B3 30%, #FFFFFF 46%, #7D8294 70%, #D9DCE4 100%); color: #1B1928; font-size: 13px; font-weight: 700">Run all steps</span>
+</sc-if>
+</div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 650">{{l.name}}</h2>
+<span style="font-size: 12px; color: #8B90A8; font-family: ui-monospace, 'SF Mono', Menlo, monospace">{{l.pkg}}</span>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #A2A7BC">{{l.moment}}</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{l.uses}}" as="u" hint-placeholder-count="3">
+<div style="display: flex; gap: 8px; font-size: 13px; line-height: 19px">
+<span aria-hidden="true" style="width: 6px; height: 6px; margin-top: 7px; border-radius: 3px; background: #52D69C; flex: none"></span>
+<span>{{u}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section aria-label="The orb follows the assistant" style="flex: 2 1 520px; display: flex; flex-direction: column; gap: 8px; padding: 18px; border: 1px solid #252A39; border-radius: 14px; background: #13161F">
+<h2 style="margin: 0; font-size: 15px; font-weight: 650">The orb follows what the assistant does</h2>
+<sc-for list="{{orbStates}}" as="o" hint-placeholder-count="6">
+<div style="display: flex; gap: 12px; padding: 6px 0; border-top: 1px solid #1E2230; font-size: 13px">
+<span style="flex: 1 1 200px">{{o.doing}}</span>
+<span style="flex: 1 1 160px; color: #A2A7BC; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px">{{o.state}}</span>
+</div>
+</sc-for>
+</section>
+<section aria-label="Everywhere" style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 8px; padding: 18px; border: 1px solid #252A39; border-radius: 14px; background: #13161F">
+<h2 style="margin: 0; font-size: 15px; font-weight: 650">Everywhere, as you chose</h2>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #A2A7BC">The orbs replace the leaf mark as the loader: the opening screen (a large orb, "connecting", over "Opening Moss"), every pane that loads, and every wait in Pulse, Git, the language servers and the tests. The Moss mark stays as the app icon and the Home button.</p>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #A2A7BC">Not used: Image generation. Moss makes no images, and it needs a large 3D library.</p>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #A2A7BC">Safe: each library has a fixed version and was read line by line. None calls the network. Their styles load as Moss's own, so the strict style rule of Moss stays on.</p>
+</section>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":780}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const lib = (name, pkg, kind, moment, uses) => ({ name, pkg, moment, uses, isOrb: kind === 'orb', isBeam: kind === 'beam', isGoo: kind === 'goo', isMetal: kind === 'metal' });
+    return {
+      libs: [
+        lib('Thinking orbs', 'thinking-orbs', 'orb', 'The assistant is thinking. A monochrome orb of dots; its pattern says what it does.', [
+          'The Assistant pane, next to each reply while it works',
+          'The Assistant pill in the bottom bar, small, while a session runs',
+          'The assistant card of each Gusto step'
+        ]),
+        lib('Border beam', 'border-beam', 'beam', 'Something runs right now. A light rides the border, in the hue of the IDE.', [
+          'The Gusto step that runs, on its bead and its card',
+          'The Run button while the app runs',
+          'The composer while the assistant writes changes'
+        ]),
+        lib('Gooey', 'liquid-gooey', 'goo', 'You moved between places. The pill flows from one spot to the next like a drop.', [
+          'The open pill in the bottom bar, when you switch panes',
+          'Plan, Run and Logs in a Gusto step',
+          'The mode track: Plan, Ask, Keep, Auto'
+        ]),
+        lib('Liquid metal', 'metal-fx', 'metal', 'The one big action of a screen. Used once per screen, never on every button.', [
+          'Run all steps, in Gusto',
+          'Start, for the local cloud'
+        ])
+      ],
+      orbStates: [
+        { doing: 'Reads files, searches the repo', state: 'searching' },
+        { doing: 'Thinks about your question', state: 'working' },
+        { doing: 'Writes a change', state: 'composing' },
+        { doing: 'Runs a command or a proof run', state: 'solving' },
+        { doing: 'Waits for your sign-in', state: 'connecting' },
+        { doing: 'Relay and Duet: two assistants at work', state: 'weaving' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -33,7 +33,7 @@ import {
   ViewPlugin,
   WidgetType,
 } from '@codemirror/view';
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { create } from 'zustand';
@@ -166,7 +166,7 @@ class SecretWidget extends WidgetType {
   }
   toDOM(): HTMLElement {
     const el = span('pl-stok');
-    el.title = `The secret ${this.name} of the Rumi vault. Rumi puts in its value when it sends; Moss never sees it.`;
+    el.title = `The secret ${this.name} of the vault. The kernel puts in its value when it sends; Moss never sees it.`;
     el.append(icon('lock', 11, 1.5), document.createTextNode(`secret:${this.name}`));
     return el;
   }

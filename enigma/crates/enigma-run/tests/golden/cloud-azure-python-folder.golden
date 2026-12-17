@@ -1,0 +1,69 @@
+===== compose.local.yml =====
+why: Starts a local copy of the cloud services your code calls, on this Mac, so nothing reaches a real cloud.
+----- text -----
+# Moss: a local copy of the cloud that your code calls. It runs on this Mac only.
+# Start:  docker compose -f compose.local.yml up -d
+# Stop:   docker compose -f compose.local.yml down
+services:
+  azure:
+    image: floci/floci-az:0.20.0
+    ports:
+      - "127.0.0.1:4577:4577"
+----- explain -----
+- services: lists what the container engine starts. There is one entry for each local cloud.
+- image: floci/floci-az:0.20.0 is the local copy of Azure. Its version is fixed, so it behaves the same tomorrow.
+- ports: "127.0.0.1:4577:4577" opens port 4577 on this Mac only. Other computers on your network cannot reach it.
+
+===== .env.local =====
+why: Points your code at the local cloud with dummy keys, so it never needs a real key here.
+----- text -----
+# Moss: settings for the local cloud on this Mac. They open nothing real.
+# Keep real keys out of this file, and keep this file out of git: add ".env.local" to .gitignore.
+
+# Azure
+AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://localhost:4577/devstoreaccount1;QueueEndpoint=http://localhost:4577/devstoreaccount1-queue;TableEndpoint=http://localhost:4577/devstoreaccount1-table;
+----- explain -----
+- The standard development connection string points every Azure storage client at this Mac.
+- Its key is the public development key. It opens nothing real.
+- 127.0.0.1 in the compose file keeps the local cloud closed to other computers on your network.
+
+===== scripts/run-local.sh =====
+why: Starts the local cloud, waits until it answers, then starts the app with its settings, all in order.
+----- text -----
+#!/bin/sh
+# Moss: start the local cloud, wait until it answers, then start the app.
+# Run it from anywhere: sh scripts/run-local.sh
+set -eu
+cd "$(dirname "$0")/.."
+
+docker compose -f compose.local.yml up -d
+
+for port in 4577; do
+  tries=0
+  until nc -z 127.0.0.1 "$port" 2>/dev/null; do
+    tries=$((tries + 1))
+    if [ "$tries" -gt 60 ]; then
+      echo "The local cloud did not answer on port $port." >&2
+      exit 1
+    fi
+    sleep 1
+  done
+done
+
+if [ -f .env.local ]; then
+  while IFS= read -r line; do
+    case "$line" in
+      ''|'#'*) ;;
+      *=*) export "$line" ;;
+    esac
+  done < .env.local
+fi
+
+cd api && exec python3 -m uvicorn main:app
+----- explain -----
+- cd "$(dirname "$0")/.." goes to the folder of the project, wherever you start the script from.
+- docker compose -f compose.local.yml up -d starts the local cloud in the background.
+- The loop waits, for at most a minute, until each local cloud answers on its port.
+- The next block reads each setting of .env.local, so the app that starts next sees them.
+- The last line starts the app with python3 -m uvicorn main:app.
+

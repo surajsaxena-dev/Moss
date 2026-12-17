@@ -12,9 +12,10 @@
  *   tied to the small files of the places, the secrets of the vault (only
  *   their names) and the hosts that you allowed for this repo.
  */
+
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useAccess } from '../../kernel/access.ts';
 import { useWorld } from '../../kernel/world.ts';
+import { Orb, Wait } from '../../ui/fx/index.ts';
 import { openFile } from '../docs.ts';
 import { useEscapeCloses, useFocusBack } from '../focus.ts';
 import { useWindowFit } from '../layout/fit.ts';
@@ -23,7 +24,7 @@ import { useBranch, useGitStatus } from '../soul.tsx';
 import { useCode } from '../store.ts';
 import { Icon } from '../thread/art.tsx';
 import { InfoButton } from '../thread/Info.tsx';
-import { ConsentSwitch, TwFrame } from '../thread/Window.tsx';
+import { TwFrame } from '../thread/Window.tsx';
 import {
   AnswerBody,
   AnswerCaption,
@@ -122,7 +123,6 @@ export function PulseRoom({
 }) {
   const vars = useSyntaxVars();
   const repo = useRepoRequests(repoId);
-  const access = useAccess((s) => s.repos[repoId]);
   const branch = useBranch(repoId);
   const repoName =
     useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name) ??
@@ -178,19 +178,11 @@ export function PulseRoom({
 
   return (
     <TwFrame
-      room="pulse"
       hue="pulse"
-      crumb={[repoName, ...(page === 'places' ? ['Places'] : set?.dir ? set.dir.split('/') : [])]}
       testId="moss-pulse"
       className="tw-pulse"
       bodyClassName="pl-room-body"
-      chips={
-        <>
-          <ConsentSwitch repoId={repoId} access={access} scope="write" />
-          <ConsentSwitch repoId={repoId} access={access} scope="shell" />
-        </>
-      }
-      status={
+      foot={
         <>
           {branch ? (
             <span className="tw-home-branch">
@@ -214,7 +206,7 @@ export function PulseRoom({
           ) : null}
         </>
       }
-      statusEnd={
+      footEnd={
         <>
           {place ? (
             <span>
@@ -225,7 +217,6 @@ export function PulseRoom({
           <span>Send ⌘↩</span>
           <span>Run the set ⇧⌘↩</span>
           <span>Paste a cURL in the rail</span>
-          <span>⌃⌘M switch</span>
         </>
       }
     >
@@ -714,12 +705,16 @@ function VerseOpen({
         <p
           className={`pl-state ${run.phase === 'failed' ? 'is-warn' : run.phase === 'no' ? 'is-bad' : ''}`}
         >
-          <PIcon name="clock" size={12} />
+          {run.phase === 'waiting' ? (
+            <Orb activity="signin" size={20} />
+          ) : (
+            <PIcon name="clock" size={12} />
+          )}
           {run.phase === 'waiting' ? WORDS.waiting : run.text}
         </p>
       ) : run.phase === 'sending' ? (
         <p className="pl-state">
-          <PIcon name="globe" size={12} />
+          <Orb activity="running" size={20} />
           Out to {run.host}
         </p>
       ) : null}
@@ -966,14 +961,14 @@ function PlacesPage({
       <section className="pl-psec">
         <div className="pl-phd">
           <Cap>
-            <b>Secrets</b> · from the Rumi vault
+            <b>Secrets</b> · from the vault
           </Cap>
           <Cap>never in the repo, never in Moss</Cap>
         </div>
         {secrets.length === 0 ? (
           <p className="pl-hist-empty" style={{ padding: '14px 0' }}>
-            No request names a secret. Write {'{{secret:name}}'} where a token goes: Rumi puts in
-            its value.
+            No request names a secret. Write {'{{secret:name}}'} where a token goes: the kernel puts
+            in its value.
           </p>
         ) : (
           secrets.map((s, i) => (
@@ -986,7 +981,7 @@ function PlacesPage({
                 {s.hosts.length > 0
                   ? `Allowed for ${s.hosts.join(', ')}`
                   : i === 0
-                    ? 'Rumi puts it in when it sends, and masks it in the answer'
+                    ? 'The kernel puts it in when it sends, and masks it in the answer'
                     : ''}
               </span>
               <SecretChip name={s.name} />
@@ -997,12 +992,12 @@ function PlacesPage({
       <section className="pl-psec" style={{ paddingBottom: 40 }}>
         <div className="pl-phd">
           <Cap>
-            <b>Hosts you allowed</b> · for this repo · Rumi asks once for each host
+            <b>Hosts you allowed</b> · for this repo · Moss asks once for each host
           </Cap>
         </div>
         {(hosts ?? []).length === 0 ? (
           <p className="pl-hist-empty" style={{ padding: '14px 0' }}>
-            None yet. The first send to a host asks you in a dialog of Rumi.
+            None yet. The first send to a host asks you in a dialog of Moss.
           </p>
         ) : (
           (hosts ?? []).map((h) => (
@@ -1017,9 +1012,13 @@ function PlacesPage({
                 className="pl-end"
                 disabled={ending !== null}
                 onClick={() => void endHost(h.host, repoId)}
-                title={`End the web requests of Moss to ${hostName(h)} for this repo. Rumi asks you first.`}
+                title={`End the web requests of Moss to ${hostName(h)} for this repo. Moss asks you first.`}
               >
-                {ending === endingKey(repoId, h.host) ? WORDS.waiting : 'End'}
+                {ending === endingKey(repoId, h.host) ? (
+                  <Wait activity="signin">{WORDS.waiting}</Wait>
+                ) : (
+                  'End'
+                )}
               </button>
             </div>
           ))

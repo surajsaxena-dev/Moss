@@ -1,17 +1,16 @@
 /**
  * The params of Moss: what to open (an IDE, a room, a file and its place).
  *
- * - The Rumi desktop gives the params of the window: the "context" message
- *   when the app starts, and a "params" message when Rumi opens Moss again,
- *   for example for a file of the Files app. The desktop keeps the params of
- *   the window itself, so its message replaces the params of Moss.
+ * - Enigma gives the params of the window: where Moss was (the answer of
+ *   app.ready, launch.ts), and the event app.open when something asks Moss to
+ *   open a place, for example a file from Finder. Its params replace the
+ *   params of Moss.
  * - Moss opens things in itself too (a path in a terminal, a task that
- *   ends). Such params merge into the params of now, as a new open of the
- *   window did in the desktop.
+ *   ends). Such params merge into the params of now.
  * - Give "n" a new value with ide or room: then the IDE opens again.
- * - "change": a change that Claude suggests for the file (the Ask app of
- *   Rumi). Moss puts it into the file first, as an unsaved edit, and then it
- *   opens the file (suggest.ts).
+ * - "change": a change that an assistant suggests for the file. Moss puts it
+ *   into the file first, as an unsaved edit, and then it opens the file
+ *   (suggest.ts).
  */
 import { create } from 'zustand';
 
@@ -77,7 +76,7 @@ export function setParams(raw: unknown): void {
   if (change && params.repoId) {
     const key = `${params.repoId}:${params.path ?? ''}:${params.n ?? ''}:${change.length}`;
     if (!wasApplied(key)) {
-      // The file opens after the change is in it, as it did in the desktop of Rumi.
+      // The file opens after the change is in it, before the file shows.
       const { path: _path, line: _line, column: _column, ...rest } = params;
       useParams.setState({ params: rest, change: { key, repoId: params.repoId, text: change } });
       return;

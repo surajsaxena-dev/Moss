@@ -6,7 +6,8 @@
  * view, the split.
  */
 import { create } from 'zustand';
-import { fitsAlone, foldedByWindow, opened, useWindowFit } from '../layout/fit.ts';
+import { fitsAlone, foldedByWindow, opened, setSheet, useWindowFit } from '../layout/fit.ts';
+import { placeOf } from '../layout/model.ts';
 import { type PanelTab, useCode } from '../store.ts';
 
 const KEY_TOOLS = 'rumi.moss.thread.tools';
@@ -46,10 +47,11 @@ export function setToolsPanel(ide: string, open: boolean): void {
  * editor, and the same button (or Esc) closes it.
  */
 export function toggleToolsPanel(ide: string): void {
-  const { width, sheet } = useWindowFit.getState();
+  const { width, sheet, dock } = useWindowFit.getState();
   // The sheet does not change your choice of the panel: a wider window shows the panel as you left it.
-  if (!fitsAlone(width, 'tools')) {
-    useWindowFit.setState({ sheet: sheet === 'tools' ? null : 'tools' });
+  // A panel at the foot always fits.
+  if (placeOf(dock, 'tools') !== 'bottom' && !fitsAlone(width, 'tools')) {
+    setSheet(sheet === 'tools' ? null : 'tools');
     return;
   }
   if (foldedByWindow('tools')) opened('tools');

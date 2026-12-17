@@ -23,7 +23,7 @@ class KernelCallError extends Error {
   }
 }
 
-vi.mock('@rumi/app-sdk', () => ({
+vi.mock('@engine', () => ({
   KernelCallError,
   kernel: {
     state: 'online',
@@ -472,7 +472,7 @@ describe('one action at a time', () => {
     const first = actions.commit(R, 'One');
     await vi.waitFor(() => expect(useGit.getState().working).toBe('Committing'));
     const second = await actions.switchBranch(R, 'main');
-    expect(second).toMatchObject({ ok: false, message: 'Wait: Rumi is still committing.' });
+    expect(second).toMatchObject({ ok: false, message: 'Wait: Moss is still committing.' });
     finish({
       hash: 'a'.repeat(40),
       branch: 'main',

@@ -12,17 +12,19 @@
  *   consent "shell". The first run starts a kernel of the languages of the
  *   IDE (Python for Atman), the kernel of a virtual environment first.
  */
+
 import { redo, selectAll, undo } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
-import { kernel, openApp } from '@rumi/app-sdk';
+import { kernel, openApp } from '@engine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
-import type { RepoAccess } from '../kernel/access.ts';
+import { allowAccess, type RepoAccess } from '../kernel/access.ts';
 import { CodeBox, type CodeBoxHandle } from '../ui/CodeBox.tsx';
-import { ConsentBar } from '../ui/ConsentBar.tsx';
+import { Orb, Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
 import { plain } from './ansi.ts';
+import { NeedsConsent } from './bar/Needs.tsx';
 import { cellAt } from './cells.ts';
 import { DebugPanel } from './DebugPanel.tsx';
 import { DebugSide } from './DebugSide.tsx';
@@ -37,9 +39,7 @@ import {
   stateOf,
   viewOf,
 } from './docs.ts';
-import { LspChip, useCaret } from './Editor.tsx';
 import { useDialogFocus } from './focus.ts';
-import { BranchChip } from './git/BranchChip.tsx';
 import { familyOf, type IdeDef, ideDef } from './ides.ts';
 import {
   execute,
@@ -61,7 +61,7 @@ import { looksOf } from './looks.ts';
 import { lookOf, savedTheme, setLook, setTheme, themeChoiceOf, themeOf, useMoss } from './moss.ts';
 import { OutputView } from './Outputs.tsx';
 import { outlineOf } from './outline.ts';
-import { SearchPanel } from './Panels.tsx';
+import { ProblemsPanel, SearchPanel } from './Panels.tsx';
 import { noteRun } from './runs.ts';
 import { PanelTerminal, useIdeTerminal } from './soul.tsx';
 import { type CodeTab, ideTabs, useCode } from './store.ts';
@@ -105,10 +105,9 @@ async function startOrFind(
   const id = st.active[repoId];
   const s = id ? st.sessions[id] : undefined;
   if (s && s.state !== 'dead') return s;
-  if (!access?.shell) {
-    toast('A kernel runs your code: allow terminals for this repo first.', { tone: 'error' });
+  // A kernel runs your code: without the consent for terminals, Moss asks in its sheet first.
+  if (!access?.shell && !(await allowAccess(repoId, 'shell', 'A kernel runs your code.')))
     return null;
-  }
   if (!st.specs[repoId]) await loadSpecs(repoId);
   const spec = preferred(useJupyter.getState().specs[repoId] ?? [], languages);
   if (!spec) {
@@ -125,13 +124,21 @@ async function startOrFind(
   }
 }
 
-export type TopPane = 'help' | 'variables' | 'plots' | 'files' | 'outline' | 'find' | 'debugger';
+export type TopPane =
+  | 'help'
+  | 'variables'
+  | 'plots'
+  | 'files'
+  | 'outline'
+  | 'find'
+  | 'debugger'
+  | 'problems';
 export type BottomPane = 'console' | 'history' | 'terminal' | 'tests' | 'debug';
 
 export const TOP_PANES: ReadonlyArray<{
   id: TopPane;
   title: string;
-  glyph: 'help' | 'variable' | 'chart' | 'files' | 'outline' | 'seek' | 'bug';
+  glyph: 'help' | 'variable' | 'chart' | 'files' | 'outline' | 'seek' | 'bug' | 'problems';
 }> = [
   { id: 'help', title: 'Help', glyph: 'help' },
   { id: 'variables', title: 'Variables', glyph: 'variable' },
@@ -140,6 +147,7 @@ export const TOP_PANES: ReadonlyArray<{
   { id: 'outline', title: 'Outline', glyph: 'outline' },
   { id: 'find', title: 'Find', glyph: 'seek' },
   { id: 'debugger', title: 'Debugger', glyph: 'bug' },
+  { id: 'problems', title: 'Problems', glyph: 'problems' },
 ];
 
 export const BOTTOM_PANES: ReadonlyArray<{
@@ -503,7 +511,7 @@ export function ConsoleStart({
       {specs && specs.length === 0 ? (
         <p className="rumi-moss-note">
           This computer has no Python kernel. Install ipykernel for your Python (pip install
-          ipykernel), then look again. Rumi installs nothing itself.
+          ipykernel), then look again. Moss installs nothing itself.
         </p>
       ) : (
         <>
@@ -535,7 +543,8 @@ export function ConsoleStart({
             }}
             data-testid="console-start"
           >
-            <Glyph name="play" size={13} /> {busy ? 'Starting…' : 'Start the console'}
+            {busy ? <Orb activity="running" size={20} /> : <Glyph name="play" size={13} />}{' '}
+            {busy ? 'Starting…' : 'Start the console'}
           </button>
         </>
       )}
@@ -1324,7 +1333,7 @@ export function useAtman(def: IdeDef, repoId: string, access: RepoAccess | undef
           testId: 'atman-menu-gauge',
         },
         { label: 'Open the repo in Git', run: () => openApp('git', { repoId }) },
-        { label: 'Open the tasks in Run', run: () => openApp('run', { repoId }) },
+        { label: 'Open the tasks of the repo', run: () => openApp('run', { repoId }) },
       ],
     },
     {
@@ -1394,87 +1403,6 @@ export function RunTools({
   );
 }
 
-/** The kernel of the console: its name and its state. */
-export function KernelChip({ session }: { session: Session | null }) {
-  const state =
-    !session || session.state === 'dead' ? 'off' : session.state === 'idle' ? 'idle' : 'busy';
-  return (
-    <span className={`rumi-kernel-chip is-${state}`} data-testid="atman-kernel">
-      <span className="rumi-kernel-dot" aria-hidden />
-      {session ? session.displayName : 'No kernel'}
-      <small>
-        {session ? (session.state === 'idle' ? 'idle' : session.state) : 'starts at the first run'}
-      </small>
-    </span>
-  );
-}
-
-/** The status of Atman: the language server, the kernel, the file and the caret. */
-export function AtmanStatus({
-  repoId,
-  model,
-  part = 'all',
-}: {
-  repoId: string;
-  model: AtmanModel;
-  part?: 'all' | 'main' | 'more';
-}) {
-  const { tab, writable, session } = model;
-  const c = useCaret((s) => s.pos[0]);
-  const cell = useMemo(() => {
-    const st = tab ? stateOf(tab.id) : undefined;
-    if (!st) return null;
-    const text = st.doc.toString();
-    const marks = text.split('\n').filter((l) => /^\s*#\s*%%/.test(l)).length;
-    if (marks === 0) return null;
-    const before = text
-      .slice(0, c.head)
-      .split('\n')
-      .filter((l) => /^\s*#\s*%%/.test(l)).length;
-    return { n: Math.max(1, before), of: marks };
-  }, [tab, c.head]);
-  const main = part !== 'more';
-  const more = part !== 'main';
-  return (
-    <>
-      {main ? <BranchChip repoId={repoId} /> : null}
-      {main ? <LspChip repoId={repoId} tab={tab} /> : null}
-      {main && part === 'all' ? (
-        <span className="rumi-status-item">
-          <span
-            className={`rumi-term-dot is-${!session || session.state === 'dead' ? 'off' : session.state === 'idle' ? 'idle' : 'busy'}`}
-          />{' '}
-          {session
-            ? `${session.displayName} · ${session.state === 'idle' ? 'ready' : session.state}`
-            : 'No kernel'}
-        </span>
-      ) : null}
-      {main && tab ? (
-        <span className="rumi-status-item">
-          {tab.saving ? 'Saving…' : tab.dirty ? 'Not saved' : 'Saved'}
-        </span>
-      ) : null}
-      {more && tab ? (
-        <>
-          <span className="rumi-status-item" data-testid="code-cursor">
-            Line {c.line}, Col {c.col}
-          </span>
-          {cell ? (
-            <span className="rumi-status-item">
-              Cell {cell.n} of {cell.of}
-            </span>
-          ) : null}
-          <span className="rumi-status-item">UTF-8</span>
-          <span className="rumi-status-item">LF</span>
-          <span className="rumi-status-item" title={writable ? 'Read and write' : 'Read only'}>
-            {writable && !tab.truncated ? 'RW' : 'R'}
-          </span>
-        </>
-      ) : null}
-    </>
-  );
-}
-
 /** The body of a top pane. */
 export function TopPaneBody({
   pane,
@@ -1504,6 +1432,7 @@ export function TopPaneBody({
       {pane === 'outline' ? <Outline tab={tab} /> : null}
       {pane === 'find' ? <SearchPanel repoId={repoId} /> : null}
       {pane === 'debugger' ? <DebugSide repoId={repoId} def={ideDef('atman')} /> : null}
+      {pane === 'problems' ? <ProblemsPanel /> : null}
     </div>
   );
 }
@@ -1527,10 +1456,10 @@ export function BottomPaneBody({
     <div className="flex min-h-0 flex-1 flex-col">
       {pane === 'console' ? (
         access && !access.shell ? (
-          <ConsentBar
+          <NeedsConsent
             repoId={repoId}
             scope="shell"
-            variant="chip"
+            why="The console starts a kernel to run your code."
             note="The console runs a kernel of this computer: your code runs as you, in the folder of the repo. Allow terminals for this repo to start one."
           />
         ) : !session || session.state === 'dead' ? (
@@ -1610,7 +1539,11 @@ export function VariableList({
         </tbody>
       </table>
       {rows && rows.length === 0 ? <p className="rumi-moss-note">No variable yet.</p> : null}
-      {rows === null ? <p className="rumi-moss-note">Reading the variables…</p> : null}
+      {rows === null ? (
+        <p className="rumi-moss-note">
+          <Wait activity="reading">Reading the variables…</Wait>
+        </p>
+      ) : null}
       {session.state === 'dead' ? null : (
         <button
           type="button"

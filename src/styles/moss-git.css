@@ -576,7 +576,7 @@ kbd.rgit-kbd {
   left: 0;
   right: 0;
   top: 0;
-  bottom: 30px;
+  bottom: var(--bar-h, 44px);
   z-index: 20;
   border: 0;
   padding: 0;
@@ -3219,12 +3219,12 @@ kbd.rgit-kbd {
   display: none;
 }
 .rgit-narrow .rgit-scrim {
-  bottom: 30px;
+  bottom: var(--bar-h, 44px);
 }
 .rgit-narrow .rgit-sheet {
   left: 0;
   right: 0;
-  bottom: 30px;
+  bottom: var(--bar-h, 44px);
   top: auto;
   width: auto;
   height: calc(100% - 78px);
@@ -3402,12 +3402,6 @@ kbd.rgit-kbd {
   }
 }
 
-@keyframes rgit-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @keyframes rgit-thread-fill {
   from {
     transform: scaleX(0);
@@ -3479,11 +3473,6 @@ html[data-git-morphing] .rgit-gchip {
   transform: translateX(99cqw);
 }
 
-.rgit-spin {
-  display: inline-grid;
-  animation: rgit-spin 1s linear infinite;
-}
-
 .rgit-note {
   font-size: 12px;
   color: var(--moss-ink3);
@@ -3550,7 +3539,6 @@ html[data-git-dragging] .rgit-layer * {
 
   .rgit-gthread.rgit-on .rgit-fill,
   .rgit-gthread.rgit-on .rgit-bead,
-  .rgit-spin,
   .rgit-bead.rgit-fresh .rgit-b-s,
   .rgit-edge.rgit-fresh {
     animation: none;

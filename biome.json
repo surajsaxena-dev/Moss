@@ -7,7 +7,17 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/dist", "!**/node_modules", "!**/release", "!vendor", "!**/*.woff2"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/node_modules",
+      "!**/release",
+      "!**/*.woff2",
+      "!e2e/fixtures/shop",
+      "!enigma",
+      "!app",
+      "!docs/design"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -43,7 +53,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/**", "vite/**", "scripts/**"],
+      "includes": ["src/**", "vite/**"],
       "linter": {
         "domains": {
           "test": "none"

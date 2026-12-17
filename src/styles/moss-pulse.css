@@ -1436,7 +1436,7 @@ button.pl-fg:hover {
 
 .pl-sheet-layer {
   position: absolute;
-  inset: 52px 0 28px;
+  inset: var(--bar-h, 44px) 0 var(--bar-h, 44px);
   z-index: 70;
 }
 
@@ -2785,11 +2785,6 @@ button.pl-fg:hover {
 
 .pl-vfile.is-on .pl-vfh .pl-cap b {
   color: var(--pl-hue-text);
-}
-
-/* The rail has one room more with Pulse on it: the path of the top bar leaves it the room. */
-.tw-top:has(.tw-rail [data-testid="tw-rail-pulse"]) .tw-crumb {
-  max-width: min(340px, calc(50% - 334px));
 }
 
 /* ---- The plan of a set run: what goes out, before anything goes out ------------------------------ */

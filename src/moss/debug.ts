@@ -15,7 +15,7 @@
  *   starts, and each change at once.
  * - A run starts code of the repo, so it needs the consent "shell".
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { create } from 'zustand';
 import { endTask, putTask } from '../kernel/tasks.ts';
 import { toast } from '../ui/toast.ts';
@@ -1133,23 +1133,6 @@ kernel.onState((st) => {
   if (st === 'online') {
     const repos = new Set(Object.values(useDebug.getState().runs).map((r) => r.repoId));
     for (const repoId of repos) void attachRuns(repoId);
-  } else if (st === 'locked') {
-    // A locked desktop holds no output and no value. The kernel keeps the runs: the
-    // attach after the unlock brings their pauses and output back.
-    useDebug.setState({
-      output: {},
-      pauses: {},
-      seq: {},
-      shown: {},
-      compare: {},
-      stalls: {},
-      deadlocks: {},
-      stack: {},
-      threads: {},
-      watchValues: {},
-      profiles: {},
-      topValues: {},
-    });
   } else if (st === 'closed') {
     useDebug.setState({
       runs: {},

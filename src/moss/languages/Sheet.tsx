@@ -9,9 +9,11 @@
  * the close button put it away. Motion only on a change; "reduce motion":
  * the thread jumps and the sheet fades.
  */
+
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { allowAccess } from '../../kernel/access.ts';
 import { useWorld } from '../../kernel/world.ts';
+import { Wait } from '../../ui/fx/index.ts';
 import { toast } from '../../ui/toast.ts';
 import { countLanguages } from '../langtable.ts';
 import { getServer, loadLspStatus, removeServer, useLsp } from '../lsp.ts';
@@ -141,7 +143,7 @@ function Body({ repoId }: { repoId: string }) {
           ))}
           {rows.length === 0 ? (
             <p className="rumi-lang-empty">
-              The repo has no files of a language that Rumi knows yet.
+              The repo has no files of a language that Moss knows yet.
             </p>
           ) : null}
         </div>
@@ -163,8 +165,8 @@ function Body({ repoId }: { repoId: string }) {
           ) : null}
           <span className="rumi-lang-flex" />
           <span className="rumi-lang-note">
-            Rumi downloads a server only when you press Get it. It checks the SHA-256 against the
-            value that comes with this version of Rumi.
+            Moss downloads a server only when you press Get it. It checks the SHA-256 against the
+            value that comes with this version of Moss.
           </span>
         </div>
         {others ? (
@@ -220,7 +222,9 @@ function Row({ row, repoId, focused }: { row: SheetRow; repoId: string; focused:
             }
           : {})}
       >
-        <b data-testid={`language-${row.language}-status`}>{row.status}</b>
+        <b data-testid={`language-${row.language}-status`}>
+          {row.state === 'busy' ? <Wait activity="running">{row.status}</Wait> : row.status}
+        </b>
         <span>{row.detail}</span>
       </div>
       <div className="rumi-lang-act">
@@ -258,7 +262,7 @@ function ActionButton({
       navigator.clipboard.writeText(action.text).then(
         () => toast('Copied. Run it in a terminal, then come back.'),
         () =>
-          toast('Rumi could not copy the command. Select it in the sheet instead.', {
+          toast('Moss could not copy the command. Select it in the sheet instead.', {
             tone: 'error',
           }),
       );

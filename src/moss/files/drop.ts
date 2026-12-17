@@ -9,7 +9,7 @@
  * 4. The new files are marked fresh: the tree flashes them and Orbit lets
  *    their nodes come in, with their links.
  */
-import { kernel } from '@rumi/app-sdk';
+import { kernel } from '@engine';
 import { type DragEvent, useCallback, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { toast } from '../../ui/toast.ts';

@@ -5,6 +5,7 @@
  * the line that says what Rumi does now, and a measure of the parts that the
  * threads tie together.
  */
+
 import {
   type CSSProperties,
   type ReactNode,
@@ -13,6 +14,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Orb } from '../../ui/fx/index.ts';
 import { ideDef } from '../ides.ts';
 import { useMoss } from '../moss.ts';
 import { Mark } from '../thread/art.tsx';
@@ -85,6 +87,8 @@ export function StartIcon({
   size?: number;
   weight?: number;
 }) {
+  // The wait of the start screen (the dialog of the system) is an orb.
+  if (name === 'wait') return <Orb activity="signin" size={20} />;
   return (
     <svg
       className="mst-ico"
@@ -311,10 +315,10 @@ export function sayWords(say: Say, rest: string): { icon: string; words: string;
   if (say.kind === 'waiting')
     return {
       icon: 'wait',
-      words: 'Waiting for your answer in the Rumi dialog',
+      words: 'Waiting for your answer in the dialog',
       tone: 'is-waiting',
     };
-  if (say.kind === 'working') return { icon: 'check', words: 'Rumi said yes.', tone: 'is-yes' };
+  if (say.kind === 'working') return { icon: 'check', words: 'You said yes.', tone: 'is-yes' };
   if (say.kind === 'answer') {
     const k = say.answer.kind;
     return {
@@ -328,7 +332,7 @@ export function sayWords(say: Say, rest: string): { icon: string; words: string;
 
 /** The line that says what Rumi does now: "Rumi asks you first", the dialog, the answer. */
 export function SayLine({
-  rest = 'Rumi asks you first.',
+  rest = 'Moss asks you first.',
   className = '',
   only,
 }: {

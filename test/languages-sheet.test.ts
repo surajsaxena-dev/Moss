@@ -151,7 +151,7 @@ describe('a row of the sheet', () => {
       {},
     );
     expect(r).toMatchObject({ state: 'ready', status: 'Running', files: 142, tile: 'J' });
-    expect(r.detail).toBe('Java language server · Rumi · 1.62.0');
+    expect(r.detail).toBe('Java language server · Moss · 1.62.0');
     // A server that Rumi installed can be removed while it runs: the kernel stops it first.
     expect(r.remove).toEqual({ id: 'jdtls' });
   });
@@ -167,7 +167,7 @@ describe('a row of the sheet', () => {
       {},
     );
     expect(r).toMatchObject({ state: 'ready', status: 'Ready', remove: { id: 'jdtls' } });
-    expect(r.detail).toBe('Installed by Rumi · 1.62.0');
+    expect(r.detail).toBe('Installed by Moss · 1.62.0');
   });
 
   it('takes the recipe to remove from the kernel: the servers of one npm package share it', () => {
@@ -190,21 +190,24 @@ describe('a row of the sheet', () => {
     expect(r.remove).toEqual({ id: 'vscode-langservers-extracted' });
   });
 
-  it('is ready, with no Remove, for the server that is built into Rumi', () => {
-    const r = rowOf(
-      status({
-        language: 'typescript',
-        languageLabel: 'TypeScript and JavaScript',
-        server: 'typescript',
-        label: 'TypeScript',
-        found: { source: 'path', from: 'built into Rumi', version: null, recipe: null },
-      }),
-      38,
-      {},
-    );
-    expect(r).toMatchObject({ state: 'ready', status: 'Ready', remove: null });
-    expect(r.detail).toBe('TypeScript · built into Rumi');
-  });
+  it.each(['built into Moss', 'built into Rumi'])(
+    'is ready, with no Remove, for the server that is "%s"',
+    (from) => {
+      const r = rowOf(
+        status({
+          language: 'typescript',
+          languageLabel: 'TypeScript and JavaScript',
+          server: 'typescript',
+          label: 'TypeScript',
+          found: { source: 'path', from, version: null, recipe: null },
+        }),
+        38,
+        {},
+      );
+      expect(r).toMatchObject({ state: 'ready', status: 'Ready', remove: null });
+      expect(r.detail).toBe('TypeScript · built in');
+    },
+  );
 
   it('is found for a server on this computer, and says what it waits for', () => {
     const base = status({

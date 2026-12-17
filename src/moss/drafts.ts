@@ -11,7 +11,7 @@
  *   after the remove that a save makes.
  * - A draft needs the consent "write" of the repo, as a save does.
  */
-import { type KernelCallError, kernel } from '@rumi/app-sdk';
+import { type KernelCallError, kernel, Turns } from '@engine';
 import { toast } from '../ui/toast.ts';
 
 /** The time after the last change before the draft goes to the kernel. */
@@ -28,18 +28,14 @@ export interface DraftNow {
 const timers = new Map<string, number>();
 /** The files that have a draft in the kernel. */
 const kept = new Set<string>();
-/** The last call of each file: the next call waits for it. */
-const queue = new Map<string, Promise<void>>();
+/** The calls of each file: the next call waits for the one before it. */
+const turns = new Turns();
 let warned = false;
 
 const keyOf = (repoId: string, path: string) => `${repoId}\u0000${path}`;
 
 function enqueue(key: string, fn: () => Promise<void>): void {
-  const next = (queue.get(key) ?? Promise.resolve()).then(fn, fn);
-  queue.set(key, next);
-  void next.finally(() => {
-    if (queue.get(key) === next) queue.delete(key);
-  });
+  turns.run(key, fn).catch(() => {});
 }
 
 /** Put the draft of a file, or remove it. `always`: remove it also when this page did not keep it. */
@@ -101,6 +97,6 @@ export function resetDrafts(): void {
   for (const t of timers.values()) window.clearTimeout(t);
   timers.clear();
   kept.clear();
-  queue.clear();
+  turns.clear();
   warned = false;
 }
