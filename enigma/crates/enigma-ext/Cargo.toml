@@ -1,0 +1,28 @@
+[package]
+name = "enigma-ext"
+description = "Extensions for Enigma: the search of Open VSX, checked installs, and what an extension gives to Moss."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+enigma-core.workspace = true
+# The download (https, hosts, size, SHA-256) and the safe unpack of a zip archive.
+enigma-lsp = { path = "../enigma-lsp" }
+# The runs with the debugger of an extension.
+enigma-debug = { path = "../enigma-debug" }
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+# Ed25519: the signature of Open VSX over an extension.
+ring.workspace = true
+base64 = "0.23"
+# A grammar in its old form is a property list.
+plist = "1.10.5"
+# The signals that end the process of the extensions and what it started.
+libc = "0.2.191"
+
+[dev-dependencies]
+tempfile.workspace = true

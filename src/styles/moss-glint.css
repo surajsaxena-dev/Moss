@@ -107,6 +107,10 @@
 ):where(:hover, :focus-visible):not(:disabled)::after {
   opacity: 1;
 }
+/* A quiet button has no rim of its own: no streaks around it, at rest or under the pointer. */
+.pr-btn.is-ghost::before {
+  display: none;
+}
 
 @media (prefers-reduced-motion: reduce) {
   :where(

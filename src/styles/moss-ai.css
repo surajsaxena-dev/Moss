@@ -186,6 +186,7 @@
   background: var(--panel);
   overflow: hidden;
   isolation: isolate;
+  container: ai-panel / size;
   animation: ai-slide 0.42s var(--ease) both;
 }
 .moss-berth.is-right .ai-panel {
@@ -1479,8 +1480,11 @@ button.ai-src {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 60vh;
+  /* The height of the panel (its container), not of the window or of the composer that holds the
+     sheet: 70 px below for the composer and 10 px above. */
+  max-height: min(100cqh - 80px, 680px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px;
   border-radius: 18px;
   background: var(--raise);
@@ -1488,6 +1492,11 @@ button.ai-src {
   box-shadow: var(--shadow);
   animation: ai-pop 0.35s var(--spring) both;
   transform-origin: bottom center;
+}
+/* The sheet scrolls; its rows keep their height. A row with a min-height of its own would shrink to
+   it when the sheet is full, and its text would run over the next row. */
+.ai-pop > * {
+  flex: none;
 }
 .ai-pop h4 {
   margin: 6px 4px 2px;
@@ -1566,7 +1575,9 @@ button.ai-src {
     sans-serif;
 }
 .ai-tog small {
+  display: block;
   font-size: 12px;
+  line-height: 1.4;
   color: var(--ink3);
   /* A command or a path has no spaces: it breaks where it must, never sideways. */
   overflow-wrap: anywhere;

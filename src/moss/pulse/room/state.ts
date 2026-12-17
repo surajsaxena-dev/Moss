@@ -8,20 +8,32 @@
  * (its shot number), a new view (the key of its panel), a new card.
  */
 import { create } from 'zustand';
+import type { ChartKind } from '../shape.ts';
+import type { LineDraft } from './edits.ts';
 
 /** The parts of a request, in the order of their chips. */
 export type PartId = 'query' | 'auth' | 'headers' | 'body' | 'scripts' | 'checks' | 'settings';
 
 /** The views of an answer, in the order of their bar. */
-export type ViewId = 'tree' | 'table' | 'chart' | 'preview' | 'raw' | 'shape' | 'diff' | 'stats';
+export type ViewId =
+  | 'tree'
+  | 'table'
+  | 'chart'
+  | 'preview'
+  | 'raw'
+  | 'shape'
+  | 'similar'
+  | 'diff'
+  | 'stats';
 
 export const VIEWS: ReadonlyArray<{ id: ViewId; name: string }> = [
-  { id: 'tree', name: 'Tree' },
+  { id: 'tree', name: 'JSON' },
   { id: 'table', name: 'Table' },
   { id: 'chart', name: 'Chart' },
   { id: 'preview', name: 'Preview' },
   { id: 'raw', name: 'Raw' },
   { id: 'shape', name: 'Shape' },
+  { id: 'similar', name: 'Similar' },
   { id: 'diff', name: 'Diff' },
   { id: 'stats', name: 'Stats' },
 ];
@@ -49,7 +61,10 @@ export interface ReqUi {
   pop: PartId | null;
   /** Where the card of a part opens: the box of its chip (for its arrow). */
   popAt: { left: number; top: number; bottom: number } | null;
-  view: ViewId;
+  /** The view that you picked, or null: then the kind of the answer picks it (a picture shows as one). */
+  view: ViewId | null;
+  /** The view is large, in front of the room. */
+  front: boolean;
   /** The direction of the last change of view: the new view slides in from that side. */
   dir: 1 | -1;
   /** The path of the value under the lens ("body.data[0].status"), or null. */
@@ -67,14 +82,17 @@ export interface ReqUi {
   card: AssistCard | null;
   /** The table: its column for the order, and the direction. */
   sort: { col: string | null; dir: 1 | -1 };
-  /** The chart: bars or a line. */
-  chart: 'bar' | 'line';
+  /** The chart that you picked, or null: then the data picks it. */
+  chart: ChartKind | null;
+  /** The method and the address that you typed in the page; the file keeps its own until you save. */
+  line: LineDraft | null;
 }
 
 const START: ReqUi = {
   pop: null,
   popAt: null,
-  view: 'tree',
+  view: null,
+  front: false,
   dir: 1,
   lens: null,
   tries: false,
@@ -84,7 +102,8 @@ const START: ReqUi = {
   diffWith: 'last',
   card: null,
   sort: { col: null, dir: 1 },
-  chart: 'bar',
+  chart: null,
+  line: null,
 };
 
 interface RoomUi {
@@ -140,20 +159,23 @@ export function patchPage(repoId: string, path: string, patch: Partial<ReqUi>): 
 export function showView(repoId: string, path: string, view: ViewId): void {
   const now = pageOf(repoId, path);
   if (now.view === view) return;
-  const at = (v: ViewId) => VIEWS.findIndex((x) => x.id === v);
+  const at = (v: ViewId | null) => VIEWS.findIndex((x) => x.id === v);
   patchPage(repoId, path, { view, dir: at(view) >= at(now.view) ? 1 : -1, lens: null, pop: null });
 }
 
+/** The boxes that cards float in: the large view in front, else the page of the room. */
+export const FLOAT_BOX = '.pr-frontb, .pr-main';
+
 /**
- * The box of an anchor for a card that floats: in the coordinates of the
- * scroll box of the room (.pr-main), so the card moves with the page. `edge`
- * "right" gives the right side of the anchor as `left` (a card that ends there).
+ * The box of an anchor for a card that floats: in the coordinates of its
+ * scroll box (FLOAT_BOX), so the card moves with the page. `edge` "right"
+ * gives the right side of the anchor as `left` (a card that ends there).
  */
 export function anchorOf(
   el: Element,
   edge: 'left' | 'right' = 'left',
 ): { left: number; top: number; bottom: number } | null {
-  const main = el.closest('.pr-main');
+  const main = el.closest(FLOAT_BOX);
   if (!main) return null;
   const h = main.getBoundingClientRect();
   const r = el.getBoundingClientRect();

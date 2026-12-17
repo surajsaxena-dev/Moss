@@ -24,7 +24,7 @@ pub mod servers;
 pub mod unpack;
 pub mod uri;
 
-pub use install::{DownloadOptions, Downloaded, Downloader};
+pub use install::{DownloadOptions, Downloaded, Downloader, Hosts};
 pub use manager::{Consents, LSP_METHODS, LspOptions, Manager, ServerInfo};
 pub use servers::{ServerSpec, builtin_servers};
 

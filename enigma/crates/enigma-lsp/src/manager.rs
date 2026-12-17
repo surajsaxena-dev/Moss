@@ -8,7 +8,8 @@
 //!   A place outside the project shows only its file name.
 //! - A server cannot change files: Moss refuses "workspace/applyEdit". The
 //!   editor applies edits (for example a format) and saves them itself.
-//! - Diagnostics go to the screens as "lsp.diagnostics" events.
+//! - Diagnostics go to the screens as "lsp.diagnostics" events. Some servers send them by themselves; others
+//!   (the one of TypeScript) wait until the client asks, so Moss asks after each change.
 
 use crate::catalog::Recipe;
 use crate::discover::{Locator, LocatorOptions};
@@ -36,6 +37,9 @@ pub const IDLE: Duration = Duration::from_secs(10 * 60);
 pub const SLEEP: Duration = Duration::from_secs(30 * 60);
 const RETRY: Duration = Duration::from_secs(60);
 const MAX_SERVERS: usize = 12;
+/// How long Moss waits before it asks a server for its diagnostics: after a file opens, and after you typed.
+const AFTER_OPEN: Duration = Duration::from_millis(50);
+const AFTER_CHANGE: Duration = Duration::from_millis(350);
 const MAX_DIAGNOSTICS: usize = 500;
 const INIT_TIME: Duration = Duration::from_secs(120);
 
@@ -189,6 +193,21 @@ struct Doc {
     refs: u32,
 }
 
+/// What a server found in a file: what it sent by itself, and what it said when Moss asked.
+#[derive(Default)]
+struct Problems {
+    sent: Vec<Value>,
+    asked: Vec<Value>,
+}
+
+impl Problems {
+    /// Both, and each problem once: a server can do both.
+    fn all(&self) -> Vec<Value> {
+        let new = |d: &&Value| !self.sent.iter().any(|s| s["range"] == d["range"] && s["message"] == d["message"]);
+        self.sent.iter().chain(self.asked.iter().filter(new)).take(MAX_DIAGNOSTICS).cloned().collect()
+    }
+}
+
 struct Inner {
     state: State,
     message: Option<String>,
@@ -198,7 +217,11 @@ struct Inner {
     epoch: u64,
     ready: watch::Receiver<Boot>,
     docs: HashMap<String, Doc>,
-    diagnostics: HashMap<String, Vec<Value>>,
+    diagnostics: HashMap<String, Problems>,
+    /// The server gives its diagnostics only when Moss asks for them.
+    waits_for_ask: bool,
+    /// The number of the last round of questions: an older round ends.
+    round: u64,
     last_used: Instant,
     started_at: String,
     stderr_bytes: usize,
@@ -444,6 +467,22 @@ impl Manager {
         self.locator.installed(id).map(|i| i.version)
     }
 
+    /// The folder of a recipe that is installed, or None.
+    pub fn installed_dir(&self, id: &str) -> Option<PathBuf> {
+        self.locator.installed(id).map(|i| i.dir)
+    }
+
+    /// The folders of the programs of this computer: the ones of the shell, then the usual ones.
+    pub fn program_dirs(&self) -> Vec<PathBuf> {
+        let mut dirs = search_path(&self.locator.user_home);
+        for d in self.locator.extra_dirs() {
+            if !dirs.contains(&d) {
+                dirs.push(d);
+            }
+        }
+        dirs
+    }
+
     fn offer_of(&self, recipe: &Recipe) -> Value {
         json!({
             "id": recipe.id,
@@ -667,6 +706,8 @@ impl Manager {
                             ready: rx.clone(),
                             docs: HashMap::new(),
                             diagnostics: HashMap::new(),
+                            waits_for_ask: false,
+                            round: 0,
                             last_used: Instant::now(),
                             started_at: enigma_core::time::now_iso(),
                             stderr_bytes: 0,
@@ -835,6 +876,7 @@ impl Manager {
         let weak2 = weak.clone();
         let manager = Arc::downgrade(self);
         let manager2 = manager.clone();
+        let manager3 = manager.clone();
         let root = server.root.clone();
         let handlers = Handlers {
             on_notify: Box::new(move |method, params| {
@@ -844,6 +886,11 @@ impl Manager {
             }),
             on_request: Box::new(move |method, params| {
                 let Some(server) = weak2.upgrade() else { return Value::Null };
+                if method == "workspace/diagnostic/refresh"
+                    && let Some(manager) = manager3.upgrade()
+                {
+                    manager.ask_problems(&server, None, AFTER_CHANGE);
+                }
                 on_request(&server, settings.as_ref(), &root, method, &params)
             }),
         };
@@ -884,7 +931,6 @@ impl Manager {
             .request("initialize", self.initialize_params(server), INIT_TIME)
             .await
             .map_err(|e| Some(e.message))?;
-        let _ = init;
         rpc.notify("initialized", json!({}));
         {
             let mut inner = server.lock();
@@ -893,13 +939,77 @@ impl Manager {
             }
             inner.state = State::Ready;
             inner.message = None;
+            inner.waits_for_ask = init["capabilities"]["diagnosticProvider"].is_object();
             // Files that opened during the start.
             for (path, doc) in &inner.docs {
                 server.did_open(&rpc, path, doc);
             }
         }
         self.publish_state(server, "ready", None);
+        self.ask_problems(server, None, AFTER_OPEN);
         Ok(())
+    }
+
+    /// Ask a server that does not send its diagnostics by itself: for the file that changed first, then for the
+    /// other open ones, because a change in one file can make or mend a problem in another.
+    fn ask_problems(self: &Arc<Self>, server: &Arc<Server>, first: Option<&str>, after: Duration) {
+        let (epoch, round, mut paths) = {
+            let mut inner = server.lock();
+            if !inner.waits_for_ask || inner.docs.is_empty() {
+                return;
+            }
+            inner.round += 1;
+            (inner.epoch, inner.round, inner.docs.keys().cloned().collect::<Vec<_>>())
+        };
+        paths.sort_by_key(|p| Some(p.as_str()) != first);
+        let (manager, server) = (self.clone(), server.clone());
+        // The way to the server, while this round is the last one and the file is open.
+        let way = move |server: &Server, path: &str| {
+            let inner = server.lock();
+            let now = inner.epoch == epoch && inner.round == round && inner.state == State::Ready;
+            inner.run.as_ref().filter(|_| now).map(|run| inner.docs.contains_key(path).then(|| run.rpc.clone()))
+        };
+        tokio::spawn(async move {
+            tokio::time::sleep(after).await;
+            for path in paths {
+                for _ in 0..4 {
+                    let Some(open) = way(&server, &path) else { return };
+                    let Some(rpc) = open else { break };
+                    let answer = rpc
+                        .request("textDocument/diagnostic", json!({ "textDocument": { "uri": server.uri_of(&path) } }), Duration::from_secs(30))
+                        .await;
+                    if way(&server, &path).is_none() {
+                        return;
+                    }
+                    match answer {
+                        Ok(report) => {
+                            if let Some(items) = report["items"].as_array() {
+                                manager.found(&server, epoch, &path, items, true);
+                            }
+                            break;
+                        }
+                        // The server is at work on another text: ask again in a moment.
+                        Err(RpcError { code: -32802 | -32801, .. }) => tokio::time::sleep(Duration::from_millis(500)).await,
+                        Err(_) => break,
+                    }
+                }
+            }
+        });
+    }
+
+    /// Keep what a server found in a file, and tell the screens.
+    fn found(&self, server: &Server, epoch: u64, path: &str, items: &[Value], asked: bool) {
+        let list: Vec<Value> = items.iter().take(MAX_DIAGNOSTICS).filter_map(clean_diagnostic).collect();
+        let all = {
+            let mut inner = server.lock();
+            if inner.epoch != epoch {
+                return;
+            }
+            let found = inner.diagnostics.entry(path.to_owned()).or_default();
+            *(if asked { &mut found.asked } else { &mut found.sent }) = list;
+            found.all()
+        };
+        self.core.bus.publish("lsp.diagnostics", json!({ "repoId": server.repo_id, "path": path, "diagnostics": all }));
     }
 
     fn initialize_params(&self, server: &Server) -> Value {
@@ -937,15 +1047,7 @@ impl Manager {
             "textDocument/publishDiagnostics" => {
                 let (Some(uri), Some(list)) = (params["uri"].as_str(), params["diagnostics"].as_array()) else { return };
                 let Some(path) = server.mapper().place(uri).path else { return };
-                let list: Vec<Value> = list.iter().take(MAX_DIAGNOSTICS).filter_map(clean_diagnostic).collect();
-                {
-                    let mut inner = server.lock();
-                    if inner.epoch != epoch {
-                        return;
-                    }
-                    inner.diagnostics.insert(path.clone(), list.clone());
-                }
-                self.core.bus.publish("lsp.diagnostics", json!({ "repoId": server.repo_id, "path": path, "diagnostics": list }));
+                self.found(server, epoch, &path, list, false);
             }
             "tsserver/request" => {
                 // The Vue server asks its client for the answers of a TypeScript server, and waits for them. Moss has no
@@ -972,12 +1074,13 @@ impl Manager {
 
     pub async fn open(self: &Arc<Self>, repo: &Repo, path: &str, text: String, consents: Consents) -> Result<Value> {
         let (server, language_id) = self.server_for(repo, path, consents).await?;
-        let (ready, changed) = {
+        let (ready, changed, opened) = {
             let mut inner = server.lock();
             let ready = inner.ready.clone();
             let ready_now = inner.state == State::Ready;
             let rpc = inner.run.as_ref().map(|r| r.rpc.clone());
             let mut changed = None;
+            let mut opened = false;
             match inner.docs.get_mut(path) {
                 Some(doc) => {
                     doc.refs += 1;
@@ -989,12 +1092,16 @@ impl Manager {
                     let fresh = Doc { version: 1, text, language_id, refs: 1 };
                     if let (true, Some(rpc)) = (ready_now, rpc) {
                         server.did_open(&rpc, path, &fresh);
+                        opened = true;
                     }
                     inner.docs.insert(path.to_owned(), fresh);
                 }
             }
-            (ready, changed)
+            (ready, changed, opened)
         };
+        if opened {
+            self.ask_problems(&server, Some(path), AFTER_OPEN);
+        }
         if let Some(text) = changed {
             // The file is open already with another text: the server gets the new text.
             self.change(repo, path, &text);
@@ -1004,7 +1111,7 @@ impl Manager {
         Ok(json!({
             "server": server.spec.id,
             "state": inner.state.as_str(),
-            "diagnostics": inner.diagnostics.get(path).cloned().unwrap_or_default(),
+            "diagnostics": inner.diagnostics.get(path).map(Problems::all).unwrap_or_default(),
         }))
     }
 
@@ -1013,7 +1120,7 @@ impl Manager {
     }
 
     /// The new text of an open file. False when the file is not open.
-    pub fn change(&self, repo: &Repo, path: &str, text: &str) -> bool {
+    pub fn change(self: &Arc<Self>, repo: &Repo, path: &str, text: &str) -> bool {
         let Some(server) = self.server_of_doc(&repo.id, path) else { return false };
         let mut inner = server.lock();
         let Some(doc) = inner.docs.get_mut(path) else { return false };
@@ -1029,6 +1136,8 @@ impl Manager {
                 json!({ "textDocument": { "uri": server.uri_of(path), "version": version }, "contentChanges": [{ "text": text }] }),
             );
         }
+        drop(inner);
+        self.ask_problems(&server, Some(path), AFTER_CHANGE);
         true
     }
 
@@ -1239,7 +1348,7 @@ impl Manager {
 
     /// The diagnostics of an open file.
     pub fn diagnostics(&self, repo_id: &str, path: &str) -> Vec<Value> {
-        self.server_of_doc(repo_id, path).map(|s| s.lock().diagnostics.get(path).cloned().unwrap_or_default()).unwrap_or_default()
+        self.server_of_doc(repo_id, path).map(|s| s.lock().diagnostics.get(path).map(Problems::all).unwrap_or_default()).unwrap_or_default()
     }
 }
 
@@ -1287,7 +1396,7 @@ fn on_request(server: &Server, settings: Option<&crate::servers::SettingsFn>, ro
 fn client_capabilities() -> Value {
     json!({
         "general": { "positionEncodings": ["utf-16"] },
-        "workspace": { "configuration": true, "workspaceFolders": true, "applyEdit": false },
+        "workspace": { "configuration": true, "workspaceFolders": true, "applyEdit": false, "diagnostics": { "refreshSupport": true } },
         "window": { "workDoneProgress": false, "showMessage": {} },
         "textDocument": {
             "synchronization": { "dynamicRegistration": false, "didSave": false, "willSave": false },
@@ -1330,6 +1439,7 @@ fn client_capabilities() -> Value {
             "rename": { "prepareSupport": true },
             "callHierarchy": {},
             "publishDiagnostics": { "relatedInformation": false, "versionSupport": false },
+            "diagnostic": { "dynamicRegistration": false, "relatedDocumentSupport": false },
         },
     })
 }

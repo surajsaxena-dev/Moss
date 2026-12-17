@@ -12,6 +12,7 @@
  *   its Pastel, as the system is, until you choose a theme for it. The
  *   choices stay after a reload.
  * - A long cell of Atman keeps the kernel busy, and its Stop interrupts the kernel.
+ * - The errors of TypeScript show with no extension, and go when you mend them.
  * - No CSP violation and no console error.
  */
 import { rmSync, writeFileSync } from 'node:fs';
@@ -65,6 +66,7 @@ beforeAll(async () => {
       '',
     ].join('\n'),
   );
+  writeFileSync(join(shop.root, 'wrong.ts'), "export const n: number = 'one';\n");
   repoId = (await env.engine.mount(shop.root)).repo.id;
 });
 
@@ -132,8 +134,7 @@ describe('Moss on the dev server', () => {
     await moss.getByTestId('moss-atman').waitFor();
     expect(await moss.getByTestId('code-tab').count()).toBe(0);
     await expect.poll(() => mossVar(moss, '--moss-bedrock')).toBe('rgb(250, 241, 238)');
-    await moss.getByTestId('atman-tab-files').click();
-    await moss.getByTestId('code-file-analysis.py').click();
+    await moss.getByTestId('pin-files').getByTestId('code-file-analysis.py').click();
     await moss.getByTestId('code-editor').locator('.cm-content').waitFor();
     await moss.getByTestId('atman-tab-outline').click();
     await moss.getByTestId('atman-outline').getByText('Report').waitFor();
@@ -171,6 +172,14 @@ describe('Moss on the dev server', () => {
     await again.getByTestId('moss-menu-start').click();
     await again.getByTestId('moss-start').waitFor();
     await again.getByText('shop is open').waitFor();
+    // Its bar is the bar of every room: one line, after the window buttons of the Mac, and the rail fits in it.
+    const bar = await again.getByTestId('moss-start-top').boundingBox();
+    expect(bar).toMatchObject({ x: 0, y: 0, height: 36 });
+    for (const part of await again.getByTestId('moss-start-top').locator(':scope > *').all()) {
+      const box = await part.boundingBox();
+      expect(box?.x).toBeGreaterThanOrEqual(84);
+      expect(Math.abs((box?.y ?? 0) + (box?.height ?? 0) / 2 - 17.5)).toBeLessThanOrEqual(1);
+    }
     await shot(page, 'moss-start-over-home');
     await again.getByTestId('moss-start').press('Escape');
     await again.getByTestId('moss-home').waitFor();
@@ -232,8 +241,7 @@ describe('Moss on the dev server', () => {
     const page = await context.newPage();
     const problems = await openPage(env, page);
     const moss = await openMoss(page, 'atman');
-    await moss.getByTestId('atman-tab-files').click();
-    await moss.getByTestId('code-file-analysis.py').click();
+    await moss.getByTestId('pin-files').getByTestId('code-file-analysis.py').click();
     await moss.getByTestId('code-editor').locator('.cm-line', { hasText: 'time.sleep' }).click();
     await moss.getByTestId('atman-run-cell').click();
     // The kernel of Enigma is busy with the cell, and Atman offers its Interrupt.
@@ -258,6 +266,46 @@ describe('Moss on the dev server', () => {
     // The Interrupt of Atman is there only while the kernel is busy.
     await expect.poll(() => interrupt.count(), { timeout: 15_000 }).toBe(0);
 
+    await noProblems(page, problems);
+    await context.close();
+  });
+
+  it('shows the errors of TypeScript as you type, and gives their help below the first lines', async () => {
+    await env.engine.grant(repoId, 'write');
+    const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    const problems = await openPage(env, page);
+    const moss = await openMoss(page, 'soul');
+    const app = moss.getByTestId('moss-app');
+    const field = moss.getByTestId('code-palette-input');
+    await app.press('Meta+p');
+    await field.fill('wrong.ts');
+    await moss.getByTestId('code-palette').getByText('wrong.ts').first().waitFor();
+    await page.keyboard.press('Enter');
+    // The palette opens again while the file opens: it keeps the focus.
+    await app.press('Meta+Shift+p');
+    await field.fill('>View: Show the Problems');
+    await page.waitForTimeout(400);
+    expect(await field.evaluate((el) => document.activeElement === el)).toBe(true);
+    await page.keyboard.press('Enter');
+    const list = moss.getByTestId('code-problems');
+    await list.getByText("Type 'string' is not assignable to type 'number'.").waitFor();
+
+    // Its help stands in the editor, not cut off above it.
+    const editor = moss.getByTestId('code-editor');
+    await editor.locator('.cm-lintRange-error').first().hover();
+    const tip = editor.locator('.cm-tooltip').first();
+    await tip.getByText('not assignable').waitFor();
+    const [box, pane] = [await tip.boundingBox(), await editor.boundingBox()];
+    expect(box && pane && box.y >= pane.y && box.y + box.height <= pane.y + pane.height).toBe(true);
+    await shot(page, 'moss-errors', { height: 420 });
+
+    // Mend it: the problem goes.
+    await page.mouse.move(700, 500);
+    await editor.locator('.cm-line').first().click();
+    await page.keyboard.press('Meta+a');
+    await page.keyboard.type('export const n: number = 1;');
+    await list.getByText('not assignable').waitFor({ state: 'detached' });
     await noProblems(page, problems);
     await context.close();
   });

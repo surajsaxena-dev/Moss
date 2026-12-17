@@ -36,12 +36,12 @@ import {
   useRunValues,
 } from '../scripts.ts';
 import { useRequests } from '../sets.ts';
+import { rowsOf } from '../shape.ts';
 import { tryKey, useTries } from '../tries.ts';
 import { AssistToggle, askScript } from './Assist.tsx';
-import { saveEdit, sendTry } from './act.ts';
+import { saveEdit, sendShown, sendTry, shownText } from './act.ts';
 import { Ico } from './icons.tsx';
 import { morphFrom } from './motion.tsx';
-import { sendNow } from './Request.tsx';
 import { closeStudio, useRoomUi } from './state.ts';
 import { TableView } from './Views.tsx';
 
@@ -238,9 +238,11 @@ function Results({
         </span>
         {visual?.rows && visual.rows.length > 0 ? (
           <TableView
-            root={parseJson(JSON.stringify(visual.rows)) ?? { t: 'arr', items: [] }}
+            table={rowsOf(parseJson(JSON.stringify(visual.rows)) ?? { t: 'arr', items: [] })}
             sort={{ col: null, dir: 1 }}
             onSort={() => {}}
+            lens={null}
+            onLens={null}
           />
         ) : (
           <p className="pr-empty">pulse.visualize draws a table or a chart here.</p>
@@ -427,14 +429,14 @@ export function Studio() {
 
   const send = async () => {
     if (!dirty('pre') && !dirty('post')) {
-      sendNow(repoId, path, info.doc, false);
+      await sendShown(repoId, path);
       return;
     }
     if (own.pre?.file || own.post?.file) {
       toast('Save the script file first: a try changes only the .http file.', { tone: 'error' });
       return;
     }
-    let text = await textOf(repoId, path);
+    let text = await shownText(repoId, path);
     for (const s of ['pre', 'post'] as const) if (dirty(s)) text = setScript(text, s, draft[s]);
     await sendTry(repoId, path, text);
   };

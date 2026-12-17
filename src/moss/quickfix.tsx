@@ -29,6 +29,7 @@ import { actOnSelection, SELECTION_ITEMS } from './ai/index.tsx';
 import { applyEditParts } from './applyedit.ts';
 import { positionOf } from './convert.ts';
 import { flushChange, viewOf } from './docs.ts';
+import { hostAsk, hostFlush } from './extensions/host.ts';
 import {
   type EditParts,
   editParts,
@@ -178,6 +179,20 @@ function editOf(s: FixStore, index: number): WorkspaceEdit | null {
   return a.edit ?? s.resolved[index] ?? null;
 }
 
+/** The key of what an extension does itself for an action, or null. A language server gets no command. */
+function extKey(a: FixAction | undefined): string | null {
+  const key = (a?.raw.data as { key?: unknown } | undefined)?.key;
+  return a?.raw.ext === true && typeof key === 'string' ? key : null;
+}
+
+/** Let the extension of an action do its part. */
+function runExt(tab: CodeTab, key: string): void {
+  hostFlush(tab.repoId, tab.path);
+  hostAsk(tab.repoId, 'moss/accept', { key }, 900_000).catch((e) =>
+    toast(message(e), { tone: 'error' }),
+  );
+}
+
 /** Apply the action under the cursor. */
 export async function applyQuickFix(index = useQuickFix.getState().index): Promise<void> {
   const s = useQuickFix.getState();
@@ -192,6 +207,12 @@ export async function applyQuickFix(index = useQuickFix.getState().index): Promi
   if (!edit) {
     if (action.resolvable && !(index in s.resolved)) await resolve(index);
     if (!editOf(useQuickFix.getState(), index)) {
+      const key = extKey(action);
+      if (key) {
+        closeQuickFix(true);
+        runExt(tab, key);
+        return;
+      }
       useQuickFix.setState({
         note: action.command
           ? 'This action runs a command of the language server. Moss does not run it.'
@@ -242,6 +263,8 @@ export async function applyQuickFix(index = useQuickFix.getState().index): Promi
     );
   }
   closeQuickFix(true);
+  const key = extKey(action);
+  if (key) runExt(tab, key);
 }
 
 function keymapIs(k: Keymap): boolean {
@@ -468,7 +491,11 @@ export function QuickFixLayer(_props: { repoId: string }) {
             ) : preview ? (
               <PreviewView path={tab?.path ?? ''} front={preview.front} parts={preview.parts} />
             ) : (
-              <p className="gusto-fix-note">This action has no change to show.</p>
+              <p className="gusto-fix-note">
+                {extKey(active)
+                  ? 'The extension does this itself.'
+                  : 'This action has no change to show.'}
+              </p>
             )}
           </section>
         ) : null}

@@ -585,7 +585,7 @@ describe('Pulse: the room', () => {
       );
     await room.getByTestId('pulse-curl-input').press('Meta+Enter');
     const fill = sheet.getByTestId('pulse-curl-fill');
-    await fill.getByText('{{baseUrl}}/items').waitFor();
+    await sheet.getByTestId('pulse-address').filter({ hasText: '{{baseUrl}}/items' }).waitFor();
     await fill.getByText('local', { exact: true }).waitFor();
     // The file name of the paste is taken: another one.
     await sheet.getByLabel('File name').fill('all-items.http');

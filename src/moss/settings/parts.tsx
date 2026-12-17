@@ -18,7 +18,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { IDE_THEMES, type IdeThemeDef, type ThreadMode, threadTheme } from '../themes.ts';
+import { type IdeThemeDef, isThemeId, type ThreadMode, themeDef, threadTheme } from '../themes.ts';
 
 // ---- Icons (a grid of 16) -------------------------------------------------------------------------------
 
@@ -331,8 +331,7 @@ export function Switch({
 
 /** The theme of a color choice of an IDE in a finish ("auto": its Dark or Pastel). */
 export function themeDefOf(ide: string, id: string, mode: ThreadMode): IdeThemeDef {
-  const t = id === 'auto' ? threadTheme(ide, mode) : id;
-  return (IDE_THEMES as Record<string, IdeThemeDef>)[t] ?? IDE_THEMES[threadTheme(ide, mode)];
+  return themeDef(isThemeId(id) ? id : threadTheme(ide, mode));
 }
 
 function swatchParts(t: IdeThemeDef, w: number, h: number): ReactNode {

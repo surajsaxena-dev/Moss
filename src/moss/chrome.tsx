@@ -12,10 +12,13 @@ import { Glyph } from '../ui/icons.tsx';
 import { closeTab, openFile } from './docs.ts';
 import { ClosePrompt, EditorGroup } from './Editor.tsx';
 import type { IdeDef, IdeId } from './ides.ts';
+import type { PaneDef } from './layout/Dock.tsx';
+import { sideFold } from './layout/folds.ts';
 import type { LookId, MossPrefs } from './looks.ts';
 import { lookOf, useMoss, usePrefs } from './moss.ts';
 import { Paper } from './Paper.tsx';
-import { KeysWatermark, PanelBody, PanelTabs, SIDE_VIEWS, SideBody, SideHead } from './soul.tsx';
+import { type OwnView, PinStack } from './pins/Stack.tsx';
+import { KeysWatermark, PanelBody, PanelTabs } from './soul.tsx';
 import { type CodeTab, recentTabs, showTab, useCode } from './store.ts';
 import type { LinkMark } from './Tree.tsx';
 
@@ -36,35 +39,48 @@ export function useLook(ide: IdeId): { look: LookId; prefs: MossPrefs } {
   return { look, prefs };
 }
 
-/** The title of the side view in front. */
-export function sideTitle(side: string): string {
-  return SIDE_VIEWS.find((v) => v.id === side)?.title ?? 'Files';
-}
-
-/** The side view: its head (title, repo) and its body (files, search, changes or problems). */
+/** The side view: the stack of the pinned views (pins/Stack.tsx). */
 export function SideView({
+  def,
   repoId,
   islands,
   access,
   marks,
-  head,
+  own,
+  extra,
 }: {
+  def: IdeDef;
   repoId: string;
   islands: Islands;
   access: RepoAccess | undefined;
   marks?: ReadonlyMap<string, LinkMark> | null;
-  /** More controls in the head (for example the pin of a slab). */
-  head?: ReactNode;
+  own?: OwnView | null;
+  /** More controls at the foot (for example the pin of a slab). */
+  extra?: ReactNode;
 }) {
-  const side = useCode((s) => s.side);
   return (
-    <>
-      <SideHead repoId={repoId} islands={islands} title={sideTitle(side)}>
-        {head}
-      </SideHead>
-      <SideBody repoId={repoId} writable={access?.write === true} marks={marks} />
-    </>
+    <PinStack
+      def={def}
+      repoId={repoId}
+      islands={islands}
+      writable={access?.write === true}
+      marks={marks}
+      own={own}
+      extra={extra}
+    />
   );
+}
+
+/** The side view as a pane of a look: the same name, fold and place in every IDE. */
+export function useSidePane(node: ReactNode): PaneDef {
+  const open = useCode((s) => s.sidebar);
+  return {
+    name: 'Side view',
+    open,
+    close: sideFold.onFold,
+    reopen: sideFold.onUnfold,
+    node,
+  };
 }
 
 /** The panel: Terminal, Problems and Output. */

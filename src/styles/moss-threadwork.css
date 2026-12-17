@@ -40,6 +40,8 @@
   /* Not --tw-ease: Tailwind registers that name and does not let it inherit. */
   --tw-curve: cubic-bezier(0.2, 0.8, 0.2, 1);
   --tw-spring: cubic-bezier(0.34, 1.36, 0.5, 1);
+  /* The space between the panels, and around them: small, so the editor gets the room. */
+  --tw-gap: 4px;
   --tw-mono: var(--r-font-mono, "Geist Mono", ui-monospace, monospace);
   position: relative;
   display: grid;
@@ -249,10 +251,10 @@ button.tw-chip:hover {
 .tw-body {
   position: relative;
   display: grid;
-  gap: 10px;
+  gap: var(--tw-gap);
   min-height: 0;
   min-width: 0;
-  padding: 10px 10px 10px;
+  padding: var(--tw-gap);
 }
 
 .tw-panel {
@@ -263,7 +265,7 @@ button.tw-chip:hover {
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--tw-line);
-  border-radius: 13px;
+  border-radius: 9px;
   background: var(--tw-panel);
 }
 
@@ -271,9 +273,9 @@ button.tw-chip:hover {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 10px;
-  height: 36px;
-  padding: 0 12px;
+  gap: 8px;
+  height: 28px;
+  padding: 0 6px 0 10px;
   border-bottom: 1px solid var(--tw-line);
 }
 
@@ -322,15 +324,36 @@ button.tw-chip:hover {
   line-height: 1.5em;
 }
 
+/* A border between two panels stands over their gap, and a little over each side. */
+.tw .rumi-edge {
+  --edge: 8px;
+}
+
+.tw .rumi-edge.is-x:not(.is-inside):not(.is-straddle).at-end {
+  left: calc(100% - 2px);
+}
+
+.tw .rumi-edge.is-x:not(.is-inside):not(.is-straddle).at-start {
+  right: calc(100% - 2px);
+}
+
+.tw .rumi-edge.is-y:not(.is-inside):not(.is-straddle).at-end {
+  top: calc(100% - 2px);
+}
+
+.tw .rumi-edge.is-y:not(.is-inside):not(.is-straddle).at-start {
+  bottom: calc(100% - 2px);
+}
+
 /* ---- Small controls ------------------------------------------------------------------------------------ */
 
 .tw-icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   color: var(--tw-ink-3);
   cursor: pointer;

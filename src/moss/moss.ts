@@ -6,7 +6,9 @@
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { useThemeStore } from '../theme.ts';
-import { FIRST_IDE, familyOf, type IdeId, ideDef, isIde } from './ides.ts';
+// The colors of your extensions come before the first read of a theme.
+import './extensions/cache.ts';
+import { FIRST_IDE, familyOf, IDES, type IdeId, ideDef, isIde } from './ides.ts';
 import {
   cleanPrefs,
   isLook,
@@ -452,9 +454,21 @@ export function openRoom(room: Room): void {
   } else useMoss.setState({ room });
 }
 
-/** The theme choice of an IDE now: a theme, or "auto". */
+/**
+ * The theme choice of an IDE now: a theme, or "auto". A theme of an extension that is off is not a
+ * theme now; the choice stays, and works again when the extension is on.
+ */
 export function themeChoiceOf(ide: IdeId, s: MossStore = useMoss.getState()): ThemeChoice {
-  return s.themes[ide] ?? savedTheme(ide);
+  const now = s.themes[ide];
+  return now !== undefined && (now === 'auto' || isThemeId(now)) ? now : savedTheme(ide);
+}
+
+/** Forget the theme choices that are gone for good (the themes of a removed extension). */
+export function forgetThemes(gone: (id: string) => boolean): void {
+  for (const { id } of IDES) {
+    const choice = useMoss.getState().themes[id] ?? read(themeKey(id));
+    if (choice && gone(choice)) setTheme(id, 'auto');
+  }
 }
 
 /** The theme of an IDE now. "auto" gives its Dark or its Pastel, as the desktop is. */

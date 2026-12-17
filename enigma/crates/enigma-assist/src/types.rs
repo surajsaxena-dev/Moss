@@ -250,6 +250,8 @@ pub struct TurnRequest {
     pub cancel: Cancel,
     /// Claude Code: where the driver puts its process, so the service can send it `set_model`.
     pub proc_slot: Arc<std::sync::Mutex<Option<Arc<crate::claude::proc::Proc>>>>,
+    /// Claude Code keeps the session on this Mac, so the next turn can continue it.
+    pub persist: bool,
 }
 
 #[derive(Debug, Clone)]

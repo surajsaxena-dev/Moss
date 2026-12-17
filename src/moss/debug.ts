@@ -15,12 +15,13 @@
  *   starts, and each change at once.
  * - A run starts code of the repo, so it needs the consent "shell".
  */
-import { kernel } from '@engine';
+import { KernelCallError, kernel } from '@engine';
 import { create } from 'zustand';
 import { endTask, putTask } from '../kernel/tasks.ts';
 import { toast } from '../ui/toast.ts';
 
-export type DebugLanguage = 'node' | 'python' | 'go' | 'java';
+/** "extension": a configuration of launch.json, with the debugger of an extension (launchjson.ts). */
+export type DebugLanguage = 'node' | 'python' | 'go' | 'java' | 'extension';
 export type RunMode = 'debug' | 'watch' | 'profile';
 export type RunState = 'building' | 'starting' | 'running' | 'paused' | 'ended';
 export type PauseReason = 'entry' | 'breakpoint' | 'step' | 'exception' | 'pause' | 'deadlock';
@@ -33,8 +34,10 @@ export interface DebugInfo {
   repoId: string;
   language: DebugLanguage;
   mode: RunMode;
-  /** The repo path of the file, the package folder, the module, or the main class. */
+  /** The repo path of the file, the package folder, the module, the main class, or the name of a configuration. */
   program: string;
+  /** The type of the debugger of an extension. */
+  debugger?: string;
   state: RunState;
   pid: number | null;
   startedAt: string;
@@ -155,6 +158,8 @@ export interface DebugTarget {
   program: string;
   label: string;
   project?: string;
+  /** What an extension wants to start itself: its key, and the type of its debugger. */
+  wanted?: { key: string; debugger: string };
 }
 
 export interface SourceBreakpoint {
@@ -199,7 +204,10 @@ const KEY_EXCEPTIONS = 'rumi.moss.exceptions';
 
 interface DebugStore {
   /** The programs of each repo, and the tools of this computer. */
-  targets: Record<string, { targets: DebugTarget[]; tools: Record<DebugLanguage, boolean> }>;
+  targets: Record<
+    string,
+    { targets: DebugTarget[]; tools: Partial<Record<DebugLanguage, boolean>> }
+  >;
   runs: Record<string, DebugInfo>;
   /** The run in front for each repo (the newest, or the one that you chose). */
   front: Record<string, string | null>;
@@ -350,7 +358,7 @@ export async function loadTargets(repoId: string): Promise<void> {
   try {
     const r = await kernel.call<{
       targets: DebugTarget[];
-      tools: Record<DebugLanguage, boolean>;
+      tools: Partial<Record<DebugLanguage, boolean>>;
     }>('debug.targets', { repoId }, 45_000);
     useDebug.setState((s) => ({ targets: { ...s.targets, [repoId]: r } }));
   } catch {
@@ -372,7 +380,7 @@ function _putRun(info: DebugInfo): void {
 }
 
 function taskTitle(info: DebugInfo): string {
-  const name = info.program.split('/').pop() ?? info.program;
+  const name = runName(info);
   return info.mode === 'profile'
     ? `Profile ${name}`
     : info.mode === 'watch'
@@ -389,22 +397,40 @@ export async function startRun(
   const s = useDebug.getState();
   useDebug.setState((x) => ({ starting: { ...x.starting, [repoId]: true } }));
   try {
-    const r = await kernel.call<{ session: DebugInfo }>(
-      'debug.start',
-      {
-        repoId,
-        language: target.language,
-        mode,
-        program: target.program,
-        ...(target.module ? { module: true } : {}),
-        ...(target.project !== undefined ? { project: target.project } : {}),
-        ...(options.stopOnEntry ? { stopOnEntry: true } : {}),
-        watch: mode !== 'profile',
-        breakpoints: mode === 'debug' ? (s.breakpoints[repoId] ?? {}) : {},
-        exceptions: mode === 'debug' ? s.exceptions : 'none',
-      },
-      35_000,
-    );
+    const breakpoints = mode === 'debug' ? (s.breakpoints[repoId] ?? {}) : {};
+    const exceptions = mode === 'debug' ? s.exceptions : 'none';
+    const r =
+      target.language === 'extension'
+        ? // Enigma can ask you first, in a native dialog.
+          await kernel.call<{ session: DebugInfo }>(
+            'ext.debug.start',
+            {
+              repoId,
+              name: target.program,
+              ...(target.wanted
+                ? { wanted: target.wanted.key, debugger: target.wanted.debugger }
+                : {}),
+              breakpoints,
+              exceptions,
+            },
+            10 * 60_000,
+          )
+        : await kernel.call<{ session: DebugInfo }>(
+            'debug.start',
+            {
+              repoId,
+              language: target.language,
+              mode,
+              program: target.program,
+              ...(target.module ? { module: true } : {}),
+              ...(target.project !== undefined ? { project: target.project } : {}),
+              ...(options.stopOnEntry ? { stopOnEntry: true } : {}),
+              watch: mode !== 'profile',
+              breakpoints,
+              exceptions,
+            },
+            35_000,
+          );
     const info = r.session;
     useDebug.setState((x) => ({
       runs: { ...x.runs, [info.id]: info },
@@ -433,7 +459,9 @@ export async function startRun(
     );
     return info;
   } catch (e) {
-    toast(message(e), { tone: 'error' });
+    // A "No" of yours is not an error to show.
+    if (!(e instanceof KernelCallError && e.code === 'E_CONFIRM_DENIED'))
+      toast(message(e), { tone: 'error' });
     return null;
   } finally {
     useDebug.setState((x) => ({ starting: { ...x.starting, [repoId]: false } }));
@@ -1312,6 +1340,10 @@ export function breakpointText(b: SourceBreakpoint): string {
 export function baseName(path: string): string {
   return path.split('/').pop() ?? path;
 }
+
+/** The name of a run: its file, or the name of its configuration. */
+export const runName = (run: Pick<DebugInfo, 'language' | 'program'>): string =>
+  run.language === 'extension' ? run.program : baseName(run.program);
 
 /** "server.ts:14" for a place in a file, or the name of the runtime for a place outside the repo. */
 export function placeText(

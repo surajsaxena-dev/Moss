@@ -29,6 +29,8 @@ pub struct Modules {
     /// Test hook of the dev server: where the programs of the assistants are (a stand-in for each,
     /// and no search outside them). None: the PATH of Enigma and the usual install folders.
     pub assist: Option<enigma_assist::Programs>,
+    /// Test hook of the dev server: the files of the gallery of extensions, and the key of their signatures.
+    pub ext: Option<enigma_ext::ExtOptions>,
 }
 
 /// The engine with all its modules.
@@ -87,6 +89,11 @@ pub fn build_with(
     let mut assist_options = enigma_assist::Options::new(vault.clone(), terms.clone());
     assist_options.programs = modules.assist;
     enigma_assist::register_with(&mut r, &core, assist_options);
+    // The extensions: the store and what is installed.
+    let mut ext_options = modules.ext.unwrap_or_default();
+    ext_options.servers = Some(lsp.manager().clone());
+    ext_options.runs = Some(debug.debug.clone());
+    enigma_ext::register(&mut r, &core, ext_options);
     // Running a project: its tasks, ports and containers, Gusto's launch path and the local cloud.
     // The logs of containers hide the secrets of the vault; `run.ports` sees the ports of the shells.
     let (masks_of, terminals) = (net.clone(), terms.clone());

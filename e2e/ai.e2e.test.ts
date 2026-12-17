@@ -253,6 +253,47 @@ describe('the assistant panel', () => {
     await context.close();
   });
 
+  it('gives each row of the chooser its own place when the sheet is longer than the window', async () => {
+    env.claude.play([]);
+    const { page, panel, context } = await openPanel();
+    // A low window: the sheet is capped, so its rows do not all fit and it must scroll.
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 1440, height: 620 });
+    await panel.getByTestId('ai-new').click();
+    await panel.getByTestId('ai-hello').waitFor();
+    await panel.getByRole('button', { name: /^Model / }).click();
+    const sheet = panel.getByTestId('ai-chooser');
+    await sheet.getByTestId('ai-ultracode').waitFor();
+    await page.waitForTimeout(450);
+    const measured = await sheet.evaluate((el) => {
+      const rows = [...el.children] as HTMLElement[];
+      const name = (r: HTMLElement) => `${r.className || r.tagName}: ${r.innerText.slice(0, 40)}`;
+      return {
+        scrolls: el.scrollHeight > el.clientHeight,
+        // A row that is squeezed has text below its own box, over the next row.
+        squeezed: rows.filter((r) => r.scrollHeight > r.clientHeight + 1).map(name),
+        overlaps: rows
+          .slice(1)
+          .filter((r, i) => {
+            const before = rows[i]?.getBoundingClientRect().bottom ?? 0;
+            return r.getBoundingClientRect().top < before - 0.5;
+          })
+          .map(name),
+      };
+    });
+    expect(measured).toEqual({ scrolls: true, squeezed: [], overlaps: [] });
+    // The sheet fills the panel above the composer: its first row (the mode) is never cut off, and
+    // it is not squashed either.
+    const [box, frame] = [await sheet.boundingBox(), await panel.boundingBox()];
+    if (!box || !frame) throw new Error('The sheet or the panel has no box.');
+    expect(box.y - frame.y).toBeGreaterThanOrEqual(9);
+    expect(box.y - frame.y).toBeLessThanOrEqual(12);
+    expect(box.height).toBeGreaterThan(frame.height - 92);
+    await shot(page, `ai-chooser-low-${tag}`);
+    await sheet.getByTestId('ai-ultracode').scrollIntoViewIfNeeded();
+    await shot(page, `ai-chooser-low-end-${tag}`);
+    await context.close();
+  });
+
   it('shows the views of the panel', async () => {
     env.claude.play([]);
     const { page, moss, panel, context } = await openPanel();

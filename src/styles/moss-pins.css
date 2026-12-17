@@ -1,0 +1,446 @@
+/*
+ * The side view: the stack of the pinned views (moss/pins/Stack.tsx).
+ *
+ * A folded row is one line of 26 px (ROW_LINE in pins/model.ts). The rows are the tracks of a grid
+ * (tracksOf): a short list takes what it needs, the other open rows share the rest. The colors come from the theme; Threadwork gives the titles its mono capitals.
+ *
+ * Motion: only the chevron turns. A row that you drag follows the pointer, so it has no transition.
+ */
+
+.moss-pins {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  container: moss-pins / inline-size;
+}
+
+.moss-pins-rows {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---- A row ---- */
+
+.moss-pin {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  flex-direction: column;
+  border-bottom: 1px solid var(--moss-line);
+}
+
+/* In a low window the rows share what there is, and each one keeps its title and a line or two. */
+.moss-pin.is-open {
+  min-height: 72px;
+}
+
+.moss-pin-head {
+  display: flex;
+  height: 25px;
+  flex: none;
+  align-items: center;
+  padding-right: 4px;
+  user-select: none;
+}
+
+.moss-pin:not(.is-guest) > .moss-pin-head {
+  cursor: grab;
+  touch-action: none;
+}
+
+.moss-pins.is-lifting,
+.moss-pins.is-lifting .moss-pin-head {
+  cursor: grabbing;
+}
+
+.moss-pin-title {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 8px;
+  border: 0;
+  background: none;
+  color: var(--moss-ink);
+  cursor: inherit;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.moss-pin-title > svg {
+  flex: none;
+  color: var(--moss-ink3);
+}
+
+.moss-pin-title > svg:first-child {
+  transition: transform 140ms var(--moss-ease);
+}
+
+.moss-pin-title[aria-expanded="true"] > svg:first-child {
+  transform: rotate(90deg);
+}
+
+.moss-pin.is-open .moss-pin-title > svg:nth-child(2) {
+  color: var(--moss-accent);
+}
+
+.moss-pin-title:focus-visible,
+.moss-pin-icon:focus-visible,
+.moss-pins-views:focus-visible {
+  border-radius: 7px;
+  outline: 2px solid var(--moss-accent);
+  outline-offset: -2px;
+}
+
+.moss-pin-name {
+  flex: none;
+}
+
+.moss-pin-fact {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-size: 11px;
+  font-weight: 450;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moss-pin-icon {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--moss-ink3);
+  cursor: pointer;
+}
+
+.moss-pin-icon:hover {
+  background: var(--moss-hover);
+  color: var(--moss-ink);
+}
+
+.moss-pin-icon[aria-pressed="true"],
+.moss-pin-icon[aria-checked="true"] {
+  color: var(--moss-accent);
+}
+
+/* A pin that holds is quiet: it gets its colour with the pointer on its row. */
+.moss-pin-head > .moss-pin-icon[aria-pressed="true"] {
+  opacity: 0.55;
+}
+
+.moss-pin-head:hover > .moss-pin-icon,
+.moss-pin-head:focus-within > .moss-pin-icon {
+  opacity: 1;
+}
+
+.moss-pin-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.moss-pin-body > * {
+  min-height: 0;
+  flex: 1;
+}
+
+.moss-pin-body > .rumi-moss-note {
+  flex: none;
+}
+
+.moss-pin.is-up {
+  z-index: 3;
+  border-radius: 8px;
+  background: var(--moss-raised2);
+  box-shadow: var(--moss-shadow);
+}
+
+/* In a short row, Search scrolls with its field, so the hits never lose their room to it. */
+.moss-pin-body > .rumi-search {
+  overflow-y: auto;
+}
+
+.moss-pin-body > .rumi-search > * {
+  flex: none;
+  overflow: visible;
+}
+
+/* The tools of the file tree stand in the title of their row, so the tree starts at the top. */
+.moss-pin .rumi-code-tree-tools {
+  position: absolute;
+  z-index: 1;
+  top: 3px;
+  right: 27px;
+  gap: 0;
+  padding: 0;
+}
+
+.moss-pin .rumi-code-tree-tools .rumi-mini-button {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--moss-ink3);
+}
+
+.moss-pin .rumi-code-tree-tools .rumi-mini-button:hover:not(:disabled) {
+  background: var(--moss-hover);
+  color: var(--moss-ink);
+}
+
+/*
+ * A usual side view has room for New file and New folder next to the name. Rename, Duplicate and
+ * Delete are in the menu of a right-click, in the palette and on the keys (F2, Delete).
+ */
+@container moss-pins (max-width: 300px) {
+  .moss-pin .rumi-code-tree-tools .rumi-mini-button:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+/* ---- The list of a small view: the open files, the timeline ---- */
+
+.moss-pin-list {
+  margin: 0;
+  overflow-y: auto;
+  padding: 0 6px 8px;
+  list-style: none;
+}
+
+.moss-pin-list > li {
+  display: flex;
+  align-items: center;
+  border-radius: 7px;
+}
+
+.moss-pin-list > li:hover {
+  background: var(--moss-hover);
+}
+
+.moss-pin-list > li.is-front {
+  background: var(--moss-raised2);
+}
+
+.moss-pin-item {
+  display: flex;
+  min-width: 0;
+  height: 22px;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--moss-ink2);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+
+.is-front > .moss-pin-item,
+.moss-pin-item:hover {
+  color: var(--moss-ink);
+}
+
+.moss-pin-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moss-pin-item-more {
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moss-pin-list .moss-pin-item-name {
+  flex: 0 1 auto;
+}
+
+.moss-pin-list > li:hover > .moss-pin-icon,
+.moss-pin-list > li > .moss-pin-icon:focus-visible {
+  opacity: 1;
+}
+
+/* ---- The foot: every view by its name ---- */
+
+.moss-pins-foot {
+  display: flex;
+  min-height: 26px;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  border-top: 1px solid var(--moss-line);
+}
+
+/* The line of the last folded row and the line of the foot are one line. */
+.moss-pin.is-last {
+  border-bottom-color: transparent;
+}
+
+.moss-pins-views {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--moss-ink2);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.moss-pins-views:hover,
+.moss-pins-views[aria-expanded="true"] {
+  background: var(--moss-hover);
+  color: var(--moss-ink);
+}
+
+.moss-pins-foot .rumi-moss-select {
+  max-width: 118px;
+  min-height: 20px;
+  border-radius: 6px;
+  background: var(--moss-raised2);
+  font-size: 11.5px;
+}
+
+.moss-pins-menu {
+  position: absolute;
+  z-index: 12;
+  right: 6px;
+  bottom: 30px;
+  left: 6px;
+  max-width: 320px;
+  max-height: calc(100% - 44px);
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 12px;
+  background: var(--moss-raised2);
+  box-shadow: var(--moss-shadow);
+  animation: moss-dock-pop 0.22s var(--moss-ease) both;
+}
+
+.moss-pins-choice {
+  display: flex;
+  align-items: center;
+  padding-right: 3px;
+  border-radius: 8px;
+}
+
+.moss-pins-choice:hover,
+.moss-pins-choice:focus-within {
+  background: var(--moss-hover);
+}
+
+.moss-pins-choice > [role="menuitem"] {
+  display: flex;
+  min-width: 0;
+  height: 26px;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--moss-ink);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+  text-align: left;
+}
+
+.moss-pins-choice > [role="menuitem"] > svg {
+  flex: none;
+  color: var(--moss-ink3);
+}
+
+.moss-pins-choice.is-on > [role="menuitem"] > svg {
+  color: var(--moss-accent);
+}
+
+.moss-pins-choice > [role="menuitem"] > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moss-pins-choice kbd {
+  margin-left: auto;
+  color: var(--moss-ink3);
+  font-family: inherit;
+  font-size: 11px;
+}
+
+/* ---- The looks ---- */
+
+.rumi-zeal-side {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.tw .moss-pin-name {
+  color: var(--tw-ink-2);
+  font: 500 10.5px var(--tw-mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.tw .moss-pin.is-open .moss-pin-name {
+  color: var(--tw-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moss-pin-title > svg {
+    transition: none;
+  }
+
+  .moss-pins-menu {
+    animation-name: moss-dock-fade;
+  }
+}

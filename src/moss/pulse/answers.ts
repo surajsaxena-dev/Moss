@@ -167,6 +167,21 @@ export async function keptAnswers(
   return live;
 }
 
+/** The newest kept answers of each request of a repo, by request and place (none is older than 30 days). */
+export async function answersOfRepo(
+  repoId: string,
+  now = Date.now(),
+): Promise<Array<{ path: string; answers: StoredAnswer[] }>> {
+  const keys = (await current().keys()).filter((k) => k.startsWith(`${repoId}\n`));
+  const all = await Promise.all(
+    keys.map(async (key) => ({
+      path: key.split('\n')[1] ?? '',
+      answers: fresh(await current().get(key), now),
+    })),
+  );
+  return all.filter((a) => a.path && a.answers.length > 0);
+}
+
 /** An answer as Pulse keeps it: with no cookie that the host set, and no body that is too large. */
 export function keptForm(a: StoredAnswer): StoredAnswer {
   const headers = a.headers.filter(([name]) => !NOT_KEPT.test(name));

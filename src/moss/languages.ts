@@ -12,9 +12,12 @@
  * GraphQL and the ignore files. A stream parser reads one line from left to
  * right, one token at a time. It must never throw, and each call must move
  * the stream forward. The test (test/syntax.test.ts) feeds them random text.
+ *
+ * A file that Moss has no syntax for can get one from an extension (extensions/grammars.ts).
  */
 import { StreamLanguage, type StreamParser, type StringStream } from '@codemirror/language';
 import type { Extension } from '@codemirror/state';
+import { grammarOf } from './extensions/grammars.ts';
 
 type Loader = () => Promise<Extension | null>;
 
@@ -689,7 +692,7 @@ export function syntaxKey(path: string): string | null {
   return find(path)?.key ?? null;
 }
 
-/** The syntax of a path, or null when it has none (or when its load failed). */
+/** The syntax of a path, from Moss or else from an extension; null when it has none (or when its load failed). */
 export function languageOf(path: string): Promise<Extension | null> {
-  return find(path)?.load() ?? Promise.resolve(null);
+  return find(path)?.load() ?? grammarOf(path);
 }

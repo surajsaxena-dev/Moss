@@ -11,8 +11,9 @@ import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { useAccess } from '../../kernel/access.ts';
 import { Orb, Wait } from '../../ui/fx/index.ts';
 import { Glyph } from '../../ui/icons.tsx';
-import { format, stateOf } from '../docs.ts';
+import { format, indentOf, stateOf } from '../docs.ts';
 import { LspChip, useCaret } from '../Editor.tsx';
+import { ExtStatus } from '../extensions/Status.tsx';
 import type { IdeDef } from '../ides.ts';
 import { interrupt, restart, useJupyter } from '../jupyter.ts';
 import { interruptKernel, type NbDoc, restartKernel } from '../notebook/docs.ts';
@@ -75,6 +76,11 @@ function useStatus(def: IdeDef, repoId: string) {
   };
 }
 
+function indentWords(id: string): string {
+  const { size, spaces } = indentOf(id);
+  return `${spaces ? 'Spaces' : 'Tabs'} ${size}`;
+}
+
 /** A fact in the popover: a name and its value. */
 function Row({
   name,
@@ -135,10 +141,15 @@ export function StatusChip({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label={`Status: ${st.full}. More`}
+        aria-label={`Status: ${st.full}${tab?.vim ? `, Vim ${tab.vim}` : ''}. More`}
         onClick={() => setOpen((o) => !o)}
         data-testid="moss-status-more"
       >
+        {tab?.vim ? (
+          <span className="moss-status-vim" data-testid="moss-vim-mode">
+            {tab.vim}
+          </span>
+        ) : null}
         <span className="moss-status-text">{compact ? st.caret : st.full}</span>
         {tab && saved === 'Not saved' ? (
           <span className="moss-status-dot" role="img" aria-label="Not saved" />
@@ -183,7 +194,7 @@ export function StatusChip({
                 </Row>
               ) : null}
               <Row name="Language">{languageName(tab.path)}</Row>
-              <Row name="Indent">Spaces 2</Row>
+              <Row name="Indent">{indentWords(tab.id)}</Row>
               <Row name="Encoding">UTF-8</Row>
               <Row name="Line ends">LF</Row>
               {def.engine === 'science' ? (
@@ -227,6 +238,7 @@ export function StatusChip({
               </Row>
             </>
           ) : null}
+          <ExtStatus repoId={repoId} onGo={close} />
           {st.kind === 'notebook' && doc?.nb ? (
             <Row name="Cells">
               {cellSummary(doc.nb.cells.filter((cell) => cell.type === 'code').length, 0)}

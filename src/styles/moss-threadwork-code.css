@@ -18,7 +18,7 @@
 
 .tw-code-body {
   display: flex;
-  padding: 10px;
+  padding: var(--tw-gap);
 }
 
 .tw-code-grid {
@@ -28,7 +28,7 @@
    * not narrower than their smallest size: the editor keeps its room first (a track "minmax").
    */
   /* The first size of a place is the first size of the pane in front of it (moss/layout/Dock.tsx). */
-  --tw-first-side: clamp(208px, 19vw, 262px);
+  --tw-first-side: clamp(196px, 16.5vw, 240px);
   --tw-first-tools: clamp(264px, 24vw, 330px);
   --tw-first-panel: clamp(264px, 24vw, 330px);
   --tw-first-ai: clamp(320px, 28vw, 400px);
@@ -48,13 +48,13 @@
   flex: 1;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  gap: 10px;
+  gap: var(--tw-gap);
   min-width: 0;
   min-height: 0;
 }
 
 .tw-code.is-java .tw-code-grid {
-  --tw-first-side: clamp(200px, 18vw, 250px);
+  --tw-first-side: clamp(196px, 16.5vw, 240px);
   --tw-first-tools: clamp(264px, 23vw, 320px);
   --tw-first-panel-h: clamp(150px, 24vh, 210px);
 }
@@ -111,7 +111,7 @@
 }
 
 .tw-code-center {
-  gap: 10px;
+  gap: var(--tw-gap);
 }
 
 /* The anchor of the thread from the lens in the code: it takes the place of the lens. */
@@ -125,118 +125,49 @@
 
 /* ---- The side view: the files, and the orbit map under them -------------------------------------- */
 
-.tw-side .tw-panel-body {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.tw-side-view {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  padding-top: 6px;
-}
-
-.tw-select {
-  max-width: 120px;
-  height: 22px;
-  padding: 0 6px;
-  border: 1px solid var(--tw-line);
-  border-radius: 7px;
-  background: var(--tw-panel-2);
+/* The tree: rows of 22 px; the file in front in the pastel fill of the hue; a dot for each kind of file. */
+.tw .tw-side .rumi-ftree-row {
+  width: calc(100% - 8px);
+  min-height: 22px;
+  margin: 0 4px;
+  gap: 6px;
+  border-radius: 5px;
   color: var(--tw-ink-2);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
-/* The tree: rows of 25 px; the file in front in the pastel fill of the hue; a dot for each kind of file. */
-.tw-code .tw-side .rumi-ftree-row {
-  width: calc(100% - 12px);
-  min-height: 25px;
-  margin: 0 6px;
-  gap: 7px;
-  border-radius: 7px;
-  color: var(--tw-ink-2);
-  font-size: 12.5px;
-}
-
-.tw-code .tw-side .rumi-ftree-row:hover {
+.tw .tw-side .rumi-ftree-row:hover {
   background: var(--tw-panel-2);
   color: var(--tw-ink);
 }
 
-.tw-code .tw-side .rumi-ftree-row[aria-expanded] {
+.tw .tw-side .rumi-ftree-row[aria-expanded] {
   color: var(--tw-ink);
   font-weight: 550;
 }
 
-.tw-code .tw-side .rumi-ftree-row.is-selected:not(.is-current) {
+.tw .tw-side .rumi-ftree-row.is-selected:not(.is-current) {
   background: var(--tw-panel-2);
 }
 
-.tw-code .tw-side .rumi-ftree-row.is-current {
+.tw .tw-side .rumi-ftree-row.is-current {
   background: var(--hue-fill);
   color: var(--hue-ink);
   font-weight: 550;
 }
 
-.tw-code .tw-side .rumi-ftree-folder {
-  display: none;
+.tw .tw-side .rumi-ftree-folder {
+  width: 13px;
+  height: 10px;
+  background: color-mix(in srgb, var(--hue) 55%, var(--tw-panel-2));
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--hue) 80%, transparent);
 }
 
-.tw-code .tw-side .rumi-moss-twisty {
+.tw .tw-side .rumi-moss-twisty {
   width: 5px;
   height: 5px;
   margin: 0 4px 0 2px;
   border-color: var(--tw-ink-3);
-}
-
-/* The paper of a file becomes a dot in the color of its kind (Paper.tsx gives --paper-tint). */
-.tw-code .rumi-ftree-row .rumi-paper-icon,
-.tw-code .rumi-file-tab .rumi-paper-icon {
-  width: 9px;
-  height: 9px;
-  flex: none;
-  border-radius: 3px;
-  background: var(--paper-tint, var(--tw-ink-3));
-}
-
-.tw-code .rumi-file-tab .rumi-paper-icon {
-  width: 8px;
-  height: 8px;
-}
-
-.tw-code .rumi-ftree-row .rumi-paper-icon > *,
-.tw-code .rumi-file-tab .rumi-paper-icon > * {
-  display: none;
-}
-
-/* The tools of the tree (new file, new folder, rename, remove) stand at the end of the caption. */
-.tw-code .tw-side > .tw-panel-body {
-  position: static;
-}
-
-.tw-code .tw-side .rumi-code-tree-tools {
-  position: absolute;
-  top: 5px;
-  right: 8px;
-  gap: 2px;
-  padding: 0;
-}
-
-.tw-code .tw-side .rumi-code-tree-tools .rumi-mini-button {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  color: var(--tw-ink-3);
-}
-
-.tw-code .tw-side .rumi-code-tree-tools .rumi-mini-button:hover:not(:disabled) {
-  background: var(--tw-panel-2);
-  color: var(--tw-ink);
 }
 
 /* The orbit map, at the foot of the files. */
@@ -334,9 +265,9 @@
   border-left: 1px solid var(--tw-line);
 }
 
-/* The tabs: a bar of 40 px, the tab in front raised a little. */
+/* The tabs: a bar of 30 px, the tab in front raised a little. */
 .tw-code .tw-editor .rumi-code-tabbar {
-  min-height: 40px;
+  min-height: 30px;
   border-bottom: 1px solid var(--tw-line);
   background: var(--tw-panel);
   box-shadow: none;
@@ -352,20 +283,20 @@
 }
 
 .tw-code .tw-editor .rumi-code-tabbar .rumi-file-tabs {
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 10px;
+  gap: 3px;
+  min-height: 30px;
+  padding: 0 5px;
 }
 
 .tw-code .tw-editor .rumi-file-tab {
-  min-height: 27px;
-  padding: 0 4px 0 11px;
+  min-height: 22px;
+  padding: 0 3px 0 9px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   box-shadow: none;
   color: var(--tw-ink-3);
-  font-size: 12.5px;
+  font-size: 12px;
   animation: none;
 }
 

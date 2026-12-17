@@ -9,13 +9,16 @@
  */
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useAccess } from '../../kernel/access.ts';
-import { useWorld } from '../../kernel/world.ts';
 import { Metal, Orb } from '../../ui/fx/index.ts';
 import { Glyph } from '../../ui/icons.tsx';
+import { type LayoutProps, SideView, useSidePane } from '../chrome.tsx';
 import { openFile } from '../docs.ts';
 import { useDialogFocus } from '../focus.ts';
 import { useSheetKeys } from '../Guard.tsx';
+import { Docking } from '../layout/index.ts';
 import { filesOf } from '../Palette.tsx';
+import { CodeGrid } from '../thread/Code.tsx';
+import { SideFrame } from '../thread/parts.tsx';
 import { TwFrame } from '../thread/Window.tsx';
 import {
   actOnCloud,
@@ -463,13 +466,28 @@ function LaunchBody({ repoId, repoName }: { repoId: string; repoName: string }) 
   );
 }
 
-/** The launch path in the frame of Threadwork: the bars of Moss stand over and under it. */
-function LaunchFrame({ repoId }: { repoId: string }) {
-  const repoName = useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name ?? 'repo');
+/** The launch path in the frame of Threadwork, with the side view and the assistant at their places. */
+function LaunchFrame({ def, repoId, access, islands }: LayoutProps) {
+  const grid = useRef<HTMLDivElement | null>(null);
+  const repoName = islands.find((i) => i.repoId === repoId)?.name ?? 'repo';
+  const side = useSidePane(
+    <SideFrame>
+      <SideView def={def} repoId={repoId} islands={islands} access={access} />
+    </SideFrame>,
+  );
   return (
-    <TwFrame hue="gusto" testId="moss-gusto" className="lp-frame" bodyClassName="lp-frame-body">
-      <LaunchBody repoId={repoId} repoName={repoName} />
-    </TwFrame>
+    <Docking ide={def.id} panes={{ side }}>
+      <TwFrame
+        hue="gusto"
+        testId="moss-gusto"
+        className="tw-code lp-frame"
+        bodyClassName="tw-code-body"
+      >
+        <CodeGrid ide={def.id} grid={grid}>
+          <LaunchBody repoId={repoId} repoName={repoName} />
+        </CodeGrid>
+      </TwFrame>
+    </Docking>
   );
 }
 
@@ -477,7 +495,7 @@ function LaunchFrame({ repoId }: { repoId: string }) {
  * Where Moss mounts Gusto: the launch path, or the code view that `code` holds
  * (the workbench of Gusto, unchanged).
  */
-export function GustoRoom({ repoId, code }: { repoId: string; code: ReactNode }) {
+export function GustoRoom({ code, ...room }: LayoutProps & { code: ReactNode }) {
   const view = useGustoView((s) => s.view);
   useCodeFollow(view === 'launch');
   if (view === 'code')
@@ -487,5 +505,5 @@ export function GustoRoom({ repoId, code }: { repoId: string; code: ReactNode })
         <ViewSwitch floating />
       </>
     );
-  return <LaunchFrame repoId={repoId} />;
+  return <LaunchFrame {...room} />;
 }

@@ -3,7 +3,7 @@
 /*
  * The room of Pulse (src/moss/pulse/room): the rail of collections, the page
  * of a set (Relay or List), the page of a request (Capsule, Dialogue or
- * Sentence) with its answer and its eight views, the studio of scripts, the
+ * Sentence) with its answer and its views, the studio of scripts, the
  * cURL sheet, the snapshots and "Changes to write".
  *
  * - Each class starts with "pr-". The colors come from the tokens of Pulse
@@ -313,7 +313,7 @@
 /* ---- The rail of collections ------------------------------------------------------------------- */
 
 .pr-rail {
-  padding: 14px 10px 18px;
+  padding: 10px 8px 14px;
   overflow: auto;
   border-right: 1px solid var(--pr-line);
   background: color-mix(in srgb, var(--moss-surface), #000 10%);
@@ -346,13 +346,13 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 30px;
+  height: 26px;
   padding: 0 8px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 7px;
   background: none;
   color: var(--pr-ink2);
-  font-size: 13px;
+  font-size: 12.5px;
   text-align: left;
   cursor: pointer;
 }
@@ -451,12 +451,12 @@
 .pr-rail-foot {
   display: grid;
   gap: 6px;
-  margin-top: 16px;
+  margin-top: 10px;
   padding: 0 2px;
 }
 
 .pr-rail-foot .pr-btn {
-  justify-content: space-between;
+  justify-content: center;
 }
 
 /* ---- The main column ---------------------------------------------------------------------------- */
@@ -472,9 +472,9 @@
 }
 
 .pr-col {
-  width: min(1060px, calc(100% - 56px));
+  width: min(1180px, calc(100% - 32px));
   margin: 0 auto;
-  padding: 16px 0 48px;
+  padding: 10px 0 36px;
 }
 
 .pr-col.is-swap {
@@ -519,15 +519,15 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: 14px;
-  margin: 14px 0 0;
+  margin: 10px 0 0;
 }
 
 .pr-title h2 {
   margin: 0;
-  font-size: 28px;
+  font-size: 20px;
   font-weight: 650;
   line-height: 1.15;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
 }
 
 /* ---- Assist switch, places pill, changes pill ----------------------------------------------------- */
@@ -536,13 +536,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 12px;
+  height: 25px;
+  padding: 0 10px;
   border: 1px solid var(--pr-line2);
-  border-radius: 14px;
+  border-radius: 13px;
   background: none;
   color: var(--pr-ink2);
-  font: 600 12px var(--pr-ui);
+  font: 600 11.5px var(--pr-ui);
   cursor: pointer;
   transition:
     background 0.2s var(--pr-ease),
@@ -569,13 +569,13 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  height: 28px;
-  padding: 0 11px;
+  height: 25px;
+  padding: 0 9px;
   border: 1px solid color-mix(in srgb, var(--pr-warn) 55%, transparent);
-  border-radius: 9px;
+  border-radius: 8px;
   background: color-mix(in srgb, var(--pr-warn) 12%, transparent);
   color: var(--pr-ink);
-  font: 500 12px var(--pr-ui);
+  font: 500 11.5px var(--pr-ui);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -592,58 +592,137 @@
   animation: pr-pop 0.55s var(--pr-spring) both;
 }
 
+/* The hosts at the foot of a set keep a clear line from the card above them. */
+.pr-col .pl-wfoot {
+  margin-top: 12px;
+}
+
 /* ---- The capsule ------------------------------------------------------------------------------- */
 
 .pr-hero {
-  margin-top: 16px;
+  margin-top: 10px;
 }
 
 .pr-caps {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 58px;
-  padding: 0 8px 0 10px;
+  gap: 8px;
+  height: 42px;
+  padding: 0 5px 0 6px;
   overflow: hidden;
   border: 1px solid var(--pr-line2);
-  border-radius: 29px;
+  border-radius: 21px;
   background: linear-gradient(180deg, var(--pr-r2), var(--pr-r1));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 12px 32px rgba(0, 0, 0, 0.28);
+    0 6px 18px rgba(0, 0, 0, 0.2);
 }
 
 .rumi-moss.is-light .pr-caps {
   box-shadow:
     inset 0 1px 0 #fff,
-    0 12px 28px color-mix(in srgb, var(--moss-ink) 12%, transparent);
+    0 6px 16px color-mix(in srgb, var(--moss-ink) 9%, transparent);
 }
 
 .pr-mth {
   flex: none;
   display: inline-grid;
   place-items: center;
-  height: 38px;
-  min-width: 58px;
-  padding: 0 13px;
+  height: 28px;
+  min-width: 48px;
+  padding: 0 11px;
   border: 0;
-  border-radius: 19px;
+  border-radius: 14px;
   background: color-mix(in srgb, var(--pr-hue) 16%, transparent);
   color: var(--pr-hue-text);
-  font: 650 12.5px var(--pr-mono);
-  letter-spacing: 0.08em;
+  font: 650 11.5px var(--pr-mono);
+  letter-spacing: 0.06em;
+}
+
+.pr-mth.is-pick {
+  position: relative;
+  transition: background 0.15s var(--pr-ease);
+}
+
+.pr-mth.is-pick:hover {
+  background: color-mix(in srgb, var(--pr-hue) 26%, transparent);
+}
+
+.pr-mth.is-pick:focus-within {
+  outline: 2px solid var(--pr-hue);
+  outline-offset: -2px;
+}
+
+/* The menu of the Mac opens from the method: the select lies over its name. */
+.pr-mth.is-pick select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .pr-adr {
   flex: 1;
   min-width: 0;
+  height: 28px;
+  padding: 0 8px;
   overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  outline: none;
+  background: none;
   color: var(--pr-ink);
-  font: 15.5px var(--pr-mono);
-  letter-spacing: -0.01em;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: text;
+}
+
+.pr-room .pr-adr {
+  font: 13px / 26px var(--pr-mono);
+}
+
+button.pr-adr:hover {
+  background: var(--pr-hover);
+}
+
+button.pr-adr:focus-visible,
+.pr-adr.is-field {
+  border-color: color-mix(in srgb, var(--pr-hue) 60%, transparent);
+  background: var(--pr-bg);
+}
+
+/* Under a line that you typed: the file has another one until you save. */
+.pr-lfoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 0 6px 0 12px;
+  color: var(--pr-ink3);
+  font-size: 11.5px;
+  animation: pr-rise 0.3s var(--pr-spring) both;
+}
+
+.pr-lfoot .pr-dirty {
+  flex: none;
+  margin: 0;
+}
+
+.pr-lwas {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-lfoot .pr-sp {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-left: auto;
 }
 
 .pr-adr .pr-q {
@@ -653,23 +732,23 @@
 .pr-vc {
   display: inline-block;
   margin-right: 2px;
-  padding: 2px 7px;
-  border-radius: 7px;
+  padding: 1px 6px;
+  border-radius: 6px;
   background: color-mix(in srgb, var(--pr-hue) 14%, transparent);
   color: var(--pr-hue-text);
-  font: 500 13px var(--pr-mono);
+  font: 500 12px var(--pr-mono);
 }
 
 .pr-sec {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 20px;
-  padding: 0 7px;
+  height: 18px;
+  padding: 0 6px;
   border: 1px dashed var(--pr-line2);
   border-radius: 6px;
   color: var(--pr-ink2);
-  font: 500 11.5px var(--pr-mono);
+  font: 500 11px var(--pr-mono);
   vertical-align: middle;
 }
 
@@ -677,10 +756,10 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 28px;
+  height: 28px;
   border: 0;
-  border-radius: 19px;
+  border-radius: 14px;
   background: none;
   color: var(--pr-ink3);
   cursor: pointer;
@@ -700,13 +779,13 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 32px;
+  height: 32px;
   border: 0;
-  border-radius: 22px;
+  border-radius: 16px;
   background: var(--pr-hue);
   color: var(--pr-fillink);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--pr-hue) 42%, transparent);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--pr-hue) 36%, transparent);
   cursor: pointer;
   transition: transform 0.25s var(--pr-spring);
 }
@@ -725,7 +804,7 @@
 
 .pr-send.is-live {
   background: var(--pr-live);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--pr-live) 40%, transparent);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--pr-live) 34%, transparent);
 }
 
 .pr-send:disabled {
@@ -775,24 +854,24 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-  padding-left: 14px;
+  gap: 5px;
+  margin-top: 8px;
+  padding-left: 6px;
 }
 
 .pr-chip {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 12px;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
   overflow: hidden;
   border: 1px solid var(--pr-line);
-  border-radius: 15px;
+  border-radius: 12px;
   background: none;
   color: var(--pr-ink2);
-  font: 500 12.5px var(--pr-ui);
+  font: 500 12px var(--pr-ui);
   cursor: pointer;
   transition:
     background 0.15s var(--pr-ease),
@@ -819,7 +898,7 @@
 
 .pr-chip b {
   color: var(--pr-ink3);
-  font: 500 11.5px var(--pr-mono);
+  font: 500 11px var(--pr-mono);
 }
 
 .pr-chip b.is-warn {
@@ -833,7 +912,7 @@
 }
 
 .pr-chip.is-icon {
-  width: 30px;
+  width: 24px;
   padding: 0;
   justify-content: center;
 }
@@ -918,7 +997,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 4px;
   border-top: 1px solid var(--pr-line);
   font-size: 12.5px;
@@ -980,11 +1059,11 @@
 .pr-switch {
   position: relative;
   flex: none;
-  width: 36px;
-  height: 21px;
+  width: 30px;
+  height: 18px;
   padding: 0;
   border: 0;
-  border-radius: 11px;
+  border-radius: 9px;
   background: var(--pr-r3);
   cursor: pointer;
   transition: background 0.2s var(--pr-ease);
@@ -994,8 +1073,8 @@
   position: absolute;
   left: 2px;
   top: 2px;
-  width: 17px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
@@ -1007,7 +1086,7 @@
 }
 
 .pr-switch[aria-checked="true"] i {
-  transform: translateX(15px);
+  transform: translateX(12px);
 }
 
 .pr-step {
@@ -1125,15 +1204,15 @@
 /* ---- The answer ------------------------------------------------------------------------------------ */
 
 .pr-ans {
-  margin-top: 22px;
+  margin-top: 14px;
 }
 
 .pr-ans.is-none {
   display: grid;
   place-items: center;
-  min-height: 240px;
+  min-height: 180px;
   border: 1.5px dashed var(--pr-line2);
-  border-radius: 18px;
+  border-radius: 12px;
 }
 
 .pr-ea {
@@ -1160,37 +1239,34 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 0 6px;
+  gap: 10px;
+  padding: 0 4px;
 }
 
 .pr-code3 {
   color: var(--pr-ok);
-  font: 700 42px / 1 var(--pr-ui);
-  letter-spacing: -0.035em;
+  font: 700 24px / 1 var(--pr-ui);
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 30px color-mix(in srgb, var(--pr-ok) 35%, transparent);
 }
 
 .pr-code3.is-bad {
   color: var(--pr-err);
-  text-shadow: 0 0 30px color-mix(in srgb, var(--pr-err) 35%, transparent);
 }
 
 .pr-code3.is-warn {
   color: var(--pr-warn);
-  text-shadow: none;
 }
 
 .pr-stt {
   color: var(--pr-ink);
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 500;
 }
 
 .pr-met {
   color: var(--pr-ink3);
-  font: 12.5px var(--pr-mono);
+  font: 12px var(--pr-mono);
 }
 
 .pr-met b {
@@ -1226,13 +1302,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  padding: 0 12px;
+  height: 24px;
+  padding: 0 10px;
   border: 1px solid var(--pr-line);
-  border-radius: 15px;
+  border-radius: 12px;
   background: none;
   color: var(--pr-ink2);
-  font: 500 12px var(--pr-ui);
+  font: 500 11.5px var(--pr-ui);
   cursor: pointer;
 }
 
@@ -1254,12 +1330,12 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 12px;
-  padding: 9px 12px;
-  border-radius: 12px;
+  margin-top: 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
   background: color-mix(in srgb, var(--pr-err) 10%, transparent);
   color: var(--pr-ink);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .pr-problem svg {
@@ -1332,10 +1408,10 @@
   gap: 2px;
   width: max-content;
   max-width: 100%;
-  padding: 3px;
+  padding: 2px;
   overflow-x: auto;
   border: 1px solid var(--pr-line);
-  border-radius: 13px;
+  border-radius: 9px;
   background: var(--pr-r2);
 }
 
@@ -1345,13 +1421,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  padding: 0 12px;
+  height: 24px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 7px;
   background: none;
   color: var(--pr-ink3);
-  font: 500 12.5px var(--pr-ui);
+  font: 500 12px var(--pr-ui);
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.2s var(--pr-ease);
@@ -1365,10 +1441,10 @@
 .pr-slide-pill {
   position: absolute;
   left: 0;
-  top: 3px;
-  bottom: 3px;
+  top: 2px;
+  bottom: 2px;
   width: 80px;
-  border-radius: 10px;
+  border-radius: 7px;
   background: var(--pr-bg);
   box-shadow:
     0 1px 3px rgba(0, 0, 0, 0.25),
@@ -1383,19 +1459,27 @@
 }
 
 .pr-slide.is-sm .pr-slide-pill {
-  border-radius: 8px;
+  border-radius: 7px;
 }
 
 .pr-views {
-  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
   container: pr-views / inline-size;
+}
+
+.pr-views > .pr-btn {
+  flex: none;
+  margin-left: auto;
 }
 
 /*
  * A narrow answer: the other views show their icons, and only the view in
  * front keeps its word. The name stays in the tooltip and for VoiceOver.
  */
-@container pr-views (max-width: 640px) {
+@container pr-views (max-width: 760px) {
   .pr-views .pr-slide button:not([aria-selected="true"]) {
     padding: 0 9px;
   }
@@ -1411,11 +1495,11 @@
 }
 
 .pr-vb {
-  margin-top: 12px;
-  padding: 16px 18px;
-  min-height: 280px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  min-height: 200px;
   border: 1px solid var(--pr-line);
-  border-radius: 18px;
+  border-radius: 12px;
   background: var(--pr-r1);
 }
 
@@ -1581,18 +1665,41 @@
   animation-delay: var(--dl);
 }
 
+/* A value in a cell is a button: it looks like the text until the pointer comes. */
+.pr-table td .pr-jv {
+  max-width: 306px;
+  color: inherit;
+  overflow: hidden;
+  text-align: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Chart */
+
+.pr-chartw {
+  position: relative;
+  min-width: 0;
+  border-radius: 10px;
+}
+
+.pr-chartw:focus-visible {
+  outline: 2px solid var(--pr-hue);
+  outline-offset: 2px;
+}
 
 .pr-chart {
   display: block;
-  width: 100%;
-  height: auto;
-  max-height: 280px;
 }
 
 .pr-chart .pr-gl {
   fill: none;
   stroke: var(--pr-line);
+  stroke-width: 1;
+}
+
+.pr-chart .pr-cross {
+  stroke: var(--pr-line2);
   stroke-width: 1;
 }
 
@@ -1610,23 +1717,499 @@
   fill: var(--pr-hue);
 }
 
+.pr-chart .pr-bar.is-on {
+  fill: color-mix(in srgb, var(--pr-hue) 78%, var(--pr-ink));
+}
+
 .pr-chart .pr-ln {
   fill: none;
   stroke: var(--pr-hue);
   stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.pr-chart .pr-arf {
+  fill: color-mix(in srgb, var(--pr-hue) 13%, transparent);
 }
 
 .pr-chart .pr-pt {
-  fill: var(--pr-bg);
-  stroke: var(--pr-hue);
+  fill: var(--pr-hue);
+  stroke: var(--pr-r1);
   stroke-width: 2;
 }
 
-.pr-vb.is-in .pr-bar {
+.pr-chart .pr-pt.is-on {
+  fill: color-mix(in srgb, var(--pr-hue) 78%, var(--pr-ink));
+}
+
+.pr-vb.is-in .pr-chartw .pr-bar {
   transform-box: fill-box;
   transform-origin: bottom;
   animation: pr-grow 0.75s var(--pr-ease) both;
   animation-delay: var(--dl);
+}
+
+/* The names of the fields stay as the answer writes them. */
+.pr-ctitle {
+  min-width: 0;
+  color: var(--pr-ink3);
+  font-size: 12.5px;
+}
+
+.pr-ctitle b {
+  color: var(--pr-ink);
+  font-weight: 600;
+}
+
+/* What the pointer or the arrows read: the number first. */
+.pr-ctip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  max-width: 220px;
+  padding: 5px 9px;
+  border: 1px solid var(--pr-line2);
+  border-radius: 8px;
+  background: var(--pr-bg);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  color: var(--pr-ink2);
+  font-size: 11.5px;
+  pointer-events: none;
+  transform: translate(12px, -50%);
+}
+
+.pr-ctip.is-left {
+  transform: translate(calc(-100% - 12px), -50%);
+}
+
+.pr-ctip b {
+  color: var(--pr-ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.pr-ctip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The parts of a pie have colors of their own, in a fixed order that stays clear for color-blind eyes. */
+.pr-room {
+  --pr-c1: #338ced;
+  --pr-c2: #e76624;
+  --pr-c3: #00a888;
+  --pr-c4: #d28e05;
+  --pr-c5: #e24d8b;
+  --pr-crest: color-mix(in srgb, var(--pr-ink3) 70%, var(--pr-bg));
+}
+
+.rumi-moss.is-light .pr-room {
+  --pr-c1: #257de0;
+  --pr-c2: #f47230;
+  --pr-c3: #00b894;
+  --pr-c4: #f2a600;
+  --pr-c5: #ee7fac;
+}
+
+.pr-slice {
+  stroke: var(--pr-r1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: opacity 0.15s var(--pr-ease);
+}
+
+.pr-slice.is-dim {
+  opacity: 0.35;
+}
+
+.is-c1 {
+  fill: var(--pr-c1);
+  background: var(--pr-c1);
+}
+
+.is-c2 {
+  fill: var(--pr-c2);
+  background: var(--pr-c2);
+}
+
+.is-c3 {
+  fill: var(--pr-c3);
+  background: var(--pr-c3);
+}
+
+.is-c4 {
+  fill: var(--pr-c4);
+  background: var(--pr-c4);
+}
+
+.is-c5 {
+  fill: var(--pr-c5);
+  background: var(--pr-c5);
+}
+
+.is-rest {
+  fill: var(--pr-crest);
+  background: var(--pr-crest);
+}
+
+.pr-piew {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 28px;
+  padding: 4px 8px 8px;
+}
+
+.pr-pie {
+  flex: none;
+  max-width: 100%;
+}
+
+.pr-parts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, max-content) max-content max-content;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.pr-parts li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 26px;
+  padding: 0 6px;
+  border-radius: 7px;
+}
+
+.pr-parts li:hover {
+  background: var(--pr-hover);
+}
+
+.pr-parts i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+
+.pr-parts span {
+  overflow: hidden;
+  color: var(--pr-ink2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-parts b,
+.pr-parts small {
+  color: var(--pr-ink);
+  font: 600 12px var(--pr-mono);
+  text-align: right;
+}
+
+.pr-parts small {
+  color: var(--pr-ink3);
+  font-weight: 400;
+}
+
+/* Similar: the same data as other charts, the answers of the project like this one, the pictures */
+
+.pr-sim {
+  display: grid;
+  gap: 18px;
+}
+
+.pr-sim h4,
+.pr-sim h5 {
+  margin: 0 0 8px;
+  color: var(--pr-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.pr-sim h4 span {
+  margin-left: 6px;
+  color: var(--pr-ink3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.pr-sim h5 {
+  margin: 12px 0 4px;
+  color: var(--pr-ink3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pr-minis {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.pr-mini {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--pr-line);
+  border-radius: 10px;
+  background: var(--pr-bg);
+  color: var(--pr-ink);
+  font: 12px var(--pr-ui);
+  cursor: pointer;
+}
+
+.pr-mini:hover {
+  border-color: var(--pr-line2);
+  background: var(--pr-r2);
+}
+
+.pr-mini.is-on {
+  border-color: var(--pr-hue);
+}
+
+.pr-mini b {
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.pr-mini small {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--pr-ink3);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-simr {
+  border-top: 1px solid var(--pr-line);
+}
+
+.pr-simr > button,
+.pr-simp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--pr-ink);
+  font: 12.5px var(--pr-ui);
+  text-align: left;
+}
+
+.pr-simr > button {
+  cursor: pointer;
+}
+
+.pr-simr > button:hover {
+  background: var(--pr-hover);
+}
+
+.pr-simr > button > svg {
+  flex: none;
+  color: var(--pr-ink3);
+  transition: transform 0.2s var(--pr-ease);
+}
+
+.pr-simr.is-open > button > svg {
+  transform: rotate(90deg);
+}
+
+.pr-simr > button > b {
+  flex: none;
+  width: 42px;
+  color: var(--pr-hue-text);
+  font: 600 12px var(--pr-mono);
+  text-align: right;
+}
+
+.pr-simt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-simt small {
+  margin-left: 4px;
+  color: var(--pr-ink3);
+  font-size: 11.5px;
+}
+
+.pr-simp {
+  border-top: 1px solid var(--pr-line);
+}
+
+.pr-simp > svg {
+  flex: none;
+  color: var(--pr-ink3);
+}
+
+.pr-simd {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 4px 4px 12px 23px;
+}
+
+.pr-simf {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pr-simf p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--pr-ink3);
+  font-size: 12px;
+}
+
+.pr-simf p > span {
+  width: 64px;
+}
+
+.pr-simf code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--pr-r3);
+  color: var(--pr-ink2);
+  font: 11px var(--pr-mono);
+}
+
+/* The words of an error, and the search for them */
+
+.pr-errl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  margin-top: 6px;
+  padding: 0 4px;
+  color: var(--pr-ink2);
+  font-size: 12.5px;
+}
+
+.pr-errl > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-errl > svg {
+  flex: none;
+  color: var(--pr-ink3);
+}
+
+.pr-errl .pr-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+}
+
+.pr-errl .pr-input {
+  flex: 1;
+  min-width: 0;
+  max-width: 620px;
+}
+
+/* The view of an answer, large in front of the room */
+
+.pr-sheet.pr-front {
+  display: grid;
+  width: calc(100% - 40px);
+  height: calc(100% - 40px);
+  padding: 0;
+  overflow: hidden;
+  outline: none;
+}
+
+.pr-frontb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px 14px 14px;
+  overflow: auto;
+}
+
+.pr-front .pr-views {
+  flex: none;
+  margin-top: 0;
+}
+
+.pr-front .pr-vb {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+/* A chart, a table and a picture fill the sheet; a long text scrolls in it. */
+.pr-front .pr-vb.is-chart,
+.pr-front .pr-vb.is-table,
+.pr-front .pr-vb.is-preview {
+  flex: 1 1 0;
+  min-height: 260px;
+}
+
+.pr-front .pr-chartw {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pr-front .pr-chartw .pr-chart {
+  position: absolute;
+  inset: 0;
+}
+
+.pr-front .pr-table,
+.pr-front .pr-preview,
+.pr-front .pr-image {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.pr-front .pr-image {
+  flex: 1 1 0;
+}
+
+/* A picture grows to the sheet, at most to three times its size. */
+.pr-front .pr-image img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-width: calc(var(--w, 2000) * 3px);
+  max-height: none;
+  object-fit: contain;
+}
+
+.pr-front .pr-piew {
+  flex: 1;
+  justify-content: center;
+}
+
+.pr-front .pr-raw {
+  max-height: none;
 }
 
 /* Preview */
@@ -2073,9 +2656,9 @@
   /* One column as wide as the page: a long turn wraps or scrolls in itself. */
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 18px;
-  margin-top: 16px;
-  padding-bottom: 28px;
+  gap: 12px;
+  margin-top: 10px;
+  padding-bottom: 18px;
 }
 
 .pr-dpin {
@@ -2090,13 +2673,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 12px;
+  height: 24px;
+  padding: 0 10px;
   border: 1px dashed color-mix(in srgb, var(--pr-hue) 55%, transparent);
-  border-radius: 14px;
+  border-radius: 12px;
   background: none;
   color: var(--pr-ink2);
-  font: 500 12px var(--pr-ui);
+  font: 500 11.5px var(--pr-ui);
   cursor: pointer;
 }
 
@@ -2129,9 +2712,9 @@
 }
 
 .pr-bub {
-  max-width: 68%;
-  padding: 10px 14px;
-  border-radius: 18px;
+  max-width: min(680px, 82%);
+  padding: 7px 11px;
+  border-radius: 13px;
 }
 
 .pr-bub.is-q {
@@ -2152,7 +2735,7 @@
 
 .pr-bub.is-full {
   max-width: none;
-  padding: 14px 16px;
+  padding: 10px 12px;
 }
 
 .pr-bub.is-full .pr-ans {
@@ -2171,11 +2754,14 @@
   align-items: center;
   gap: 8px;
   color: var(--pr-ink);
-  font-size: 13px;
+  font-size: 12.5px;
+  min-width: 0;
 }
 
 .pr-bl .pr-mono {
-  font-size: 12.5px;
+  font-size: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .pr-bub p {
@@ -2217,7 +2803,7 @@
 .pr-bub.is-wait {
   display: flex;
   align-items: center;
-  padding: 10px 14px;
+  padding: 7px 11px;
 }
 
 /* Assist thinks: one large orb in the card. */
@@ -2242,10 +2828,11 @@
   bottom: 0;
   z-index: 5;
   display: grid;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 18px 0 4px;
-  background: linear-gradient(180deg, transparent, var(--pr-bg) 26%);
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 0 6px;
+  background: var(--pr-bg);
+  border-top: 1px solid var(--pr-line);
 }
 
 .pr-composer .pr-chips {
@@ -2274,14 +2861,14 @@
 /* ---- Sentence ------------------------------------------------------------------------------------- */
 
 .pr-sentence {
-  margin-top: 28px;
+  margin-top: 14px;
 }
 
 .pr-sent {
   margin: 0;
   color: var(--pr-ink2);
-  font: 400 25px / 2 var(--pr-ui);
-  letter-spacing: -0.015em;
+  font: 400 17px / 2 var(--pr-ui);
+  letter-spacing: -0.01em;
   text-wrap: pretty;
 }
 
@@ -2294,17 +2881,17 @@
 .pr-tok {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 40px;
+  gap: 6px;
+  height: 27px;
   margin: 0 2px;
-  padding: 0 14px;
+  padding: 0 10px;
   border: 1px solid var(--pr-line2);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--pr-r1);
   color: var(--pr-ink);
-  font: 500 21px var(--pr-ui);
+  font: 500 15px var(--pr-ui);
   letter-spacing: -0.01em;
-  vertical-align: baseline;
+  vertical-align: middle;
   cursor: pointer;
   transition:
     transform 0.3s var(--pr-spring),
@@ -2314,8 +2901,8 @@
 
 .pr-tok:hover {
   background: var(--pr-r2);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
-  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  transform: translateY(-1px);
 }
 
 .pr-tok b {
@@ -2328,14 +2915,14 @@
 }
 
 .pr-tok.is-place i {
-  width: 9px;
-  height: 9px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--pr-hue);
 }
 
 .pr-tok.is-mono {
-  font: 500 17px var(--pr-mono);
+  font: 500 13px var(--pr-mono);
 }
 
 .pr-tok.is-auth {
@@ -2348,7 +2935,7 @@
 }
 
 .pr-tok.is-add {
-  width: 40px;
+  width: 27px;
   padding: 0;
   justify-content: center;
   border-style: dashed;
@@ -2357,10 +2944,10 @@
 
 .pr-sentence .pr-send {
   display: inline-grid;
-  width: 54px;
-  height: 54px;
+  width: 32px;
+  height: 32px;
   margin-left: auto;
-  border-radius: 27px;
+  border-radius: 16px;
   vertical-align: middle;
 }
 
@@ -2377,14 +2964,9 @@
   margin-top: 10px;
 }
 
-.pr-rawl code {
-  color: var(--pr-ink3);
-  font: 12.5px var(--pr-mono);
-}
-
 .pr-reply {
-  margin-top: 24px;
-  padding-top: 20px;
+  margin-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid var(--pr-line);
 }
 
@@ -2395,7 +2977,7 @@
 .pr-rs {
   margin: 0;
   color: var(--pr-ink2);
-  font: 400 21px / 1.6 var(--pr-ui);
+  font: 400 15px / 1.6 var(--pr-ui);
 }
 
 .pr-rs b {
@@ -2419,7 +3001,7 @@
 /* ---- Relay ------------------------------------------------------------------------------------------ */
 
 .pr-relay {
-  margin-top: 22px;
+  margin-top: 12px;
 }
 
 .pr-lane,
@@ -2430,12 +3012,12 @@
 }
 
 .pr-lane {
-  height: 48px;
+  height: 40px;
 }
 
 .pr-vlane {
   position: absolute;
-  top: 31px;
+  top: 26px;
   height: 0;
   border-top: 1.5px dashed color-mix(in srgb, var(--pr-hue) 60%, transparent);
   left: calc((var(--a) + 0.5) * 100% / var(--n));
@@ -2444,8 +3026,8 @@
 
 .pr-vtick {
   position: absolute;
-  top: 31px;
-  height: 17px;
+  top: 26px;
+  height: 14px;
   border-left: 1.5px dashed color-mix(in srgb, var(--pr-hue) 60%, transparent);
   left: calc((var(--c) + 0.5) * 100% / var(--n));
 }
@@ -2453,16 +3035,16 @@
 .pr-vpill {
   position: absolute;
   z-index: 2;
-  top: 19px;
+  top: 16px;
   left: calc((var(--c) + 0.5) * 100% / var(--n));
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 12px;
+  height: 20px;
+  padding: 0 9px;
+  border-radius: 10px;
   background: var(--pr-fill);
   color: var(--pr-fillink);
-  font: 600 11.5px var(--pr-mono);
+  font: 600 11px var(--pr-mono);
   white-space: nowrap;
   transform: translateX(-50%);
 }
@@ -2488,7 +3070,7 @@
 .pr-rline,
 .pr-rfill {
   position: absolute;
-  top: 23px;
+  top: 17px;
   height: 2px;
   left: calc(100% / var(--n) / 2);
   right: calc(100% / var(--n) / 2);
@@ -2508,7 +3090,7 @@
 .pr-rdot {
   position: absolute;
   z-index: 3;
-  top: 17px;
+  top: 11px;
   left: calc(100% / var(--n) / 2);
   width: 14px;
   height: 14px;
@@ -2542,13 +3124,13 @@
 .pr-sk {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 36px;
+  height: 36px;
   border: 1.5px solid var(--pr-line2);
   border-radius: 50%;
   background: var(--pr-bg);
   color: var(--pr-ink2);
-  font: 600 13px var(--pr-mono);
+  font: 600 12px var(--pr-mono);
   transition:
     transform 0.35s var(--pr-spring),
     box-shadow 0.2s var(--pr-ease);
@@ -2560,7 +3142,7 @@
 
 .pr-stn[aria-pressed="true"] .pr-sk {
   border-color: var(--pr-hue);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--pr-hue) 20%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pr-hue) 20%, transparent);
 }
 
 .pr-stn.is-ok .pr-sk {
@@ -2602,15 +3184,16 @@
 .pr-stn .pr-post {
   position: absolute;
   z-index: 2;
-  top: 20px;
+  top: 14px;
   width: 9px;
   height: 9px;
   border: 2px solid var(--pr-bg);
   border-radius: 50%;
+  left: calc(50% + 18px);
 }
 
 .pr-stn .pr-pre {
-  left: calc(50% - 33px);
+  left: calc(50% - 27px);
   background: var(--pr-warn);
 }
 
@@ -2622,10 +3205,11 @@
 .pr-legend {
   display: flex;
   justify-content: center;
-  gap: 18px;
+  gap: 4px 16px;
   margin-top: 6px;
   color: var(--pr-ink3);
-  font-size: 11.5px;
+  font-size: 11px;
+  flex-wrap: wrap;
 }
 
 .pr-legend i {
@@ -2649,10 +3233,10 @@
 }
 
 .pr-rdet {
-  margin-top: 18px;
-  padding: 16px 18px;
+  margin-top: 10px;
+  padding: 10px 12px;
   border: 1px solid var(--pr-line);
-  border-radius: 18px;
+  border-radius: 12px;
   background: var(--pr-r1);
 }
 
@@ -2669,7 +3253,7 @@
 
 .pr-rdet .pr-dh h4 {
   margin: 0;
-  font-size: 16px;
+  font-size: 14px;
 }
 
 .pr-rdet .pr-ans {
@@ -2711,10 +3295,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 50px;
-  padding: 0 8px 0 16px;
+  height: 38px;
+  padding: 0 5px 0 12px;
   border: 1px solid color-mix(in srgb, var(--pr-hue) 40%, var(--pr-line2));
-  border-radius: 25px;
+  border-radius: 19px;
   background: color-mix(in srgb, var(--pr-r2) 86%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(1.4);
   backdrop-filter: blur(20px) saturate(1.4);
@@ -2733,7 +3317,7 @@
   background: none;
   outline: none;
   color: var(--pr-ink);
-  font: 13.5px var(--pr-ui);
+  font: 13px var(--pr-ui);
 }
 
 .pr-sugs {
@@ -2742,13 +3326,13 @@
 }
 
 .pr-sug {
-  height: 32px;
-  padding: 0 13px;
+  height: 25px;
+  padding: 0 10px;
   border: 1px solid var(--pr-line2);
-  border-radius: 16px;
+  border-radius: 13px;
   background: var(--pr-bg);
   color: var(--pr-ink2);
-  font: 500 12px var(--pr-ui);
+  font: 500 11.5px var(--pr-ui);
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -2869,8 +3453,8 @@
   top: 50%;
   max-height: calc(100% - 40px);
   overflow: auto;
-  padding: 18px;
-  border-radius: 20px;
+  padding: 14px;
+  border-radius: 14px;
   transform: translate(-50%, -50%);
   animation: pr-sheetin 0.5s var(--pr-spring) both;
 }
@@ -2883,7 +3467,7 @@
   letter-spacing: -0.01em;
 }
 
-.pr-sheet p {
+.pr-sheet:where(:not(.pr-front)) p {
   margin: 4px 0 0;
   color: var(--pr-ink2);
   font-size: 12.5px;
@@ -3408,7 +3992,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  margin: 12px -6px 0;
+  margin: 10px -6px 0;
   padding: 0 6px 6px;
 }
 
@@ -3416,10 +4000,10 @@
   display: grid;
   justify-items: center;
   gap: 6px;
-  margin-top: 14px;
-  padding: 32px 20px;
+  margin-top: 10px;
+  padding: 20px 14px;
   border: 1.5px dashed var(--pr-line2);
-  border-radius: 18px;
+  border-radius: 12px;
   color: var(--pr-ink2);
   font-size: 13px;
   text-align: center;
@@ -3427,7 +4011,7 @@
 
 .pr-drop b {
   color: var(--pr-ink);
-  font-size: 19px;
+  font-size: 15px;
 }
 
 .pr-drop svg {
@@ -3481,9 +4065,9 @@
 }
 
 .pr-fill {
-  padding: 10px 12px 6px;
+  padding: 8px 10px 4px;
   border: 1px solid var(--pr-line);
-  border-radius: 16px;
+  border-radius: 11px;
   background: var(--pr-r1);
 }
 
@@ -3510,10 +4094,10 @@
 
 .pr-fr {
   display: grid;
-  grid-template-columns: 18px 80px minmax(0, 1.15fr) minmax(0, 1fr) 24px;
+  grid-template-columns: 18px 96px minmax(0, 1.15fr) minmax(0, 1fr) 50px;
   align-items: center;
   gap: 8px;
-  min-height: 34px;
+  min-height: 30px;
   border-top: 1px solid var(--pr-line);
   font-size: 12.5px;
 }
@@ -3533,6 +4117,9 @@
 
 .pr-fr .pr-k {
   color: var(--pr-ink3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pr-fr .pr-v {
@@ -3578,10 +4165,11 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .pr-vname input {
-  width: 160px;
+  width: 170px;
   height: 22px;
   padding: 0 7px;
   border: 1.5px solid var(--pr-hue);
@@ -3590,6 +4178,11 @@
   outline: none;
   color: var(--pr-ink);
   font: 11.5px var(--pr-mono);
+  min-width: 0;
+}
+
+.pr-vname input:read-only {
+  border-color: var(--pr-line);
 }
 
 .pr-foot {
@@ -3964,32 +4557,32 @@ button.pr-srb:hover {
 
 .pr-health {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 45%), 1fr));
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .pr-hx {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 7px 10px;
   border: 1px solid var(--pr-line);
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--pr-r1);
 }
 
 .pr-hx b {
   display: block;
   color: var(--pr-ink);
-  font: 650 17px var(--pr-ui);
+  font: 650 14px var(--pr-ui);
   font-variant-numeric: tabular-nums;
 }
 
 .pr-hx small {
   color: var(--pr-ink3);
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 .pr-hx .pr-spark {
@@ -4191,6 +4784,60 @@ button.pr-srb:hover {
   gap: 12px;
   padding: 26px 4px;
   color: var(--pr-ink2);
+}
+
+/* The headers and the body of a pasted cURL: each value is a field. */
+.pr-cpart {
+  max-height: 260px;
+  margin: 8px 0 12px;
+  padding: 4px 8px 8px;
+  overflow: auto;
+  border: 1px solid var(--pr-line);
+  border-radius: 11px;
+  background: var(--pr-r1);
+}
+
+.pr-cpart .pr-row:first-child {
+  border-top: 0;
+}
+
+.pr-cpart .pr-row .pr-k {
+  width: clamp(96px, 30%, 190px);
+}
+
+.pr-cpart .pr-ta {
+  margin-top: 4px;
+}
+
+/* A value that shows as text stands where the text of the fields starts. */
+.pr-cpart .pr-row span.pr-v {
+  padding-left: 7px;
+}
+
+/* One button of a row stands in the column of the last one. */
+.pr-fr > .pr-btn {
+  justify-self: end;
+}
+
+.pr-fr .pr-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+/* A narrow window: what a row means stays in its tooltip, and the value gets the room. */
+@media (max-width: 720px) {
+  .pr-fr {
+    grid-template-columns: 18px 88px minmax(0, 1fr) 50px;
+  }
+
+  .pr-fr .pr-why {
+    display: none;
+  }
+
+  .pr-vname .pr-quiet {
+    display: none;
+  }
 }
 
 /* ---- The forms of the cards --------------------------------------------------------------------- */
@@ -4433,11 +5080,11 @@ select.pr-in {
 }
 
 .pr-tok.is-ver {
-  font: 500 17px var(--pr-mono);
+  font: 500 13px var(--pr-mono);
 }
 
 .pr-tok.is-q {
-  font-size: 19px;
+  font-size: 14px;
 }
 
 .pr-tok.is-place {
@@ -4523,14 +5170,14 @@ select.pr-in {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
-  margin-top: 18px;
+  margin-top: 10px;
 }
 
 .pr-settitle h2 {
   width: 100%;
   margin: 0;
   color: var(--pr-ink);
-  font: 700 26px / 1.2 var(--pr-ui);
+  font: 700 19px / 1.2 var(--pr-ui);
   letter-spacing: -0.02em;
 }
 
@@ -4746,7 +5393,7 @@ select.pr-in {
   }
 
   .pr-odo.is-roll .pr-ostrip,
-  .pr-vb.is-in .pr-bar,
+  .pr-vb.is-in .pr-chartw .pr-bar,
   .pr-vb.is-in .pr-reveal,
   .pr-caps.is-go .pr-streak,
   .pr-vlane.is-flow::after,

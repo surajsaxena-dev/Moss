@@ -51,7 +51,7 @@ While a run is in front, the debug capsule (continue, step, stop) shows next to 
 | Explore | Files, Search in files, Blueprint, Orbit |
 | Make | Run, Debug, Tests, Terminal, then the icons of the IDE in its hue |
 | Check | Problems and Git (each with a count), Gauge, Security check |
-| Connect | Pulse, Local cloud, Languages |
+| Connect | Pulse, Local cloud, Languages, Extensions |
 
 The IDEs add at most two icons at the end of Make: Atman has Variables and Plots, Zeal has Cells (the
 outline of the notebook), Gusto has Launch path and Run settings (the run configurations). A feature
@@ -69,8 +69,8 @@ The keys are the keys of board 39 where no command uses them already. An IDE kee
 has for a feature: Files is ⇧⌘E in Soul and ⌘1 in Gusto, Debug is ⇧⌘D in Soul and ⌃D in Gusto, Run is
 ⌃R in Gusto and F5 in Atman, Git is ⌃⇧G in Soul (the Source Control view) and ⌘9 in Gusto, and Orbit has
 no key in Gusto, where ⇧⌘O is Find Anything. The bar adds ⌘7 (Blueprint), ⇧⌘O (Orbit), ⌃R (Run, in
-Soul), ⌃⇧T (Tests), ⇧⌘M (Problems), ⌃⌘P (Gauge), ⌃⌘S (Security check), ⌃⌘L (Local cloud) and ⌃⌘J
-(Languages). Pulse is ⌃⌘R: its icon opens the quick sheet, and the sheet has a button to the room (⌃⌘5).
+Soul), ⌃⇧T (Tests), ⇧⌘M (Problems), ⌃⌘P (Gauge), ⌃⌘S (Security check), ⌃⌘L (Local cloud), ⌃⌘J
+(Languages) and ⇧⌘X (Extensions). Pulse is ⌃⌘R: its icon opens the quick sheet, and the sheet has a button to the room (⌃⌘5).
 
 At the right end of the bar: the kernel (Atman and Zeal: its name and state, Interrupt and Restart),
 one status chip, Layouts, Settings and the Assistant (⌃⌘A). The chip shows the language and the caret;
@@ -110,6 +110,12 @@ Esc, or the icon again, goes back to the room before. "This repo" has the two co
 Each IDE has four panes that you can move: the side view, the tools, the panel and the assistant.
 Each pane docks at a place: the left, the right or the foot. Two panes at one place share it as tabs.
 
+At the first start, the editor has the window: only the side view shows beside it.
+
+- **Show or hide a pane.** Click its icon in the bottom bar, for example Blueprint, Variables or Plots. A
+  second click, or the × of the pane, hides it. What you leave open is open again the next time.
+- In Atman, a run shows the console, and a new plot shows the plots. A pane that you hid yourself stays
+  hidden until you open it. Variables and Plots are two panes: you can show one without the other.
 - **Move a pane.** Drag its grip (its colour and its name). Three berths rise at the left, the
   right and the foot; let go on one. The ⋯ menu of the place does the same ("Move to Left", "Move
   to Right", "Move to Foot"), and so does ⌃⌥ with an arrow on a grip.
@@ -129,6 +135,98 @@ Each pane docks at a place: the left, the right or the foot. Two panes at one pl
 - In the Pulse room, a window narrower than 760 px folds the collections rail into a sheet.
 - With Reduce motion, the window does not draw back and the berths and sheets only fade. With
   Reduce transparency, the berths and the sheets are solid.
+
+## The side view: your pins
+
+The side view has your pinned views, one under the other: Files, Open files, Changes and Timeline in a
+new Moss. The pins are the same in every IDE and every look, and Moss keeps them when you close it.
+
+- **Fold.** Click a title. A folded row keeps one fact, for example the number of changed files.
+- **Move.** Drag a title up or down, or press ⌥↑ and ⌥↓ on it.
+- **Change the height.** Drag the border between two open rows. A double-click gives the first heights back.
+  Until you drag one, a short list takes only the room that it needs, and Files gets the rest.
+- **Pin.** The pin in a title keeps the view or takes it off. "Views" at the foot lists every view by its
+  name, with its key and its pin.
+- A view that you open without a pin (Search, for example) shows under the pins, and the next one takes
+  its place. The pinned views stay.
+- An icon of the bottom bar goes to its view. A second click on the same icon puts the view away.
+- Zeal adds one row of its own: the contents of the notebook, or the threads in Loom.
+
+## Extensions
+
+The extension store opens over any room of Moss: click the Extensions icon of the bottom bar, or press
+⇧⌘X. It shows Open VSX, the open gallery of extensions for VS Code.
+
+**What works today.** An extension gives Moss what it has:
+
+- **Color themes** color the whole IDE: the editor, the panes and the terminal.
+- **File icons** show in the file tree and in the tabs.
+- **Snippets** show in the completions of the editor.
+- **Code colors** come for languages that Moss has none for, such as CSV and Prisma. A language that Moss knows
+  keeps its own.
+- **Code** runs too. A formatter formats, a linter shows its problems, and an extension for a language helps
+  while you type. Its commands are in the palette (⇧⌘P), its views are under Views and can stand among your
+  pins, and its pages open beside the editor. Its status items are in the status popover at the bottom
+  right, and its log is in Output.
+
+A card says **Works in Moss** when we tried the extension in Moss with a real project: 43 of the most used ones
+now, such as Prettier, ESLint, GitLens, Python, Ruff, Tailwind CSS, Rust Analyzer, YAML, Code Spell Checker,
+Error Lens, Todo Tree and Vim. Other extensions with code can be installed too; their page says that we did not try
+them. **Coming soon** stands on what Moss has no place for yet: notebooks, and extensions that need the
+TypeScript extension of VS Code.
+
+**Debuggers.** Moss debugs Node, Python, Go and Java itself. For another language, get its debugger from the kind
+Debuggers of the store:
+
+1. Open Run and Debug. "Set up …" makes the file `.vscode/launch.json` with what the extension proposes. When
+   the project has the file already, its configurations stand in Program, and a line says why one of them can't
+   start.
+2. Set breakpoints beside the line numbers, and press Start Debugging. In a file of that language, the key of
+   the debugger starts its configuration too.
+3. The first time, a dialog of macOS shows the exact command and every other part of the configuration, with the
+   tasks that run before it. Say yes, and the same configuration starts at once from then on. Moss asks again
+   when something of it changes.
+
+The pauses, the values, the watch and the steps are the same as for the languages of Moss. Watch and Profile are
+Moss's own, so they are not there for these. The debugger often needs a tool on your Mac too: its page says which.
+
+**The keys of Vim.** Get the Vim extension, and your files have its keys. Moss has the keys itself, so the code
+of the extension doesn't run and needs no consent. The status at the bottom right says the mode. `:w`, `:q`,
+`:wq` and `:x` save and close the file, `gd` goes to a definition, `gt` and `gT` go to the next and the last
+file, and `za`, `zc`, `zo`, `zM` and `zR` fold. The keys with ⌘ stay the ones of Moss. Not there: the keys in
+the cells of a notebook, the settings of the extension, and your `.vimrc`.
+
+Some extensions search with ripgrep, which is a part of VS Code. When your Mac has none, Moss offers to get it.
+
+An extension cannot take room from the editor by itself. A page that you did not ask for comes as a small
+note, and opens when you press it.
+
+**Find one.** There are three ways, all from the one field at the top:
+
+- Search. The answers come while you type. The rail at the left has the kinds, and Discover has shelves.
+- Paste an address: a page of Open VSX or of the VS Code marketplace, or a .vsix file on the web. An
+  extension of the marketplace comes from Open VSX; one that is only in the marketplace is not there.
+- Say what you need, and press ⌘↩ (Ask assistant). Your assistant proposes extensions, each with a reason.
+  Moss looks each one up in Open VSX and leaves out a name that is not there. The assistant gets your words
+  and the names of your extensions, and nothing of your projects. Nothing installs until you press Get.
+
+"From a file…" in the rail installs a .vsix file from your Mac.
+
+**Use one.** The page of an extension has a chip for each theme and each set of file icons. Click a chip to
+use it in the IDE in front, and click it again to go back. A theme is in the list of themes of Settings and
+of the palette too.
+
+**An extension with code** needs your yes in a dialog of your Mac, and two consents of the project: changes
+and terminals. Without them it does nothing in that project. Its page shows whether it runs, with its
+settings, its log and a button to start it again. Moss also reads the `.vscode/settings.json` of a project,
+and never changes it. The code runs in Node.js: Moss uses the one of your Mac when it is 22.15 or newer, or
+offers to get one for itself.
+
+**What you have** is under Installed. The switch turns an extension off: the IDE has its own colors, and your
+choice comes back when you turn it on. Remove takes its files off your Mac.
+
+**Checks.** Moss checks the SHA-256 and the signature of Open VSX before it opens a file. A file that does not
+fit is deleted. An extension with code, or with no signature, needs your yes in a dialog of your Mac.
 
 ## Languages
 
@@ -256,15 +354,31 @@ It also has "Forget the answers of this repo" and "Show in the bottom bar" (or "
 - **Snapshots.** "Save snapshot" keeps the requests, the scripts and version.pulse of a version in
   one file of the repo (`_snapshots/*.pulsesnap`). Compare shows each file that differs from now.
   Restore saves a snapshot of now first, checks each file before it writes, and keeps newer files.
+- **The method and the address** change in place, in each layout: click the address, type, and Return
+  sends it. The file keeps its own line until you press Save; "Put it back" takes your change away.
 - **Paste a cURL.** Pulse reads a request that you copied as cURL. It finds its place (a place of the
   repo, or one that it found in the code) and its secrets: Rumi keeps each one in its vault, and the
-  file names it. The same method and path as a saved request goes as a try of that request.
+  file names it. The same method and path as a saved request goes as a try of that request. You can
+  change every part before and after a send: the method, the address, each header, the body, and the
+  value of a secret (the old value never shows).
 - **Tries.** Each send is a try, kept on this computer for 30 days (200 at most). The first one stays
   pinned as the original. "Use this one" puts the changes of a try in Changes to write.
 - **Layouts.** Settings has three layouts for the page of a request (Capsule, Dialogue, Sentence),
   two for the tries and two for the page of a set (Relay, List).
-- **Views of an answer.** Tree, Table, Chart, Preview, Raw, Shape, Diff (with the last answer, or
-  the same GET on another place) and Stats (the times of the last sends, and Repeat).
+- **Views of an answer.** JSON, Table, Chart, Preview (pictures and HTML pages), Raw, Shape, Similar,
+  Diff (with the last answer, or the same GET on another place) and Stats (the times of the last
+  sends, and Repeat). The kind of the answer picks the first view: a picture shows as a picture, and
+  CSV as a table. The button at the end of the bar shows any view large, in front of the room.
+- **Charts.** Bars, a line, an area, a pie and a scatter, each one only when the data suits it. The
+  pointer or ← → reads each value.
+- **Similar** shows the same data as other charts side by side, the other requests of the project and
+  the earlier answers with the same fields, and the pictures of the answer. It compares the answers
+  that Pulse keeps on this computer, by the names and the types of their fields.
+- **The web.** Click a value of an answer to search the web for it, or for pictures like a picture.
+  An error has "Search the web" too, with words that you can change first. Your normal browser opens
+  Google, only when you press the button. What looks like a secret has no search: a masked value, a
+  field such as `access_token`, a long key, and an address that holds a key or that only your network
+  can open.
 - **Changes to write.** Pulse never changes a file from an answer, a script or Assist by itself. A
   check that you pick in an answer, a value that a script saves and an idea of Assist wait in
   Changes to write, each with its file and its lines. A card of a part writes only on Save.

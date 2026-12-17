@@ -17,6 +17,8 @@ const { parseRequest } = await import('../src/moss/pulse/format.ts');
 const {
   applyOps,
   changeLines,
+  lineOps,
+  lineText,
   opsFromTry,
   queryMap,
   queryOps,
@@ -24,6 +26,8 @@ const {
   setBody,
   setHeader,
   setRequestLine,
+  shownLine,
+  tidyUrl,
 } = await import('../src/moss/pulse/room/edits.ts');
 const {
   cookieHeader,
@@ -76,6 +80,30 @@ describe('the changes of a request text', () => {
     expect(setRequestLine(FILE, 'POST', null)).toContain('POST {{baseUrl}}{{basePath}}/payments?');
     const crlf = FILE.replace(/\n/g, '\r\n');
     expect(setRequestLine(crlf, null, '{{baseUrl}}/x')).toContain('GET {{baseUrl}}/x\r\n');
+  });
+
+  it('gives a file with no request line its line, above the checks', () => {
+    expect(setRequestLine('# New\n\n> status == 200\n', 'POST', '{{baseUrl}}/x')).toBe(
+      '# New\n\nPOST {{baseUrl}}/x\n> status == 200\n',
+    );
+    expect(setRequestLine('# New\nitems\n', null, 'https://a.dev/')).toBe(
+      '# New\nGET https://a.dev/\n',
+    );
+    expect(setRequestLine('# New\n', 'POST', null)).toBe('# New\n');
+  });
+
+  it('keeps a typed line over the one of the file, until the file changes', () => {
+    const doc = parseRequest(FILE);
+    const line = { method: 'POST', url: ' {{ baseUrl }}/a b?q=1 ', was: lineText(doc) };
+    expect(tidyUrl(line.url)).toBe('{{baseUrl}}/a%20b?q=1');
+    expect(shownLine(doc, line)).toEqual({ method: 'POST', url: line.url });
+    const text = applyOps(FILE, lineOps(doc, line));
+    expect(text).toContain('POST {{baseUrl}}/a%20b?q=1\nAccept: application/json');
+    // The same line, an empty address and a file that changed: nothing to do.
+    expect(lineOps(doc, { method: 'GET', url: doc.url ?? '', was: lineText(doc) })).toEqual([]);
+    expect(lineOps(doc, { method: 'GET', url: '  ', was: lineText(doc) })).toEqual([]);
+    expect(lineOps(parseRequest(text), line)).toEqual([]);
+    expect(shownLine(parseRequest(text), line).url).toBe('{{baseUrl}}/a%20b?q=1');
   });
 
   it('applies the changes of a query and removes a check', () => {

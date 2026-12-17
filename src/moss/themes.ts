@@ -127,13 +127,15 @@ export const NAMED_THEME_IDS = [
 ] as const;
 
 export const THEME_IDS = [...THREAD_THEME_IDS, ...NAMED_THEME_IDS] as const;
-export type ThemeId = (typeof THEME_IDS)[number];
+export type MossThemeId = (typeof THEME_IDS)[number];
+/** A theme of Moss, or a color theme of an extension ("ext:publisher.name/path"). */
+export type ThemeId = MossThemeId | `ext:${string}`;
 
 /** The theme choice of an IDE: a theme, or "auto" (Dark or Pastel, as the desktop is). */
 export type ThemeChoice = ThemeId | 'auto';
 
 /** The old theme ids of Moss (before its own themes) and the theme that takes their place. */
-export const OLD_THEMES: Readonly<Record<string, ThemeId>> = {
+export const OLD_THEMES: Readonly<Record<string, MossThemeId>> = {
   'dark-modern': 'grove',
   'light-modern': 'glade',
   'dark-plus': 'cove',
@@ -144,7 +146,8 @@ export const OLD_THEMES: Readonly<Record<string, ThemeId>> = {
   zenburn: 'tarn',
 };
 
-interface Spec {
+/** The colors that a theme starts from. */
+export interface ThemeSpec {
   label: string;
   dark: boolean;
   idea: string;
@@ -221,7 +224,7 @@ const HUES: Record<
 };
 
 /** A Threadwork theme: ink or paper, with the hue of its IDE. */
-function threadSpec(hue: ThreadHue, mode: ThreadMode): Spec {
+function threadSpec(hue: ThreadHue, mode: ThreadMode): ThemeSpec {
   const h = HUES[hue][mode];
   const label = mode === 'dark' ? 'Dark' : 'Pastel';
   const idea =
@@ -307,9 +310,9 @@ const THREAD_SPECS = Object.fromEntries(
   THREAD_HUES.flatMap((hue) =>
     (['dark', 'pastel'] as const).map((mode) => [`${hue}-${mode}`, threadSpec(hue, mode)]),
   ),
-) as Record<(typeof THREAD_THEME_IDS)[number], Spec>;
+) as Record<(typeof THREAD_THEME_IDS)[number], ThemeSpec>;
 
-const SPECS: Record<ThemeId, Spec> = {
+const SPECS: Record<MossThemeId, ThemeSpec> = {
   ...THREAD_SPECS,
   grove: {
     label: 'Grove',
@@ -575,7 +578,7 @@ export function rgba(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
-function chromeOf(s: Spec): ChromeColors {
+function chromeOf(s: ThemeSpec): ChromeColors {
   const d = s.dark;
   return {
     bedrock: s.bedrock,
@@ -613,7 +616,7 @@ function chromeOf(s: Spec): ChromeColors {
   };
 }
 
-function editorOf(s: Spec): EditorPalette {
+function editorOf(s: ThemeSpec): EditorPalette {
   const d = s.dark;
   return {
     bg: s.surface,
@@ -667,7 +670,7 @@ function editorOf(s: Spec): EditorPalette {
 }
 
 /** The ANSI colors of a terminal: the colors of the theme, with the surface behind them. */
-function terminalOf(s: Spec): ITheme {
+function terminalOf(s: ThemeSpec): ITheme {
   const d = s.dark;
   return {
     background: s.surface,
@@ -697,33 +700,39 @@ function terminalOf(s: Spec): ITheme {
   };
 }
 
+/** A whole theme from its colors. */
+export function buildTheme(id: ThemeId, s: ThemeSpec): IdeThemeDef {
+  return {
+    id,
+    label: s.label,
+    dark: s.dark,
+    idea: s.idea,
+    editor: editorOf(s),
+    chrome: chromeOf(s),
+    cells: [s.info, s.accent, s.type, s.str, s.num, s.kw],
+    terminal: terminalOf(s),
+  };
+}
+
 /** All themes of Moss, by id. */
 export const IDE_THEMES = Object.fromEntries(
-  THEME_IDS.map((id) => {
-    const s = SPECS[id];
-    return [
-      id,
-      {
-        id,
-        label: s.label,
-        dark: s.dark,
-        idea: s.idea,
-        editor: editorOf(s),
-        chrome: chromeOf(s),
-        cells: [s.info, s.accent, s.type, s.str, s.num, s.kw],
-        terminal: terminalOf(s),
-      },
-    ];
-  }),
-) as unknown as Record<ThemeId, IdeThemeDef>;
+  THEME_IDS.map((id) => [id, buildTheme(id, SPECS[id])]),
+) as unknown as Record<MossThemeId, IdeThemeDef>;
+
+/** The color themes of your extensions (extensions/themes.ts sets them). */
+let added: ReadonlyMap<string, IdeThemeDef> = new Map();
+
+export function setAddedThemes(themes: readonly IdeThemeDef[]): void {
+  added = new Map(themes.map((t) => [t.id, t]));
+}
 
 export function isThemeId(id: string): id is ThemeId {
-  return (THEME_IDS as readonly string[]).includes(id);
+  return (THEME_IDS as readonly string[]).includes(id) || added.has(id);
 }
 
 /** The theme of an id; an unknown id gives the Dark of Moss Home. */
 export function themeDef(id: string): IdeThemeDef {
-  return isThemeId(id) ? IDE_THEMES[id] : IDE_THEMES['home-dark'];
+  return added.get(id) ?? IDE_THEMES[id as MossThemeId] ?? IDE_THEMES['home-dark'];
 }
 
 export const DEFAULT_THEME = IDE_THEMES['home-dark'];
@@ -734,13 +743,18 @@ export function hueOf(ide: string): ThreadHue {
 }
 
 /** The Threadwork theme of an IDE in a finish. */
-export function threadTheme(ide: string, mode: ThreadMode): ThemeId {
-  return `${hueOf(ide)}-${mode}` as ThemeId;
+export function threadTheme(ide: string, mode: ThreadMode): MossThemeId {
+  return `${hueOf(ide)}-${mode}` as MossThemeId;
 }
 
-/** The themes that the theme list of an IDE shows: its Dark and Pastel, then the named themes. */
+/** The themes of the list of an IDE: its Dark and Pastel, the named themes, then those of your extensions. */
 export function themesFor(ide: string): ThemeId[] {
-  return [threadTheme(ide, 'dark'), threadTheme(ide, 'pastel'), ...NAMED_THEME_IDS];
+  return [
+    threadTheme(ide, 'dark'),
+    threadTheme(ide, 'pastel'),
+    ...NAMED_THEME_IDS,
+    ...([...added.keys()] as ThemeId[]),
+  ];
 }
 
 /** The colors of Moss Home and of the room of your VS Code: the periwinkle of Moss, as the desktop is. */

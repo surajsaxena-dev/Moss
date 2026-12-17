@@ -27,7 +27,7 @@ import { Glyph } from '../../ui/icons.tsx';
 import { openGauge } from '../Gauge.tsx';
 import { IDES, type IdeId, ideDef } from '../ides.ts';
 import { openRoom, setFit, setPref, useMoss } from '../moss.ts';
-import { openStart } from '../start/actions.ts';
+import { showSide } from '../pins/store.ts';
 import { useCode } from '../store.ts';
 import type { ThreadMode } from '../themes.ts';
 import { useVsCodePrograms } from '../VsCode.tsx';
@@ -757,7 +757,7 @@ export const TOOL_ACTIONS: Readonly<Record<string, { what: string; run: () => vo
   blueprint: {
     what: 'Opens Gusto with its Blueprint view: the members, the uses and the tests of a class.',
     run: () => {
-      useCode.setState({ sidebar: true, side: 'blueprint' });
+      showSide('blueprint');
       openRoom('gusto');
     },
   },
@@ -1055,46 +1055,5 @@ export function LayoutMenu({
         </div>
       ) : null}
     </span>
-  );
-}
-
-/** The last choice of the project chooser: the start screen of Moss (never the id of a repo). */
-const ANOTHER = 'moss:another-project';
-
-/**
- * The repo, in the place of the path of the IDEs (Moss Home has no Go to
- * File). It chooses the repo, or "Open another project…" (the start screen).
- */
-export function RepoCrumb({
-  repoId,
-  islands,
-}: {
-  repoId: string;
-  islands: ReadonlyArray<{ repoId: string; name: string }>;
-}) {
-  const known = islands.some((i) => i.repoId === repoId);
-  return (
-    <label className="tw-crumb tw-home-repo is-choice" title="Choose the project">
-      <Glyph name="island" size={13} />
-      <select
-        value={repoId}
-        aria-label="Repo"
-        onChange={(e) => {
-          if (e.target.value === ANOTHER) openStart();
-          else useCode.setState({ repoId: e.target.value, selected: null });
-        }}
-        data-testid="moss-home-repo"
-      >
-        {/* A project that Enigma just mounted shows before the list has it. */}
-        {known ? null : <option value={repoId}>…</option>}
-        {islands.map((i) => (
-          <option key={i.repoId} value={i.repoId}>
-            {i.name}
-          </option>
-        ))}
-        <option value={ANOTHER}>Open another project…</option>
-      </select>
-      <Glyph name="chevron-down" size={10} />
-    </label>
   );
 }

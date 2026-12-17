@@ -523,6 +523,8 @@ pub fn search_path(user_home: &Path) -> Vec<PathBuf> {
         PathBuf::from("/opt/homebrew/bin"),
         PathBuf::from("/usr/local/bin"),
         user_home.join(".cargo/bin"),
+        // Homebrew keeps its rustup apart and puts none of its programs in its own folder.
+        PathBuf::from("/opt/homebrew/opt/rustup/bin"),
         user_home.join("go/bin"),
         user_home.join(".local/bin"),
         PathBuf::from("/usr/bin"),

@@ -883,7 +883,7 @@ function kindOf(
 // ---- Secrets ------------------------------------------------------------------------------------
 
 /** The name of a header that holds a key, a token or a session. */
-const SECRET_HEADER = /api[-_]?key|token|secret|session|auth|password|passwd|credential/i;
+export const SECRET_HEADER = /api[-_]?key|token|secret|session|auth|password|passwd|credential/i;
 /** The name of a cookie of a session or a token. */
 const SECRET_COOKIE = /sess|sid|token|auth|jwt|secret|remember|credential/i;
 /** The name of a query parameter that holds a secret. */
@@ -1024,6 +1024,35 @@ export function sniffSecrets(request: CurlRequest, basic: string | null = null):
   return out;
 }
 
+/** The request with another text in the place of a secret. The rest of its header, cookie or query stays. */
+export function withSecret(request: CurlRequest, s: SniffedSecret, text: string): CurlRequest {
+  if (s.value === '') return request;
+  if (s.where === 'query') {
+    const url = request.url.replace(
+      /([?&])([^=&#]*)=([^&#]*)/g,
+      (all, sep: string, n: string, v: string) =>
+        n === s.name && v === s.value ? `${sep}${n}=${text}` : all,
+    );
+    return { ...request, url };
+  }
+  const want = s.where === 'user' ? 'authorization' : s.name.toLowerCase();
+  const headers = request.headers.map(([name, value]): [string, string] => {
+    const n = name.toLowerCase();
+    if (s.where === 'cookie') {
+      if (n !== 'cookie') return [name, value];
+      const cookies = value.split(';').map((c) => {
+        const eq = c.indexOf('=');
+        if (eq < 0 || c.slice(0, eq).trim() !== s.name || c.slice(eq + 1).trim() !== s.value)
+          return c;
+        return `${c.slice(0, eq + 1)}${c.slice(eq + 1).replace(s.value, () => text)}`;
+      });
+      return [name, cookies.join(';')];
+    }
+    return [name, n === want ? value.replace(s.value, () => text) : value];
+  });
+  return { ...request, headers };
+}
+
 /**
  * Put {{secret:name}} in the place of each moved value. The scheme of an
  * Authorization stays ("Bearer {{secret:x}}"), and so do the other cookies
@@ -1034,37 +1063,101 @@ export function useVault(
   request: CurlRequest,
   moves: ReadonlyArray<{ secret: SniffedSecret; name: string }>,
 ): CurlRequest {
-  let url = request.url;
-  const headers = request.headers.map(([n, v]) => [n, v] as [string, string]);
-  for (const { secret: s, name } of moves) {
-    if (!SECRET_NAME.test(name) || s.value === '') continue;
-    const ref = `{{secret:${name}}}`;
-    if (s.where === 'query') {
-      url = url.replace(/([?&])([^=&#]*)=([^&#]*)/g, (all, sep: string, n: string, v: string) =>
-        n === s.name && v === s.value ? `${sep}${n}=${ref}` : all,
-      );
-      continue;
-    }
-    for (const h of headers) {
-      const n = h[0].toLowerCase();
-      if (s.where === 'cookie') {
-        if (n !== 'cookie') continue;
-        h[1] = h[1]
-          .split(';')
-          .map((c) => {
-            const eq = c.indexOf('=');
-            if (eq < 0 || c.slice(0, eq).trim() !== s.name || c.slice(eq + 1).trim() !== s.value)
-              return c;
-            return `${c.slice(0, eq + 1)}${c.slice(eq + 1).replace(s.value, ref)}`;
-          })
-          .join(';');
-      } else {
-        const want = s.where === 'user' ? 'authorization' : s.name.toLowerCase();
-        if (n === want && h[1].includes(s.value)) h[1] = h[1].replace(s.value, ref);
-      }
-    }
+  let out = request;
+  for (const { secret, name } of moves)
+    if (SECRET_NAME.test(name)) out = withSecret(out, secret, `{{secret:${name}}}`);
+  return out;
+}
+
+/** A secret of a paste, and what happens with it. */
+export interface SecretMove {
+  secret: SniffedSecret;
+  /** Its name in the vault. */
+  name: string;
+  /** It goes to the vault. False: it stays in the file as plain text. */
+  keep: boolean;
+  /** The vault has it now. */
+  stored: boolean;
+}
+
+/**
+ * The secrets of a request that you changed. A secret that is still there
+ * keeps its name and its state, also under another header or parameter. A
+ * new value of it keeps the name, or takes the next one when the vault has
+ * the old value. `known` has the values of the names that the sheet showed:
+ * they stay secrets wherever they come back.
+ */
+export function movesAfter(
+  request: CurlRequest,
+  before: readonly SecretMove[],
+  known: ReadonlyMap<string, string> = new Map(),
+): SecretMove[] {
+  const basic = before.find((m) => m.secret.where === 'user')?.secret.value ?? null;
+  const found = sniffSecrets(request, basic);
+  const names = new Map([...known].map(([name, value]) => [value, name]));
+  const hold = (where: 'header' | 'query', name: string, value: string) => {
+    const suggest = names.get(value);
+    if (suggest && !found.some((s) => s.value === value))
+      found.push({ where, name, value, suggest });
+  };
+  for (const [name, value] of request.headers) hold('header', name, tokenOf(value));
+  for (const p of queryParts(request.url)) hold('query', p.name, p.value);
+
+  const left = [...before];
+  const take = (fits: (m: SecretMove) => boolean) => {
+    const at = left.findIndex(fits);
+    return at < 0 ? undefined : left.splice(at, 1)[0];
+  };
+  const same = found.map((s) => take((m) => m.secret.value === s.value));
+  // The password of -u that changed is the token of its header now: it is the same secret.
+  const place = (s: SniffedSecret) =>
+    s.where === 'user' ? 'header:authorization' : `${s.where}:${s.name.toLowerCase()}`;
+  const out = found.map((secret, i): SecretMove => {
+    const old = same[i];
+    if (old) return { ...old, secret };
+    const was = take((m) => place(m.secret) === place(secret));
+    if (was)
+      return {
+        secret,
+        name: was.stored ? nextName(was.name) : was.name,
+        keep: was.keep,
+        stored: false,
+      };
+    return { secret, name: names.get(secret.value) ?? secret.suggest, keep: true, stored: false };
+  });
+  // Two values never share a name: the one that the vault has keeps it.
+  const taken = new Map(out.filter((m) => m.stored).map((m) => [m.name, m.secret.value]));
+  for (const m of out) {
+    while (taken.has(m.name) && taken.get(m.name) !== m.secret.value) m.name = nextName(m.name);
+    taken.set(m.name, m.secret.value);
   }
-  return { ...request, url, headers };
+  return out;
+}
+
+/** A new value of a secret, from a field: the token alone, also when you paste "Bearer …" or "user:password". */
+export function secretText(s: SniffedSecret, typed: string): string {
+  const text = typed.trim();
+  if (s.where === 'user') return text.includes(':') ? base64(text) : text;
+  if (s.where === 'header') return tokenOf(text);
+  if (s.where === 'query') return text.replace(/[&#\s]/g, encodeURIComponent);
+  return text.replace(/[;\s]/g, '');
+}
+
+/** "shop.token" → "shop.token-2" → "shop.token-3". */
+function nextName(name: string): string {
+  const m = /^(.*)-(\d+)$/.exec(name);
+  return m ? `${m[1]}-${Number(m[2]) + 1}` : `${name.slice(0, 61)}-2`;
+}
+
+/** The request with another body: the kind of the body is read again. */
+export function withBody(request: CurlRequest, body: string): CurlRequest {
+  const next = body === '' ? null : body;
+  const type = headerOf(request.headers, 'content-type');
+  return {
+    ...request,
+    body: next,
+    bodyKind: kindOf(next, false, type, request.bodyKind === 'form'),
+  };
 }
 
 // ---- Places -------------------------------------------------------------------------------------

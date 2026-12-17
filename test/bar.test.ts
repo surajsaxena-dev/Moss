@@ -1,5 +1,5 @@
 /**
- * The model of the bottom bar (src/moss/bar/model.ts): the fifteen features in four groups, the extras
+ * The model of the bottom bar (src/moss/bar/model.ts): the sixteen features in four groups, the extras
  * of each IDE, the keys (none shared, none taken from another command), the fold of a narrow window,
  * and the words of the tooltips. The note of the bar and the question of the sheet are checked too.
  */
@@ -128,7 +128,7 @@ function labelOf(b: (typeof BOUND)[number]): string {
 }
 
 describe('the icons of the bar', () => {
-  it('are fifteen in four groups, in the order of board 39', () => {
+  it('are sixteen in four groups, in the order of board 39 and then the store', () => {
     expect(ITEMS.map((i) => i.id)).toEqual([
       'files',
       'search',
@@ -145,11 +145,12 @@ describe('the icons of the bar', () => {
       'pulse',
       'cloud',
       'languages',
+      'extensions',
     ]);
     expect(ITEMS.filter((i) => i.group === 'explore')).toHaveLength(4);
     expect(ITEMS.filter((i) => i.group === 'make')).toHaveLength(4);
     expect(ITEMS.filter((i) => i.group === 'check')).toHaveLength(4);
-    expect(ITEMS.filter((i) => i.group === 'connect')).toHaveLength(3);
+    expect(ITEMS.filter((i) => i.group === 'connect')).toHaveLength(4);
   });
 
   it('give an IDE at most two icons of its own, at the end of Make', () => {
@@ -165,8 +166,8 @@ describe('the icons of the bar', () => {
     expect(
       itemsOf('zeal', 'make')
         .map((i) => i.id)
-        .slice(-1),
-    ).toEqual(['cells']);
+        .slice(-2),
+    ).toEqual(['cells', 'loom']);
     expect(
       itemsOf('gusto', 'make')
         .map((i) => i.id)
@@ -192,6 +193,7 @@ describe('the keys of the bar', () => {
     expect(keyOf('pulse', 'vscode')).toBe('⌃⌘R');
     expect(keyOf('cloud', 'vscode')).toBe('⌃⌘L');
     expect(keyOf('languages', 'vscode')).toBe('⌃⌘J');
+    for (const k of KEYMAPS) expect(keyOf('extensions', k)).toBe('⇧⌘X');
   });
 
   it('keep the key that an IDE has for the feature', () => {
@@ -247,9 +249,15 @@ describe('the keys of the bar', () => {
     };
     walk('src/moss');
     // These files name the key of the same feature (the views of Soul, the keys of Gusto, its docs;
-    // the palette of Soul has the Terminal on ⌃`, as the bar has it in Atman).
+    // the palette of Soul has the Terminal on ⌃`, as the bar has it in Atman, and Search on ⇧⌘F, as
+    // the bar has it in Zeal; Atman has its Find there; the palette has the extensions on ⇧⌘X).
     const SAME = ['soul.tsx', 'gustocommands.ts', 'gustomodel.ts', 'ides.ts', 'toolInfo.ts'];
-    const SAME_KEY = [['Moss.tsx', '⌃`']];
+    const SAME_KEY = [
+      ['Moss.tsx', '⌃`'],
+      ['Moss.tsx', '⇧⌘F'],
+      ['Moss.tsx', '⇧⌘X'],
+      ['atman.tsx', '⇧⌘F'],
+    ];
     for (const f of files) {
       const text = readFileSync(f, 'utf8');
       for (const b of BOUND) {
@@ -318,7 +326,6 @@ describe('what an IDE has no view for', () => {
 
   it('is said in the tooltip: Zeal has no terminal, debugger, panel or Gauge', () => {
     for (const id of [
-      'search',
       'blueprint',
       'orbit',
       'debug',
@@ -328,8 +335,26 @@ describe('what an IDE has no view for', () => {
       'gauge',
     ] as const)
       expect(missingIn(id, zeal, 'threadwork')).toBe('not in Zeal');
-    for (const id of ['files', 'run', 'git', 'security', 'pulse', 'cloud', 'languages'] as const)
+    for (const id of [
+      'files',
+      'search',
+      'run',
+      'git',
+      'security',
+      'pulse',
+      'cloud',
+      'languages',
+      'extensions',
+    ] as const)
       expect(missingIn(id, zeal, 'threadwork')).toBeNull();
+  });
+
+  it('is the list of cells in Lens', () => {
+    expect(missingIn('cells', zeal, 'lens')).toBe('not in this look');
+    expect(missingIn('cells', zeal, 'folio')).toBeNull();
+    // The loom stands beside the page in Threadwork only.
+    expect(missingIn('loom', zeal, 'folio')).toBe('not in this look');
+    expect(missingIn('loom', zeal, 'threadwork')).toBeNull();
   });
 
   it('is only the orbit map for Atman', () => {

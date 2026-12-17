@@ -308,7 +308,9 @@
 
 /* ---- The thread ------------------------------------------------------------------------------ */
 
+/* It scrolls sideways when it is narrow. It keeps its height when the page is taller than the window. */
 .lp-thread {
+  flex: none;
   padding: 8px 0 2px;
   overflow-x: auto;
 }

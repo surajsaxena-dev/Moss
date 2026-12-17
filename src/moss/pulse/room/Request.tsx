@@ -2,10 +2,10 @@
  * The page of one request in the room of Pulse. Its layout is a setting of
  * Moss (Settings → Pulse request): Capsule (here), Dialogue or Sentence.
  *
- * Capsule: one capsule holds the method, the address with its values, Copy
- * as code and Send. The parts sit under it as chips (Query, Auth, Headers,
+ * Capsule: one capsule holds the method and the address with its values (a
+ * click changes each one), Copy as code and Send. The parts sit under it as chips (Query, Auth, Headers,
  * Body, Scripts, Checks, and Settings behind the gear); a chip opens one
- * small card. The answer gets the room below, with its eight views.
+ * small card. The answer gets the room below, with its views.
  */
 
 import { useLayoutEffect, useRef } from 'react';
@@ -14,7 +14,7 @@ import { openFile } from '../../docs.ts';
 import { openRoom } from '../../moss.ts';
 import { useCode } from '../../store.ts';
 import { versionOf } from '../collections.ts';
-import { partsOf, type RequestDoc } from '../format.ts';
+import type { RequestDoc } from '../format.ts';
 import { noteRun, usePulseUi } from '../front.ts';
 import { PlanCard, usePlanFor } from '../Plan.tsx';
 import { PlaceSwitch } from '../parts.tsx';
@@ -24,9 +24,12 @@ import { runKey, sendRequest, usePulse } from '../run.ts';
 import { useRequests } from '../sets.ts';
 import { AnswerPanel } from './AnswerPanel.tsx';
 import { AssistDock, AssistToggle } from './Assist.tsx';
+import { sendShown } from './act.ts';
 import { authOf } from './auth.ts';
+import { shownLine } from './edits.ts';
 import { Floats } from './Floats.tsx';
 import { Ico } from './icons.tsx';
+import { LineFoot, RequestLine } from './Line.tsx';
 import { useLean } from './motion.tsx';
 import {
   anchorOf,
@@ -95,49 +98,6 @@ export function ReqHead({
   );
 }
 
-/** The address of a request: its values as soft chips, its secrets as masked chips, the query quiet. */
-export function AddressText({ url, values }: { url: string; values: ReadonlyMap<string, string> }) {
-  const parts = partsOf(url, values);
-  let inQuery = false;
-  return (
-    <>
-      {parts.map((p, i) => {
-        if (p.kind === 'value')
-          return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the parts of an address keep their order
-            <span key={i} className="pr-vc" title={p.value ?? 'No value in this place'}>
-              {`{{${p.name}}}`}
-            </span>
-          );
-        if (p.kind === 'secret')
-          return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the parts of an address keep their order
-            <span key={i} className="pr-sec">
-              <Ico name="lock" size={11} />
-              {p.name}
-            </span>
-          );
-        const q = p.text.indexOf('?');
-        if (inQuery || q < 0)
-          return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the parts of an address keep their order
-            <span key={i} className={inQuery ? 'pr-q' : ''}>
-              {p.text}
-            </span>
-          );
-        inQuery = true;
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the parts of an address keep their order
-          <span key={i}>
-            {p.text.slice(0, q)}
-            <span className="pr-q">{p.text.slice(q)}</span>
-          </span>
-        );
-      })}
-    </>
-  );
-}
-
 /** The capsule: method, address, Copy as code and Send. */
 export function Capsule({
   repoId,
@@ -151,7 +111,8 @@ export function Capsule({
   copy?: boolean;
 }) {
   const run = usePulse((s) => s.runs[runKey(repoId, info.path)]);
-  const copyOpen = usePage(repoId, info.path).copy;
+  const page = usePage(repoId, info.path);
+  const copyOpen = page.copy;
   const send = useRef<HTMLButtonElement | null>(null);
   const caps = useRef<HTMLDivElement | null>(null);
   useLean(send);
@@ -166,14 +127,10 @@ export function Capsule({
     void el.offsetWidth;
     el.classList.add('is-go');
   }, [run?.shot?.n]);
-  const doc = info.doc;
-  const liveSend = resolved.live && !!doc.method && doc.method !== 'GET';
+  const liveSend = resolved.live && shownLine(info.doc, page.line).method !== 'GET';
   return (
     <div ref={caps} className={`pr-caps ${out ? 'is-out' : ''}`} data-testid="pulse-capsule">
-      <span className="pr-mth">{doc.method ?? '—'}</span>
-      <div className="pr-adr" title={info.doc.url ?? ''}>
-        <AddressText url={doc.url ?? ''} values={resolved.values} />
-      </div>
+      <RequestLine repoId={repoId} info={info} values={resolved.values} />
       {copy ? (
         <button
           type="button"
@@ -193,7 +150,7 @@ export function Capsule({
           }}
           data-testid="pulse-copy-code"
         >
-          <Ico name="copy" size={15} />
+          <Ico name="copy" size={13} />
         </button>
       ) : null}
       <button
@@ -204,13 +161,13 @@ export function Capsule({
         title={liveSend ? 'Send to a live place: Pulse asks first' : 'Send ⌘↩'}
         disabled={out}
         data-send={info.path}
-        onClick={() => sendNow(repoId, info.path, doc, resolved.live)}
+        onClick={() => void sendShown(repoId, info.path)}
         data-testid="pulse-send"
       >
         {out ? (
           <Orb activity={run?.phase === 'waiting' ? 'signin' : 'running'} size={20} />
         ) : (
-          <Ico name="send" size={17} stroke={2} />
+          <Ico name="send" size={14} stroke={2} />
         )}
         <i className="pr-ring" aria-hidden />
       </button>
@@ -246,8 +203,9 @@ export function Chips({
 }) {
   const page = useRoomUi((s) => s.pages[`${repoId}:${info.path}`]);
   const doc = info.doc;
+  const line = shownLine(doc, page?.line ?? null);
   const query = (() => {
-    const q = (doc.url ?? '').split('?')[1];
+    const q = line.url.split('?')[1];
     return q ? q.split('&').filter(Boolean).length : 0;
   })();
   const auth = authOf(doc, info.path, repoId);
@@ -260,7 +218,9 @@ export function Chips({
     { id: 'auth', name: 'Auth', value: auth.label, has: auth.from !== 'none' },
     { id: 'headers', name: 'Headers', value: own ? String(own) : null, has: own > 0 },
   ];
-  if (body) chips.push({ id: 'body', name: 'Body', value: body, has: true });
+  // A GET shows no Body until it has one; every other method can get its body here.
+  if (body || !/^(GET|HEAD)$/.test(line.method))
+    chips.push({ id: 'body', name: 'Body', value: body, has: !!body });
   chips.push(
     {
       id: 'scripts',
@@ -348,6 +308,7 @@ export function CapsulePage({
       <ReqHead repoId={repoId} info={info} />
       <div className="pr-hero">
         <Capsule repoId={repoId} info={info} resolved={resolved} />
+        <LineFoot repoId={repoId} info={info} />
         <Chips repoId={repoId} info={info} ideas={assist} />
       </div>
       {plan?.single ? <PlanCard plan={plan} where="room" /> : null}

@@ -1156,6 +1156,7 @@ dependencies = [
  "enigma-core",
  "enigma-debug",
  "enigma-dev",
+ "enigma-ext",
  "enigma-fs",
  "enigma-git",
  "enigma-jupyter",
@@ -1245,6 +1246,7 @@ dependencies = [
  "axum",
  "enigma",
  "enigma-assist",
+ "enigma-ext",
  "enigma-jupyter",
  "enigma-lsp",
  "enigma-net",
@@ -1257,6 +1259,24 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "tower-http 0.7.1",
+ "tracing",
+]
+
+[[package]]
+name = "enigma-ext"
+version = "1.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "enigma-core",
+ "enigma-debug",
+ "enigma-lsp",
+ "libc",
+ "plist",
+ "ring",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
  "tracing",
 ]
 

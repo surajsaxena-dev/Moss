@@ -27,8 +27,8 @@ import {
   TOP_PANES,
   TopPaneBody,
   useAtman,
-  useAtmanUi,
 } from './atman.tsx';
+import { showBottom, showTop, useAtmanUi } from './atmanui.ts';
 import { CaretTag } from './caret.tsx';
 import {
   EditorArea,
@@ -38,16 +38,18 @@ import {
   Trail,
   Tray,
   useLook,
+  useSidePane,
 } from './chrome.tsx';
 import {
   Berth,
   Docking,
   type Panes,
+  paneFold,
   panelFold,
   StackEdge,
-  sideFold,
   useDropToFit,
   useLayoutProps,
+  usePaneOpen,
 } from './layout/index.ts';
 import { togglePref } from './moss.ts';
 import { Orbit, useLinkMarks } from './Orbit.tsx';
@@ -78,25 +80,19 @@ function LinkSummary({ path, marks }: { path: string; marks: ReadonlyMap<string,
 export function ConstellationWorkbench({ def, repoId, access, islands }: LayoutProps) {
   const root = useRef<HTMLDivElement | null>(null);
   const { prefs } = useLook(def.id);
-  const sidebar = useCode((s) => s.sidebar);
   const panel = useCode((s) => s.panel);
   const tab = useFrontTab(repoId);
   const colors = useIdeTerminal(def.id);
   const marks = useLinkMarks(repoId, tab?.path ?? null);
   const layout = useLayoutProps(def.id);
+  const sidePane = useSidePane(
+    <aside className="rumi-const-side" aria-label="Side view">
+      <SideView def={def} repoId={repoId} islands={islands} access={access} marks={marks} />
+      {tab && marks && marks.size > 0 ? <LinkSummary path={tab.path} marks={marks} /> : null}
+    </aside>,
+  );
   const panes: Panes = {
-    side: {
-      name: 'Side view',
-      open: sidebar,
-      close: sideFold.onFold,
-      reopen: sideFold.onUnfold,
-      node: (
-        <aside className="rumi-const-side" aria-label="Side view">
-          <SideView repoId={repoId} islands={islands} access={access} marks={marks} />
-          {tab && marks && marks.size > 0 ? <LinkSummary path={tab.path} marks={marks} /> : null}
-        </aside>
-      ),
-    },
+    side: sidePane,
     panel: {
       name: 'Panel',
       open: panel,
@@ -153,7 +149,7 @@ export function ConstellationWorkbench({ def, repoId, access, islands }: LayoutP
 }
 
 /** Constellation for the science engine (Atman): the run river and "Made from". */
-export function ConstellationScience({ def, repoId, access }: LayoutProps) {
+export function ConstellationScience({ def, repoId, access, islands }: LayoutProps) {
   const root = useRef<HTMLDivElement | null>(null);
   const { prefs } = useLook(def.id);
   const model = useAtman(def, repoId, access);
@@ -175,18 +171,26 @@ export function ConstellationScience({ def, repoId, access }: LayoutProps) {
     setRunCellTestId(null);
   }, []);
 
-  // The two panes stand on each other at the place of the panes. They never close.
+  // The two panes stand on each other at the place of the panes.
+  const toolsOpen = usePaneOpen(def.id);
+  const sidePane = useSidePane(
+    <aside className="rumi-const-side" aria-label="Side view">
+      <SideView def={def} repoId={repoId} islands={islands} access={access} />
+    </aside>,
+  );
   const panes: Panes = {
+    side: sidePane,
     tools: {
       name: 'The panes',
-      open: true,
+      open: toolsOpen,
+      ...paneFold(def.id, 'tools'),
       node: (
         <div className="rumi-const-panes">
           <section className="rumi-const-pane" aria-label="Variables, plots and help">
             <PaneTabs
               tabs={topTabs}
               value={top}
-              onChange={(v) => useAtmanUi.setState({ top: v })}
+              onChange={(v) => showTop(v)}
               label="Top pane"
               counts={{ plots: model.plots }}
               variant="text"
@@ -207,7 +211,7 @@ export function ConstellationScience({ def, repoId, access }: LayoutProps) {
             <PaneTabs
               tabs={BOTTOM_PANES}
               value={bottom}
-              onChange={(v) => useAtmanUi.setState({ bottom: v })}
+              onChange={(v) => showBottom(v)}
               label="Bottom pane"
               variant="text"
             />

@@ -311,6 +311,7 @@ impl Assist {
             host: host.clone(),
             cancel: live.cancel.clone(),
             proc_slot: live.proc_slot.clone(),
+            persist: true,
         };
         // `codex exec` (an API key) tells its usage only at the end: a turn with a budget gets a
         // time limit from the budget instead.

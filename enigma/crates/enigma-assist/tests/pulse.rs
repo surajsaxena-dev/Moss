@@ -116,3 +116,41 @@ async fn the_arguments_are_checked() {
     kit.set_script(s);
     assert_eq!(kit.err("pulse.assist", json!({ "repoId": kit.repo_id, "task": "name", "context": "x" })).await.code, "E_UNAVAILABLE");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_assistant_proposes_extensions_from_your_words_and_sees_no_project() {
+    let mut kit = Kit::new().await;
+    let mut s = script(models());
+    s["steps"] = json!([
+        { "tool": { "name": "Read", "id": "r1", "input": { "file_path": format!("{}/README.md", kit.project.display()) } } },
+        { "say": "{\"picks\":[{\"id\":\"esbenp.prettier-vscode\",\"why\":\"Formats on save.\"},{\"id\":\"made up\",\"why\":\"x\"}],\"search\":[\"formatter\"],\"say\":\"This one formats.\"}" }
+    ]);
+    kit.set_script(s);
+    // No consent of a project: the question has nothing of it.
+    let out = kit.ok("assist.find", json!({ "words": "format my code when I save", "have": ["golang.go", "not an id"] })).await;
+    assert_eq!(out["picks"], json!([{ "id": "esbenp.prettier-vscode", "why": "Formats on save." }]));
+    assert_eq!((&out["search"], &out["provider"]), (&json!(["formatter"]), &json!("claude")));
+    let user = kit.log().iter().find_map(|l| l.get("user").and_then(Value::as_str).map(str::to_owned)).unwrap();
+    assert!(user.contains("format my code when I save") && user.contains("golang.go"), "{user}");
+    assert!(!user.contains("not an id") && !user.contains(&*kit.project.to_string_lossy()), "{user}");
+    assert!(kit.outcomes().iter().all(|o| o["ran"] == false), "it cannot read the project: {:?}", kit.outcomes());
+    assert!(kit.last_argv().contains(&"--no-session-persistence".to_owned()));
+    assert!(kit.flag("--allowedTools").is_none_or(|t| !t.contains("suggest_change")));
+
+    let mut s = script(models());
+    s["steps"] = json!([{ "say": "I cannot help." }]);
+    kit.set_script(s);
+    let e = kit.err("assist.find", json!({ "words": "x" })).await;
+    assert!(e.message.contains("did not answer with a list"), "{}", e.message);
+    assert_eq!(kit.err("assist.find", json!({ "words": "  " })).await.code, "E_INVALID");
+
+    let mut s = script(models());
+    s["steps"] = json!([{ "wait_interrupt": true }]);
+    kit.set_script(s);
+    let (e, _) = tokio::join!(kit.err("assist.find", json!({ "words": "slow" })), async {
+        kit.fake_started().await;
+        kit.ok("assist.findStop", json!({})).await
+    });
+    assert_eq!(e.code, "E_CANCELLED");
+    let _ = &mut kit;
+}

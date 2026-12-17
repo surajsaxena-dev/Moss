@@ -40,6 +40,8 @@ export interface CodeBoxProps {
   placeholder?: string;
   /** No line numbers, as for the input line of a console. */
   minimal?: boolean;
+  /** A text to read and to copy only. */
+  readOnly?: boolean;
   label: string;
   testId?: string;
   className?: string;
@@ -95,6 +97,7 @@ export const CodeBox = forwardRef<CodeBoxHandle, CodeBoxProps>(function CodeBox(
         props.minimal ? [] : highlightActiveLine(),
         EditorView.lineWrapping,
         replaceSelectionInput,
+        props.readOnly ? EditorState.readOnly.of(true) : [],
         props.placeholder ? placeholderExt(props.placeholder) : [],
         // The keys of the caller go first. They read the ref, so they can change.
         keymap.of([

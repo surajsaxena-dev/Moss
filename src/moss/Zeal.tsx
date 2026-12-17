@@ -24,7 +24,7 @@ import { allowAccess, useAccess } from '../kernel/access.ts';
 import { Orb, Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { NeedsConsent } from './bar/Needs.tsx';
-import type { LayoutProps } from './chrome.tsx';
+import { type LayoutProps, SideView, useSidePane } from './chrome.tsx';
 import { PathParts } from './Editor.tsx';
 import { useJupyter, watchVariables } from './jupyter.ts';
 import {
@@ -75,6 +75,7 @@ import { commandKey, KEY_HELP } from './notebook/keys.ts';
 import { type NbCell, nbLanguage } from './notebook/model.ts';
 import { cellIo, threadsOf } from './notebook/threads.ts';
 import { filesOf } from './Palette.tsx';
+import type { OwnView } from './pins/Stack.tsx';
 // Pulse: a request in front shows its request page in Zeal too.
 import { useZealRequest, ZealRequestPage } from './pulse/index.ts';
 import { useCode } from './store.ts';
@@ -651,15 +652,14 @@ function KernelCard({ doc }: { doc: NbDoc }) {
 }
 
 /**
- * The margin of Folio: the contents, the values and the kernel. It is the side pane of the look, so
- * it docks at a place (left first); at the foot its three parts stand in a row.
+ * The margin of Folio: the contents, the values and the kernel. It is a row of the side view; at the
+ * foot its three parts stand in a row.
  */
 function FolioMargin({ doc }: { doc: NbDoc }) {
   const heads = headingsOf(doc.nb?.cells ?? []);
   return (
     <aside className="rumi-folio-margin" aria-label="Contents, values and kernel">
       <section className="rumi-folio-toc">
-        <p className="rumi-folio-kicker">Contents</p>
         <ul className="rumi-folio-contents">
           {heads.length === 0 ? (
             <li className="rumi-moss-note">The headings of the text cells show here.</li>
@@ -777,12 +777,11 @@ function useLoomThreads(doc: NbDoc, theme: string) {
   return { threads, lanes: names.slice(0, 12), colors };
 }
 
-/** The legend of the threads: the side pane of Loom, at a place (left first). */
+/** The legend of the threads: a row of the side view in Loom. */
 function LoomSide({ doc, theme }: { doc: NbDoc; theme: string }) {
   const { lanes, colors } = useLoomThreads(doc, theme);
   return (
     <aside className="rumi-loom-side" aria-label="Threads">
-      <p className="rumi-folio-kicker">Threads: values</p>
       <ul className="rumi-loom-legend">
         {lanes.map((n) => (
           <li key={n}>
@@ -1175,7 +1174,7 @@ function ZealBody({ children }: { children: ReactNode }) {
   );
 }
 
-export function ZealLayout({ def, repoId, access, look }: LayoutProps & { look: LookId }) {
+export function ZealLayout({ def, repoId, access, islands, look }: LayoutProps & { look: LookId }) {
   const layout = useLayoutProps(def.id);
   const root = useRef<HTMLDivElement | null>(null);
   const doc = useFrontDoc(repoId);
@@ -1197,22 +1196,20 @@ export function ZealLayout({ def, repoId, access, look }: LayoutProps & { look: 
   const shell = access?.shell === true;
 
   const request = useZealRequest(repoId);
-  // The margin of Folio and the threads of Loom are the side pane: they show with an open
-  // notebook, and they never close. Lens has no pane of its own; its places take the assistant.
+  // The margin of Folio and the threads of Loom are a row of the side view, with an open notebook.
   const ready = !request && doc && !doc.loading && !doc.error && doc.nb ? doc : null;
-  const panes: Panes = {};
-  if (look === 'folio')
-    panes.side = {
-      name: 'Margin',
-      open: ready !== null,
-      node: ready ? <FolioMargin doc={ready} /> : null,
-    };
-  else if (look === 'loom')
-    panes.side = {
-      name: 'Threads',
-      open: ready !== null,
-      node: ready ? <LoomSide doc={ready} theme={theme} /> : null,
-    };
+  let own: OwnView | null = null;
+  if (ready && look === 'folio')
+    own = { title: 'Contents', glyph: 'list', node: <FolioMargin doc={ready} /> };
+  else if (ready && look === 'loom')
+    own = { title: 'Threads', glyph: 'stack', node: <LoomSide doc={ready} theme={theme} /> };
+  const panes: Panes = {
+    side: useSidePane(
+      <aside className="rumi-zeal-side" aria-label="Side view">
+        <SideView def={def} repoId={repoId} islands={islands} access={access} own={own} />
+      </aside>,
+    ),
+  };
 
   let body: ReactNode;
   if (request) body = <ZealRequestPage tab={request} />;

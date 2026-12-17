@@ -2,6 +2,7 @@
  * The side view "Run and Debug" (and the pane "Debugger" of Atman).
  *
  * - With no live run: the start area. Choose the program: the file in front,
+ *   a configuration of launch.json (it runs with the debugger of an extension),
  *   or a program that Moss found in the repo. Choose the mode: Debug, Watch
  *   or Profile. Then start. A run needs the consent "shell".
  * - At a pause: the call stack and the values of the frame that you chose.
@@ -49,6 +50,7 @@ import {
   type RunMode,
   removeBreakpoint,
   removeWatch,
+  runName,
   runsOfRepo,
   type SourceBreakpoint,
   setExceptions,
@@ -62,7 +64,18 @@ import {
 } from './debug.ts';
 import { FRONT_FILE, fileTarget, keyLabel, startProgram, targetKey } from './debugkeys.ts';
 import { openFile } from './docs.ts';
+import { openStore } from './extensions/store.ts';
 import type { IdeDef } from './ides.ts';
+import { languageInfoOf } from './langtable.ts';
+import {
+  configFor,
+  LAUNCH_FILE,
+  type LaunchConfig,
+  launchTarget,
+  loadLaunch,
+  makeLaunch,
+  useLaunch,
+} from './launchjson.ts';
 import { themeOf, useMoss } from './moss.ts';
 import { useCode } from './store.ts';
 import { themeDef } from './themes.ts';
@@ -70,6 +83,7 @@ import { themeDef } from './themes.ts';
 const NO_PAUSES: PauseRecord[] = [];
 const NO_FRAMES: PageFrame[] = [];
 const NO_TARGETS: DebugTarget[] = [];
+const NO_CONFIGS: LaunchConfig[] = [];
 const NO_TEXTS: string[] = [];
 
 const LANGUAGE_GROUPS: Array<[DebugLanguage, string]> = [
@@ -277,9 +291,10 @@ function RunHead({ run }: { run: DebugInfo }) {
     <div className="rumi-debug-runhead" data-testid="debug-runhead">
       <span className={`rumi-debug-state-dot is-${run.state}`} aria-hidden />
       <b className="truncate" title={run.program}>
-        {baseName(run.program)}
+        {runName(run)}
       </b>
-      <span className="rumi-debug-tag">{mode}</span>
+      {/* The debugger of an extension has only this one. */}
+      {run.language === 'extension' ? null : <span className="rumi-debug-tag">{mode}</span>}
       <span className="rumi-debug-runhead-state truncate">{RUN_STATE_WORDS[run.state]}</span>
     </div>
   );
@@ -291,8 +306,9 @@ function RunHead({ run }: { run: DebugInfo }) {
 function StartArea({ repoId, def }: { repoId: string; def: IdeDef }) {
   const shell = useAccess((s) => s.repos[repoId]?.shell);
   const info = useDebug((s) => s.targets[repoId]);
+  const launch = useLaunch((s) => s.repos[repoId]);
   const starting = useDebug((s) => s.starting[repoId] === true);
-  const mode = useDebugUi((s) => s.mode[repoId] ?? 'debug');
+  const wanted = useDebugUi((s) => s.mode[repoId] ?? 'debug');
   const chosen = useDebugUi((s) => s.program[repoId] ?? null);
   const tab = useCode((s) => {
     const t = s.tabs.find((x) => x.id === s.groupActive[s.focus]);
@@ -311,19 +327,30 @@ function StartArea({ repoId, def }: { repoId: string; def: IdeDef }) {
     };
   }, [repoId, info]);
 
+  useEffect(() => {
+    void loadLaunch(repoId);
+  }, [repoId]);
+
   const targets = info?.targets ?? NO_TARGETS;
+  const configs = launch?.configs ?? NO_CONFIGS;
   const front = useMemo(() => (tab ? fileTarget(tab.path, targets) : null), [tab, targets]);
+  const ready = configs.filter((c) => !c.why).map(launchTarget);
+  const all = [...ready, ...targets];
+  const config = tab ? configFor(tab.path, launch) : null;
+  const first = config ? launchTarget(config) : all[0];
   const valid = (k: string | null) =>
-    k === FRONT_FILE ? front !== null : k !== null && targets.some((t) => targetKey(t) === k);
+    k === FRONT_FILE ? front !== null : k !== null && all.some((t) => targetKey(t) === k);
   const value = valid(chosen)
     ? (chosen as string)
     : front
       ? FRONT_FILE
-      : targets[0]
-        ? targetKey(targets[0])
+      : first
+        ? targetKey(first)
         : '';
-  const target =
-    value === FRONT_FILE ? front : (targets.find((t) => targetKey(t) === value) ?? null);
+  const target = value === FRONT_FILE ? front : (all.find((t) => targetKey(t) === value) ?? null);
+  // The debugger of an extension has breakpoints and steps. The watch and the profile are Moss's own.
+  const extension = target?.language === 'extension';
+  const mode = extension ? 'debug' : wanted;
   const languages = new Set<DebugLanguage>(targets.map((t) => t.language));
   const frontLanguage = tab ? debugLanguageOf(tab.path) : null;
   if (frontLanguage) languages.add(frontLanguage);
@@ -354,11 +381,26 @@ function StartArea({ repoId, def }: { repoId: string; def: IdeDef }) {
           onChange={(e) =>
             useDebugUi.setState((s) => ({ program: { ...s.program, [repoId]: e.target.value } }))
           }
-          disabled={!front && targets.length === 0}
+          disabled={!front && all.length === 0}
           data-testid="debug-program"
         >
           {front && tab ? (
             <option value={FRONT_FILE}>The file in front: {baseName(tab.path)}</option>
+          ) : null}
+          {configs.length > 0 ? (
+            <optgroup label="From launch.json">
+              {configs.map((c, i) => (
+                <option
+                  // Two configurations can have one name: the first one starts.
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the name alone is not a key
+                  key={`${c.name}:${i}`}
+                  value={targetKey(launchTarget(c))}
+                  disabled={c.why !== null}
+                >
+                  {c.name}
+                </option>
+              ))}
+            </optgroup>
           ) : null}
           {LANGUAGE_GROUPS.map(([lang, title]) => {
             const list = targets.filter((t) => t.language === lang);
@@ -375,11 +417,12 @@ function StartArea({ repoId, def }: { repoId: string; def: IdeDef }) {
               </optgroup>
             );
           })}
-          {!front && targets.length === 0 ? (
+          {!front && all.length === 0 ? (
             <option value="">{loading ? 'Moss looks for programs…' : 'No program found'}</option>
           ) : null}
         </select>
       </label>
+      <LaunchLine repoId={repoId} tabPath={tab?.path ?? null} />
       <div className="rumi-debug-field">
         <span id={modeLabel}>Mode</span>
         <div className="rumi-debug-seg" role="radiogroup" aria-labelledby={modeLabel}>
@@ -391,6 +434,7 @@ function StartArea({ repoId, def }: { repoId: string; def: IdeDef }) {
                 name={`${modeLabel}-mode`}
                 value={m}
                 checked={mode === m}
+                disabled={extension && m !== 'debug'}
                 onChange={() => setStartMode(repoId, m)}
               />
               <span>{name}</span>
@@ -405,10 +449,14 @@ function StartArea({ repoId, def }: { repoId: string; def: IdeDef }) {
           {MISSING_TOOL[l]}
         </p>
       ))}
-      {!front && targets.length === 0 && !loading ? (
+      {!front && all.length === 0 && !loading ? (
         <p className="rumi-debug-quiet">
           Open a file of Node, Python, Go or Java to run it. Moss also finds entry files, main
-          blocks, main packages and main classes in the repo.
+          blocks, main packages and main classes in the repo. For another language, an extension
+          brings its debugger.{' '}
+          <button type="button" className="rumi-moss-link" onClick={findDebugger}>
+            Find a debugger
+          </button>
         </p>
       ) : null}
       {shell === false ? (
@@ -438,6 +486,76 @@ function StartArea({ repoId, def }: { repoId: string; def: IdeDef }) {
         {keys && !starting ? <kbd className="rumi-moss-kbd">{keys}</kbd> : null}
       </button>
     </section>
+  );
+}
+
+const findDebugger = () => openStore({ place: { at: 'kind', kind: 'debug' } });
+
+/** launch.json under the program: open it, make it, or read why a part of it cannot start. */
+function LaunchLine({ repoId, tabPath }: { repoId: string; tabPath: string | null }) {
+  const launch = useLaunch((s) => s.repos[repoId]);
+  const [making, setMaking] = useState(false);
+  if (!launch) return null;
+  const { file, error, configs, debuggers } = launch;
+  if (!file && !error && debuggers.length === 0) return null;
+  if (!file && !error) {
+    // The debugger for the file in front, or each one when none fits.
+    const language = tabPath ? languageInfoOf(tabPath)?.languageId : null;
+    const fits = debuggers.filter((d) => language && d.languages.includes(language));
+    return (
+      <p className="rumi-debug-launch" data-testid="debug-launch">
+        {(fits.length ? fits : debuggers).slice(0, 3).map((d) => (
+          <button
+            key={d.type}
+            type="button"
+            className="rumi-moss-link"
+            disabled={making}
+            title={`Make ${LAUNCH_FILE} with the debugger of ${d.ext}`}
+            onClick={() => {
+              setMaking(true);
+              void makeLaunch(repoId, d).finally(() => setMaking(false));
+            }}
+            data-testid={`debug-make-launch-${d.type}`}
+          >
+            Set up {d.label}
+          </button>
+        ))}
+      </p>
+    );
+  }
+  // Each reason once, with the names that it is for.
+  const why = new Map<string, string[]>();
+  for (const c of configs) if (c.why) why.set(c.why, [...(why.get(c.why) ?? []), c.name]);
+  const missing = configs.some((c) => c.why && !c.own && c.type !== 'compound');
+  return (
+    <div className="rumi-debug-launch" data-testid="debug-launch">
+      {error ? (
+        <p className="rumi-debug-note" role="alert">
+          <Glyph name="problems" size={12} />
+          {error}
+        </p>
+      ) : null}
+      {[...why].slice(0, 3).map(([reason, names]) => (
+        <p key={reason} className="rumi-debug-quiet">
+          <b>{names.join(', ')}</b>: {reason}
+        </p>
+      ))}
+      <p>
+        <button
+          type="button"
+          className="rumi-moss-link"
+          onClick={() => void openFile(repoId, LAUNCH_FILE)}
+          data-testid="debug-open-launch"
+        >
+          Open launch.json
+        </button>
+        {missing ? (
+          <button type="button" className="rumi-moss-link" onClick={findDebugger}>
+            Find a debugger
+          </button>
+        ) : null}
+      </p>
+    </div>
   );
 }
 
@@ -1131,7 +1249,7 @@ function RunsSection({
               data-testid={`debug-run-${i}`}
             >
               <span className={`rumi-debug-state-dot is-${r.state}`} aria-hidden />
-              <span className="rumi-debug-runname">{baseName(r.program)}</span>
+              <span className="rumi-debug-runname">{runName(r)}</span>
               <span className="rumi-debug-tag">{MODES.find(([m]) => m === r.mode)?.[1]}</span>
               <span className="rumi-debug-runwhen">
                 {r.state === 'ended' ? ago(r.endedAt ?? r.startedAt) : r.state}

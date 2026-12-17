@@ -78,6 +78,18 @@ describe('LSP conversions', () => {
       { code: false, text: 'Some bold code link' },
       { code: true, text: 'const y = 1;' },
     ]);
+    // Hover help of an extension in HTML, as "Pretty TypeScript Errors" writes it.
+    expect(
+      markdownParts(
+        '<span style="color:#f96363;">⚠ Error </span>\n<br>\n<span>Type </span>\n<span class="codicon">\n\n```type\nstring \n```\n\n</span><span> is not a &lt;b&gt; </span>.\n```ts\nlet a: Array<p>\n```',
+      ),
+    ).toEqual([
+      { code: false, text: "⚠ Error\nType 'string' is not a <b>." },
+      { code: true, text: 'let a: Array<p>' },
+    ]);
+    expect(markdownParts('A `Map<string, b>` of [![x](y)](z)things')[0]?.text).toContain(
+      'Map<string, b>',
+    );
     expect(completionType(3)).toBe('function');
     expect(completionType(7)).toBe('class');
     expect(severityOf(2)).toBe('warning');

@@ -26,6 +26,7 @@
 //!                             "jupyterPath": [], "xdgDataHome": ".." }, "bootMs": 75000 },
 //!   "net": { "vscode": { "searchDirs": [".."], "codePaths": [".."], "ports": [7340] },
 //!            "tlsRoots": ["/path/ca.pem"] },
+//!   "ext": { "download": { "files": { "https://open-vsx.org/api/..": "/path" } }, "keyId": "..", "key": "<hex>" },
 //!   "assist": { "home": "..", "claude": "/path/fake-claude", "codex": null, "agy": null,
 //!               "pathVar": "", "onlyPath": true }
 //! }
@@ -51,6 +52,7 @@ pub struct Hooks {
     jupyter: Option<enigma_jupyter::Options>,
     net: Option<enigma_net::NetOptions>,
     assist: Option<enigma_assist::Programs>,
+    ext: Option<enigma_ext::ExtOptions>,
 }
 
 impl Hooks {
@@ -67,6 +69,7 @@ impl Hooks {
             jupyter: file.jupyter.map(Jupyter::options),
             net: file.net.map(Net::options).transpose()?,
             assist: file.assist.map(Assist::programs),
+            ext: file.ext.map(Ext::options).transpose()?,
         })
     }
 
@@ -76,6 +79,7 @@ impl Hooks {
         modules.jupyter = self.jupyter;
         modules.net = self.net;
         modules.assist = self.assist;
+        modules.ext = self.ext;
     }
 }
 
@@ -86,6 +90,26 @@ struct File {
     jupyter: Option<Jupyter>,
     net: Option<Net>,
     assist: Option<Assist>,
+    ext: Option<Ext>,
+}
+
+// ---- Extensions -----------------------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct Ext {
+    download: Download,
+    key_id: String,
+    /// The public key of the test (Ed25519), as 64 hexadecimal letters.
+    key: String,
+}
+
+impl Ext {
+    fn options(self) -> Result<enigma_ext::ExtOptions, String> {
+        let bytes: Option<Vec<u8>> = (0..self.key.len() / 2).map(|i| u8::from_str_radix(self.key.get(i * 2..i * 2 + 2)?, 16).ok()).collect();
+        let key: [u8; 32] = bytes.and_then(|b| b.try_into().ok()).ok_or("ext.key must be 64 hexadecimal letters")?;
+        Ok(enigma_ext::ExtOptions { download: Some(self.download.downloader()), key: Some((self.key_id, key)), ..Default::default() })
+    }
 }
 
 // ---- Language servers ---------------------------------------------------------------------------------
@@ -397,6 +421,7 @@ mod tests {
         let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let record = seen.clone();
         let options = |seen: Steps| DownloadOptions {
+            hosts: enigma_lsp::Hosts::Catalog,
             max_bytes: 1000,
             cancel: Default::default(),
             on_progress: Arc::new(move |done, total| seen.lock().unwrap().push((done, total))),

@@ -30,7 +30,28 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
+/// The hosts that a download may come from, also after a redirect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hosts {
+    /// The list of the catalog of language servers.
+    Catalog,
+    Only(&'static [&'static str]),
+    /// Any host: the address is one that you gave, and a dialog named its host.
+    Any,
+}
+
+impl Hosts {
+    fn allow(self, host: &str) -> bool {
+        match self {
+            Hosts::Catalog => allowed_hosts().iter().any(|h| h == host),
+            Hosts::Only(list) => list.contains(&host),
+            Hosts::Any => true,
+        }
+    }
+}
+
 pub struct DownloadOptions {
+    pub hosts: Hosts,
     pub max_bytes: u64,
     pub cancel: Cancel,
     pub on_progress: Arc<dyn Fn(u64, Option<u64>) + Send + Sync>,
@@ -55,7 +76,7 @@ fn unavailable(message: impl Into<String>) -> EngineError {
 }
 
 /// The parts of an address that a download needs: its host, after the checks of a download.
-fn check_url(address: &str) -> Result<String> {
+pub fn check_url(address: &str, hosts: Hosts) -> Result<String> {
     let Some(rest) = address.strip_prefix("https://") else {
         return Err(unavailable("A download must use plain https."));
     };
@@ -69,7 +90,7 @@ fn check_url(address: &str) -> Result<String> {
         return Err(unavailable("A download must use plain https."));
     }
     let host = authority.to_ascii_lowercase();
-    if !allowed_hosts().contains(&host) {
+    if !hosts.allow(&host) {
         return Err(unavailable(format!("Moss does not download from {host}.")));
     }
     Ok(host)
@@ -124,10 +145,10 @@ pub async fn https_download(url: &str, dest: &Path, o: &DownloadOptions) -> Resu
     let client = download_client()?;
     let mut address = url.to_owned();
     for hops in 0..=MAX_REDIRECTS {
-        check_url(&address)?;
+        check_url(&address, o.hosts)?;
         // A call that goes away sets the flag: the request ends at once, wherever it waits.
         let sent = tokio::select! {
-            sent = client.get(&address).header("accept", "application/octet-stream").send() => sent,
+            sent = client.get(&address).header("accept", "*/*").send() => sent,
             () = o.cancel.cancelled() => return Err(cancelled()),
         };
         let mut response = sent.map_err(|e| {
@@ -144,6 +165,9 @@ pub async fn https_download(url: &str, dest: &Path, o: &DownloadOptions) -> Resu
                 }
                 _ => return Err(unavailable("The download was sent on too many times.")),
             }
+        }
+        if status == 404 {
+            return Err(EngineError::not_found("The server does not have this file."));
         }
         if status != 200 {
             return Err(unavailable(format!("The server answered {status}.")));
@@ -418,7 +442,7 @@ impl Installer {
         let got = (self.deps.download)(
             artifact.url.clone(),
             file.clone(),
-            DownloadOptions { max_bytes: artifact.size, cancel: cancel.clone(), on_progress },
+            DownloadOptions { hosts: Hosts::Catalog, max_bytes: artifact.size, cancel: cancel.clone(), on_progress },
         )
         .await?;
         self.emit(recipe, "check", got.bytes, Some(artifact.size), None);
@@ -533,8 +557,8 @@ mod tests {
 
     #[test]
     fn addresses_need_https_a_host_of_the_list_and_no_user_or_port() {
-        assert_eq!(check_url("https://github.com/a/b.zip").unwrap(), "github.com");
-        assert_eq!(check_url("https://Releases.Hashicorp.com/x").unwrap(), "releases.hashicorp.com");
+        assert_eq!(check_url("https://github.com/a/b.zip", Hosts::Catalog).unwrap(), "github.com");
+        assert_eq!(check_url("https://Releases.Hashicorp.com/x", Hosts::Catalog).unwrap(), "releases.hashicorp.com");
         for bad in [
             "http://github.com/a",
             "https://github.com:444/a",
@@ -548,7 +572,7 @@ mod tests {
             "https://github.com/a b",
             "file:///etc/passwd",
         ] {
-            assert!(check_url(bad).is_err(), "{bad}");
+            assert!(check_url(bad, Hosts::Catalog).is_err(), "{bad}");
         }
     }
 
@@ -559,7 +583,7 @@ mod tests {
         assert_eq!(resolve_location("https://github.com/a", "https://objects.githubusercontent.com/x"), "https://objects.githubusercontent.com/x");
         assert_eq!(resolve_location("https://github.com/a", "//objects.githubusercontent.com/x"), "https://objects.githubusercontent.com/x");
         // A redirect to another scheme is then refused by the check of the next hop.
-        assert!(check_url(&resolve_location("https://github.com/a", "http://github.com/x")).is_err());
+        assert!(check_url(&resolve_location("https://github.com/a", "http://github.com/x"), Hosts::Catalog).is_err());
     }
 
     #[test]

@@ -46,7 +46,7 @@ import {
   useFx,
   useSelection,
 } from './files/store.ts';
-import { Paper } from './Paper.tsx';
+import { FolderPaper, Paper } from './Paper.tsx';
 import { tabId, useCode } from './store.ts';
 
 /** How a path links to the file in front. */
@@ -250,7 +250,7 @@ function Folder({
                 data-testid={`code-dir-${child}`}
               >
                 <span className={`rumi-moss-twisty ${open ? 'is-open' : ''}`} aria-hidden />
-                <span className="rumi-ftree-folder" aria-hidden />
+                <FolderPaper name={e.name} open={open} />
                 <span className="truncate">{e.name}</span>
                 {folderMark(marks, child) ? (
                   <span className="rumi-link-mark is-folder">{folderMark(marks, child)}</span>

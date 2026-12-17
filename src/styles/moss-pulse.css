@@ -1436,7 +1436,7 @@ button.pl-fg:hover {
 
 .pl-sheet-layer {
   position: absolute;
-  inset: var(--bar-h, 44px) 0 var(--bar-h, 44px);
+  inset: var(--bar-h) 0 var(--foot-h);
   z-index: 70;
 }
 
@@ -2702,21 +2702,7 @@ button.pl-fg:hover {
 
 /* A request in the files and the tabs: the mark of Pulse, in the hue of the room. */
 .rumi-paper-icon.pl-paper {
-  flex: none;
   color: var(--tw-hue-text, var(--moss-accent));
-}
-
-.tw-code .rumi-ftree-row .rumi-paper-icon.pl-paper,
-.tw-code .rumi-file-tab .rumi-paper-icon.pl-paper {
-  width: 13px;
-  height: 13px;
-  border-radius: 0;
-  background: none;
-}
-
-.tw-code .rumi-ftree-row .rumi-paper-icon.pl-paper > *,
-.tw-code .rumi-file-tab .rumi-paper-icon.pl-paper > * {
-  display: inline;
 }
 
 /* A failed check, tied to the value that it read: a red thread that draws itself once. */
@@ -2915,7 +2901,6 @@ button.pl-fg:hover {
 }
 
 /* A narrow plan: each cell can get narrower than its text (the title and the host end in "…"). */
-/* biome-ignore lint/style/noDescendingSpecificity: the icons of the file tree above are another part of the page */
 .pl-plan-item > * {
   min-width: 0;
 }

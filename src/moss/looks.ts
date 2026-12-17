@@ -156,7 +156,7 @@ const BASE: MossPrefs = {
 export function lookDefaults(look: LookId): MossPrefs {
   switch (look) {
     case 'threadwork':
-      return { ...BASE, orbit: true, river: true, pinSide: true };
+      return { ...BASE, river: true, pinSide: true };
     case 'tide':
       return { ...BASE, caretTag: true };
     case 'strata':

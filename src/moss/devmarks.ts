@@ -47,7 +47,6 @@ import {
   type BreakpointResult,
   breakpointText,
   type DebugVariable,
-  debugLanguageOf,
   frontRun,
   isProblem,
   moveBreakpoints,
@@ -60,6 +59,7 @@ import {
 } from './debug.ts';
 import { debugKey, keyAction } from './debugkeys.ts';
 import { ideDef, isIde } from './ides.ts';
+import { hasDebugger } from './launchjson.ts';
 import { useMoss } from './moss.ts';
 import type { CodeTab } from './store.ts';
 
@@ -519,7 +519,8 @@ const marksField = StateField.define<Marks>({
     if (
       tr.docChanged ||
       tr.effects.some((e) => e.is(setInfo) || e.is(resetBp)) ||
-      tr.startState.field(bpField) !== tr.state.field(bpField)
+      // An extension can bring a debugger to an open file: its state of before has no breakpoints.
+      tr.startState.field(bpField, false) !== tr.state.field(bpField)
     )
       return buildMarks(tr.state);
     return value;
@@ -1059,6 +1060,6 @@ const shared: Extension = [
  * debugger runs (for example a Markdown file) gets only the keys.
  */
 export function devMarks(tab: CodeTab): Extension[] {
-  if (!debugLanguageOf(tab.path)) return [debugKeys];
+  if (!hasDebugger(tab.path)) return [debugKeys];
   return [fileFacet.of({ repoId: tab.repoId, path: tab.path }), debugKeys, shared];
 }

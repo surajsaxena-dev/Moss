@@ -6,6 +6,24 @@
  */
 import type { Activity } from '../../ui/fx/index.ts';
 
+/**
+ * The one line of git's output that says why it stopped: the first "fatal:" or "error:" line, then a
+ * conflict, then the last line that is not a hint. Null when git wrote nothing.
+ */
+export function gitReason(output: string): string | null {
+  const lines = output
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '' && !l.startsWith('hint:'));
+  const line =
+    lines.find((l) => /^(fatal|error): /.test(l)) ??
+    lines.find((l) => l.startsWith('CONFLICT ')) ??
+    lines.at(-1);
+  if (!line) return null;
+  const words = line.replace(/^(fatal|error): /, '').replace(/:$/, '.');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 // ---------------------------------------------------------------------------
 // What the kernel tells
 

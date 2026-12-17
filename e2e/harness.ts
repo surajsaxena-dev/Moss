@@ -171,6 +171,13 @@ export interface TestHooks {
     maxUnpackBytes?: number;
     maxUnpackFiles?: number;
   };
+  /** The gallery of extensions as files, and the key that signs them. */
+  ext?: {
+    download?: { files: Record<string, string>; steps?: number; stepMs?: number };
+    keyId?: string;
+    /** 64 hexadecimal digits: the raw Ed25519 public key. */
+    key?: string;
+  };
   jupyter?: {
     specEnv?: {
       home: string;
@@ -604,6 +611,19 @@ export function git(cwd: string, home: string, ...args: string[]): string {
 }
 
 /**
+ * The panes beside the code start hidden in Moss (layout/hide.ts). A test starts with them open, so
+ * it finds its parts; panes.e2e.test.ts checks the first start, with `{ [PANES]: '{}' }`.
+ */
+export const PANES = 'rumi.moss.thread.tools';
+const PANES_OPEN = JSON.stringify({
+  soul: false,
+  gusto: false,
+  atman: false,
+  'atman:panel': false,
+  zeal: false,
+});
+
+/**
  * Open the page of Moss on the dev server of `env`. The list that comes back
  * gets each console error and page error. The page also keeps each CSP
  * violation (`noProblems` reads them).
@@ -667,18 +687,21 @@ export async function openPage(
     if (m.type() === 'error') problems.push(`console: ${m.text()}`);
   });
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-  await page.addInitScript((items: Record<string, string>) => {
-    try {
-      for (const [k, v] of Object.entries(items))
-        if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
-    } catch {
-      // A page with no storage keeps the defaults.
-    }
-    (window as unknown as { csp: string[] }).csp = [];
-    document.addEventListener('securitypolicyviolation', (e) => {
-      (window as unknown as { csp: string[] }).csp.push(`${e.violatedDirective} ${e.blockedURI}`);
-    });
-  }, mossStorage);
+  await page.addInitScript(
+    (items: Record<string, string>) => {
+      try {
+        for (const [k, v] of Object.entries(items))
+          if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+      } catch {
+        // A page with no storage keeps the defaults.
+      }
+      (window as unknown as { csp: string[] }).csp = [];
+      document.addEventListener('securitypolicyviolation', (e) => {
+        (window as unknown as { csp: string[] }).csp.push(`${e.violatedDirective} ${e.blockedURI}`);
+      });
+    },
+    { [PANES]: PANES_OPEN, ...mossStorage },
+  );
   await page.goto(url);
   return problems;
 }

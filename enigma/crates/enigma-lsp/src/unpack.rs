@@ -328,6 +328,12 @@ pub fn check_kinds(listing: &str, names: &[String]) -> Result<()> {
     Ok(())
 }
 
+/// The size of the files in the total line of `unzip -Zt`: "21 files, 4920462 bytes uncompressed, …".
+fn unpacked_size(total: &str) -> Option<u64> {
+    let (before, _) = total.split_once(" bytes uncompressed")?;
+    before.rsplit(' ').next()?.parse().ok()
+}
+
 async fn unzip_text(args: &[&std::ffi::OsStr]) -> Result<String> {
     let out = tokio::process::Command::new("/usr/bin/unzip")
         .args(args)
@@ -351,6 +357,9 @@ pub async fn unpack_zip(file: &Path, dest: &Path, limits: UnpackLimits, cancel: 
         unzip_text(&[OsStr::new("-Z1"), file.as_os_str()]).await?.lines().filter(|n| !n.is_empty()).map(str::to_owned).collect();
     check_names(&names, &limits)?;
     check_kinds(&unzip_text(&[OsStr::new("-Z"), file.as_os_str()]).await?, &names)?;
+    if unpacked_size(&unzip_text(&[OsStr::new("-Zt"), file.as_os_str()]).await?).is_none_or(|n| n > limits.max_bytes) {
+        return Err(bad("the archive is too large when it is unpacked."));
+    }
     cancel.check()?;
     // Unpack into a folder next to the target, then move the part that is left after `strip`.
     let mut tmp_name = dest.as_os_str().to_owned();

@@ -35,10 +35,43 @@ This file collects, part by part, what changed from Moss 0.4 (on Rumi) and what 
 - Moss asks for a consent in its own sheet first, then macOS asks in its dialog.
 - Your installed VS Code shows in a frame from 127.0.0.1, ports 7340 to 7349 only (the CSP allows those and nothing else).
 - Motion follows board 43: every loader and spinner is a thinking orb (its state says what Moss is doing: reading, thinking, writing, running, connecting). A beam rings what runs now, a gooey pill moves between the choices of the bar, the Gusto tabs and the assistant's modes, and Gusto's Run all and the local cloud's Start and Stop are metal buttons. The four libraries (thinking-orbs, border-beam, liquid-gooey, metal-fx; MIT) load only when shown, are patched to work with Moss's strict CSP, and are listed in the notices. Reduce Motion stills them; Reduce Transparency takes their glow away.
+- The side view holds your pinned views, the same in every IDE: Files, Open files, Changes and Timeline at first. You fold, move, size and unpin them. (Your request, 2026-12-16.)
+- The panes beside the code (Blueprint, Reach, Variables, Plots, the loom, the console) start hidden, so the editor has the window. Their icons show them. Variables and Plots are two panes now. Text, rows and tabs are smaller. (Your request, 2026-12-16.)
+- New: the extension store, over Open VSX, with search, kinds, a page for each extension, an install from an address or a .vsix file, and Ask assistant. Color themes, file icons and snippets of VS Code extensions work. (Your request, 2026-12-16.)
+- New: extensions run their code. One Node.js process for each project, behind a fence of macOS, gives them the API of VS Code: problems, completions, hover texts, fixes, formatters, text in the editor, lenses, lists, fields, messages, views, pages, terminals, settings and keys. Forty-two of the most used ones are tried one by one in Moss with a real project, and the store marks them "Works in Moss". (Your request, 2026-12-17.)
+- New in Pulse: the method, the address and every part of a pasted cURL change in place. An answer shows as JSON, a table, one of five charts, a picture or CSV lines, also large in front; Similar finds other charts of the same data, requests and earlier answers with the same fields, and pictures; a value, an error or a picture can go to a search of the web in your own browser. (Your request, 2026-12-17.)
+- Pulse and the side view take the size of a small window: smaller rows, charts that fit their place, and Files gets the room that the short lists do not need. (Your request, 2026-12-17.)
+- A page or a view of an extension opens only when you did something with the extension. A welcome page comes as a note, so the editor keeps its room.
+- A theme of an extension stays chosen while the extension is off, and comes back with it. Removing the extension forgets it.
+- Fixed: Moss shows the errors of TypeScript and JavaScript in the editor and in Problems. Its TypeScript server gives them only when it is asked, and Moss never asked.
+- Fixed: the help over the first lines of a file opens below them; before, the top of the editor cut it off. It has the colors of the theme, and the notes beside a completion show.
+- Fixed: a palette that you open right after a file keeps the focus. Before, the file took it, and Enter went into the text.
+- New: the keys of Vim. The Vim extension turns them on; Moss has the keys itself (`@replit/codemirror-vim`), because the extension needs each key before the editor has it. Its own code doesn't run. (Your yes, 2026-12-17.)
+- New: the code colors of extensions (TextMate grammars), for languages that Moss has no colors for: CSV, Prisma, go.mod, requirements.txt. (Your yes, 2026-12-17.)
+- New: the debuggers of extensions, for the configurations of `.vscode/launch.json`. A native dialog shows the exact command the first time, and again when it changes. Tried with the Python debugger of Microsoft in a real project: breakpoints, steps, values, the pause at an error, and a program in a terminal. (Your yes, 2026-12-17.)
+- Fixed: the list of terminals beside a terminal has its rows and its line again. Before, it had no style.
+- Fixed: you can type on after a save. Before, the editor lost the focus at each ⌘S.
+- Fixed: the three window buttons stand on the middle of the top bar, in one row with the mark and the project. (Your picture, 2026-12-17.)
+- Fixed: while a program runs under the debugger, its buttons stand inside the top bar. Before, the bar cut their top edge. In a window of 900 px the name of the project stays and Search gets smaller, so nothing leaves the window.
+- Fixed: when an extension needs ripgrep or Node.js and the download fails, a note says why and has a "Try again" button. Before, the view of the extension only stayed empty. When Moss shows no more dialogs for a minute, the offer stays.
+- Fixed: ⌘↩ in the sheet of a pasted cURL sends again after Moss saved its secret. Before, the field with the name of the secret went off while you were in it, and it took every key.
+- Moss finds the Rust of Homebrew (rustup), also for its own Rust help.
+- A reload right after a change of room comes back to the right room: the page tells Enigma its place when it goes away. Before, a change in the last 0.4 seconds was lost.
 - Dropped with no replacement: the "old values" count in Zeal's cell summary, the Build and Tests time chips (the thread and the badges show the state), and the path crumb of Threadwork (the tab and Search show the file).
 
 ## Not there yet, or known limits
 
+- Of the extensions, these parts don't work yet: notebooks, keys of two steps (⌘K ⌘X), and a sign-in through VS Code. Vue (Official) needs the TypeScript extension of VS Code; Moss has its own help for Vue. The store says "Coming soon" where it knows.
+- Of `launch.json`, these parts don't work yet: compounds (several programs at once), a task that never ends by itself (a watcher), and the tasks that only an extension knows. The line under Program, or the run itself, says so.
+- Not tried, because this Mac misses their tools: the debuggers for PHP (Xdebug), Ruby (rdbg), Dart, Bash (bash 4) and C++. CodeLLDB gets its debugger from GitHub at its first start, and macOS asks for the rights of a developer tool: not tried either.
+- The keys of Vim are in files, not in the cells of a notebook. The settings of the Vim extension and a `.vimrc` aren't read.
+- An extension's grammar colors only files that Moss has no colors for. Grammars that go into other languages (a block in Markdown) and file patterns (`**/*.in`) aren't used.
+- Hover help shows as words: the links and the HTML looks of an extension's help don't show.
+- Passwords that an extension keeps are only in memory: you sign in again after a restart.
+- Go's extension isn't tried: Go is not on this Mac. Angular's isn't either: the test project has no Angular.
+- The store shows Open VSX, not Microsoft's marketplace (its terms allow only Microsoft's own products). An extension that is only there can be installed from its .vsix file.
+- The semantic colors of a theme aren't used.
+- An extension doesn't update by itself. The store shows "Update" when it has seen a newer version in a list or on the extension's page.
 - Terminal output doesn't hide the values of your vault secrets, as in Moss 0.4. Debug runs, test runs, notebook output and container logs do.
 - The assistants were tested against stand-ins for Claude Code, Codex and the Antigravity CLI, never against the real programs in a live session (that would spend your plan). Ultracode stays off: its sub-agents can't yet be shown to go through Enigma's checks.
 - Assistants never read secret files like `.env`, though you can open them in the editor: what an assistant reads goes to its provider.
@@ -74,31 +107,33 @@ This file collects, part by part, what changed from Moss 0.4 (on Rumi) and what 
 
 ## Per part (tests that pass)
 
-All Rust tests of the workspace together (2026-12-16): 1188 pass, 0 fail, 2 ignored (one needs the network, one is a check by hand). Clippy with `-D warnings` is clean on the whole workspace.
+All Rust tests of the workspace together (2026-12-17): 1219 pass, 0 fail, 2 ignored (one needs the network, one is a check by hand). Clippy with `-D warnings` is clean on the whole workspace.
 
 | Part | Tests | Clippy |
 |---|---|---|
 | Enigma core | 12 | clean |
 | Terminals | 34 (real sh, zsh and bash) | clean |
 | Files, search, drafts, scan, watcher | 60 | clean |
-| Language servers (discovery, running, installs) | 73 (fake server, real clangd, real downloads over rustls) | clean |
+| Language servers (discovery, running, installs) | 74 (fake server, real clangd, real downloads over rustls) | clean |
 | Git (status to push, conflicts, undo, clone, new project, commit guard with the vault) | 79 (real git, real remotes) | clean |
-| Debugger, profiles, test runs | 122 (real Node, Python, Java, pytest, vitest) | clean |
+| Debugger, profiles, test runs | 124 (real Node, Python, Java, pytest, vitest) | clean |
 | Notebooks (Jupyter, own ZMTP) | 41 (real ipykernel 6.31 and 7.1) | clean |
 | Pulse requests and scripts, vault, VS Code | 91 | clean |
 | Dev checks (env doctor, Gauge, reach, Java model, security check) | 286 (checked against Rumi's own output on real projects) | clean |
 | Assistants (Claude, ChatGPT, Antigravity; modes, levels, accounts, proof runs, relay, Pulse proposals) | 195 (stand-in CLIs; the session tests also passed 40 of 40 runs with 8 copies in parallel) | clean |
 | Gusto screens (boards 40, 41, preview sheet) | 112 unit tests; 11 browser tests against the real engine, in Dark and Pastel, accessibility audit clean | lint clean |
 | Assistant screens (board v4) | in the 1267 unit tests; read live against your installed CLIs: Claude 14 models, Codex 19, Antigravity 4 | lint clean |
+| Extension store and the code of extensions (2026-12-17) | 23 in Rust; the conversions of themes, icons, snippets and code colors and the drawing in the unit tests; 24 browser tests with a pretend gallery and pretend extensions, 19 of them in Dark, Pastel and at 900 px; 44 checks with 43 real extensions in a real project, each on the screen (on request: `e2e/real.e2e.test.ts`); tried by hand against the real Open VSX | clean |
 | Run engine: tasks, ports, containers, Gusto's launch plan, local cloud, Ship files | 103 (one real Docker run of the Floci AWS emulator) | clean |
 | The whole engine: every module starts; the commit guard stops a vault value through the real calls | 2 | clean |
-| Moss.app shell and tamper lock (Ed25519 + ML-DSA-65 over all 114 files) | 70 (one byte changed in the bundled tsc stops the app: proven on the real app) | clean |
+| Moss.app shell and tamper lock (Ed25519 + ML-DSA-65 over all 114 files) | 70 (one byte changed in the bundled tsc stops the app: proven on the real app); 2 more for the place of the window buttons | clean |
 | Dev server (with the test hooks of the browser tests) | 20 | clean |
-| Screens (unit tests) | 1267 | typecheck and lint clean |
+| Screens (unit tests) | 1360 | typecheck and lint clean |
 
 ## Browser tests against Enigma (2026-12-16)
 
 All 19 e2e files run in Chrome against the real engine (the dev server), with the screens built fresh from the current code: 115 of 116 pass in the normal run. The 116th starts the local AWS emulator in real Docker, so it runs on request (`MOSS_E2E_DOCKER=1`): it passed too, from the screens, Start to Running to Stop, with Docker through Kiri, and left no container behind.
+- On 2026-12-17, with the panes, the extension store, the code of extensions and their debuggers: 177 of 178 pass in the normal run; the 178th is the one that needs real Docker. One of them found the dead ⌘↩ of the pasted cURL in the last whole run, and passes since the fix. The 44 checks with real extensions run on request, because their files are not in this repo: all pass. The check of Todo Tree took a ripgrep that was on the Mac already, because the download server of GitHub did not answer that day.
 - The assistant tests run Claude Code's stand-in, never the real program, with a test home folder: no real `~/.claude`, `~/.codex` or Antigravity setting is read.
 - Found and fixed on the way: the screens didn't subscribe to the events of test runs and debug runs, so the test lanes stayed on "Running" and the debugger on "Starting…".
 - Every test ends with a check that no Content Security Policy violation and no console error happened.

@@ -35,6 +35,8 @@ const EMPTY: RepoGit = {
 export interface Notice {
   tone: 'info' | 'error';
   text: string;
+  /** All that git wrote, when an action ran and git stopped. The sheet shows it under the reason. */
+  output?: string | null;
   /** The consent that the kernel asks for, when that is the reason. */
   need: 'write' | 'shell' | null;
   /** A way back, shown as a button next to the text for a few seconds. */

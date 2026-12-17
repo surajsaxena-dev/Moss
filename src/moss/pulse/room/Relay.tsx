@@ -139,7 +139,7 @@ export function Health({
   return (
     <div className="pr-health" data-testid="pulse-health">
       <div className="pr-hx">
-        <StatsRing f={of ? passed / of : 0} size={40} />
+        <StatsRing f={of ? passed / of : 0} size={28} />
         <div>
           <b>{of ? `${Math.round((passed / of) * 100)}%` : '—'}</b>
           <small>checks passed this week</small>

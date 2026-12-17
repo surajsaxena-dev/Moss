@@ -25,7 +25,6 @@ import {
   reachPicks,
   reachTally,
   sideCaption,
-  sideKey,
 } from '../src/moss/thread/codemodel.ts';
 
 describe('the path in the top bar', () => {
@@ -338,15 +337,10 @@ describe('the bars and the focus', () => {
   });
 });
 
-describe('the captions and the keys', () => {
-  it('numbers the side views of Gusto, and calls its files the project', () => {
-    expect(sideKey(true, 'files')).toBe('1');
-    expect(sideKey(true, 'scm')).toBe('9');
-    expect(sideKey(true, 'search')).toBeUndefined();
-    expect(sideKey(false, 'search')).toBe('1');
+describe('the captions', () => {
+  it('calls the files of Gusto the project', () => {
     expect(sideCaption(true, 'files', 'Files')).toBe('Project');
     expect(sideCaption(false, 'files', 'Files')).toBe('Files');
-    expect(sideCaption(false, 'scm', 'Source Control')).toBe('Changes');
     expect(sideCaption(false, 'debug', 'Run and Debug')).toBe('Run and Debug');
   });
 

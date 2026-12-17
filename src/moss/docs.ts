@@ -12,8 +12,8 @@
  * - The colors come from the theme of the IDE in front, never from the theme
  *   of the desktop.
  * - The "science" engine (Atman) gives the run keys (cell, selection, file) a handler.
- * - A file is read-only without the consent "write", when it is larger than
- *   8 MB, and while it saves.
+ * - A file is read-only without the consent "write", and when it is larger than
+ *   8 MB. You can type while it saves: the file stays "not saved" then.
  * - The unsaved edits go to drafts in the kernel (drafts.ts). After a lock,
  *   restoreDraft opens a file again with its draft.
  */
@@ -59,24 +59,43 @@ import {
   keymap,
   lineNumbers,
   rectangularSelection,
+  tooltips,
 } from '@codemirror/view';
 import { type KernelCallError, kernel } from '@engine';
 import { allowAccess, neededConsent, useAccess } from '../kernel/access.ts';
 import { toast } from '../ui/toast.ts';
 import { lspCompletion, lspDefinition, lspFormatEdits, lspHover } from './assist.ts';
 import { cellMarks } from './cellMarks.ts';
-import { changesOf, offsetOf, severityOf } from './convert.ts';
+import { changesOf, offsetOf, positionOf, severityOf, type TextEdit } from './convert.ts';
+import { debugLanguageOf } from './debug.ts';
 import { devMarks } from './devmarks.ts';
 import { type DraftNow, forgetDraft, markKept, scheduleDraft } from './drafts.ts';
+import { rebased } from './extensions/history.ts';
+import {
+  canOf,
+  giveTexts,
+  hostAsk,
+  hostClose,
+  hostEdited,
+  hostFlush,
+  hostOpen,
+  hostSaved,
+  useHomes,
+} from './extensions/host.ts';
+import { useExtensions } from './extensions/installed.ts';
+import { hostMarks } from './extensions/marks.ts';
+import { snippetCompletion } from './extensions/snippets.ts';
+import { editParts, fixActions } from './gustomodel.ts';
 import { groupsOf } from './ides.ts';
 import { replaceSelectionInput } from './input.ts';
-import { languageOf } from './languages.ts';
+import { languageOf, syntaxKey } from './languages.ts';
 import {
   type Diagnostic,
-  isOpenInServer,
+  hasServer,
   lspChange,
   lspClose,
   lspOpen,
+  lspRequest,
   onServersChanged,
   useLsp,
 } from './lsp.ts';
@@ -139,7 +158,74 @@ const languageC = new Compartment();
 const readOnlyC = new Compartment();
 const themeC = new Compartment();
 const completionC = new Compartment();
+
+/** The completions of a file with no language server: those of its language, and your snippets. */
+const plainCompletion = (path: string): Extension => [
+  autocompletion(),
+  EditorState.languageData.of(() => [{ autocomplete: snippetCompletion(path) }]),
+];
 const blameC = new Compartment();
+const vimC = new Compartment();
+const marksC = new Compartment();
+
+/** The keys of Vim (vim.ts), and whether the files have them now. */
+let vim: typeof import('./vim.ts') | null = null;
+let vimOn = false;
+const vimOf = (id: string): Extension => (vimOn && vim ? vim.vimKeys(id) : []);
+
+/** The Vim extension came, went, or was turned on or off. */
+async function followVim(): Promise<void> {
+  const on = useExtensions.getState().list.some((e) => e.enabled && e.parts.vimKeys);
+  if (on === vimOn) return;
+  vimOn = on;
+  if (on) vim ??= await import('./vim.ts');
+  for (const id of openIds()) update(id, { effects: vimC.reconfigure(vimOf(id)) });
+}
+
+/** A file that Moss has no syntax for gets the one of an extension, or loses it. */
+async function followGrammars(): Promise<void> {
+  for (const tab of useCode.getState().tabs.filter((t) => isText(t) && !syntaxKey(t.path))) {
+    const lang = await languageOf(tab.path);
+    update(tab.id, { effects: languageC.reconfigure(lang ?? []) });
+  }
+}
+/** A file that only a debugger of an extension works with gets its breakpoints, or loses them. */
+function followDebuggers(): void {
+  for (const tab of useCode.getState().tabs.filter((t) => isText(t) && !debugLanguageOf(t.path)))
+    update(tab.id, { effects: marksC.reconfigure(devMarks(tab)) });
+}
+useExtensions.subscribe((s, before) => {
+  if (s.list === before.list) return;
+  followDebuggers();
+  void followVim();
+  void followGrammars();
+});
+const indentC = new Compartment();
+
+/** The indent of a file: the size of a tab, and spaces or tabs. An extension can set it (EditorConfig). */
+export interface Indent {
+  size: number;
+  spaces: boolean;
+}
+
+const indentExt = (i: Indent): Extension => [
+  indentUnit.of(i.spaces ? ' '.repeat(i.size) : '\t'),
+  EditorState.tabSize.of(i.size),
+];
+
+export function indentOf(id: string): Indent {
+  const s = stateOf(id);
+  const unit = s?.facet(indentUnit) ?? '  ';
+  return unit.startsWith('\t')
+    ? { size: s?.tabSize ?? 4, spaces: false }
+    : { size: unit.length, spaces: true };
+}
+
+export function setIndent(id: string, i: Partial<Indent>): void {
+  const now = indentOf(id);
+  const size = Math.max(1, Math.min(16, Math.round(i.size ?? now.size)));
+  update(id, { effects: indentC.reconfigure(indentExt({ size, spaces: i.spaces ?? now.spaces })) });
+}
 
 /** A key that would change the text: a letter, Enter, Backspace, Delete or Tab, with no command key. */
 function changesText(e: KeyboardEvent): boolean {
@@ -148,7 +234,7 @@ function changesText(e: KeyboardEvent): boolean {
 }
 
 /**
- * The editor is read-only while the repo has no consent for changes (or while it saves). `ask` is the
+ * The editor is read-only while the repo has no consent for changes. `ask` is the
  * repo to ask: a key that would change the text then asks in the question sheet, once at a time.
  */
 function readOnlyExt(on: boolean, ask: string | null = null): Extension {
@@ -159,8 +245,9 @@ function readOnlyExt(on: boolean, ask: string | null = null): Extension {
     on ? EditorView.contentAttributes.of({ tabindex: '0' }) : [],
     on && ask
       ? EditorView.domEventHandlers({
-          keydown: (e) => {
-            if (changesText(e)) void allowAccess(ask, 'write', 'Typing in a file changes it.');
+          keydown: (e, v) => {
+            if (vimOn && vim ? vim.changesWithVim(v, e) : changesText(e))
+              void allowAccess(ask, 'write', 'Typing in a file changes it.');
             return false;
           },
         })
@@ -176,7 +263,7 @@ function askOf(tab: CodeTab): string | null {
 }
 
 function canWrite(tab: CodeTab): boolean {
-  return useAccess.getState().repos[tab.repoId]?.write === true && !tab.truncated && !tab.saving;
+  return useAccess.getState().repos[tab.repoId]?.write === true && !tab.truncated;
 }
 
 /** The state of a tab: the live state of the view for a file in front. */
@@ -189,7 +276,8 @@ export function viewOf(id: string): EditorView | null {
   return groupOf(id)?.view ?? null;
 }
 
-function update(id: string, spec: TransactionSpec): void {
+/** Change the state of an open file, in front or not. */
+export function update(id: string, spec: TransactionSpec): void {
   const g = groupOf(id);
   if (g) g.view.dispatch(spec);
   else {
@@ -198,8 +286,31 @@ function update(id: string, spec: TransactionSpec): void {
   }
 }
 
-/** Send a waiting change of a file to its language server now. */
+/** Change the text of an open file, in front or not. A state with no view has no listener: it is told here. */
+export function change(id: string, spec: TransactionSpec): void {
+  const shown = groupOf(id) !== null;
+  update(id, spec);
+  const now = shown ? undefined : states.get(id);
+  if (now) onChange(id, now);
+}
+
+/** A tab with a text that a language server and the extensions can have. */
+const isText = (t: CodeTab): boolean => !t.loading && !t.error && !t.binary && !t.truncated;
+
+giveTexts((repoId) =>
+  useCode
+    .getState()
+    .tabs.filter((t) => t.repoId === repoId && isText(t))
+    .flatMap((t) => {
+      const doc = stateOf(t.id)?.doc;
+      return doc ? [{ path: t.path, doc, dirty: t.dirty }] : [];
+    }),
+);
+
+/** Send a waiting change of a file to its language server and to the extensions now. */
 export function flushChange(id: string): void {
+  const open = getTab(id);
+  if (open) hostFlush(open.repoId, open.path);
   const t = changeTimers.get(id);
   if (t === undefined) return;
   window.clearTimeout(t);
@@ -223,7 +334,8 @@ function onChange(id: string, state: EditorState): void {
   const tab = getTab(id);
   if (tab && tab.dirty !== dirty) patchTab(id, { dirty });
   if (tab && !tab.binary && !tab.truncated) scheduleDraft(tab.repoId, tab.path, () => draftNow(id));
-  if (tab && isOpenInServer(tab.repoId, tab.path)) {
+  if (tab) hostEdited(tab.repoId, tab.path, state.doc);
+  if (tab && hasServer(tab.repoId, tab.path)) {
     window.clearTimeout(changeTimers.get(id));
     changeTimers.set(
       id,
@@ -239,16 +351,21 @@ function onChange(id: string, state: EditorState): void {
 function extensions(tab: CodeTab): Extension[] {
   const id = tab.id;
   return [
+    // First: it sees a key before the keys of Vim take it.
+    readOnlyC.of(readOnlyExt(!canWrite(tab), askOf(tab))),
+    vimC.of(vimOf(id)),
     lineNumbers(),
     highlightActiveLineGutter(),
     highlightSpecialChars(),
     history(),
     foldGutter({ markerDOM: foldMarker }),
     drawSelection(),
+    // The pane cuts what stands outside it: hover help on the first lines opens below them.
+    tooltips({ tooltipSpace: (view) => view.dom.getBoundingClientRect() }),
     dropCursor(),
     EditorState.allowMultipleSelections.of(true),
     indentOnInput(),
-    indentUnit.of('  '),
+    indentC.of(indentUnit.of('  ')),
     bracketMatching(),
     closeBrackets(),
     rectangularSelection(),
@@ -296,15 +413,14 @@ function extensions(tab: CodeTab): Extension[] {
       indentWithTab,
     ]),
     languageC.of([]),
-    readOnlyC.of(readOnlyExt(!canWrite(tab), askOf(tab))),
     themeC.of(currentTheme()),
-    completionC.of(autocompletion()),
+    completionC.of(plainCompletion(tab.path)),
     blameC.of([]),
     lspHover(tab.repoId, tab.path, () => flushChange(id)),
     replaceSelectionInput,
     cellMarks,
     // The debugger (breakpoints, the line of the pause, values), Reach of Gusto, the risk marks of Gauge and quick fixes.
-    ...devMarks(tab),
+    marksC.of(devMarks(tab)),
     ...reachLens(tab),
     ...riskMarks(tab),
     ...quickFixKeys(tab),
@@ -313,6 +429,8 @@ function extensions(tab: CodeTab): Extension[] {
     signatureHelp(tab.repoId, tab.path, () => flushChange(id)),
     // Pulse: the request page of a .http file (its decorations, the answer, ⌘↩).
     ...pulseMarks(tab),
+    // What your extensions draw and give.
+    ...hostMarks(tab),
     indentGuides,
     currentCell(() => (runHandler ? (_view, kind) => void runHandler?.(id, kind) : null)),
     EditorView.domEventHandlers({
@@ -451,6 +569,7 @@ export async function openFile(
     const lang = await languageOf(path);
     if (lang) update(id, { effects: languageC.reconfigure(lang) });
     reattach(id);
+    hostOpen(repoId, { path, doc: stateOf(id)?.doc ?? state.doc, dirty: false });
     await startLsp(id);
   } catch (error) {
     patchTab(id, { loading: false, error: (error as Error).message });
@@ -463,16 +582,41 @@ export async function startLsp(id: string): Promise<void> {
   const s = stateOf(id);
   if (!tab || !s || tab.binary || tab.truncated) return;
   if (useAccess.getState().repos[tab.repoId]?.write !== true) return;
-  if (isOpenInServer(tab.repoId, tab.path)) return;
-  const ok = await lspOpen(tab.repoId, tab.path, s.doc.toString());
-  if (ok)
-    update(id, {
-      effects: completionC.reconfigure(
-        autocompletion({ override: [lspCompletion(tab.repoId, tab.path, () => flushChange(id))] }),
-      ),
-    });
+  if (hasServer(tab.repoId, tab.path)) return;
+  if (await lspOpen(tab.repoId, tab.path, s.doc.toString())) fullCompletion(id);
   applyDiagnostics(id);
 }
+
+/** The completions of the language server and of your extensions, and your snippets. */
+function fullCompletion(id: string): void {
+  const tab = getTab(id);
+  if (!tab) return;
+  update(id, {
+    effects: completionC.reconfigure(
+      autocompletion({
+        override: [
+          lspCompletion(tab.repoId, tab.path, () => flushChange(id)),
+          snippetCompletion(tab.path),
+        ],
+      }),
+    ),
+  });
+}
+
+// An extension began or stopped to help with a file: its completions come or go.
+useHomes.subscribe((s, before) => {
+  if (s.homes === before.homes) return;
+  for (const tab of useCode.getState().tabs) {
+    const [now, was] = [
+      s.homes[tab.repoId]?.can[tab.path],
+      before.homes[tab.repoId]?.can[tab.path],
+    ];
+    if (now === was || !stateOf(tab.id) || hasServer(tab.repoId, tab.path)) continue;
+    if (Boolean(now?.Completion) === Boolean(was?.Completion)) continue;
+    if (now?.Completion) fullCompletion(tab.id);
+    else update(tab.id, { effects: completionC.reconfigure(plainCompletion(tab.path)) });
+  }
+});
 
 /** Save a file. With "format on save", the language server formats it first. */
 export async function save(id: string, overwrite = false): Promise<boolean> {
@@ -495,12 +639,15 @@ export async function save(id: string, overwrite = false): Promise<boolean> {
     toast(`Read ${tab.path} again before you save it.`, { tone: 'error' });
     return false;
   }
-  if (useCode.getState().formatOnSave && !overwrite) await format(id, true);
+  if (!overwrite) {
+    await fixOnSave(id);
+    if (useCode.getState().formatOnSave) await format(id, true);
+    await beforeSave(id);
+  }
   const s = stateOf(id);
   if (!s) return false;
   const text = s.doc.toString();
   patchTab(id, { saving: true });
-  update(id, { effects: readOnlyC.reconfigure(readOnlyExt(true)) });
   try {
     const base = overwrite ? (tab.conflict?.sha ?? null) : tab.sha;
     const r = await kernel.call<{ sha: string }>('fs.write', {
@@ -516,6 +663,7 @@ export async function save(id: string, overwrite = false): Promise<boolean> {
     // The saved text needs no draft. A change during the save gets a new draft.
     forgetDraft(tab.repoId, tab.path);
     if (dirty) scheduleDraft(tab.repoId, tab.path, () => draftNow(id));
+    hostSaved(tab.repoId, tab.path);
     return true;
   } catch (error) {
     const e = error as KernelCallError;
@@ -534,9 +682,63 @@ export async function save(id: string, overwrite = false): Promise<boolean> {
     return false;
   } finally {
     patchTab(id, { saving: false });
-    const t = getTab(id);
-    if (t) update(id, { effects: readOnlyC.reconfigure(readOnlyExt(!canWrite(t), askOf(t))) });
   }
+}
+
+/** A wait that ends: an extension that hangs does not hold a save. */
+const within = <T>(ms: number, p: Promise<T>): Promise<T | null> =>
+  Promise.race([p, new Promise<null>((r) => window.setTimeout(() => r(null), ms))]);
+
+/** The fixes that the project wants at each save ("editor.codeActionsOnSave"), from your extensions. */
+async function fixOnSave(id: string): Promise<void> {
+  const tab = getTab(id);
+  if (!tab) return;
+  for (const kind of canOf(tab.repoId, tab.path)?.onSave ?? []) {
+    const s = stateOf(id);
+    if (!s || !canOf(tab.repoId, tab.path)?.CodeActions) return;
+    flushChange(id);
+    const r = await within(
+      3000,
+      hostAsk<unknown[]>(tab.repoId, 'textDocument/codeAction', {
+        textDocument: { path: tab.path, external: null },
+        range: { start: positionOf(s.doc, 0), end: positionOf(s.doc, s.doc.length) },
+        context: { diagnostics: [], only: [kind], triggerKind: 2 },
+      }).catch(() => null),
+    );
+    for (const raw of Array.isArray(r) ? r : []) {
+      const item = { ...(raw as object), ext: true };
+      const full = (raw as { edit?: unknown }).edit
+        ? item
+        : await within(
+            3000,
+            lspRequest(tab.repoId, tab.path, 'codeAction/resolve', { item }).catch(() => null),
+          );
+      const edit = fixActions([full])[0]?.edit;
+      const now = stateOf(id);
+      const changes = edit && now ? rebased(now, s.doc, editParts(edit, tab.path).front) : null;
+      if (changes && !changes.empty) update(id, { changes, userEvent: 'input.format' });
+    }
+  }
+}
+
+/** Let your extensions change a file before it is written, for example the space at the end of its lines. */
+async function beforeSave(id: string): Promise<void> {
+  const tab = getTab(id);
+  if (!tab || !canOf(tab.repoId, tab.path)) return;
+  flushChange(id);
+  const doc = stateOf(id)?.doc;
+  const edits = await within(
+    2500,
+    hostAsk<TextEdit[]>(tab.repoId, 'moss/willSave', {
+      path: tab.path,
+      external: null,
+      reason: 1,
+    }).catch(() => null),
+  );
+  const now = stateOf(id);
+  if (!edits?.length || !doc || !now) return;
+  const changes = rebased(now, doc, edits);
+  if (changes && !changes.empty) update(id, { changes, userEvent: 'input.format' });
 }
 
 /** Read the file from disk again. Changes in the tab go away. */
@@ -581,6 +783,7 @@ export function closeTab(id: string, force = false): void {
     window.clearTimeout(changeTimers.get(id));
     changeTimers.delete(id);
     lspClose(tab.repoId, tab.path);
+    hostClose(tab.repoId, tab.path);
     states.delete(id);
     saved.delete(id);
     // The changes of the file go away with its last tab.
@@ -625,6 +828,7 @@ export function closeEverywhere(id: string): void {
   window.clearTimeout(changeTimers.get(id));
   changeTimers.delete(id);
   lspClose(tab.repoId, tab.path);
+  hostClose(tab.repoId, tab.path);
   states.delete(id);
   saved.delete(id);
   forgetDraft(tab.repoId, tab.path);
@@ -661,7 +865,7 @@ export async function format(id: string, quiet = false): Promise<void> {
   try {
     const edits = await lspFormatEdits(tab.repoId, tab.path, s, () => flushChange(id));
     if (!edits) {
-      if (!quiet) toast('No language server formats this file.');
+      if (!quiet) toast('Nothing on this Mac formats this file. An extension of its language can.');
       return;
     }
     const now = stateOf(id);
@@ -711,16 +915,16 @@ function applyDiagnostics(id: string): void {
   update(id, setDiagnostics(s, out));
 }
 
+/** The files with a state, in front or not. */
+const openIds = (): Set<string> =>
+  new Set([...states.keys(), ...groups.map((g) => g.shown).filter((x): x is string => x !== null)]);
+
 /** The theme of the IDE in front, for all files. */
 let shownTheme: Extension | null = null;
 
 function applyTheme(): void {
-  const ids = new Set([
-    ...states.keys(),
-    ...groups.map((g) => g.shown).filter((x): x is string => x !== null),
-  ]);
   const theme = currentTheme();
-  for (const id of ids) update(id, { effects: themeC.reconfigure(theme) });
+  for (const id of openIds()) update(id, { effects: themeC.reconfigure(theme) });
   // The editors fade into the new colors, as the chrome of Moss does.
   if (
     shownTheme &&
@@ -742,7 +946,7 @@ export function applyAccess(): void {
     if (!stateOf(tab.id)) continue;
     update(tab.id, { effects: readOnlyC.reconfigure(readOnlyExt(!canWrite(tab), askOf(tab))) });
     if (canWrite(tab)) void startLsp(tab.id);
-    else update(tab.id, { effects: completionC.reconfigure(autocompletion()) });
+    else update(tab.id, { effects: completionC.reconfigure(plainCompletion(tab.path)) });
   }
 }
 
@@ -847,6 +1051,7 @@ async function openNewFile(repoId: string, path: string, content: string): Promi
   const lang = await languageOf(path);
   if (lang) update(id, { effects: languageC.reconfigure(lang) });
   reattach(id);
+  hostOpen(repoId, { path, doc: stateOf(id)?.doc ?? state.doc, dirty: true });
 }
 
 /**

@@ -454,6 +454,53 @@
   background: var(--moss-panel);
 }
 
+/* The list of terminals beside the one that shows. */
+.rumi-moss-terms {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 1px;
+  width: 104px;
+  margin: 0;
+  padding: 6px;
+  border-left: 1px solid var(--moss-border);
+  list-style: none;
+  overflow-y: auto;
+}
+
+.rumi-moss-terms button {
+  display: flex;
+  width: 100%;
+  height: 24px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 2px;
+  border-radius: 6px;
+  color: var(--moss-ink-muted);
+  font-size: 11.5px;
+}
+
+.rumi-moss-terms button:hover {
+  color: var(--moss-ink);
+}
+
+.rumi-moss-terms button.is-active {
+  background: color-mix(in srgb, var(--moss-ink) 9%, transparent);
+  color: var(--moss-ink);
+}
+
+/* The mark of each row has the same place, so the names stand in one line. */
+.rumi-moss-terms button > :first-child {
+  flex: none;
+  width: 20px;
+}
+
+.rumi-moss-terms button > .rumi-term-dot {
+  width: 6px;
+  height: 6px;
+  margin: 0 7px;
+}
+
 /* ---- The editor groups (both engines) ------------------------------------------------ */
 
 .rumi-moss .rumi-code-tabbar {
@@ -646,37 +693,97 @@ button.rumi-jump-part[aria-expanded="true"] {
 
 /* ---- Source Control ------------------------------------------------------------------ */
 
+/* The whole view scrolls, so the files never lose their room to the message in a short row. */
+.rumi-scm {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.rumi-scm > * {
+  flex: none;
+}
+
+.rumi-scm > .rumi-scm-files {
+  flex: 1 0 auto;
+}
+
 .rumi-scm-box {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 4px 10px 10px;
-  padding: 10px;
+  gap: 6px;
+  margin: 4px 8px 6px;
+  padding: 6px;
   border: 1px solid var(--moss-line);
-  border-radius: 12px;
+  border-radius: 9px;
   background: var(--moss-raised2);
 }
 
 .rumi-scm-box textarea {
+  min-width: 0;
+  padding: 2px 4px;
   resize: none;
   border: 0;
   background: transparent;
   box-shadow: none;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
+/* What the box says, close to its button. */
+.rumi-scm-box .rumi-moss-note {
+  margin: 0;
+  padding: 0 4px 2px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* The button keeps its size, and a long name of a branch gives way. */
 .rumi-scm-actions {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 8px;
 }
 
+.rumi-scm-actions > .rumi-moss-button {
+  min-height: 25px;
+  flex: none;
+  padding: 2px 10px;
+}
+
 .rumi-scm-branch {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 5px;
+  padding-left: 4px;
   color: var(--moss-ink3);
   font-size: 11.5px;
+}
+
+.rumi-scm-branch > svg {
+  flex: none;
+}
+
+.rumi-scm-branch > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumi-scm > .rumi-scm-more {
+  align-self: flex-start;
+  margin: 6px 12px 8px;
+  font-size: 11.5px;
+}
+
+/* A narrow side view has no room for the key: it stays in the tooltip and in the hint of the field. */
+@container moss-pins (max-width: 300px) {
+  .rumi-scm-actions .rumi-moss-kbd {
+    display: none;
+  }
 }
 
 .rumi-scm-head {

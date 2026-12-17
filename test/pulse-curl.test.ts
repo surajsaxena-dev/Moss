@@ -9,16 +9,21 @@ import {
   type CurlRequest,
   type CurlResult,
   curlToHttp,
+  movesAfter,
   type PlainRequest,
   parseCurl,
   prefixOfHost,
+  type SecretMove,
+  secretText,
   suggestSecretName,
   toCurl,
   toFetch,
   tokenize,
   toPython,
   useVault,
+  withBody,
   withPlace,
+  withSecret,
 } from '../src/moss/pulse/curl.ts';
 import { buildRequest, parseRequest } from '../src/moss/pulse/format.ts';
 
@@ -468,6 +473,78 @@ describe('the secrets of a paste', () => {
     expect(useVault(basic.request, [{ secret, name: 'Not A Name' }]).headers).toEqual(
       basic.request.headers,
     );
+  });
+});
+
+describe('a paste that you change', () => {
+  const paste = read(
+    `curl 'https://api.payments.dev/v1/x?api_key=pk_1abc&b=2' -H 'authorization: Bearer sk_test_1' -H 'x-id: 7' --data '{"a":1}'`,
+  );
+  const start: SecretMove[] = paste.secrets.map((secret) => ({
+    secret,
+    name: secret.suggest,
+    keep: true,
+    stored: false,
+  }));
+  const known = new Map(start.map((m) => [m.name, m.secret.value]));
+  const names = (moves: SecretMove[]) => moves.map((m) => m.name);
+
+  it('keeps the name and the state of each secret that is still there', () => {
+    const mine = start.map((m) => ({ ...m, name: `my.${m.secret.where}`, stored: true }));
+    const next = { ...paste.request, method: 'PUT', url: `${paste.request.url}&c=3` };
+    expect(movesAfter(next, mine)).toEqual(mine);
+    // A secret that you took out goes, and the other one stays as it was.
+    const bare = { ...paste.request, url: 'https://api.payments.dev/v1/x' };
+    expect(names(movesAfter(bare, mine))).toEqual(['my.header']);
+  });
+
+  it('gives a new value the name of the old one, or the next name when the vault has the old one', () => {
+    const [token] = start;
+    if (!token) throw new Error('no secret');
+    const next = withSecret(paste.request, token.secret, 'sk_test_$&2');
+    expect(next.headers[0]).toEqual(['authorization', 'Bearer sk_test_$&2']);
+    expect(movesAfter(next, start)[0]).toMatchObject({ name: 'payments.token', stored: false });
+    const stored = start.map((m) => ({ ...m, stored: true }));
+    expect(movesAfter(next, stored)[0]).toMatchObject({ name: 'payments.token-2', stored: false });
+    expect(movesAfter(next, stored)[0]?.secret.value).toBe('sk_test_$&2');
+  });
+
+  it('keeps a value secret under another name of its header or of its parameter', () => {
+    const next: CurlRequest = {
+      ...paste.request,
+      url: 'https://api.payments.dev/v1/x?plain=pk_1abc&b=2',
+      headers: [
+        ['x-other', 'Bearer sk_test_1'],
+        ['x-id', '7'],
+      ],
+    };
+    const moves = movesAfter(next, start, known);
+    expect(names(moves).sort()).toEqual(['payments.api-key', 'payments.token']);
+    const file = curlToHttp(useVault(next, moves), { title: 'X' });
+    expect(file).not.toContain('sk_test_1');
+    expect(file).not.toContain('pk_1abc');
+  });
+
+  it('finds a secret that you type, and never gives one name to two values', () => {
+    const next: CurlRequest = {
+      ...paste.request,
+      headers: [...paste.request.headers, ['x-auth-token', 'another-one-9']],
+    };
+    const all = movesAfter(next, start, known);
+    expect(all.length).toBe(3);
+    expect(new Set(names(all)).size).toBe(3);
+  });
+
+  it('reads the new value of a secret as its token, and the kind of a new body', () => {
+    const basic = read('curl -u ada:old https://a.dev/').secrets[0];
+    const token = paste.secrets.find((s) => s.where === 'header');
+    if (!basic || !token) throw new Error('no secret');
+    expect(secretText(token, ' Bearer abc.def ')).toBe('abc.def');
+    expect(secretText(basic, 'ada:new')).toBe(btoa('ada:new'));
+    const none = { ...paste.request, headers: [] as Array<[string, string]> };
+    expect(withBody(none, '{"a":2}').bodyKind).toBe('json');
+    expect(withBody(none, 'a=1').bodyKind).toBe('text');
+    expect(withBody(none, '')).toMatchObject({ body: null, bodyKind: 'none' });
   });
 });
 

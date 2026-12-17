@@ -18,8 +18,8 @@
  *   the cells that use it ("→ 2") or "old". The values of the cell in front
  *   are in the pastel fill of the hue. A click goes to the cell.
  * - The contents start on the left and the loom on the right; both dock at
- *   any place (moss/layout/Dock.tsx) and never close. The foot under the page
- *   is a place too.
+ *   any place (moss/layout/Dock.tsx). The loom starts hidden: its icon in the
+ *   bottom bar shows it. The foot under the page is a place too.
  *
  * The cells, their keys (⇧↩, A, B, D D, M, Y…) and their test ids are the
  * cells of Zeal (Zeal.tsx, notebook/), so the looks of Zeal work the same.
@@ -37,15 +37,17 @@ import {
 } from 'react';
 import { Orb, Wait } from '../../ui/fx/index.ts';
 import { Glyph } from '../../ui/icons.tsx';
-import type { LayoutProps } from '../chrome.tsx';
+import { type LayoutProps, SideView, useSidePane } from '../chrome.tsx';
 import type { IdeId } from '../ides.ts';
 import {
   Berth,
   Docking,
   type Panes,
+  paneFold,
   useBerths,
   useDocking,
   useLayoutProps,
+  usePaneOpen,
 } from '../layout/index.ts';
 import { themeOf, useMoss } from '../moss.ts';
 import {
@@ -76,7 +78,7 @@ import {
 import { Icon } from './art.tsx';
 import { InfoButton } from './Info.tsx';
 import { type Arc, arcPlan, contentsOf, type LoomValue, linksOf, loomValues } from './nb.ts';
-import { Panel } from './parts.tsx';
+import { Panel, SideFrame } from './parts.tsx';
 import { TwFrame } from './Window.tsx';
 
 /** The threads of the values of a notebook (notebook/threads.ts), or null with no notebook. */
@@ -172,7 +174,7 @@ function Contents({ doc, threads }: { doc: NbDoc | null; threads: Threads | null
     [doc?.nb, doc?.focus, threads],
   );
   return (
-    <Panel k="O" title="Contents" className="tw-nb-contents" testId="zeal-contents">
+    <div className="tw-nb-contents" data-testid="zeal-contents">
       {items.length === 0 ? (
         <p className="tw-empty">The headings of the text cells show here.</p>
       ) : (
@@ -198,7 +200,7 @@ function Contents({ doc, threads }: { doc: NbDoc | null; threads: Threads | null
           ))}
         </ol>
       )}
-    </Panel>
+    </div>
   );
 }
 
@@ -418,7 +420,7 @@ function Page({
   );
 }
 
-export function ThreadworkNotebook({ def, repoId, access }: LayoutProps) {
+export function ThreadworkNotebook({ def, repoId, access, islands }: LayoutProps) {
   // The keys of the notebook work in the whole room: also after a click on the top bar.
   const root = useRef<HTMLDivElement | null>(null);
   const doc = useFrontDoc(repoId);
@@ -471,16 +473,29 @@ export function ThreadworkNotebook({ def, repoId, access }: LayoutProps) {
     page = <p className="tw-empty is-error">{doc.error ?? 'This notebook did not open.'}</p>;
   else page = <Page doc={doc} theme={theme} readOnly={readOnly} threads={threads} arcs={arcs} />;
 
-  // The contents and the loom always show, at the place where you docked them.
+  // The contents of the notebook are a row of the side view. The loom shows with its icon.
+  const sidePane = useSidePane(
+    <SideFrame>
+      <SideView
+        def={def}
+        repoId={repoId}
+        islands={islands}
+        access={access}
+        own={{
+          title: 'Contents',
+          glyph: 'list',
+          node: <Contents doc={ready ? doc : null} threads={threads} />,
+        }}
+      />
+    </SideFrame>,
+  );
+  const loomOpen = usePaneOpen(def.id);
   const panes: Panes = {
-    side: {
-      name: 'Contents',
-      open: true,
-      node: <Contents doc={ready ? doc : null} threads={threads} />,
-    },
+    side: sidePane,
     tools: {
       name: 'Loom',
-      open: true,
+      open: loomOpen,
+      ...paneFold(def.id, 'tools'),
       node: <Loom doc={ready ? doc : null} values={values} />,
     },
   };

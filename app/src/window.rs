@@ -10,12 +10,18 @@ use std::time::Duration;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::window::Color;
 use tauri::{
-    AppHandle, Manager, Monitor, Theme, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
+    AppHandle, LogicalPosition, Manager, Monitor, Theme, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
 
 /// The backgrounds of the two themes of Moss: Midnight (dark) and Pastel (light).
 const BACKGROUND_DARK: Color = Color(0x0B, 0x0A, 0x10, 0xFF);
 const BACKGROUND_LIGHT: Color = Color(0xF6, 0xEE, 0xF5, 0xFF);
+
+/// The middle of the top bar of the screens, from the top of the window (`--bar-h` in moss-bar.css,
+/// without its line). The traffic lights stand on it, in one row with the mark and the repo.
+const BAR_MIDDLE: f64 = 17.5;
+/// The left edge of the first light.
+const LIGHTS_LEFT: f64 = 17.0;
 
 /// The window shows at the latest this long after its start, even when the page is slow.
 const SHOW_AFTER: Duration = Duration::from_millis(1500);
@@ -27,6 +33,34 @@ fn background(theme: Theme) -> Color {
         Theme::Light => BACKGROUND_LIGHT,
         _ => BACKGROUND_DARK,
     }
+}
+
+/// The first number of the version of macOS ("27.2.1" is 27).
+fn macos_major() -> Option<u32> {
+    let mut text = [0u8; 32];
+    let mut len = text.len();
+    // SAFETY: the name is a C string, and `len` is the size of the buffer that the call fills.
+    let failed = unsafe {
+        libc::sysctlbyname(
+            c"kern.osproductversion".as_ptr(),
+            text.as_mut_ptr().cast(),
+            &mut len,
+            std::ptr::null_mut(),
+            0,
+        )
+    } != 0;
+    if failed {
+        return None;
+    }
+    std::str::from_utf8(&text[..len.min(text.len())]).ok()?.split('.').next()?.parse().ok()
+}
+
+/// The `y` that puts the middle of the traffic lights on the middle of the bar. It is a room above
+/// the buttons, not their place: AppKit draws them lower or higher in it with its own frames, 14
+/// points high at 9 from the bottom since macOS 26, and 16 points high at 6 before.
+fn lights_y(macos: Option<u32>) -> f64 {
+    let (height, bottom) = if macos.is_some_and(|v| v < 26) { (16.0, 6.0) } else { (14.0, 9.0) };
+    BAR_MIDDLE + bottom - height / 2.0
 }
 
 fn logical_work_area(m: &Monitor) -> Rect {
@@ -71,6 +105,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .position(placed.rect.x, placed.rect.y)
         .inner_size(placed.rect.width, placed.rect.height)
         .background_color(BACKGROUND_DARK)
+        .traffic_light_position(LogicalPosition::new(LIGHTS_LEFT, lights_y(macos_major())))
         // No developer tools in a release build: `tauri` has no `devtools` feature here.
         .devtools(cfg!(debug_assertions))
         // The window shows the app and nothing else: a link that is not the app never loads here.
@@ -217,5 +252,26 @@ pub fn remember_now(app: &AppHandle) {
     match bounds::save(&file, &Placed { rect, maximized }) {
         Ok(()) => tracing::debug!("the place of the window is saved"),
         Err(_) => tracing::warn!("the place of the window was not saved"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_traffic_lights_stand_on_the_middle_of_the_bar() {
+        // Measured on macOS 27: with y = 19.5 the middle of the lights is 17.5 from the top.
+        assert_eq!(lights_y(Some(27)), 19.5);
+        assert_eq!(lights_y(None), 19.5);
+        assert_eq!(lights_y(Some(15)), 15.5);
+        assert!(macos_major().is_some_and(|v| v >= 13));
+    }
+
+    #[test]
+    fn the_middle_is_the_one_of_the_bar_in_the_styles() {
+        let css = include_str!("../../src/styles/moss-bar.css");
+        let height = css.split("--bar-h: ").nth(1).and_then(|s| s.split("px").next()).unwrap();
+        assert_eq!((height.parse::<f64>().unwrap() - 1.0) / 2.0, BAR_MIDDLE);
     }
 }

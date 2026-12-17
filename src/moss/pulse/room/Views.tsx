@@ -1,20 +1,24 @@
 /**
- * The views of an answer in the room of Pulse, besides the Tree: Table,
- * Chart, Preview, Raw, Shape, Diff and Stats. Each view reads the answer
- * that the page shows; none of them sends a request by itself, except
- * Repeat and the Diff with another place, which you start with a button.
+ * The views of an answer in the room of Pulse, besides the Tree, the charts
+ * (Chart.tsx) and Similar (Similar.tsx): Table, Preview, Raw, Shape, Diff and
+ * Stats. Each view reads the answer that the page shows; none of them sends a
+ * request by itself, except Repeat and the Diff with another place, which you
+ * start with a button.
  */
 
+import { openUrl } from '@engine';
 import { type CSSProperties, useMemo, useState } from 'react';
 import { Orb } from '../../../ui/fx/index.ts';
 import { toast } from '../../../ui/toast.ts';
 import type { StoredAnswer } from '../answers.ts';
 import { type DiffMarks, type JsonNode, nodeAt, type PathPart, shortText } from '../json.ts';
-import { chartOf, csvOf, rowsOf, shapeOf, type Table } from '../shape.ts';
+import { csvOf, shapeOf, type Table } from '../shape.ts';
+import { pictureForWeb, pictureSearchUrl } from '../similar.ts';
 import { sizeLabel } from '../timing.ts';
 import { type Try, triesStats } from '../tries.ts';
 import { Ico } from './icons.tsx';
 import { SlideBar } from './motion.tsx';
+import type { ViewId } from './state.ts';
 
 // ---- Table -----------------------------------------------------------------------------------------
 
@@ -24,22 +28,29 @@ function cell(v: unknown): string {
   return String(v);
 }
 
+/** A value that the lens can take: one value, not a list or an object. */
+const isOne = (v: unknown) => v !== null && v !== undefined && typeof v !== 'object';
+
 export function TableView({
-  root,
+  table,
   sort,
   onSort,
+  lens,
+  onLens,
 }: {
-  root: JsonNode;
+  table: Table | null;
   sort: { col: string | null; dir: 1 | -1 };
   onSort(col: string): void;
+  /** The path under the lens, and a click on a cell. Null: the rows have no path in the answer (CSV). */
+  lens: string | null;
+  onLens: ((path: string, el: HTMLElement) => void) | null;
 }) {
-  const table = useMemo(() => rowsOf(root), [root]);
   const rows = useMemo(() => {
     if (!table) return [];
-    const list = table.rows.slice(0, 2000);
+    const list = table.rows.slice(0, 2000).map((r, i) => [r, i] as const);
     if (!sort.col) return list;
     const c = sort.col;
-    return [...list].sort((a, b) => {
+    return [...list].sort(([a], [b]) => {
       const x = a[c];
       const y = b[c];
       if (typeof x === 'number' && typeof y === 'number') return (x - y) * sort.dir;
@@ -84,14 +95,35 @@ export function TableView({
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: the rows of an answer have no id of their own
-              <tr key={i} style={{ '--dl': `${Math.min(i, 12) * 40}ms` } as CSSProperties}>
-                {table.columns.map((c) => (
-                  <td key={c} className={num(c) ? 'is-n' : ''} title={cell(r[c])}>
-                    {typeof r[c] === 'number' ? (r[c] as number).toLocaleString('en') : cell(r[c])}
-                  </td>
-                ))}
+            {rows.map(([r, at], i) => (
+              <tr key={at} style={{ '--dl': `${Math.min(i, 12) * 40}ms` } as CSSProperties}>
+                {table.columns.map((c) => {
+                  const text =
+                    typeof r[c] === 'number' ? (r[c] as number).toLocaleString('en') : cell(r[c]);
+                  // A column with a name that a path cannot hold has no lens.
+                  const path =
+                    onLens && isOne(r[c]) && /^[A-Za-z_$][\w$-]*$/.test(c)
+                      ? `${table.path}[${at}].${c}`
+                      : null;
+                  return (
+                    <td key={c} className={num(c) ? 'is-n' : ''} title={cell(r[c])}>
+                      {path ? (
+                        <button
+                          type="button"
+                          className={`pr-jv ${lens === path ? 'is-on' : ''}`}
+                          // One stop of Tab for each row would be too many: the JSON view has them all.
+                          tabIndex={-1}
+                          data-path={path}
+                          onClick={(e) => onLens?.(path, e.currentTarget)}
+                        >
+                          {text}
+                        </button>
+                      ) : (
+                        text
+                      )}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
@@ -105,149 +137,6 @@ function copyCsv(table: Table): void {
   void navigator.clipboard.writeText(csvOf(table)).then(
     () => toast(`Copied ${table.rows.length} rows as CSV.`),
     () => toast('Moss could not copy to the clipboard.', { tone: 'error' }),
-  );
-}
-
-// ---- Chart -----------------------------------------------------------------------------------------
-
-/** A step of an axis that reads well: 1, 2, 2.5 or 5 times a power of 10. */
-function niceMax(max: number): { top: number; step: number } {
-  if (max <= 0) return { top: 1, step: 0.25 };
-  const raw = max / 4;
-  const p = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw) ?? raw;
-  return { top: step * 4, step };
-}
-
-function label(v: unknown): string {
-  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) {
-    const d = new Date(v);
-    if (!Number.isNaN(d.getTime()))
-      return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  }
-  const s = cell(v);
-  return s.length > 10 ? `${s.slice(0, 9)}…` : s;
-}
-
-export function ChartView({
-  root,
-  type,
-  onType,
-}: {
-  root: JsonNode;
-  type: 'bar' | 'line' | null;
-  onType(t: 'bar' | 'line'): void;
-}) {
-  const table = useMemo(() => rowsOf(root), [root]);
-  const pick = useMemo(() => chartOf(table), [table]);
-  if (!table || !pick)
-    return (
-      <p className="pr-empty">
-        Chart needs a list with a number field, such as body.data[*].amount.
-      </p>
-    );
-  const kind = type ?? pick.type;
-  const rows = table.rows.slice(0, 40).filter((r) => typeof r[pick.y] === 'number');
-  const W = 760;
-  const H = 250;
-  const L = 56;
-  const R = 12;
-  const T = 22;
-  const B = 28;
-  const iw = W - L - R;
-  const ih = H - T - B;
-  const max = Math.max(0, ...rows.map((r) => r[pick.y] as number));
-  const { top, step } = niceMax(max);
-  const bw = iw / Math.max(1, rows.length);
-  const pts = rows.map((r, i) => {
-    const v = r[pick.y] as number;
-    return {
-      x: L + bw * i + bw / 2,
-      y: T + ih - (ih * Math.max(0, v)) / top,
-      v,
-      label: label(r[pick.x]),
-    };
-  });
-  const ticks = [0, 1, 2, 3, 4].map((i) => i * step);
-  const showLabels = rows.length <= 16;
-  return (
-    <>
-      <div className="pr-vtop">
-        <span className="pr-cap">
-          <b>{pick.y}</b> by <b>{pick.x}</b> · picked from the shape of the answer
-        </span>
-        <SlideBar
-          className="is-sm"
-          label="Chart type"
-          items={[
-            { id: 'bar', name: 'Bars' },
-            { id: 'line', name: 'Line' },
-          ]}
-          value={kind}
-          onChange={onType}
-        />
-      </div>
-      <svg
-        className="pr-chart"
-        viewBox={`0 0 ${W} ${H}`}
-        role="img"
-        aria-label={`${kind === 'bar' ? 'Bar' : 'Line'} chart of ${pick.y} by ${pick.x}`}
-        data-testid="pulse-chart"
-      >
-        {ticks.map((t) => {
-          const y = T + ih - (ih * t) / top;
-          return (
-            <g key={t}>
-              <line className="pr-gl" x1={L} x2={W - R} y1={y} y2={y} />
-              <text className="pr-ax" x={L - 8} y={y + 3.5} textAnchor="end">
-                {t.toLocaleString('en')}
-              </text>
-            </g>
-          );
-        })}
-        {kind === 'bar'
-          ? pts.map((p, i) => (
-              <rect
-                // biome-ignore lint/suspicious/noArrayIndexKey: the bars follow the rows
-                key={i}
-                className="pr-bar"
-                style={{ '--dl': `${Math.min(i, 12) * 60}ms` } as CSSProperties}
-                x={p.x - bw * 0.26}
-                y={p.y}
-                width={bw * 0.52}
-                height={Math.max(0, T + ih - p.y)}
-                rx={4}
-              />
-            ))
-          : null}
-        {kind === 'line' ? (
-          <>
-            <polyline className="pr-ln" points={pts.map((p) => `${p.x},${p.y}`).join(' ')} />
-            {pts.map((p, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: the points follow the rows
-              <circle key={i} className="pr-pt" cx={p.x} cy={p.y} r={4} />
-            ))}
-          </>
-        ) : null}
-        {pts.map((p, i) =>
-          showLabels ? (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the labels follow the rows
-            <g key={i}>
-              <text className="pr-vl" x={p.x} y={p.y - 8} textAnchor="middle">
-                {p.v.toLocaleString('en')}
-              </text>
-              <text className="pr-ax" x={p.x} y={H - 8} textAnchor="middle">
-                {p.label}
-              </text>
-            </g>
-          ) : null,
-        )}
-      </svg>
-      <p className="pr-note">
-        A script can set the chart: pulse.visualize({'{'} type: "bar", x: "{pick.x}", y: "{pick.y}"{' '}
-        {'}'}).
-      </p>
-    </>
   );
 }
 
@@ -307,13 +196,69 @@ export function cleanHtml(html: string): string {
   return doc.body.innerHTML;
 }
 
-export function PreviewView({ answer, type }: { answer: StoredAnswer; type: string }) {
-  if (answer.bodyBase64 !== undefined && type.startsWith('image/'))
-    return (
-      <div className="pr-image">
-        <img src={`data:${type};base64,${answer.bodyBase64}`} alt="The answer" />
+const isPicture = (answer: StoredAnswer, type: string) =>
+  type.startsWith('image/') &&
+  (answer.bodyBase64 !== undefined || (type === 'image/svg+xml' && answer.body !== undefined));
+
+/** The view that suits an answer best, until you pick one. */
+export function viewFor(answer: StoredAnswer, type: string, isTable: boolean): ViewId {
+  if (isPicture(answer, type) || (answer.body !== undefined && /html/.test(type))) return 'preview';
+  return isTable ? 'table' : 'tree';
+}
+
+/** A picture: how large it is, and the web for pictures like it (only when you press the button). */
+function PictureView({ answer, type }: { answer: StoredAnswer; type: string }) {
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const web = pictureForWeb(answer.url);
+  // An SVG in <img> runs no script and loads nothing from outside.
+  const src =
+    answer.bodyBase64 !== undefined
+      ? `data:${type};base64,${answer.bodyBase64}`
+      : `data:${type},${encodeURIComponent(answer.body ?? '')}`;
+  return (
+    <>
+      <div className="pr-vtop">
+        <span className="pr-cap">
+          {[
+            size ? `${size.w} × ${size.h}` : null,
+            type.replace(/^image\//, '').toUpperCase(),
+            sizeLabel(answer.bytes),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+        <span className="pr-end">
+          {web.ok ? null : <span className="pr-quiet">{web.why}</span>}
+          <button
+            type="button"
+            className="pr-btn is-ghost is-sm"
+            disabled={!web.ok}
+            title="Opens Google in your browser with the address of this picture"
+            onClick={() => web.ok && openUrl(pictureSearchUrl(web.url))}
+            data-testid="pulse-similar-pictures"
+          >
+            <Ico name="picture" size={12} />
+            Similar pictures on the web
+          </button>
+        </span>
       </div>
-    );
+      <div className="pr-image">
+        <img
+          src={src}
+          alt="The answer"
+          style={size ? ({ '--w': size.w } as CSSProperties) : undefined}
+          onLoad={(e) => {
+            const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+            setSize(w && h ? { w, h } : null);
+          }}
+        />
+      </div>
+    </>
+  );
+}
+
+export function PreviewView({ answer, type }: { answer: StoredAnswer; type: string }) {
+  if (isPicture(answer, type)) return <PictureView answer={answer} type={type} />;
   if (answer.body !== undefined && /html|xml/.test(type)) {
     const html = cleanHtml(answer.body.slice(0, 400_000));
     return (
@@ -329,7 +274,8 @@ export function PreviewView({ answer, type }: { answer: StoredAnswer; type: stri
   }
   return (
     <p className="pr-empty">
-      Preview draws HTML pages and images. This answer is {type || 'text'}: use Tree, Table or Raw.
+      Preview draws HTML pages and pictures. This answer is {type || 'text'}: use JSON, Table or
+      Raw.
     </p>
   );
 }
@@ -461,6 +407,35 @@ export function diffRows(marks: DiffMarks, now: JsonNode, max = 200): DiffRow[] 
   return out.slice(0, max);
 }
 
+/** The values that differ, side by side. */
+export function DiffTable({ rows, left, right }: { rows: DiffRow[]; left: string; right: string }) {
+  if (rows.length === 0) return <p className="pr-empty">No value differs.</p>;
+  return (
+    <table className="pr-dft" data-testid="pulse-diff">
+      <thead>
+        <tr>
+          <th>Path</th>
+          <th>{left}</th>
+          <th>{right}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr
+            key={r.path}
+            className={r.kind === 'add' ? 'is-add' : r.kind === 'gone' ? 'is-gone' : ''}
+            style={{ '--dl': `${Math.min(i, 12) * 40}ms` } as CSSProperties}
+          >
+            <td className="is-p">{r.path}</td>
+            <td className="is-o">{r.before}</td>
+            <td className="is-n">{r.after}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function DiffView({
   rows,
   left,
@@ -498,31 +473,8 @@ export function DiffView({
         <p className="pr-empty">
           Pulse sends the same GET to the other place, then shows what differs.
         </p>
-      ) : rows.length === 0 ? (
-        <p className="pr-empty">No value differs.</p>
       ) : (
-        <table className="pr-dft" data-testid="pulse-diff">
-          <thead>
-            <tr>
-              <th>Path</th>
-              <th>{left}</th>
-              <th>{right}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr
-                key={r.path}
-                className={r.kind === 'add' ? 'is-add' : r.kind === 'gone' ? 'is-gone' : ''}
-                style={{ '--dl': `${Math.min(i, 12) * 40}ms` } as CSSProperties}
-              >
-                <td className="is-p">{r.path}</td>
-                <td className="is-o">{r.before}</td>
-                <td className="is-n">{r.after}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DiffTable rows={rows} left={left} right={right} />
       )}
     </>
   );
