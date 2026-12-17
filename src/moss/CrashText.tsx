@@ -21,6 +21,7 @@ import {
 import { openFile } from './docs.ts';
 import { fitOfPath, IDES, ideDef, isIde } from './ides.ts';
 import { switchTo, useMoss } from './moss.ts';
+import { isNotebook } from './notebook/kinds.ts';
 import { filesOf } from './Palette.tsx';
 
 const FRESH_MS = 60_000;
@@ -69,8 +70,8 @@ export function useResolver(repoId: string): Resolver | null {
   return resolve;
 }
 
-/** The IDE that shows a code file, when a notebook IDE is in front: the file goes there. */
-function codeIdeFor(path: string): string | null {
+/** The IDE that shows a file as a text, when a notebook IDE is in front: the file goes there. */
+export function codeIdeFor(path: string): string | null {
   const fits = fitOfPath(path);
   if (fits && ideDef(fits).engine !== 'notebook') return fits;
   const science = /\.(?:py|r|jl)$/i.test(path)
@@ -82,7 +83,7 @@ function codeIdeFor(path: string): string | null {
 /** Open the place of a link. A notebook IDE cannot show a code file, so another IDE opens it. */
 export function openPlace(repoId: string, path: string, line: number, column = 1): void {
   const room = useMoss.getState().room;
-  if (isIde(room) && ideDef(room).engine === 'notebook' && !/\.ipynb$/i.test(path)) {
+  if (isIde(room) && ideDef(room).engine === 'notebook' && !isNotebook(path)) {
     const ide = codeIdeFor(path);
     if (ide) switchTo(ide);
   }

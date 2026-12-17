@@ -166,6 +166,7 @@ export const KEY_HELP: Array<{ keys: string; text: string; mode: 'command' | 'ed
   { keys: '⌘↩', text: 'Run the selected cells', mode: 'both' },
   { keys: '⌥↩', text: 'Run the cell and insert a cell below', mode: 'both' },
   { keys: '⌘S', text: 'Save the notebook', mode: 'both' },
+  { keys: '⇧⌘P', text: 'Find a command', mode: 'both' },
   { keys: '⎋', text: 'Go to command mode (also ⌃M)', mode: 'edit' },
   { keys: '⌃⇧-', text: 'Split the cell at the cursor', mode: 'edit' },
   { keys: '↩', text: 'Edit the cell', mode: 'command' },

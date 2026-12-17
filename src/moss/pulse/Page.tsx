@@ -21,6 +21,7 @@ import { toast } from '../../ui/toast.ts';
 import { stateOf, viewOf } from '../docs.ts';
 import { ideDef, isIde } from '../ides.ts';
 import { lookOf, themeOf, useMoss } from '../moss.ts';
+import { showSide } from '../pins/store.ts';
 import { useScrub } from '../Scrubber.tsx';
 import { type CodeTab, useCode } from '../store.ts';
 import { themeDef } from '../themes.ts';
@@ -406,7 +407,7 @@ export function HistoryPanel({ tab, panel = false }: { tab: CodeTab; panel?: boo
                   {now ? (
                     <span className="pl-vbtns">
                       <PButton
-                        onClick={() => useCode.setState({ sidebar: true, side: 'scm' })}
+                        onClick={() => showSide('scm')}
                         title="Open the changes of the repo, to commit"
                       >
                         Commit…

@@ -25,28 +25,31 @@ import {
   TOP_PANES,
   TopPaneBody,
   useAtman,
-  useAtmanUi,
 } from './atman.tsx';
+import { showBottom, showTop, useAtmanUi } from './atmanui.ts';
 import { CaretTag, cellNumberAt, useEbb } from './caret.tsx';
-import { EditorArea, type LayoutProps, PanelView, SideView, Tray, useLook } from './chrome.tsx';
+import {
+  EditorArea,
+  type LayoutProps,
+  PanelView,
+  SideView,
+  Tray,
+  useLook,
+  useSidePane,
+} from './chrome.tsx';
 import { stateOf } from './docs.ts';
 import { PathParts, SymbolButton, useCaret } from './Editor.tsx';
-import { fitsAlone } from './layout/fit.ts';
 import {
   Berth,
   Docking,
-  foldedByWindow,
-  opened,
   type Panes,
+  paneFold,
   panelFold,
   StackEdge,
-  setSheet,
-  sideFold,
   useDocking,
   useLayoutProps,
-  useWindowFit,
+  usePaneOpen,
 } from './layout/index.ts';
-import { placeOf } from './layout/model.ts';
 import { togglePref } from './moss.ts';
 import { Orbit, useLinkMarks } from './Orbit.tsx';
 import { setPaletteCapsule } from './Palette.tsx';
@@ -99,17 +102,6 @@ export function Places({
       {children}
     </div>
   );
-}
-
-/**
- * Show the panes of Atman when the window folds them (they never close). A window too narrow for
- * them even alone shows them as a sheet over the editor, and the same button ends the sheet.
- */
-export function showPanes(): void {
-  const { width, sheet, dock } = useWindowFit.getState();
-  if (placeOf(dock, 'tools') === 'bottom') return;
-  if (!fitsAlone(width, 'tools')) setSheet(sheet === 'tools' ? null : 'tools');
-  else if (foldedByWindow('tools')) opened('tools');
 }
 
 /**
@@ -172,42 +164,37 @@ export function TideWorkbench({ def, repoId, access, islands }: LayoutProps) {
   const root = useRef<HTMLDivElement | null>(null);
   const { prefs } = useLook(def.id);
   const ebb = useEbb(root, !prefs.keepControls);
-  const sidebar = useCode((s) => s.sidebar);
   const panel = useCode((s) => s.panel);
   const tab = useFrontTab(repoId);
   const colors = useIdeTerminal(def.id);
   const repoName = useRepoName(repoId);
   const marks = useLinkMarks(repoId, prefs.orbit ? (tab?.path ?? null) : null);
   const layout = useLayoutProps(def.id);
+  const sidePane = useSidePane(
+    <aside className="rumi-tide-sheet" aria-label="Side view">
+      <SideView
+        def={def}
+        repoId={repoId}
+        islands={islands}
+        access={access}
+        marks={marks}
+        extra={
+          <button
+            type="button"
+            className="rumi-moss-icon"
+            aria-pressed={prefs.pinSide}
+            aria-label="Pin the sheet: it stays while you type"
+            title={prefs.pinSide ? 'It stays while you type' : 'Keep the side view while you type'}
+            onClick={() => togglePref(def.id, 'pinSide')}
+          >
+            <Glyph name={prefs.pinSide ? 'lock' : 'unlock'} size={13} />
+          </button>
+        }
+      />
+    </aside>,
+  );
   const panes: Panes = {
-    side: {
-      name: 'Side view',
-      open: sidebar,
-      close: sideFold.onFold,
-      reopen: sideFold.onUnfold,
-      node: (
-        <aside className="rumi-tide-sheet" aria-label="Side view">
-          <SideView
-            repoId={repoId}
-            islands={islands}
-            access={access}
-            marks={marks}
-            head={
-              <button
-                type="button"
-                className="rumi-moss-icon"
-                aria-pressed={prefs.pinSide}
-                aria-label="Pin the sheet: it stays while you type"
-                title="Pin"
-                onClick={() => togglePref(def.id, 'pinSide')}
-              >
-                <Glyph name="pin" size={13} />
-              </button>
-            }
-          />
-        </aside>
-      ),
-    },
+    side: sidePane,
     panel: {
       name: 'Panel',
       open: panel,
@@ -307,7 +294,7 @@ export function AtmanDialogs({ model, def }: { model: AtmanModel; def: LayoutPro
 }
 
 /** Tide for the science engine (Atman). */
-export function TideScience({ def, repoId, access }: LayoutProps) {
+export function TideScience({ def, repoId, access, islands }: LayoutProps) {
   const root = useRef<HTMLDivElement | null>(null);
   const { prefs } = useLook(def.id);
   const ebb = useEbb(root, !prefs.keepControls);
@@ -324,11 +311,19 @@ export function TideScience({ def, repoId, access }: LayoutProps) {
     return () => setRunCellTestId(null);
   }, []);
 
-  // The two pools stand on each other at the place of the panes. They never close.
+  const sidePane = useSidePane(
+    <aside className="rumi-tide-sheet" aria-label="Side view">
+      <SideView def={def} repoId={repoId} islands={islands} access={access} />
+    </aside>,
+  );
+  // The two pools stand on each other at the place of the panes.
+  const toolsOpen = usePaneOpen(def.id);
   const panes: Panes = {
+    side: sidePane,
     tools: {
       name: 'The panes',
-      open: true,
+      open: toolsOpen,
+      ...paneFold(def.id, 'tools'),
       node: (
         <div className="rumi-tide-pools">
           <section className="rumi-pool rumi-float" aria-label="Variables, plots and help">
@@ -338,7 +333,7 @@ export function TideScience({ def, repoId, access }: LayoutProps) {
                   (id) => TOP_PANES.find((p) => p.id === id) as (typeof TOP_PANES)[number],
                 )}
                 value={top}
-                onChange={(v) => useAtmanUi.setState({ top: v })}
+                onChange={(v) => showTop(v)}
                 label="Top pool"
                 counts={{ plots: model.plots }}
                 variant="text"
@@ -361,7 +356,7 @@ export function TideScience({ def, repoId, access }: LayoutProps) {
               <PaneTabs
                 tabs={BOTTOM_PANES}
                 value={bottom}
-                onChange={(v) => useAtmanUi.setState({ bottom: v })}
+                onChange={(v) => showBottom(v)}
                 label="Bottom pool"
                 variant="text"
               />

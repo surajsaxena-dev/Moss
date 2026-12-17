@@ -9,7 +9,7 @@ import { kernel } from '@engine';
 import { openMoss } from '../nav.ts';
 import { toast } from '../ui/toast.ts';
 import { restoreDraft } from './docs.ts';
-import { restoreNotebookDraft } from './notebook/docs.ts';
+import { ownDraft, restoreNotebookDraft } from './notebook/docs.ts';
 
 interface Draft {
   repoId: string;
@@ -38,9 +38,10 @@ export async function restoreDrafts(): Promise<number> {
         repoId: d.repoId,
         path: d.path,
       });
-      const ok = d.path.toLowerCase().endsWith('.ipynb')
-        ? await restoreNotebookDraft(d.repoId, d.path, text, d.baseSha)
-        : await restoreDraft(d.repoId, d.path, text, d.baseSha);
+      const ok =
+        d.path.toLowerCase().endsWith('.ipynb') || ownDraft(text)
+          ? await restoreNotebookDraft(d.repoId, d.path, text, d.baseSha)
+          : await restoreDraft(d.repoId, d.path, text, d.baseSha);
       if (ok) back.push(d);
     } catch {
       // The draft stays for the next time.

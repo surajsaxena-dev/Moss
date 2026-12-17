@@ -576,7 +576,7 @@ kbd.rgit-kbd {
   left: 0;
   right: 0;
   top: 0;
-  bottom: var(--bar-h, 44px);
+  bottom: var(--foot-h);
   z-index: 20;
   border: 0;
   padding: 0;
@@ -808,6 +808,28 @@ kbd.rgit-kbd {
 .rgit-bar.rgit-bad .rgit-mk {
   background: color-mix(in srgb, var(--moss-err) 18%, transparent);
   color: var(--moss-err);
+}
+/* What git wrote, under the reason, over the whole width of the bar. */
+.rgit-bar:has(> .rgit-said) {
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+}
+.rgit-said {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  max-height: min(180px, 24vh);
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--moss-surface);
+  color: var(--moss-ink);
+  font:
+    12px / 1.55 "Geist Mono",
+    ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .rgit-bar.rgit-warn {
   border-color: color-mix(in srgb, var(--moss-warn) 55%, transparent);
@@ -1889,7 +1911,9 @@ kbd.rgit-kbd {
   position: relative;
   font-size: 11.5px;
   color: var(--moss-ink3);
-  width: 38px;
+  /* Room for a whole date ("2024-12-02"), on one line. */
+  width: 66px;
+  white-space: nowrap;
   text-align: right;
   flex: none;
   font-variant-numeric: tabular-nums;
@@ -3219,12 +3243,12 @@ kbd.rgit-kbd {
   display: none;
 }
 .rgit-narrow .rgit-scrim {
-  bottom: var(--bar-h, 44px);
+  bottom: var(--foot-h);
 }
 .rgit-narrow .rgit-sheet {
   left: 0;
   right: 0;
-  bottom: var(--bar-h, 44px);
+  bottom: var(--foot-h);
   top: auto;
   width: auto;
   height: calc(100% - 78px);

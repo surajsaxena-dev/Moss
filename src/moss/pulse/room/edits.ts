@@ -7,7 +7,7 @@
  * All functions here are pure.
  */
 import { lineDiff } from '../../linediff.ts';
-import { parseRequest, setQueryParam } from '../format.ts';
+import { parseRequest, type RequestDoc, setQueryParam } from '../format.ts';
 
 /** One change of a request. A change with the value null removes the part. */
 export type Op =
@@ -76,11 +76,17 @@ export function setBody(text: string, body: string | null): string {
   return joinLines(l);
 }
 
-/** Change the method or the address on the request line. */
+/** Change the method or the address on the request line. A file with no such line yet gets one with its address. */
 export function setRequestLine(text: string, method: string | null, url: string | null): string {
   const doc = parseRequest(text);
-  if (doc.requestLine === null || doc.url === null || doc.method === null) return text;
   const l = linesOf(text);
+  if (doc.requestLine === null || doc.url === null || doc.method === null) {
+    if (!url) return text;
+    const check = l.rows.findIndex((r) => r.trim().startsWith('>'));
+    const at = doc.requestLine !== null ? doc.requestLine - 1 : check < 0 ? l.rows.length : check;
+    l.rows.splice(at, doc.requestLine !== null ? 1 : 0, `${method ?? 'GET'} ${url}`);
+    return joinLines(l);
+  }
   const row = l.rows[doc.requestLine - 1] as string;
   const at = row.lastIndexOf(doc.url);
   const tail = at < 0 ? '' : row.slice(at + doc.url.length);
@@ -108,6 +114,50 @@ export function applyOps(text: string, ops: readonly Op[]): string {
     else out = setRequestLine(out, null, op.value);
   }
   return out;
+}
+
+/**
+ * A method and an address that you typed over the ones of the file. They
+ * hold while the file keeps the line that they were typed over (`was`).
+ */
+export interface LineDraft {
+  method: string;
+  url: string;
+  was: string;
+}
+
+/** The request line of a file as one text. */
+export function lineText(doc: Pick<RequestDoc, 'method' | 'url'>): string {
+  return `${doc.method ?? ''} ${doc.url ?? ''}`;
+}
+
+/** An address from a field: one line, with no spaces (a space in it becomes %20, one in a {{ value }} goes). */
+export function tidyUrl(url: string): string {
+  return url
+    .trim()
+    .split(/(\{\{[^{}]*\}\})/)
+    .map((p) => p.replace(/\s+/g, p.startsWith('{{') ? '' : '%20'))
+    .join('');
+}
+
+/** The changes that a typed line makes: none when the file says the same, or changed since. */
+export function lineOps(doc: Pick<RequestDoc, 'method' | 'url'>, line: LineDraft | null): Op[] {
+  if (!line || line.was !== lineText(doc)) return [];
+  const url = tidyUrl(line.url);
+  const ops: Op[] = [];
+  // The address first: a file with no request line gets one with it.
+  if (url !== '' && url !== doc.url) ops.push({ kind: 'url', value: url });
+  if (line.method !== doc.method) ops.push({ kind: 'method', value: line.method });
+  return ops;
+}
+
+/** The method and the address that a page shows: the typed ones, or the ones of the file. */
+export function shownLine(
+  doc: Pick<RequestDoc, 'method' | 'url'>,
+  line: LineDraft | null,
+): { method: string; url: string } {
+  const typed = line && line.was === lineText(doc) ? line : null;
+  return { method: typed?.method ?? doc.method ?? 'GET', url: typed?.url ?? doc.url ?? '' };
 }
 
 const decode = (s: string) => {

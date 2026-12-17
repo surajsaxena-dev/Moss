@@ -18,6 +18,7 @@ enigma-net = { path = "../enigma-net" }
 enigma-dev = { path = "../enigma-dev" }
 enigma-assist = { path = "../enigma-assist" }
 enigma-run = { path = "../enigma-run" }
+enigma-ext = { path = "../enigma-ext" }
 tokio.workspace = true
 
 [dev-dependencies]

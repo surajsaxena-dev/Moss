@@ -1127,7 +1127,7 @@ mod tests {
     #[test]
     fn the_environment_has_no_key_unless_asked() {
         let programs = Programs::new(PathBuf::from("/home/me"));
-        let profile = ProfileEnv { home: Some(PathBuf::from("/p")), api_key: Some("k".to_owned()) };
+        let profile = ProfileEnv { home: Some(PathBuf::from("/p")), api_key: Some("k".to_owned()), own: None };
         let plain = codex_env(Path::new("/opt/codex/codex"), &profile, &programs, false);
         assert!(!plain.iter().any(|(k, _)| k == "CODEX_API_KEY") && plain.iter().any(|(k, v)| k == "CODEX_HOME" && v == "/p"));
         let keyed = codex_env(Path::new("/opt/codex/codex"), &profile, &programs, true);

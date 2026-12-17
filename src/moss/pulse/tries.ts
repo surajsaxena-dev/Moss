@@ -254,6 +254,13 @@ export async function pinTry(
   await writeTries(key, list);
 }
 
+/** Forget the tries of a request. */
+export async function forgetTries(repoId: string, path: string): Promise<void> {
+  const key = tryKey(repoId, path);
+  useTries.setState((s) => ({ byKey: { ...s.byKey, [key]: [] } }));
+  await writeTries(key, []);
+}
+
 /** The tries of a request for a component (loaded on first use). */
 export function useTriesOf(repoId: string, path: string): Try[] {
   const key = tryKey(repoId, path);

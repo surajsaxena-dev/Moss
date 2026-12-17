@@ -13,8 +13,9 @@ import { Chooser } from './Chooser.tsx';
 import { BARS, effortBars, levelLabel, levelsOf, modelOf } from './levels.ts';
 import {
   fmtTokens,
+  modelsOf,
   modeOfSession,
-  PROVIDER_NAME,
+  nameOf,
   type ProviderInfo,
   runningTurn,
   type SessionInfo,
@@ -36,14 +37,14 @@ export function chipOf(
   providers: ReadonlyArray<ProviderInfo> | null,
 ): { name: string; mode: string; thinking: string; levels: number; bars: number } {
   const info = s ? providers?.find((p) => p.id === s.provider) : undefined;
-  const models = info?.models ?? [];
+  const models = modelsOf(info, s?.profileId);
   const levels = s ? levelsOf(models, s.model) : [];
   const profile = info?.profiles.find((p) => p.id === s?.profileId) ?? info?.profiles[0];
   const signedIn = profile ? profile.auth.signedIn || profile.hasKey : true;
   // An assistant that cannot run says why in the chip, so the chooser behind it has its action.
   const name = !s
     ? 'Model'
-    : info && !info.installed
+    : info && (!info.installed || profile?.installed === false)
       ? 'Not installed'
       : info && !signedIn
         ? 'Signed out'
@@ -81,7 +82,7 @@ export function Composer({ repoId, thread }: { repoId: string; thread: Thread | 
   const doing = live ? turnActivity(live) : null;
   const hue = hueOf(useMoss((st) => st.room));
   const secs = useSeconds(live?.at ?? '', live !== null);
-  const who = PROVIDER_NAME[provider];
+  const who = nameOf(providers, provider, thread?.session.profileId ?? null);
   const mentions = mentionsOf(text);
   const at = /(?:^|\s)@([\w./-]*)$/.exec(text);
   const offers = useMemo(() => {

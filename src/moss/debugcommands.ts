@@ -74,7 +74,7 @@ export function debugCommands(def: IdeDef, repoId: string | null): Command[] {
       ...keys('toggle-breakpoint'),
       run: () => {
         if (!runAction('toggle-breakpoint', def, repoId))
-          toast('Open a file of Node, Python, Go or Java first.');
+          toast('No debugger works with the file in front.');
       },
     },
     {

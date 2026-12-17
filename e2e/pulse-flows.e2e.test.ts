@@ -14,6 +14,9 @@
  * - @retry 2 against a server that fails twice; the cookies of each place;
  *   a redirect to another host drops Authorization and Cookie.
  * - A cURL pasted in the ⌃⌘R sheet or in a .http editor opens the cURL sheet.
+ *   All of it stays yours to change: the address, the method, the headers, the
+ *   body and the value of a secret, before a send, after it, and in the page of
+ *   the saved request.
  * - A post-response script keeps a value, the next request uses it, Clear
  *   removes it.
  */
@@ -29,6 +32,10 @@ import { dialogsOf, filesWith, goToFile, newPage, noSecret, still } from './puls
 
 /** The key of the signatures. The test puts it in the vault; Moss must never see it. */
 const SIGN_KEY = 'sign-e2e-3b9f1c7a5d2e8046';
+
+/** The token of a pasted cURL, and the one that takes its place in the sheet. */
+const OLD_TOKEN = 'old-e2e-11aa22bb33cc';
+const NEW_TOKEN = 'new-e2e-44dd55ee66ff';
 
 /** A request that a test server got. */
 interface Hit {
@@ -195,7 +202,7 @@ beforeAll(async () => {
     writeFileSync(join(root, path), `${lines.join('\n')}\n`);
   };
   // Two places on the same server: the cookies of each stay apart.
-  file('local.values', [`base = ${originA}`, 'who = local']);
+  file('local.values', [`base = ${originA}`, `baseUrl = ${originA}`, 'who = local']);
   file('qa.values', [`base = ${originA}`, 'who = qa']);
   file('auth/login.http', [
     '# Log in',
@@ -483,9 +490,8 @@ describe('Pulse: a pasted cURL', () => {
     await quick.waitFor({ state: 'detached' });
     const sheet = room.getByTestId('pulse-curl');
     await sheet
-      .getByTestId('pulse-curl-fill')
-      .getByText(/\/orders\/ord-77/)
-      .first()
+      .getByTestId('pulse-address')
+      .filter({ hasText: /\/orders\/ord-77/ })
       .waitFor();
     await still(sheet);
     await shot(page, 'pulse-curl-from-sheet');
@@ -500,14 +506,132 @@ describe('Pulse: a pasted cURL', () => {
     await editor.waitFor();
     await paste(editor.locator('.cm-content'), curl.replace('ord-77', 'ord-88'));
     await sheet
-      .getByTestId('pulse-curl-fill')
-      .getByText(/\/orders\/ord-88/)
-      .first()
+      .getByTestId('pulse-address')
+      .filter({ hasText: /\/orders\/ord-88/ })
       .waitFor();
     await moss.getByText(/^Pulse reads the cURL in its room/).waitFor();
     expect(readFileSync(join(root, 'auth', 'login.http'), 'utf8')).not.toContain('curl');
     await page.keyboard.press('Escape');
     await sheet.waitFor({ state: 'detached' });
+    await noProblems(page, problems);
+    await close();
+  });
+
+  it('changes any part of the paste, sends it, changes it again, and saves what shows', async () => {
+    const { page, problems, close } = await newPage(env);
+    const moss = await openMoss(page, 'soul');
+    const room = moss.getByTestId('moss-pulse');
+    await moss.getByTestId('moss-app').press('Control+Meta+5');
+    await room.getByTestId('pulse-paste-curl').click();
+    const input = room.getByTestId('pulse-curl-input');
+    await input.fill(
+      `curl '${originA}/wrong?page=1' -H 'Authorization: Bearer ${OLD_TOKEN}' -H 'X-Old: 1' --data '{"n":1}'`,
+    );
+    await input.press('Meta+Enter');
+    const sheet = room.getByTestId('pulse-curl');
+    const address = sheet.getByTestId('pulse-address');
+    const field = sheet.getByTestId('pulse-address-field');
+
+    // The address, the body, the headers, and the value of the secret (it never shows).
+    await address.filter({ hasText: '{{baseUrl}}/wrong?page=1' }).click();
+    await field.fill('{{baseUrl}}/orders?page=2');
+    await sheet.getByLabel('Body', { exact: true }).fill('{"n":2}');
+    await address.filter({ hasText: '{{baseUrl}}/orders?page=2' }).waitFor();
+    await sheet.getByTestId('pulse-curl-headers').click();
+    await sheet.getByRole('button', { name: 'Remove X-Old' }).click();
+    await sheet.getByRole('button', { name: '+ Add a header' }).click();
+    await sheet.getByLabel('Name of the header').last().fill('X-Signature');
+    await sheet.getByLabel('Value of X-Signature').fill('sig-1');
+    await sheet.getByTestId('pulse-curl-secret-edit').click();
+    await sheet.getByLabel('New value of Authorization').fill(`Bearer ${NEW_TOKEN}`);
+    await sheet.getByLabel('New value of Authorization').press('Enter');
+    await sheet.getByLabel('Name of the secret of Authorization').fill('flows.edit');
+    await still(sheet);
+    await shot(page, 'pulse-curl-changed');
+    expect(await sheet.textContent()).not.toMatch(new RegExp(`${OLD_TOKEN}|${NEW_TOKEN}`));
+
+    // ⌘↩ sends what shows. Enigma asks at most three dialogs in a minute, and the tests before this one
+    // asked some of them: then Moss says to wait a moment, and the next ⌘↩ sends.
+    let from = hits.length;
+    await expect
+      .poll(
+        async () => {
+          if (hits.length === from) {
+            await sheet.getByLabel('Name of the secret of Authorization').press('Meta+Enter');
+            await page.waitForTimeout(1500);
+          }
+          return seen(from);
+        },
+        { timeout: 80_000, interval: 4000 },
+      )
+      .toEqual(['a POST /orders?page=2 201']);
+    expect(hits[from]).toMatchObject({
+      auth: `Bearer ${NEW_TOKEN}`,
+      sig: 'sig-1',
+      body: '{"n":2}',
+    });
+
+    // The name of the secret is fixed now. Its field keeps the focus, and ⌘↩ still sends from there.
+    // After a press on Send (the button is off while it sends), ⌘↩ sends too.
+    for (const press of [
+      () => page.keyboard.press('Meta+Enter'),
+      () => sheet.getByTestId('pulse-curl-send').click(),
+      () => page.keyboard.press('Meta+Enter'),
+    ]) {
+      from = hits.length;
+      await press();
+      await expect.poll(() => seen(from)).toEqual(['a POST /orders?page=2 201']);
+      await expect.poll(() => sheet.getByTestId('pulse-curl-send').isEnabled()).toBe(true);
+    }
+
+    // After a send it is still yours: another method, no body, another address, and Return sends.
+    await sheet.getByTestId('pulse-method').selectOption('GET');
+    await sheet.getByTestId('pulse-curl-body').click();
+    await sheet.getByLabel('Body', { exact: true }).fill('');
+    await address.click();
+    await field.fill('{{baseUrl}}/orders/ord-9');
+    from = hits.length;
+    await field.press('Enter');
+    await expect.poll(() => seen(from), { timeout: 30_000 }).toEqual(['a GET /orders/ord-9 200']);
+
+    // Save writes what shows, and the file names the secret.
+    await sheet.getByLabel('Folder').selectOption('net');
+    await sheet.getByLabel('File name').fill('edited.http');
+    await sheet.getByTestId('pulse-curl-save').click();
+    const req = room.getByTestId('pulse-request');
+    await req.waitFor({ timeout: 30_000 });
+    const text = () => readFileSync(join(root, 'net', 'edited.http'), 'utf8');
+    expect(text().split('\n').slice(1)).toEqual([
+      'GET {{baseUrl}}/orders/ord-9',
+      'Authorization: Bearer {{secret:flows.edit}}',
+      'X-Signature: sig-1',
+      '',
+    ]);
+
+    // The page of a request: the address and the method change in place. Send tries them, Save keeps them.
+    await req.getByTestId('pulse-address').click();
+    await req.getByTestId('pulse-address-field').fill('{{baseUrl}}/orders/ord-10');
+    from = hits.length;
+    await req.getByTestId('pulse-address-field').press('Enter');
+    await expect.poll(() => seen(from), { timeout: 30_000 }).toEqual(['a GET /orders/ord-10 200']);
+    await req.getByTestId('pulse-line-foot').getByText('GET {{baseUrl}}/orders/ord-9').waitFor();
+    expect(text()).toContain('GET {{baseUrl}}/orders/ord-9\n');
+    await shot(page, 'pulse-address-changed');
+    await req.getByTestId('pulse-line-save').click();
+    await expect.poll(text).toContain('GET {{baseUrl}}/orders/ord-10\n');
+    await req.getByTestId('pulse-line-foot').waitFor({ state: 'detached' });
+    await req.getByTestId('pulse-method').selectOption('DELETE');
+    await req.getByTestId('pulse-chip-body').waitFor();
+    await req.getByRole('button', { name: 'Put it back' }).click();
+    await req.getByTestId('pulse-line-foot').waitFor({ state: 'detached' });
+    expect(await req.getByTestId('pulse-method').inputValue()).toBe('GET');
+    // Esc in the field puts back the address from before.
+    await req.getByTestId('pulse-address').click();
+    await req.getByTestId('pulse-address-field').fill('nope');
+    await req.getByTestId('pulse-address-field').press('Escape');
+    await req.getByTestId('pulse-address').filter({ hasText: '/orders/ord-10' }).waitFor();
+    expect(await req.getByTestId('pulse-line-foot').count()).toBe(0);
+    expect(text()).not.toMatch(new RegExp(`${OLD_TOKEN}|${NEW_TOKEN}`));
     await noProblems(page, problems);
     await close();
   });

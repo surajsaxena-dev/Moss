@@ -72,6 +72,15 @@ export function Panel({
   );
 }
 
+/** The panel of the side view: each row of its stack has a title of its own, so the panel has none. */
+export function SideFrame({ children }: { children: ReactNode }) {
+  return (
+    <section className="tw-panel tw-side" aria-label="Side view">
+      {children}
+    </section>
+  );
+}
+
 /** The number of a picked item: a filled circle in the dark ink of the hue. */
 export function Pick({ n, style }: { n: number; style?: CSSProperties }) {
   return (

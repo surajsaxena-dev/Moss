@@ -60,6 +60,7 @@ import {
 import { type RequestInfo, textOf, valuesFor } from './repo.ts';
 import { CurlSheet } from './room/Curl.tsx';
 import { FoundPlaces, RunValues } from './room/Found.tsx';
+import { deletePaths, inTryFolder, newTry } from './room/manage.ts';
 import { Rail } from './room/Rail.tsx';
 import { Health, RelayPage, SetHead } from './room/Relay.tsx';
 import { RequestPage } from './room/RequestPage.tsx';
@@ -82,17 +83,24 @@ import { sizeLabel } from './timing.ts';
 
 const IDLE: RequestRun = { phase: 'idle', text: null, host: null, shot: null };
 
-/** The files of a repo that are not committed yet (changed or new). */
-function useUncommitted(repoId: string): (path: string) => boolean {
+/** What git says of the files of a repo: not committed yet (changed or new), and not tracked at all. */
+function useGitMarks(repoId: string) {
   const { status } = useGitStatus(repoId);
   return useMemo(() => {
     const entries = status?.entries ?? [];
-    return (path: string) =>
-      entries.some(
+    const at = (path: string) =>
+      entries.find(
         (e) =>
           e.path === path ||
           (e.kind === 'untracked' && e.path.endsWith('/') && path.startsWith(e.path)),
       );
+    return {
+      git: status !== null,
+      uncommitted: (path: string) => at(path) !== undefined,
+      // With no git, only the folder of the requests to try says it.
+      fresh: (path: string) =>
+        status === null ? inTryFolder(path) : at(path)?.kind === 'untracked',
+    };
   }, [status]);
 }
 
@@ -131,7 +139,7 @@ export function PulseRoom({
   const page = usePulseUi((s) => s.roomPage);
   const setDir = usePulseUi((s) => s.roomSet);
   const place = usePulse((s) => s.place[repoId] ?? null);
-  const uncommitted = useUncommitted(repoId);
+  const { git, uncommitted, fresh } = useGitMarks(repoId);
   const sets = repo?.sets ?? [];
   const set = sets.find((s) => s.dir === setDir) ?? sets[0] ?? null;
   const open = usePulseUi((s) => s.roomOpen);
@@ -230,9 +238,9 @@ export function PulseRoom({
         ) : (
           <>
             {narrow ? (
-              <RailSheet repoId={repoId} repo={repo} open={railOpen} />
+              <RailSheet repoId={repoId} repo={repo} open={railOpen} git={git} fresh={fresh} />
             ) : (
-              <Rail repoId={repoId} repo={repo} />
+              <Rail repoId={repoId} repo={repo} git={git} fresh={fresh} />
             )}
             <main className="pr-main">
               {narrow ? (
@@ -249,7 +257,7 @@ export function PulseRoom({
               ) : null}
               {repo.requests.length === 0 ? (
                 <div className="pl-col">
-                  <EmptyRoom repoName={repoName} />
+                  <EmptyRoom repoId={repoId} repoName={repoName} />
                 </div>
               ) : page === 'places' ? (
                 <div className="pl-col pr-places">
@@ -297,7 +305,7 @@ export function PulseRoom({
 }
 
 /** A repo with no request yet: the format, in a few lines. */
-function EmptyRoom({ repoName }: { repoName: string }) {
+function EmptyRoom({ repoId, repoName }: { repoId: string; repoName: string }) {
   return (
     <div className="pl-room-empty">
       <h2>No requests in {repoName} yet</h2>
@@ -312,8 +320,7 @@ function EmptyRoom({ repoName }: { repoName: string }) {
       </pre>
       <p>
         The values come from a place: a file such as requests/local.values with lines like base =
-        http://localhost:8080. “Pulse: New request” in the palette makes a file.{' '}
-        <InfoButton tool="pulse" />
+        http://localhost:8080. <InfoButton tool="pulse" />
       </p>
       <p>
         <button
@@ -323,6 +330,14 @@ function EmptyRoom({ repoName }: { repoName: string }) {
           data-testid="pulse-empty-curl"
         >
           Paste a cURL
+        </button>{' '}
+        <button
+          type="button"
+          className="pr-btn"
+          onClick={() => void newTry(repoId)}
+          data-testid="pulse-empty-new"
+        >
+          New request
         </button>
       </p>
     </div>
@@ -693,6 +708,16 @@ function VerseOpen({
             title="Open the file in the IDE"
           >
             Open the file
+          </button>
+          <button
+            type="button"
+            className="pl-link pl-mono"
+            style={{ fontSize: 11.5 }}
+            onClick={() => void deletePaths(repoId, [info.path])}
+            title="Delete the request"
+            data-testid="pulse-verse-delete"
+          >
+            Delete
           </button>
         </span>
       </div>
@@ -1179,7 +1204,16 @@ function clipOf(el: Element): { left: number; right: number } {
 }
 
 /** The collections rail as a sheet over the room, in a narrow window. It takes the focus; Esc closes it. */
-function RailSheet({ repoId, repo, open }: { repoId: string; repo: RepoRequests; open: boolean }) {
+function RailSheet({
+  open,
+  ...rail
+}: {
+  repoId: string;
+  repo: RepoRequests;
+  open: boolean;
+  git: boolean;
+  fresh(path: string): boolean;
+}) {
   const box = useRef<HTMLDivElement | null>(null);
   useFocusBack(open);
   useEscapeCloses(open, () => useRoomUi.setState({ rail: false }));
@@ -1190,7 +1224,7 @@ function RailSheet({ repoId, repo, open }: { repoId: string; repo: RepoRequests;
     // A pick of a collection, a version or a set (a click or Enter) closes the sheet, after the pick runs.
     const onPick = (e: MouseEvent) => {
       const pick = (e.target as HTMLElement).closest(
-        '[data-testid^="pulse-coll-"], [data-testid^="pulse-ver-"], [data-testid^="pulse-set-"]',
+        '[data-testid^="pulse-coll-"], [data-testid^="pulse-ver-"], [data-testid^="pulse-set-"], .pr-unt-go',
       );
       // After the handler of React for the pick (it listens at the root, after this element).
       if (pick) setTimeout(() => useRoomUi.setState({ rail: false }), 0);
@@ -1209,7 +1243,7 @@ function RailSheet({ repoId, repo, open }: { repoId: string; repo: RepoRequests;
         onClick={() => useRoomUi.setState({ rail: false })}
       />
       <div ref={box} className="pr-rail-sheet" tabIndex={-1} data-testid="pulse-rail-sheet">
-        <Rail repoId={repoId} repo={repo} />
+        <Rail {...rail} />
       </div>
     </>
   );

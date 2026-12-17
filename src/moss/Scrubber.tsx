@@ -27,7 +27,7 @@ import { themeOf, useMoss } from './moss.ts';
 import type { CodeTab } from './store.ts';
 import { editorTheme } from './theme.ts';
 
-interface Version {
+export interface Version {
   hash: string;
   author: string;
   date: string;
@@ -35,11 +35,19 @@ interface Version {
   path: string;
 }
 
-/** The tab that shows its scrubber, or null. */
-export const useScrub = create<{ tabId: string | null }>(() => ({ tabId: null }));
+/** The tab that shows its scrubber, or null. `at`: the version to show first (the timeline of the side view). */
+export const useScrub = create<{ tabId: string | null; at: string | null }>(() => ({
+  tabId: null,
+  at: null,
+}));
 
 export function toggleScrub(tabId: string | null): void {
-  useScrub.setState((s) => ({ tabId: s.tabId === tabId ? null : tabId }));
+  useScrub.setState((s) => ({ tabId: s.tabId === tabId ? null : tabId, at: null }));
+}
+
+/** Show a tab as it was in a version. */
+export function showScrub(tabId: string, hash: string): void {
+  useScrub.setState({ tabId, at: hash });
 }
 
 const texts = new Map<string, Promise<{ text: string | null; binary: boolean; size: number }>>();
@@ -172,6 +180,14 @@ export function TimeScrubber({ tab }: { tab: CodeTab }) {
   // The oldest stop on the left, "now" on the right.
   const stops = useMemo(() => [...(versions ?? [])].reverse(), [versions]);
   const picked = at >= 0 ? stops[at] : undefined;
+
+  // A version that you chose in the timeline shows first.
+  const wish = useScrub((s) => s.at);
+  useEffect(() => {
+    if (!wish || stops.length === 0) return;
+    setAt(stops.findIndex((v) => v.hash === wish));
+    useScrub.setState({ at: null });
+  }, [wish, stops]);
 
   useEffect(() => {
     if (!picked) {

@@ -13,8 +13,8 @@
  *   panel), and the plots under it.
  * - The console (first at the foot): the console, its history, the help, a
  *   terminal, the tests and the debug output, with the dots of the river of
- *   the last runs. Both dock at any place (moss/layout/Dock.tsx) and never
- *   close.
+ *   the last runs. Both dock at any place (moss/layout/Dock.tsx) and start
+ *   hidden: an icon of the bottom bar shows each, and a run the console.
  * - A thread links the cell that ran last to the values that it changed:
  *   from the line that set each value to its row.
 
@@ -43,10 +43,10 @@ import {
   MenuBar,
   Outline,
   useAtman,
-  useAtmanUi,
 } from '../atman.tsx';
+import { hidePart, showBottom, showTop, useAtmanUi } from '../atmanui.ts';
 import { CaretTag } from '../caret.tsx';
-import { EditorArea, type LayoutProps, useLook } from '../chrome.tsx';
+import { EditorArea, type LayoutProps, SideView, useLook, useSidePane } from '../chrome.tsx';
 import { DebugPanel } from '../DebugPanel.tsx';
 import { DebugSide } from '../DebugSide.tsx';
 import { closeTab, stateOf, viewOf } from '../docs.ts';
@@ -58,12 +58,14 @@ import {
   Docking,
   Edge,
   type Panes,
+  paneFold,
   useBerths,
   useDocking,
   useLayoutProps,
+  usePaneOpen,
 } from '../layout/index.ts';
 import { ProblemsPanel, SearchPanel } from '../Panels.tsx';
-import { tintOf } from '../Paper.tsx';
+import { Paper } from '../Paper.tsx';
 import { setRunCellTestId } from '../polish.ts';
 import { MadeFrom, useChangedNames, useRuns, VarSnapshot } from '../River.tsx';
 import { pickRun, useRiver, useRunMeta } from '../runs.ts';
@@ -73,7 +75,7 @@ import { TestLanes } from '../TestLanes.tsx';
 import { AtmanDialogs } from '../Tide.tsx';
 import { CodeTree } from '../Tree.tsx';
 import { InfoButton } from './Info.tsx';
-import { Key, onTabKeys, Panel } from './parts.tsx';
+import { Key, onTabKeys, Panel, SideFrame } from './parts.tsx';
 import {
   assignLineOf,
   cellLinesOf,
@@ -141,12 +143,12 @@ function usePanes(session: Session | null) {
     low,
     pickSide(p: SidePane) {
       setSide(p);
-      useAtmanUi.setState({ top: p });
+      showTop(p);
     },
     pickLow(p: LowPane) {
       setLow(p);
-      if (p === 'help') useAtmanUi.setState({ top: 'help' });
-      else useAtmanUi.setState({ bottom: p });
+      if (p === 'help') showTop('help');
+      else showBottom(p);
     },
   };
 }
@@ -305,7 +307,9 @@ function FileTabs({ repoId }: { repoId: string }) {
               title={t.path}
               data-testid="code-tab"
             >
-              <i className="tw-sci-tab-dot" style={{ background: tintOf(name) }} aria-hidden />
+              <span className="tw-sci-tab-dot">
+                <Paper name={name} size={13} />
+              </span>
               <span className="tw-sci-tab-name">{name}</span>
               {t.dirty ? (
                 <span className="tw-sci-tab-dirty" role="img" aria-label="Not saved" />
@@ -421,7 +425,23 @@ function ValuesPane({ session, changed }: { session: Session; changed: ReadonlyS
   );
 }
 
-/** The right column: the pane in front (the values first) and the plots. */
+/** The × of one of the two parts, while both show. (The × of the place hides them both.) */
+function HidePart({ part, name }: { part: 'view' | 'plots'; name: string }) {
+  return (
+    <button
+      type="button"
+      className="tw-icon-btn"
+      aria-label={`Hide ${name}`}
+      title={`Hide ${name}`}
+      onClick={() => hidePart(part)}
+      data-testid={`atman-hide-${part}`}
+    >
+      <Glyph name="close" size={12} />
+    </button>
+  );
+}
+
+/** The right column: the view in front (the values first) and the plots, each when it shows. */
 function SidePanels({
   def,
   repoId,
@@ -454,60 +474,81 @@ function SidePanels({
         : undefined
       : drew.title;
   const def0 = SIDE_PANES.find((p) => p.id === pane) ?? SIDE_PANES[0];
+  const parts = useAtmanUi((s) => s.parts);
+  const withView = parts.view || !parts.plots;
+  const withPlots = parts.plots === true;
+  const both = withView && withPlots;
   return (
-    <div className={`tw-sci-side ${front ? 'has-plots' : ''}`}>
-      <Panel
-        k={def0?.k}
-        title={def0?.title ?? 'Variables'}
-        meta={pane === 'variables' && count !== null ? valuesText(count) : undefined}
-        className={`tw-sci-pane is-${pane}`}
-        actions={
-          <div className="tw-sci-panetabs" role="tablist" aria-label="Panes" onKeyDown={onTabKeys}>
-            {SIDE_PANES.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                role="tab"
-                className="tw-icon-btn"
-                aria-selected={pane === p.id}
-                tabIndex={pane === p.id ? 0 : -1}
-                aria-label={p.title}
-                title={p.title}
-                onClick={() => onPane(p.id)}
-                data-testid={`atman-tab-${p.id}`}
+    <div className={`tw-sci-side ${both && front ? 'has-plots' : ''} ${both ? '' : 'is-one'}`}>
+      {withView ? (
+        <Panel
+          k={def0?.k}
+          title={def0?.title ?? 'Variables'}
+          meta={pane === 'variables' && count !== null ? valuesText(count) : undefined}
+          className={`tw-sci-pane is-${pane}`}
+          actions={
+            <>
+              <div
+                className="tw-sci-panetabs"
+                role="tablist"
+                aria-label="Panes"
+                onKeyDown={onTabKeys}
               >
-                <Glyph name={SIDE_GLYPH[p.id]} size={14} />
-              </button>
-            ))}
-          </div>
-        }
-      >
-        {pane === 'variables' ? (
-          live ? (
-            <ValuesPane session={live} changed={changed} />
-          ) : (
-            <p className="tw-empty">
-              The values of the console show here. Run a cell (⌘↩) to start a kernel.
-            </p>
-          )
-        ) : null}
-        {pane === 'files' ? <CodeTree repoId={repoId} writable={model.writable} /> : null}
-        {pane === 'outline' ? <Outline tab={model.tab} /> : null}
-        {pane === 'find' ? <SearchPanel repoId={repoId} /> : null}
-        {pane === 'debugger' ? <DebugSide repoId={repoId} def={def} /> : null}
-        {pane === 'problems' ? <ProblemsPanel /> : null}
-      </Panel>
-      <Panel
-        k="P"
-        title="Plots"
-        meta={plotTitle}
-        label="Plots"
-        className="tw-sci-plots"
-        actions={<PlotTools session={session} current={front?.id ?? null} />}
-      >
-        <PlotsBody session={session} current={front?.id ?? null} onPick={setPlot} />
-      </Panel>
-      {front ? (
+                {SIDE_PANES.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="tab"
+                    className="tw-icon-btn"
+                    aria-selected={pane === p.id}
+                    tabIndex={pane === p.id ? 0 : -1}
+                    aria-label={p.title}
+                    title={p.title}
+                    onClick={() => onPane(p.id)}
+                    data-testid={`atman-tab-${p.id}`}
+                  >
+                    <Glyph name={SIDE_GLYPH[p.id]} size={14} />
+                  </button>
+                ))}
+              </div>
+              {both ? <HidePart part="view" name={def0?.title ?? 'Variables'} /> : null}
+            </>
+          }
+        >
+          {pane === 'variables' ? (
+            live ? (
+              <ValuesPane session={live} changed={changed} />
+            ) : (
+              <p className="tw-empty">
+                The values of the console show here. Run a cell (⌘↩) to start a kernel.
+              </p>
+            )
+          ) : null}
+          {pane === 'files' ? <CodeTree repoId={repoId} writable={model.writable} /> : null}
+          {pane === 'outline' ? <Outline tab={model.tab} /> : null}
+          {pane === 'find' ? <SearchPanel repoId={repoId} /> : null}
+          {pane === 'debugger' ? <DebugSide repoId={repoId} def={def} /> : null}
+          {pane === 'problems' ? <ProblemsPanel /> : null}
+        </Panel>
+      ) : null}
+      {withPlots ? (
+        <Panel
+          k="P"
+          title="Plots"
+          meta={plotTitle}
+          label="Plots"
+          className="tw-sci-plots"
+          actions={
+            <>
+              <PlotTools session={session} current={front?.id ?? null} />
+              {both ? <HidePart part="plots" name="the plots" /> : null}
+            </>
+          }
+        >
+          <PlotsBody session={session} current={front?.id ?? null} onPick={setPlot} />
+        </Panel>
+      ) : null}
+      {both && front ? (
         // The border stands in the gap under the first row.
         <Edge
           ide={def.id}
@@ -653,7 +694,7 @@ function LowPanel({
   );
 }
 
-export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
+export function ThreadworkScience({ def, repoId, access, islands }: LayoutProps) {
   const root = useRef<HTMLDivElement | null>(null);
   const { prefs } = useLook(def.id);
   const model = useAtman(def, repoId, access);
@@ -680,11 +721,22 @@ export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
         }))
       : [];
 
-  // The values and the plots, and the console: both always show, at the place where you docked them.
+  const sidePane = useSidePane(
+    <SideFrame>
+      <SideView def={def} repoId={repoId} islands={islands} access={access} />
+    </SideFrame>,
+  );
+  // The values and the plots, and the console: a run shows the console, an icon shows each of them.
+  const toolsOpen = usePaneOpen(def.id);
+  const lowOpen = usePaneOpen(def.id, 'panel');
+  const parts = useAtmanUi((s) => s.parts);
+  const viewName = SIDE_PANES.find((p) => p.id === panes.side)?.title ?? 'Variables';
   const docked: Panes = {
+    side: sidePane,
     tools: {
-      name: 'Variables and plots',
-      open: true,
+      name: !parts.plots ? viewName : parts.view ? `${viewName} and plots` : 'Plots',
+      open: toolsOpen,
+      ...paneFold(def.id, 'tools'),
       node: (
         <SidePanels
           def={def}
@@ -698,7 +750,8 @@ export function ThreadworkScience({ def, repoId, access }: LayoutProps) {
     },
     panel: {
       name: 'Console',
-      open: true,
+      open: lowOpen,
+      ...paneFold(def.id, 'panel'),
       node: (
         <LowPanel
           repoId={repoId}

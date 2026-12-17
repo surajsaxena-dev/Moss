@@ -3,8 +3,8 @@
  * the request reads as one sentence. "Get payments from staging v2 where
  * status is succeeded and limit is 5, signed with payments.token. Then check
  * 2 things and keep lastPayment." Each word in a box is a part: a click
- * opens its card. The address as text stays under it, and the answer
- * replies as a sentence too.
+ * opens its card. The method and the address stay under it as text that you
+ * can change, and the answer replies as a sentence too.
  */
 
 import { type CSSProperties, useLayoutEffect, useRef } from 'react';
@@ -16,11 +16,14 @@ import { runKey, setPlace, usePulse } from '../run.ts';
 import { useRequests } from '../sets.ts';
 import { AnswerPanel } from './AnswerPanel.tsx';
 import { AssistDock } from './Assist.tsx';
+import { sendShown } from './act.ts';
 import { authOf } from './auth.ts';
+import { shownLine } from './edits.ts';
 import { Floats } from './Floats.tsx';
 import { Ico } from './icons.tsx';
+import { LineFoot, RequestLine } from './Line.tsx';
 import { useLean } from './motion.tsx';
-import { ReqHead, sendNow } from './Request.tsx';
+import { ReqHead } from './Request.tsx';
 import { anchorOf, openStudio, type PartId, togglePart, usePage, useRoomUi } from './state.ts';
 import { useResolved } from './values.ts';
 
@@ -89,7 +92,8 @@ export function SentencePage({
   const send = useRef<HTMLButtonElement | null>(null);
   useLean(send);
   const doc = info.doc;
-  const url = doc.url ?? '';
+  // The sentence reads the line that shows: the one of the file, or the one that you typed.
+  const { method, url } = shownLine(doc, page.line);
   const at = repo ? versionOf(repo.collections, info.path) : null;
   const auth = authOf(doc, info.path, repoId);
   const secret =
@@ -99,7 +103,7 @@ export function SentencePage({
   const kept = keptBy(doc);
   const out = run?.phase === 'sending' || run?.phase === 'waiting';
   const fresh = !!run?.shot?.fresh && run.phase === 'done';
-  const liveSend = resolved.live && !!doc.method && doc.method !== 'GET';
+  const liveSend = resolved.live && method !== 'GET';
 
   // The words come in once when the page opens; Send presses for a new answer.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the motion plays when the page opens
@@ -151,7 +155,7 @@ export function SentencePage({
       <div ref={box} className={`pr-sentence ${out ? 'is-out' : ''}`} data-testid="pulse-sentence">
         <p className="pr-sent">
           <span className="pr-verb" style={style()}>
-            {VERBS[doc.method ?? 'GET'] ?? doc.method}
+            {VERBS[method] ?? method}
           </span>{' '}
           {tok('is-res', 'query', resourceOf(url), url)} from{' '}
           <span className="pr-tok is-place" style={style()}>
@@ -237,9 +241,7 @@ export function SentencePage({
         </p>
         <div className="pr-rawl">
           <span className="pr-cap">As text</span>
-          <code>
-            {doc.method} {url}
-          </code>
+          <RequestLine repoId={repoId} info={info} values={resolved.values} />
           <button
             ref={send}
             type="button"
@@ -248,17 +250,18 @@ export function SentencePage({
             title={liveSend ? 'Send to a live place: Pulse asks first' : 'Send ⌘↩'}
             disabled={out}
             data-send={info.path}
-            onClick={() => sendNow(repoId, info.path, doc, resolved.live)}
+            onClick={() => void sendShown(repoId, info.path)}
             data-testid="pulse-send"
           >
             {out ? (
               <Orb activity={run?.phase === 'waiting' ? 'signin' : 'running'} size={20} />
             ) : (
-              <Ico name="send" size={20} stroke={2} />
+              <Ico name="send" size={14} stroke={2} />
             )}
             <i className="pr-ring" aria-hidden />
           </button>
         </div>
+        <LineFoot repoId={repoId} info={info} />
       </div>
       <div className={`pr-reply ${fresh ? 'is-land' : ''}`}>
         <AnswerPanel

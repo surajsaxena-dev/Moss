@@ -38,8 +38,13 @@ export interface SendArgs {
   headers: Array<[string, string]>;
   body?: string;
   bodyBase64?: string;
+  /** A body with files: Enigma reads each file itself. */
+  pieces?: BodyPiece[];
   timeoutMs?: number;
 }
+
+/** A piece of a body: a text (with the names of its secrets), or a file of this Mac. */
+export type BodyPiece = { text: string } | { file: string };
 
 /** A host that the person allowed for Moss in one repo. */
 export interface HostInfo {
@@ -68,6 +73,8 @@ export const WORDS = {
 /** What went wrong with a call of the group "net". */
 export type NetProblem =
   | { kind: 'consent'; host: string; secrets: string[]; repoId: string | null }
+  /** A file outside the repo that you did not allow yet. */
+  | { kind: 'file'; file: string }
   | { kind: 'no' }
   | { kind: 'old' }
   | { kind: 'blocked' }
@@ -78,7 +85,14 @@ export function problemOf(error: unknown): NetProblem {
   if (!(error instanceof KernelCallError))
     return { kind: 'other', code: 'E_INTERNAL', text: (error as Error)?.message ?? String(error) };
   const d = error.details as
-    | { consent?: string; host?: string; secrets?: unknown; repoId?: unknown; issues?: unknown }
+    | {
+        consent?: string;
+        host?: string;
+        file?: string;
+        secrets?: unknown;
+        repoId?: unknown;
+        issues?: unknown;
+      }
     | undefined;
   if (error.code === 'E_DENIED' && d?.consent === 'needed' && typeof d.host === 'string')
     return {
@@ -89,6 +103,8 @@ export function problemOf(error: unknown): NetProblem {
         : [],
       repoId: typeof d.repoId === 'string' ? d.repoId : null,
     };
+  if (error.code === 'E_DENIED' && d?.consent === 'needed' && typeof d.file === 'string')
+    return { kind: 'file', file: d.file };
   if (error.code === 'E_CONFIRM_DENIED') return { kind: 'no' };
   if (error.code === 'E_UNKNOWN_CALL') return { kind: 'old' };
   // A Rumi from before the consents of each repo refuses the repo of a call.
@@ -103,6 +119,7 @@ export function problemOf(error: unknown): NetProblem {
 export function problemText(p: NetProblem): string {
   switch (p.kind) {
     case 'consent':
+    case 'file':
       return WORDS.ask;
     case 'no':
       return WORDS.no;
@@ -150,6 +167,58 @@ export async function netRevoke(host: string, repoId: string): Promise<boolean> 
 export async function netHosts(repoId?: string): Promise<HostInfo[]> {
   const r = await kernel.call<{ hosts: HostInfo[] }>('net.hosts', repoId ? { repoId } : {});
   return r.hosts;
+}
+
+// ---- The files that a request sends ---------------------------------------------------------------
+
+/** A file of this Mac: its path from the root of the repo, or "~/…" outside of it. */
+export interface SentFile {
+  path: string;
+  name: string | null;
+  bytes: number;
+  inRepo: boolean;
+}
+
+/** Choose a file in the file chooser of the Mac: that is its consent too. Null when you cancel. */
+export async function filePick(repoId: string): Promise<SentFile | null> {
+  const r = await kernel.call<{ file: SentFile | null }>('net.file.pick', { repoId }, 600_000);
+  return r.file;
+}
+
+/** Ask for a file outside the repo that a request names (Enigma asks in its dialog). */
+export async function fileAllow(repoId: string, path: string): Promise<SentFile> {
+  const r = await kernel.call<{ file: SentFile }>(
+    'net.file.allow',
+    { repoId, path },
+    DIALOG_TIMEOUT,
+  );
+  return r.file;
+}
+
+export type FileState =
+  | { state: 'ready'; file: SentFile }
+  | { state: 'ask'; path: string }
+  | { state: 'missing' };
+
+/** Whether a file is there, and whether it may go. */
+export function fileStat(repoId: string, path: string): Promise<FileState> {
+  return kernel.call<FileState>('net.file.stat', { repoId, path });
+}
+
+/** The files outside the repo that you allowed for its requests. */
+export async function filesAllowed(
+  repoId: string,
+): Promise<Array<{ path: string; allowedAt: string }>> {
+  const r = await kernel.call<{ files: Array<{ path: string; allowedAt: string }> }>(
+    'net.file.list',
+    { repoId },
+  );
+  return r.files;
+}
+
+/** Take the consent of a file back. */
+export async function fileForget(repoId: string, path: string): Promise<void> {
+  await kernel.call('net.file.forget', { repoId, path });
 }
 
 // ---- The hosts that the person allowed -----------------------------------------------------------

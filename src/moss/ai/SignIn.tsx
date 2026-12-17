@@ -11,13 +11,26 @@
 import { openUrl } from '@engine';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 import { type XtermHandle, XtermView, xtermTheme } from '../../terminal/XtermView.tsx';
 import { Orb } from '../../ui/fx/index.ts';
 import { signedInWith } from './account.ts';
-import { PROGRAM, PROVIDER_NAME } from './model.ts';
+import { nameOf, PROGRAM, PROVIDER_NAME, programTitle } from './model.ts';
 import { Glint, Icon } from './parts.tsx';
-import { type Signin, signinWords } from './signin.ts';
-import { closeTask, startTask, useAi } from './store.ts';
+import { type Signin, signinKey, signinWords } from './signin.ts';
+import {
+  accountFor,
+  closeTask,
+  dropHeld,
+  frontKey,
+  goOnWith,
+  loadProviders,
+  readyOthers,
+  setView,
+  startTask,
+  threadOf,
+  useAi,
+} from './store.ts';
 
 /** Which card holds the terminal of a task. */
 const useHolder = create<{ holder: Record<string, string> }>(() => ({ holder: {} }));
@@ -41,6 +54,151 @@ function Done({ task }: { task: Signin }) {
     <div className="ai-signed" role="status" data-testid="ai-signed">
       <Icon name="check" />
       {task.kind === 'install' ? 'Installed' : 'Signed in'} · {who}. The card closes on its own.
+    </div>
+  );
+}
+
+/**
+ * In the chat of an assistant that cannot answer yet: sign in, or get its program. The question
+ * that you asked waits here, and goes when the account is there. An assistant that is ready can
+ * take it instead.
+ */
+export function SignInFirst({ repoId }: { repoId: string }) {
+  const provider = useAi((s) => s.provider);
+  const state = useAi((s) => accountFor(s, repoId, provider));
+  const held = useAi((s) => s.held[frontKey(s, repoId, provider)]);
+  const others = useAi(useShallow((s) => readyOthers(s, repoId, provider)));
+  const profileId = useAi(
+    (s) => threadOf(s, repoId, provider)?.session.profileId ?? s.profileOf[provider] ?? 'default',
+  );
+  const name = useAi((s) => nameOf(s.providers, provider, profileId));
+  if (state !== 'signed-out' && state !== 'missing') return null;
+  const missing = state === 'missing';
+  if (provider === 'own')
+    return (
+      <OwnNotReady
+        repoId={repoId}
+        name={name}
+        missing={missing}
+        held={held?.text ?? null}
+        others={others}
+      />
+    );
+  return (
+    <>
+      <div className="ai-notice" role="status" data-testid="ai-signin-first" data-state={state}>
+        <span className="ai-ni is-i">
+          <Icon name={missing ? 'get' : 'key'} />
+        </span>
+        <div>
+          <strong>
+            {missing ? `${programTitle(provider)} is not on this Mac` : `Sign in to ${name}`}
+          </strong>
+          <p>
+            {missing
+              ? `Moss runs your own ${PROGRAM[provider]}. Its official install opens in a card here.`
+              : 'You are not signed in. Moss uses your own account, and the sign-in opens in a card here.'}
+          </p>
+          {held ? (
+            <div className="ai-queued" data-testid="ai-held">
+              <b>Waits</b>
+              <span>{held.text}</span>
+              <button type="button" aria-label="Drop the question" onClick={() => dropHeld(repoId)}>
+                <Icon name="close" size={12} />
+              </button>
+            </div>
+          ) : null}
+          <div className="ai-acts">
+            <Glint
+              tone="p"
+              size="sm"
+              data-testid="ai-signin-go"
+              onClick={() =>
+                void startTask(missing ? 'install' : 'login', provider, profileId, repoId)
+              }
+            >
+              {missing ? `Get ${PROGRAM[provider]}` : 'Sign in'}
+            </Glint>
+            {missing || provider === 'antigravity' ? null : (
+              <Glint size="sm" onClick={() => setView('accounts')}>
+                Use an API key
+              </Glint>
+            )}
+            <Glint size="sm" onClick={() => void loadProviders(true, true)}>
+              Look again
+            </Glint>
+            {others.map((p) => (
+              <Glint key={p} size="sm" onClick={() => goOnWith(p, repoId)}>
+                {held ? `Ask ${PROVIDER_NAME[p]} instead` : `Use ${PROVIDER_NAME[p]}`}
+              </Glint>
+            ))}
+          </div>
+        </div>
+      </div>
+      <SigninCard taskKey={signinKey(missing ? 'install' : 'login', provider, profileId)} />
+    </>
+  );
+}
+
+/**
+ * An assistant of your own that cannot answer yet: its program is not found, or its address wants
+ * a key. Both are fixed in its form; the question waits here meanwhile.
+ */
+function OwnNotReady({
+  repoId,
+  name,
+  missing,
+  held,
+  others,
+}: {
+  repoId: string;
+  name: string;
+  missing: boolean;
+  held: string | null;
+  others: ReturnType<typeof readyOthers>;
+}) {
+  return (
+    <div
+      className="ai-notice"
+      role="status"
+      data-testid="ai-signin-first"
+      data-state={missing ? 'missing' : 'signed-out'}
+    >
+      <span className="ai-ni is-i">
+        <Icon name={missing ? 'prompt' : 'key'} />
+      </span>
+      <div>
+        <strong>
+          {missing ? `Moss does not find the program of ${name}` : `${name} needs a key`}
+        </strong>
+        <p>
+          {missing
+            ? 'Install it, or change its path in its form. Then look again.'
+            : 'Its address is not on this Mac, so it takes a key. Moss keeps the key in the vault.'}
+        </p>
+        {held ? (
+          <div className="ai-queued" data-testid="ai-held">
+            <b>Waits</b>
+            <span>{held}</span>
+            <button type="button" aria-label="Drop the question" onClick={() => dropHeld(repoId)}>
+              <Icon name="close" size={12} />
+            </button>
+          </div>
+        ) : null}
+        <div className="ai-acts">
+          <Glint tone="p" size="sm" data-testid="ai-own-fix" onClick={() => setView('accounts')}>
+            {missing ? 'Change it' : 'Add its key'}
+          </Glint>
+          <Glint size="sm" onClick={() => void loadProviders(false, true)}>
+            Look again
+          </Glint>
+          {others.map((p) => (
+            <Glint key={p} size="sm" onClick={() => goOnWith(p, repoId)}>
+              {held ? `Ask ${PROVIDER_NAME[p]} instead` : `Use ${PROVIDER_NAME[p]}`}
+            </Glint>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

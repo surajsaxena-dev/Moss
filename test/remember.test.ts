@@ -28,7 +28,12 @@ vi.mock('@engine', () => ({
   },
 }));
 
-(globalThis as { window?: unknown }).window ??= globalThis;
+// The window of the page: the timers of this test, and the events of the page.
+const page = new EventTarget();
+(globalThis as { window?: unknown }).window ??= Object.assign(globalThis, {
+  addEventListener: page.addEventListener.bind(page),
+  removeEventListener: page.removeEventListener.bind(page),
+});
 
 const { placeNow, startRemember } = await import('../src/remember.ts');
 const { useCode } = await import('../src/moss/store.ts');
@@ -95,6 +100,18 @@ describe('where Moss is', () => {
     expect(calls).toEqual([]);
     state = 'online';
     for (const fn of stateListeners) fn('online');
+    vi.advanceTimersByTime(400);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('sends the place at once when the page goes, before the wait ends', () => {
+    useCode.setState({ repoId: 'r_ab12cd34ef' });
+    useMoss.setState({ room: 'zeal' });
+    expect(calls).toEqual([]);
+    page.dispatchEvent(new Event('pagehide'));
+    expect(calls).toEqual([
+      { name: 'app.remember', args: { repoId: 'r_ab12cd34ef', room: 'zeal' } },
+    ]);
     vi.advanceTimersByTime(400);
     expect(calls).toHaveLength(1);
   });

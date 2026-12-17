@@ -13,8 +13,23 @@ import { type KernelCallError, kernel } from '@engine';
 import { DIALOG_CAP, neededConsent } from '../../kernel/access.ts';
 import { toast } from '../../ui/toast.ts';
 import { guardBeforeCommit } from '../Guard.tsx';
-import { type Changes, changesOf, chunks, type GitStatusFull, type MergePreview } from './model.ts';
-import { refreshAll, refreshStatus, repoGit, setNotice, useGit } from './store.ts';
+import {
+  type Changes,
+  changesOf,
+  chunks,
+  type GitStatusFull,
+  gitReason,
+  type MergePreview,
+} from './model.ts';
+import {
+  type Notice,
+  openGit,
+  refreshAll,
+  refreshStatus,
+  repoGit,
+  setNotice,
+  useGit,
+} from './store.ts';
 
 export interface Outcome<T = unknown> {
   ok: boolean;
@@ -58,6 +73,16 @@ function wordsOf(error: unknown): { text: string; need: 'write' | 'shell' | null
 }
 
 /**
+ * What git or a hook wrote before a call failed: `details.output` (a commit), or an error of several lines
+ * (a switch, a new branch). Null when the error is only a sentence of the kernel.
+ */
+function outputOf(error: unknown, words: string): string | null {
+  const said = (error as KernelCallError | undefined)?.details?.output;
+  if (typeof said === 'string' && said.trim() !== '') return said.trim();
+  return words.trim().includes('\n') ? words.trim() : null;
+}
+
+/**
  * Run an action: one at a time, with a word in the sheet while it runs, and a note when it fails. The
  * status is read again at the end, because git tells the page too late for a quick change.
  */
@@ -73,8 +98,10 @@ async function attempt<T>(
     const value = await fn();
     return { ok: true, value, message: null, need: null };
   } catch (error) {
-    const { text, need } = wordsOf(error);
-    setNotice({ tone: 'error', text, need });
+    const { text: words, need } = wordsOf(error);
+    const output = outputOf(error, words);
+    const text = (output && gitReason(output)) ?? words;
+    setNotice({ tone: 'error', text, output, need });
     if (useGit.getState().openFor === null) toast(text, { tone: 'error' });
     return { ok: false, message: text, need };
   } finally {
@@ -102,6 +129,25 @@ function announce(text: string, undo?: () => void): void {
 function say(text: string, tone: 'info' | 'error' = 'info', loud = true): void {
   setNotice({ tone, text, need: null });
   if (loud && useGit.getState().openFor === null) toast(text, tone === 'error' ? { tone } : {});
+}
+
+/**
+ * Tell why git stopped: its own reason, and all that it wrote under it in the sheet. With the sheet closed,
+ * a toast gives the reason and opens the sheet, where the output waits. Returns the reason.
+ */
+function tellStopped(repoId: string, r: RunResult, otherwise = 'Git stopped.'): string {
+  const output = r.output.trim();
+  const text = (gitReason(output) ?? (r.summary.trim() || otherwise)).slice(0, 600);
+  const notice: Notice = { tone: 'error', text, output: output || null, need: null };
+  setNotice(notice);
+  if (useGit.getState().openFor === null) {
+    const show = () => {
+      openGit(repoId);
+      setNotice(notice);
+    };
+    toast(text, { tone: 'error', action: { label: 'Show', run: show } });
+  }
+  return text;
 }
 
 /** The status as it is now (the sheet shows the one that it has; an action reads again). */
@@ -199,7 +245,7 @@ async function undoCommit(repoId: string): Promise<void> {
     ),
   );
   if (r.ok && r.value?.ok) say('The commit is undone. Its changes are staged again.');
-  else if (r.ok) say(r.value?.summary || 'Moss could not undo the commit.', 'error');
+  else if (r.ok && r.value) tellStopped(repoId, r.value, 'Moss could not undo the commit.');
 }
 
 /**
@@ -251,10 +297,8 @@ async function run(
     kernel.call<RunResult>('gitx.run', { repoId, action, values }, 12 * 60_000),
   );
   if (r.ok && r.value && !r.value.ok) {
-    // The action ran and git stopped: the words of the kernel say why.
-    const text = (r.value.summary || r.value.output || 'Git stopped.').trim().slice(0, 600);
-    say(text, 'error');
-    return { ...r, ok: false, message: text };
+    // The action ran and git stopped: its own output says why.
+    return { ...r, ok: false, message: tellStopped(repoId, r.value) };
   }
   return r;
 }

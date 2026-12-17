@@ -358,7 +358,7 @@ pub async fn turn(programs: &Programs, req: TurnRequest) -> TurnResult {
         max_tokens: req.max_tokens,
         server,
         builtin_tools,
-        persist_session: true,
+        persist_session: req.persist,
         env: status::profile_env(&req.profile),
         effort: req.effort,
         permissions: Some(Arc::new(Panel { host })),

@@ -193,6 +193,10 @@ impl Host for DevHost {
     fn choose_folder(&self, message: String) -> BoxFuture<Option<PathBuf>> {
         self.fixed.choose_folder(message)
     }
+
+    fn choose_file(&self, message: String, ending: Option<&'static str>) -> BoxFuture<Option<PathBuf>> {
+        self.fixed.choose_file(message, ending)
+    }
 }
 
 /// Start the server. It runs until `Running::stop` (or the end of the process).

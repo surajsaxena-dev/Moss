@@ -604,6 +604,7 @@ export type BarGlyphName =
   | 'pulse'
   | 'cloud'
   | 'languages'
+  | 'extensions'
   | 'variables'
   | 'plots'
   | 'cells'
@@ -637,6 +638,10 @@ export const BAR_GLYPHS: Record<BarGlyphName, readonly string[]> = {
   pulse: ['M3 12h4l2.5-6 4 12 2.5-6H21'],
   cloud: ['M7 18.5a4.5 4.5 0 0 1-.5-8.97A6 6 0 0 1 18 9.5a4.5 4.5 0 0 1 .5 9z'],
   languages: ['M4 6h9M8.5 4v2M6 6c0 4 3 7 6 8M11 6c0 3-2.5 7-6.5 9M13 20l3.5-8 3.5 8M14 17.5h5'],
+  // A piece, and one more to add.
+  extensions: [
+    'M5.5 8h7A1.5 1.5 0 0 1 14 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 4 17.5v-8A1.5 1.5 0 0 1 5.5 8zM18 3.5v6M15 6.5h6',
+  ],
   // The extras of the IDEs: the values of a kernel, its plots, the cells of a notebook, the
   // launch path of Gusto and its run settings.
   variables: [

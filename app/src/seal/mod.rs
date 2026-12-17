@@ -18,6 +18,7 @@ mod macho;
 mod verify;
 
 pub use verify::{Damage, PublicKeys, Report, SPEC, verify};
+pub(crate) use verify::verify_signatures;
 
 mod keys {
     // ED25519_PUBLIC and MLDSA65_PUBLIC: empty without a seal. Made by build.rs.
@@ -27,6 +28,12 @@ mod keys {
 /// True when this build has a lock: a release build with the public keys inside.
 pub const SEALED: bool = !cfg!(debug_assertions) && !keys::ED25519_PUBLIC.is_empty();
 
+/// The public keys of the publisher inside this build (empty without a seal). The self-update
+/// checks each update with them too.
+pub(crate) fn keys() -> PublicKeys<'static> {
+    PublicKeys { ed25519: keys::ED25519_PUBLIC, mldsa65: keys::MLDSA65_PUBLIC }
+}
+
 /// The text of the dialog, for what changed.
 pub fn damaged_message(what: &str) -> String {
     format!(
@@ -35,7 +42,7 @@ pub fn damaged_message(what: &str) -> String {
 }
 
 /// The `Contents` folder of the running app: the program is `<app>/Contents/MacOS/<name>`.
-fn contents_of(exe: &std::path::Path) -> Option<&std::path::Path> {
+pub(crate) fn contents_of(exe: &std::path::Path) -> Option<&std::path::Path> {
     let macos = exe.parent()?;
     let contents = macos.parent()?;
     (macos.file_name()? == "MacOS" && contents.file_name()? == "Contents").then_some(contents)
@@ -51,7 +58,7 @@ pub fn check_at_start() -> Result<(), String> {
         return Ok(());
     }
     let started = std::time::Instant::now();
-    let keys = PublicKeys { ed25519: keys::ED25519_PUBLIC, mldsa65: keys::MLDSA65_PUBLIC };
+    let keys = keys();
     let result = match std::env::current_exe() {
         Ok(exe) => match contents_of(&exe) {
             Some(contents) => verify(contents, &keys),

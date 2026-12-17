@@ -59,7 +59,8 @@ describe('the IDEs of Moss', () => {
       expect(terminalColors(id)).toBe(terminalColors(id));
     }
     // Each IDE starts with "auto": its own Dark or Pastel, as the desktop is.
-    for (const d of IDES) expect(d.theme === 'auto' || THEME_IDS.includes(d.theme)).toBe(true);
+    for (const d of IDES)
+      expect(d.theme === 'auto' || (THEME_IDS as readonly string[]).includes(d.theme)).toBe(true);
     expect(IDE_THEMES.grove.chrome.surface).toBe('#0F1312');
     expect(IDE_THEMES.basalt.chrome.accent).toBe('#FF8A70');
   });

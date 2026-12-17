@@ -315,6 +315,48 @@ describe('share', () => {
     });
   });
 
+  it('shows the reason and the whole output when git stops, not "Read its output"', async () => {
+    const output = [
+      'From github.com:shop/shop',
+      '   1a2b3c4..5d6e7f8  main -> origin/main',
+      'error: Your local changes to the following files would be overwritten by merge:',
+      '\tREADME.md',
+      'Please commit your changes or stash them before you merge.',
+      'Aborting',
+    ].join('\n');
+    const reason = 'Your local changes to the following files would be overwritten by merge.';
+    answers.set('gitx.run', () =>
+      run({ ok: false, summary: 'Git stopped. Read its output.', output: `${output}\n` }),
+    );
+    expect(await actions.pull(R)).toMatchObject({ ok: false, message: reason });
+    expect(useGit.getState().notice).toMatchObject({ tone: 'error', text: reason, output });
+    // With the sheet closed, the toast says why, and "Show" opens the sheet with the output.
+    expect(toasts.at(-1)).toMatchObject({ text: reason, action: { label: 'Show' } });
+    toasts.at(-1)?.action?.run();
+    expect(useGit.getState()).toMatchObject({ openFor: R, notice: { output } });
+  });
+
+  it('shows what a hook wrote when it stops a commit, and an error of several lines', async () => {
+    const hook = 'lint: 2 problems\nsrc/cart.ts:4 unused name\nerror: fix the problems first';
+    answers.set('git.commit', () => {
+      throw new KernelCallError('E_INVALID', 'git did not make the commit.', { output: hook });
+    });
+    expect(await actions.commit(R, 'Add it')).toMatchObject({ ok: false });
+    expect(useGit.getState().notice).toMatchObject({
+      text: 'Fix the problems first',
+      output: hook,
+    });
+    const why = 'error: README.md would be overwritten by checkout.\nAborting';
+    answers.set('git.switch', () => {
+      throw new KernelCallError('E_CONFLICT', why);
+    });
+    await actions.switchBranch(R, 'feature');
+    expect(useGit.getState().notice).toMatchObject({
+      text: 'README.md would be overwritten by checkout.',
+      output: why,
+    });
+  });
+
   it('gets the latest with a merge, fetches, and offers Undo for a pull', async () => {
     answers.set('gitx.run', () => run());
     await actions.pull(R);

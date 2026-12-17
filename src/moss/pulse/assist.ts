@@ -9,6 +9,7 @@
  *   and a part of the answer. Secrets are names there ({{secret:name}}):
  *   Rumi masks their values in each answer.
  * - A run takes a few seconds; the card shows that Assist thinks.
+ * - A run that cannot start says what it needs: your OK, a sign-in or Claude Code (AssistNeed).
  */
 import { KernelCallError, kernel } from '@engine';
 
@@ -64,12 +65,15 @@ interface RunOut {
   error: string | null;
 }
 
-/** The problem of a run in plain words, with the kind "consent" when Claude may not read the repo yet. */
+/** What a run needs first: your OK for this repo, a sign-in, or Claude Code itself. */
+export type AssistNeed = 'consent' | 'signed-out' | 'missing';
+
+/** The problem of a run in plain words, with what you can do about it. */
 export class AssistProblem extends Error {
-  readonly consent: boolean;
-  constructor(message: string, consent = false) {
+  readonly need: AssistNeed | null;
+  constructor(message: string, need: AssistNeed | null = null) {
     super(message);
-    this.consent = consent;
+    this.need = need;
   }
 }
 
@@ -81,13 +85,21 @@ function problemOf(error: unknown): AssistProblem {
       (error.details?.consent === 'needed' || /give consent/i.test(error.message));
     if (error.code === 'E_DENIED' && /capabilit|assist/i.test(error.message) && !consent)
       return new AssistProblem('The kernel of Moss cannot ask Claude yet. Update it.');
-    return new AssistProblem(error.message, consent);
+    const connect = error.details?.connect;
+    if (connect === 'signed-out')
+      return new AssistProblem('You are not signed in to Claude on this Mac.', 'signed-out');
+    if (connect === 'missing')
+      return new AssistProblem(
+        'Assist runs your own Claude Code. It is not on this Mac.',
+        'missing',
+      );
+    return new AssistProblem(error.message, consent ? 'consent' : null);
   }
   return new AssistProblem(error instanceof Error ? error.message : 'Assist did not answer.');
 }
 
-/** Ask Rumi for the Claude consent of a repo (Rumi shows its own dialog). */
-export async function allowClaude(repoId: string): Promise<boolean> {
+/** Ask for the Claude consent of a repo (Moss shows its own dialog). */
+async function allowClaude(repoId: string): Promise<boolean> {
   try {
     await kernel.call('agent.consent', { repoId }, 120_000);
     return true;
@@ -135,7 +147,8 @@ function ensureEvents(): void {
 
 /**
  * Ask Assist and wait for its proposals (a run of Rumi stops after 3 minutes). `onRun` gets the
- * id of the run at once, so a card can stop it.
+ * id of the run at once, so a card can stop it. In a repo that Claude may not read yet, Moss asks
+ * you first, then the run goes on.
  */
 export async function askAssist(
   args: {
@@ -148,17 +161,27 @@ export async function askAssist(
   onRun?: (runId: string) => void,
 ): Promise<Proposals> {
   ensureEvents();
-  let run: RunOut;
-  try {
-    const r = await kernel.call<{ run: RunOut }>(
-      'pulse.assist',
-      args as unknown as Record<string, unknown>,
-      45_000,
-    );
-    run = r.run;
-  } catch (error) {
-    throw problemOf(error);
-  }
+  const start = async (): Promise<RunOut> => {
+    try {
+      const r = await kernel.call<{ run: RunOut }>(
+        'pulse.assist',
+        args as unknown as Record<string, unknown>,
+        45_000,
+      );
+      return r.run;
+    } catch (error) {
+      throw problemOf(error);
+    }
+  };
+  const run = await start().catch(async (error: AssistProblem) => {
+    if (error.need !== 'consent') throw error;
+    if (!(await allowClaude(args.repoId)))
+      throw new AssistProblem(
+        'Claude did not get your OK to read this repo, so nothing was sent.',
+        'consent',
+      );
+    return start();
+  });
   onRun?.(run.id);
   const until = Date.now() + 200_000;
   for (;;) {

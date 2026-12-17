@@ -138,14 +138,16 @@ function isDark(name: EditorThemeName): boolean {
   return themeDef(name).dark;
 }
 
-const made = new Map<string, Extension>();
+const made = new WeakMap<object, Extension>();
 
 /** The theme and the syntax colors of an editor theme. One extension for each theme, so the styles mount once. */
 export function editorTheme(name: EditorThemeName): Extension {
-  let ext = made.get(name);
+  // The key is the theme itself: a theme of an extension can change with an update, under its old name.
+  const key = isDesktopTheme(name) ? themes[name] : themeDef(name);
+  let ext = made.get(key);
   if (!ext) {
     ext = makeTheme(name);
-    made.set(name, ext);
+    made.set(key, ext);
   }
   return ext;
 }
@@ -252,7 +254,6 @@ function mossFinish(p: EditorPalette, dark: boolean): Record<string, Record<stri
     '.cm-searchMatch, .cm-selectionMatch, .cm-matchingBracket, .cm-nonmatchingBracket': {
       borderRadius: '3px',
     },
-    '.cm-tooltip': { borderRadius: '10px', overflow: 'hidden' },
     '.cm-tooltip-autocomplete > ul': { padding: '4px' },
     '.cm-tooltip-autocomplete > ul > li': { borderRadius: '6px', padding: '2px 8px' },
     '.cm-panels.cm-panels-top': { borderBottom: `1px solid ${p.border}` },
@@ -265,7 +266,7 @@ function makeTheme(name: EditorThemeName): Extension {
   const s = p.syntax;
   const view = EditorView.theme(
     {
-      '&': { color: p.ink, backgroundColor: p.bg, height: '100%', fontSize: '13px' },
+      '&': { color: p.ink, backgroundColor: p.bg, height: '100%', fontSize: '12px' },
       '&.cm-focused': { outline: 'none' },
       '.cm-scroller': { fontFamily: fonts.mono, lineHeight: '1.55' },
       '.cm-content': { caretColor: p.cursor, padding: '8px 0' },
@@ -296,7 +297,7 @@ function makeTheme(name: EditorThemeName): Extension {
         backgroundColor: p.tooltip,
         color: p.ink,
         border: `1px solid ${p.border}`,
-        borderRadius: isDesktopTheme(name) ? '10px' : '4px',
+        borderRadius: '10px',
         boxShadow: p.shadow,
       },
       '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
@@ -305,6 +306,15 @@ function makeTheme(name: EditorThemeName): Extension {
       },
       '.cm-panels': { backgroundColor: p.panel, color: p.ink },
       '.cm-panels.cm-panels-bottom': { borderTop: `1px solid ${p.border}` },
+      // The keys of Vim: the block cursor, and the line of ":" and "/". Its package has fixed colors.
+      '.cm-scroller .cm-fat-cursor': { background: p.cursor, color: `${p.bg} !important` },
+      '&:not(.cm-focused) .cm-scroller .cm-fat-cursor': { outline: `1px solid ${p.cursor}` },
+      '.cm-vim-panel': { fontFamily: fonts.mono, fontSize: '12px', padding: '3px 10px' },
+      '.cm-vim-panel span': { fontFamily: 'inherit !important' },
+      '.cm-vim-panel input': { color: p.ink, font: 'inherit' },
+      // Its note on the kind of the patterns: Moss has the one of Vim.
+      '.cm-vim-panel div > span + span': { display: 'none' },
+      '.cm-vim-message': { color: `${p.error} !important` },
       '.cm-textfield': {
         backgroundColor: p.field,
         border: `1px solid ${p.border}`,

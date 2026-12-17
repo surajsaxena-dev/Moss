@@ -16,6 +16,7 @@ use crate::claude::run::{AgentEvent, ClaudeRun, run};
 use crate::guard::{Guard, GuardOptions, MOSS_SERVER};
 use crate::secrets::secret_reason;
 use crate::service::Assist;
+use crate::store::DEFAULT_PROFILE;
 use crate::types::ProviderId;
 use crate::util::{Cancel, blocking, cut, new_id, now_iso};
 use enigma_core::paths::{check_rel, resolve};
@@ -726,13 +727,14 @@ async fn start(svc: &Arc<Assist>, runs: &Arc<Runs>, ctx: &Ctx, a: AssistArgs) ->
         _ => {}
     }
     let repo = ctx.core.repos.get(&a.repo_id)?;
-    if !svc.has_consent(&repo.id, ProviderId::Claude) {
+    if !svc.has_consent(&repo.id, ProviderId::Claude, DEFAULT_PROFILE) {
         return Err(EngineError::denied(format!("Give consent first: Claude may read the code of \"{}\".", repo.name))
             .with_details(json!({ "consent": "needed", "repoId": repo.id })));
     }
     let status = svc.provider_status(ProviderId::Claude, "default", false, false).await?;
     let Some(claude) = svc.programs.find(ProviderId::Claude).filter(|_| status.installed && status.auth.signed_in) else {
-        return Err(EngineError::unavailable("Claude Code is not ready. Open \"Connect your Claude\".").with_details(json!({ "connect": if status.installed { "signed-out" } else { "missing" } })));
+        let (say, connect) = if status.installed { ("Sign in to Claude first.", "signed-out") } else { ("Claude Code is not on this Mac.", "missing") };
+        return Err(EngineError::unavailable(say).with_details(json!({ "connect": connect })));
     };
     let active = runs.map().values().filter(|r| matches!(r.st().state, "queued" | "running")).count();
     if active >= ACTIVE {

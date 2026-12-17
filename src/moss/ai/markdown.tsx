@@ -191,6 +191,8 @@ export interface ReplyContext {
   /** The repo that a file link opens in, or null: then a file link is text. */
   repoId: string | null;
   live: boolean;
+  /** Leave the images out, with no words in their place (the badges of a README). */
+  noImages?: boolean;
 }
 
 function Anchor({ link, children }: { link: LinkKind; children: ReactNode }) {
@@ -284,11 +286,12 @@ export function renderReply(tree: Root, ctx: ReplyContext): ReactNode {
     );
   };
   // An image never loads here: the text says what it was.
-  const image = (alt: string, k2: string): ReactNode => (
-    <span key={k2} className="ai-md-img">
-      {alt ? `Image: ${alt}` : 'Image'}
-    </span>
-  );
+  const image = (alt: string, k2: string): ReactNode =>
+    ctx.noImages ? null : (
+      <span key={k2} className="ai-md-img">
+        {alt ? `Image: ${alt}` : 'Image'}
+      </span>
+    );
 
   function render(node: Nodes): ReactNode {
     switch (node.type) {
@@ -361,8 +364,11 @@ export function renderReply(tree: Root, ctx: ReplyContext): ReactNode {
           </li>
         );
       }
-      case 'link':
+      case 'link': {
+        // A badge is a link around an image: with no images, nothing is left to press.
+        if (ctx.noImages && node.children.every((c) => c.type === 'image')) return null;
         return link(node.url, kids(node));
+      }
       case 'image':
         return image(node.alt ?? '', k());
       case 'table': {
@@ -450,10 +456,12 @@ export function Reply({
   text,
   live = false,
   repoId = null,
+  noImages = false,
 }: {
   text: string;
   live?: boolean;
   repoId?: string | null;
+  noImages?: boolean;
 }) {
   const [ready, setReady] = useState(markdownReady());
   useEffect(() => {
@@ -470,8 +478,8 @@ export function Reply({
   const body = useMemo(() => {
     if (isJsonDocument(text)) return <ReplyCode code={text.trim()} lang="json" live={live} />;
     const tree = ready ? parseReply(text) : null;
-    return tree ? renderReply(tree, { repoId, live }) : <Plain text={text} />;
-  }, [text, ready, repoId, live]);
+    return tree ? renderReply(tree, { repoId, live, noImages }) : <Plain text={text} />;
+  }, [text, ready, repoId, live, noImages]);
   return (
     <div className="ai-said">
       {body}

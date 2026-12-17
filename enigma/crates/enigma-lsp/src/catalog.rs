@@ -79,7 +79,7 @@ pub struct Recipe {
     /// A file or a folder that must be in the folder of the install after the unpack: the program, or, for
     /// a server that Java starts, its folder of jars.
     pub entry: String,
-    /// True for a runtime (Java) that servers use, not a server.
+    /// True for a program that servers or extensions use (Java, Node.js, ripgrep), not a server.
     #[serde(default)]
     pub runtime: bool,
     /// The name of the npm package.
@@ -192,10 +192,10 @@ mod tests {
     #[test]
     fn recipes_say_what_they_are() {
         let mut ids: Vec<_> = recipes().iter().map(|r| r.id.as_str()).collect();
-        assert_eq!(ids.len(), 17);
+        assert_eq!(ids.len(), 19);
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 17, "an id twice");
+        assert_eq!(ids.len(), 19, "an id twice");
         for r in recipes() {
             assert!(
                 r.id.len() <= 64 && r.id.bytes().next().is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit()),
@@ -213,7 +213,7 @@ mod tests {
     #[test]
     fn downloads_come_from_the_list_over_https_with_a_hash() {
         let hosts = allowed_hosts();
-        assert_eq!(hosts.len(), 9);
+        assert_eq!(hosts.len(), 10);
         for r in recipes().iter().filter(|r| r.is_archive()) {
             let keys: Vec<_> = r.artifacts.keys().map(String::as_str).collect();
             assert!(

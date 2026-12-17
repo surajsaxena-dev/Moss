@@ -12,9 +12,11 @@
  *
  * The modules load when a name opens, so this file adds nothing to the first load of the page.
  */
+
 import { type AppParams, setAppOpener } from '@engine';
 import { openMoss } from '../nav.ts';
 import { toast } from '../ui/toast.ts';
+import { showSide } from './pins/store.ts';
 
 function focusTerminal(): void {
   window.setTimeout(
@@ -58,11 +60,12 @@ export async function openMossApp(app: string, params: AppParams = {}): Promise<
       return toast('Tasks run in the terminal now.');
     }
     case 'docs':
-      useCode.setState({ sidebar: true, side: 'files' });
+      showSide('files');
       return toast('The docs of a project are its Markdown files: open one from Files.');
     case 'explorer': {
       const path = typeof params.path === 'string' && params.path ? params.path : null;
-      useCode.setState({ sidebar: true, side: 'files', ...(path ? { selected: path } : {}) });
+      if (path) useCode.setState({ selected: path });
+      showSide('files');
       return;
     }
     default:

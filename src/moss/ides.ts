@@ -28,6 +28,7 @@
  * named themes and the other looks stay as choices.
  */
 import { isLook, type LookFamily, type LookId, lookFits } from './looks.ts';
+import { isNotebook } from './notebook/kinds.ts';
 import { isThemeId, type ThemeChoice } from './themes.ts';
 
 export type IdeId = string;
@@ -232,7 +233,7 @@ export const FIRST_IDE: IdeId = (IDES[0] as IdeDef).id;
  */
 export function fitOfPath(path: string): IdeId | null {
   const name = path.split('/').pop()?.toLowerCase() ?? '';
-  if (name.endsWith('.ipynb')) return 'zeal';
+  if (isNotebook(path)) return 'zeal';
   // Java, Kotlin and its scripts (.kts, also build.gradle.kts), Scala and sbt, Groovy and
   // Gradle (build.gradle, settings.gradle). Maven has pom.xml; Gradle has gradle.properties.
   if (/\.(?:java|kt|kts|scala|sc|sbt|groovy|gradle)$/.test(name)) return 'gusto';

@@ -410,7 +410,7 @@ mod tests {
 
     #[test]
     fn the_profile_environment() {
-        let env = profile_env(&ProfileEnv { home: Some(PathBuf::from("/p")), api_key: Some("k".to_owned()) });
+        let env = profile_env(&ProfileEnv { home: Some(PathBuf::from("/p")), api_key: Some("k".to_owned()), own: None });
         assert_eq!(env, [("CLAUDE_CONFIG_DIR".to_owned(), "/p".to_owned()), ("ANTHROPIC_API_KEY".to_owned(), "k".to_owned())]);
         assert!(profile_env(&ProfileEnv::default()).is_empty());
     }

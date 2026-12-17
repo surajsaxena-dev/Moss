@@ -2,7 +2,8 @@
 //!
 //! - An adapter starts one program (the debuggee) and talks to it with the protocol of its
 //!   language: the Chrome DevTools Protocol for Node, the helper of Moss for Python, the Debug
-//!   Adapter Protocol of Delve for Go, and JDWP for Java.
+//!   Adapter Protocol of Delve for Go, and JDWP for Java. The debugger of an extension speaks the
+//!   Debug Adapter Protocol too.
 //! - Paths in this contract are absolute. The manager changes them to repo paths before the
 //!   screens see them, and it masks each value.
 //! - An adapter must never hang the engine: it fails when its program ends.
@@ -18,6 +19,8 @@ pub enum Language {
     Python,
     Go,
     Java,
+    /// The debugger of an extension, for a configuration of .vscode/launch.json.
+    Extension,
 }
 
 impl Language {
@@ -27,6 +30,7 @@ impl Language {
             Language::Python => "python",
             Language::Go => "go",
             Language::Java => "java",
+            Language::Extension => "extension",
         }
     }
 }
@@ -104,8 +108,23 @@ pub struct Launch {
     /// Watch for deadlocks and a blocked event loop (always on in the mode "watch").
     pub watch: bool,
     pub tools: Tools,
+    /// The configuration for the debugger of an extension, complete. The fields above say nothing to it.
+    pub given: Option<serde_json::Value>,
     /// A private folder for the files of this run (mode 0700).
     pub runtime_dir: PathBuf,
+}
+
+/// A debug adapter that another module holds: the one of an extension, in the process of the extensions.
+/// Enigma speaks the Debug Adapter Protocol with it through two channels.
+pub struct Given {
+    /// The kind of the debugger, as launch.json names it: "lldb".
+    pub kind: String,
+    /// The configuration, once the extension made it complete, the tasks before it ran, and the adapter is there.
+    pub ready: enigma_core::BoxFuture<enigma_core::Result<serde_json::Value>>,
+    /// The messages to the adapter. The adapter ends when nobody holds this any more.
+    pub to: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
+    /// The messages of the adapter. When this ends, the adapter ended.
+    pub from: tokio::sync::mpsc::UnboundedReceiver<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

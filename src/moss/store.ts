@@ -37,10 +37,22 @@ export interface CodeTab {
   group: 0 | 1;
   /** The IDEs that have the file open. */
   ides: IdeId[];
+  /** The mode of the Vim keys ("insert"), while an editor with them shows the file. */
+  vim?: string | null;
 }
 
 export type PanelTab = 'terminal' | 'problems' | 'output' | 'tests' | 'debug' | 'profile';
-export type SoulSide = 'files' | 'search' | 'scm' | 'problems' | 'debug' | 'blueprint';
+export type SoulSide =
+  | 'files'
+  | 'open'
+  | 'search'
+  | 'scm'
+  | 'timeline'
+  | 'problems'
+  | 'debug'
+  | 'blueprint'
+  /** A view of an extension: "ext:" and its id. */
+  | `ext:${string}`;
 /** The views of Gauge (the resources of the repo, now and at scale). */
 export type GaugeView = 'now' | 'load' | 'code' | 'data' | 'deploy';
 /** A sheet over the IDE: the env doctor, or the commit guard. */
@@ -99,6 +111,7 @@ interface CodeStore extends IdeView {
   blame: boolean;
   /** A close that waits for an answer, because the file has changes. */
   closing: string | null;
+  /** The view that you opened last without a pin: the guest of the side view (pins/model.ts). */
   side: SoulSide;
   /** Gauge over the IDE, with its view in front, or null. */
   gauge: GaugeView | null;

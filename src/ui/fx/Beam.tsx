@@ -3,7 +3,8 @@
  * hue of the IDE. Put `<Beam>` inside the part (a card, a button, a bead): it fills the part, never
  * takes a click, and shows only while `active`.
  *
- * With "reduce motion" the light does not ride: a calm ring in the hue stays while the part runs.
+ * With "reduce motion" the light does not ride: a calm ring in the hue fades in and out while the part
+ * runs.
  * "Reduce transparency" takes the soft glow away. The library loads on the first `active`.
  */
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';

@@ -9,16 +9,22 @@ import {
   type CurlRequest,
   type CurlResult,
   curlToHttp,
+  fromRoot,
+  movesAfter,
   type PlainRequest,
   parseCurl,
   prefixOfHost,
+  type SecretMove,
+  secretText,
   suggestSecretName,
   toCurl,
   toFetch,
   tokenize,
   toPython,
   useVault,
+  withBody,
   withPlace,
+  withSecret,
 } from '../src/moss/pulse/curl.ts';
 import { buildRequest, parseRequest } from '../src/moss/pulse/format.ts';
 
@@ -235,7 +241,7 @@ describe('a pasted curl command', () => {
     expect(u.notes).toEqual([
       {
         flag: '--data-urlencode',
-        text: 'Pulse cannot read a file from the paste. Paste its text in the body.',
+        text: 'Pulse sends a file as the whole body or as a part of a form. Write its text here.',
       },
     ]);
     const j = read(`curl --json '{"a":1}' https://a.dev/`).request;
@@ -255,18 +261,66 @@ describe('a pasted curl command', () => {
     ]);
   });
 
-  it('notes a file that the paste names: Pulse cannot read it', () => {
-    const r = read('curl https://a.dev/ -d @body.json -H @headers.txt -b cookies.txt');
-    expect(r.request.method).toBe('POST');
-    expect(r.request.body).toBe('');
+  it('keeps the path of a file that is the body, and notes the files that it cannot send', () => {
+    const r = read('curl https://a.dev/ -d @./body.json -H @headers.txt -b cookies.txt');
+    expect(r.request).toMatchObject({
+      method: 'POST',
+      body: '< body.json',
+      bodyKind: 'file',
+      headers: [['Content-Type', 'application/json']],
+    });
     expect(r.notes).toEqual([
-      { flag: '-d', text: 'Pulse cannot read a file from the paste. Paste its text in the body.' },
       { flag: '-H', text: 'Pulse cannot read a file of headers. Write each header with -H.' },
       {
         flag: '-b',
         text: 'Pulse cannot read a cookie file. Write the cookies in a Cookie header.',
       },
     ]);
+    const bin = read('curl https://a.dev/ --data-binary "@$HOME/My Files/a.bin"').request;
+    expect(bin.body).toBe('< ~/My Files/a.bin');
+    expect(bin.headers).toEqual([['Content-Type', 'application/x-www-form-urlencoded']]);
+    expect(read('curl --json @/tmp/a.json https://a.dev/').request).toMatchObject({
+      body: '< /tmp/a.json',
+      headers: [
+        ['Content-Type', 'application/json'],
+        ['Accept', 'application/json'],
+      ],
+    });
+    // -T sends a PUT, and a folder gets the name of the file.
+    const put = read('curl -T "out/a b.zip" https://a.dev/files/?x=1').request;
+    expect(put).toMatchObject({ method: 'PUT', body: '< out/a b.zip', headers: [] });
+    expect(put.url).toBe('https://a.dev/files/a%20b.zip?x=1');
+    // A file next to a text is no body that Pulse can send: it says so.
+    const two = read('curl https://a.dev/ -d a=1 -d @more.txt');
+    expect(two.request.body).toBe('a=1');
+    expect(two.notes).toEqual([
+      {
+        flag: '-d',
+        text: 'Pulse sends a file as the whole body or as a part of a form. Write its text here.',
+      },
+    ]);
+    expect(read('curl https://a.dev/ -d @-').request.body).toBe('');
+  });
+
+  it('writes the file of a body from the folder of the request, and back from the root', () => {
+    const r = read('curl https://a.dev/ --data-binary @data/a.json').request;
+    const text = curlToHttp(r, { title: 'File', path: 'requests/shop/file.http' });
+    expect(text).toBe(
+      '# File\nPOST https://a.dev/\nContent-Type: application/json\n\n< ../../data/a.json\n',
+    );
+    const doc = parseRequest(text);
+    expect(doc.problems).toEqual([]);
+    const plain = { method: 'POST', url: 'https://a.dev/', headers: [], body: doc.body };
+    expect(toCurl(fromRoot('requests/shop/file.http', plain))).toBe(
+      "curl 'https://a.dev/' \\\n  --data-binary '@data/a.json'",
+    );
+    const home = { ...plain, body: '< ~/a "b".json' };
+    expect(toCurl(home)).toBe(
+      'curl \'https://a.dev/\' \\\n  --data-binary "@$HOME/a \\"b\\".json"',
+    );
+    expect(read(toCurl(home)).request.body).toBe(home.body);
+    expect(toFetch(home)).toContain('await openAsBlob(process.env.HOME + "/a \\"b\\".json")');
+    expect(toPython(home)).toContain('open(os.path.expanduser("~/a \\"b\\".json"), "rb")');
   });
 
   it('reads -u as a Basic Authorization, and its password as a secret', () => {
@@ -304,7 +358,7 @@ describe('a pasted curl command', () => {
       bodyKind: 'multipart',
       parts: [
         { name: 'title', value: 'Spring sale' },
-        { name: 'logo', file: './images/logo.png', type: 'image/png' },
+        { name: 'logo', file: 'images/logo.png', type: 'image/png' },
         { name: 'doc', file: 'my;file.pdf' },
         { name: 'note', value: 'hi', type: 'text/plain' },
         { name: 'raw', value: '@not-a-file' },
@@ -313,7 +367,10 @@ describe('a pasted curl command', () => {
       settings: {},
     });
     expect(r.notes).toEqual([
-      { flag: '-F', text: 'Pulse cannot read a file from the paste. Paste its text in the body.' },
+      {
+        flag: '-F',
+        text: 'Pulse sends a file as the whole body or as a part of a form. Write its text here.',
+      },
     ]);
   });
 
@@ -468,6 +525,78 @@ describe('the secrets of a paste', () => {
     expect(useVault(basic.request, [{ secret, name: 'Not A Name' }]).headers).toEqual(
       basic.request.headers,
     );
+  });
+});
+
+describe('a paste that you change', () => {
+  const paste = read(
+    `curl 'https://api.payments.dev/v1/x?api_key=pk_1abc&b=2' -H 'authorization: Bearer sk_test_1' -H 'x-id: 7' --data '{"a":1}'`,
+  );
+  const start: SecretMove[] = paste.secrets.map((secret) => ({
+    secret,
+    name: secret.suggest,
+    keep: true,
+    stored: false,
+  }));
+  const known = new Map(start.map((m) => [m.name, m.secret.value]));
+  const names = (moves: SecretMove[]) => moves.map((m) => m.name);
+
+  it('keeps the name and the state of each secret that is still there', () => {
+    const mine = start.map((m) => ({ ...m, name: `my.${m.secret.where}`, stored: true }));
+    const next = { ...paste.request, method: 'PUT', url: `${paste.request.url}&c=3` };
+    expect(movesAfter(next, mine)).toEqual(mine);
+    // A secret that you took out goes, and the other one stays as it was.
+    const bare = { ...paste.request, url: 'https://api.payments.dev/v1/x' };
+    expect(names(movesAfter(bare, mine))).toEqual(['my.header']);
+  });
+
+  it('gives a new value the name of the old one, or the next name when the vault has the old one', () => {
+    const [token] = start;
+    if (!token) throw new Error('no secret');
+    const next = withSecret(paste.request, token.secret, 'sk_test_$&2');
+    expect(next.headers[0]).toEqual(['authorization', 'Bearer sk_test_$&2']);
+    expect(movesAfter(next, start)[0]).toMatchObject({ name: 'payments.token', stored: false });
+    const stored = start.map((m) => ({ ...m, stored: true }));
+    expect(movesAfter(next, stored)[0]).toMatchObject({ name: 'payments.token-2', stored: false });
+    expect(movesAfter(next, stored)[0]?.secret.value).toBe('sk_test_$&2');
+  });
+
+  it('keeps a value secret under another name of its header or of its parameter', () => {
+    const next: CurlRequest = {
+      ...paste.request,
+      url: 'https://api.payments.dev/v1/x?plain=pk_1abc&b=2',
+      headers: [
+        ['x-other', 'Bearer sk_test_1'],
+        ['x-id', '7'],
+      ],
+    };
+    const moves = movesAfter(next, start, known);
+    expect(names(moves).sort()).toEqual(['payments.api-key', 'payments.token']);
+    const file = curlToHttp(useVault(next, moves), { title: 'X' });
+    expect(file).not.toContain('sk_test_1');
+    expect(file).not.toContain('pk_1abc');
+  });
+
+  it('finds a secret that you type, and never gives one name to two values', () => {
+    const next: CurlRequest = {
+      ...paste.request,
+      headers: [...paste.request.headers, ['x-auth-token', 'another-one-9']],
+    };
+    const all = movesAfter(next, start, known);
+    expect(all.length).toBe(3);
+    expect(new Set(names(all)).size).toBe(3);
+  });
+
+  it('reads the new value of a secret as its token, and the kind of a new body', () => {
+    const basic = read('curl -u ada:old https://a.dev/').secrets[0];
+    const token = paste.secrets.find((s) => s.where === 'header');
+    if (!basic || !token) throw new Error('no secret');
+    expect(secretText(token, ' Bearer abc.def ')).toBe('abc.def');
+    expect(secretText(basic, 'ada:new')).toBe(btoa('ada:new'));
+    const none = { ...paste.request, headers: [] as Array<[string, string]> };
+    expect(withBody(none, '{"a":2}').bodyKind).toBe('json');
+    expect(withBody(none, 'a=1').bodyKind).toBe('text');
+    expect(withBody(none, '')).toMatchObject({ body: null, bodyKind: 'none' });
   });
 });
 

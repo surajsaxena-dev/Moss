@@ -5,6 +5,8 @@
 //!
 //! - `net.allow`, `net.hosts`, `net.revoke`: the hosts that a project may send
 //!   web requests to, with the secrets that each host may get (`consent.rs`).
+//! - `net.file.pick`, `net.file.allow`, `net.file.stat`, `net.file.list`, `net.file.forget`: the files
+//!   outside a project that its requests may send (`files.rs`).
 //! - `net.send`: one web request to such a host. Secrets go in as
 //!   `{{secret:name}}`, signatures as `{{sign:N}}`; the answer hides the secrets.
 //!   No redirect, no cookie, no proxy (`send.rs`, `http.rs`, `origin.rs`).
@@ -18,6 +20,7 @@
 //! Events: `net.changed`, `secret.changed`, `vscode.state`.
 
 pub mod consent;
+pub mod files;
 pub mod http;
 pub mod mask;
 pub mod origin;
@@ -29,6 +32,8 @@ pub mod vscode;
 
 #[cfg(test)]
 mod testkit;
+#[cfg(test)]
+mod tests_files;
 #[cfg(test)]
 mod tests_net;
 #[cfg(test)]
@@ -70,6 +75,7 @@ pub struct Net {
     pub(crate) core: Arc<Core>,
     pub(crate) vault: Arc<dyn Vault>,
     pub(crate) hosts: consent::Hosts,
+    pub(crate) files: files::Files,
     pub(crate) sends: Arc<send::Sends>,
     pub(crate) masks: secret::MaskCache,
     pub(crate) tls: TlsOptions,
@@ -144,6 +150,7 @@ pub fn register_with(r: &mut Registry, core: &Arc<Core>, options: NetOptions) ->
         core: core.clone(),
         vault: vault.clone(),
         hosts: consent::Hosts::load(core),
+        files: files::Files::load(core),
         sends: Arc::new(send::Sends::default()),
         masks: secret::MaskCache::new(vault),
         tls: options.tls,
@@ -154,6 +161,7 @@ pub fn register_with(r: &mut Registry, core: &Arc<Core>, options: NetOptions) ->
     });
 
     consent::register(r, &net);
+    files::register(r, &net);
     send::register(r, &net);
     script::register(r, &net);
     secret::register(r, &net);
@@ -167,6 +175,7 @@ pub fn register_with(r: &mut Registry, core: &Arc<Core>, options: NetOptions) ->
             // The project left the list: its hosts end, and so do its servers.
             None => {
                 consent::end_repo_hosts(&net, repo_id);
+                net.files.delete_repo(repo_id);
                 net.vscode.kill_repo(repo_id, "the project left the list");
             }
             // The terminals lost their consent: a VS Code server gives a terminal.

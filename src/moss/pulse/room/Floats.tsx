@@ -9,39 +9,79 @@
  * card never writes by itself. What comes from an answer (the lens) waits in
  * "Changes to write".
  */
+import { openUrl } from '@engine';
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from '../../../ui/toast.ts';
 import { useMoss } from '../../moss.ts';
 import { parseCheck, parsePath } from '../checks.ts';
-import { toCurl, toFetch, toPython } from '../curl.ts';
-import { addChecks, dirOf, type RequestDoc, setSetting } from '../format.ts';
+import { fromRoot, toCurl, toFetch, toPython } from '../curl.ts';
+import {
+  addChecks,
+  bodyFileOf,
+  dirOf,
+  fileFrom,
+  parseRequest,
+  type RequestDoc,
+  sentFile,
+  setSetting,
+} from '../format.ts';
 import { type JsonNode, nodeAt, parseJson } from '../json.ts';
 import { usePending } from '../pending.ts';
-import type { RequestInfo } from '../repo.ts';
+import { fileType } from '../pipeline.ts';
+import { type RequestInfo, textOf } from '../repo.ts';
 import { runKey, usePulse } from '../run.ts';
 import { runValuesOf, setRunValues } from '../scripts.ts';
 import { useRequests } from '../sets.ts';
+import {
+  isPictureUrl,
+  pictureForWeb,
+  pictureSearchUrl,
+  searchUrl,
+  valueForWeb,
+} from '../similar.ts';
 import { pinTry, type Try, triesDiff, useTriesOf } from '../tries.ts';
 import { askFor } from './Assist.tsx';
-import { proposeEdit, proposeValue, saveEdit, sendTry, sentNow } from './act.ts';
+import { proposeEdit, proposeValue, saveEdit, sendTry, sentNow, shownText } from './act.ts';
 import { authOf } from './auth.ts';
-import { applyOps, type Op, opsFromTry, removeCheck, type SentRequest } from './edits.ts';
+import {
+  applyOps,
+  lineOps,
+  type Op,
+  opsFromTry,
+  removeCheck,
+  type SentRequest,
+  shownLine,
+} from './edits.ts';
+import { chooseFile, FileRow } from './Files.tsx';
 import { Ico } from './icons.tsx';
 import { SlideBar } from './motion.tsx';
 import { closeCards, type PartId, patchPage, usePage, useRoomUi } from './state.ts';
 import type { Resolved } from './values.ts';
 
-/** The place of a card in the room: under its anchor, inside the room. */
+/**
+ * The place of a card in the room: under its anchor, inside the room. With
+ * `tall` (about how high the card is), it goes over its anchor when there is
+ * no room under it.
+ */
 function placeAt(
   at: { left: number; top: number; bottom: number } | null,
   width: number,
   edge: 'left' | 'right',
+  tall = 0,
 ): CSSProperties {
-  const main = document.querySelector<HTMLElement>('.pr-main');
+  const main =
+    document.querySelector<HTMLElement>('.pr-frontb') ??
+    document.querySelector<HTMLElement>('.pr-main');
   const max = (main?.clientWidth ?? 1000) - width - 12;
   if (!at) return { left: Math.max(12, max / 2), top: (main?.scrollTop ?? 0) + 120 };
-  const left = edge === 'right' ? at.left - width : at.left - 14;
-  return { left: Math.max(12, Math.min(max, left)), top: at.bottom + 8 };
+  const left = Math.max(12, Math.min(max, edge === 'right' ? at.left - width : at.left - 14));
+  if (main && tall > 0) {
+    const under = main.scrollTop + main.clientHeight - at.bottom;
+    const over = at.top - main.scrollTop;
+    if (under < tall && over > tall) return { left, top: at.top - 8, translate: '0 -100%' };
+  }
+  return { left, top: at.bottom + 8 };
 }
 
 /** A text with its secrets as masked chips and its values as soft chips. */
@@ -174,7 +214,9 @@ function sourceText(r: Resolved, name: string): string {
 }
 
 function QueryCard({ repoId, info, resolved }: CardProps) {
-  const url = info.doc.url ?? '';
+  // The address that shows: the one that you typed in the page, or the one of the file.
+  const typed = usePage(repoId, info.path).line;
+  const { url } = shownLine(info.doc, typed);
   const start = useMemo(() => queryRows(url), [url]);
   const [rows, setRows] = useState<Row[]>(start);
   useEffect(() => setRows(start), [start]);
@@ -186,7 +228,7 @@ function QueryCard({ repoId, info, resolved }: CardProps) {
       : base;
   })();
   const dirty = next !== url;
-  const ops: Op[] = [{ kind: 'url', value: next }];
+  const ops: Op[] = [...lineOps(info.doc, typed), { kind: 'url', value: next }];
   const names = [
     ...new Set([...url.matchAll(/\{\{\s*([A-Za-z_][\w.-]*)\s*\}\}/g)].map((m) => m[1] as string)),
   ];
@@ -466,8 +508,7 @@ async function textOfMade(
   path: string,
   make: (t: string) => string,
 ): Promise<string> {
-  const { textOf } = await import('../repo.ts');
-  return make(await textOf(repoId, path));
+  return make(await shownText(repoId, path));
 }
 
 // ---- Headers ----------------------------------------------------------------------------------------
@@ -561,68 +602,164 @@ function jsonProblem(body: string): string | null {
   }
 }
 
-function BodyCard({ repoId, info }: CardProps) {
-  const start = info.doc.body ?? '';
-  const [body, setBody] = useState(start);
-  useEffect(() => setBody(start), [start]);
-  const ct =
-    info.doc.headers.find((h) => h.name.toLowerCase() === 'content-type')?.value.toLowerCase() ??
-    '';
-  const isJson = ct.includes('json') || (!ct && /^\s*[[{]/.test(start));
-  const problem = isJson && body.trim() !== '' ? jsonProblem(body) : null;
-  const parts = info.doc.parts;
-  const ops: Op[] = [{ kind: 'body', value: body }];
+/** The text of a body: its field, what is wrong with its JSON, and Format. */
+export function BodyText({
+  body,
+  json,
+  onChange,
+}: {
+  body: string;
+  json: boolean;
+  onChange: (body: string) => void;
+}) {
+  const empty = body.trim() === '';
+  const problem = json && !empty ? jsonProblem(body) : null;
   return (
     <>
-      <div className="pr-fh">
-        Body
-        <span className="pr-cap">
-          {parts ? 'files and fields' : isJson ? 'JSON' : ct.includes('form') ? 'form' : 'text'}
-        </span>
-      </div>
-      {parts ? (
-        <div className="pr-parts">
-          {parts.map((p) => (
-            <div key={`${p.name}:${p.line}`} className="pr-row">
-              <span className="pr-k">{p.name}</span>
-              <span className="pr-v">
-                {p.file !== undefined ? (
-                  <>
-                    <Ico name="doc" size={11} /> {p.file}
-                    {p.type ? <span className="pr-src">{p.type}</span> : null}
-                  </>
-                ) : (
-                  p.value
-                )}
-              </span>
-            </div>
-          ))}
-        </div>
-      ) : null}
       <textarea
         className="pr-code pr-ta"
         value={body}
         spellCheck={false}
         aria-label="Body"
         rows={Math.min(14, Math.max(4, body.split('\n').length + 1))}
-        onChange={(e) => setBody(e.target.value)}
+        onChange={(e) => onChange(e.target.value)}
       />
       {problem ? <p className="pr-note is-bad">This is not JSON yet: {problem}</p> : null}
-      {isJson && !problem && !/\{\{/.test(body) && body.trim() !== '' ? (
+      {json && !problem && !empty && !/\{\{/.test(body) ? (
         <button
           type="button"
           className="pr-link is-add"
-          onClick={() => setBody(JSON.stringify(JSON.parse(body), null, 2))}
+          onClick={() => onChange(JSON.stringify(JSON.parse(body), null, 2))}
         >
           Format the JSON
         </button>
       ) : null}
+    </>
+  );
+}
+
+const FORM = 'multipart/form-data';
+
+function BodyCard({ repoId, info }: CardProps) {
+  const start = info.doc.body ?? '';
+  const saved = info.doc.headers.find((h) => h.name.toLowerCase() === 'content-type')?.value ?? '';
+  const [body, setBody] = useState(start);
+  /** The Content-Type that a file of the card brings, or null: the header stays as it is. */
+  const [type, setType] = useState<string | null>(null);
+  useEffect(() => {
+    setBody(start);
+    setType(null);
+  }, [start]);
+  const ct = (type ?? saved).toLowerCase();
+  const isForm = ct.includes('multipart');
+  const isJson = ct.includes('json') || (!ct && /^\s*[[{]/.test(body));
+  const file = isForm ? null : bodyFileOf(body);
+  const parts = useMemo(
+    () => (isForm ? (parseRequest(`POST x\nContent-Type: ${FORM}\n\n${body}`).parts ?? []) : []),
+    [isForm, body],
+  );
+  const ops: Op[] = [
+    ...(type !== null && type !== saved
+      ? [{ kind: 'header' as const, name: 'Content-Type', value: type || null }]
+      : []),
+    { kind: 'body', value: body },
+  ];
+  /** The whole body is this file. */
+  const useFile = (f: string) => {
+    setBody(`< ${fileFrom(info.path, f)}`);
+    if (!saved || isForm) setType(fileType(f));
+  };
+  /** One more file of a form, or another file for the part `at`. */
+  const setPart = (f: string, at: (typeof parts)[number] | null) => {
+    const path = fileFrom(info.path, f);
+    setBody((b) => {
+      // The lines of the parts are 4 lines further down in the request that was read above.
+      if (at)
+        return b
+          .split('\n')
+          .map((l, i) => (i === at.line - 4 ? `${at.name} < ${path}` : l))
+          .join('\n');
+      return `${b.trim() ? `${b.replace(/\s+$/, '')}\n` : ''}file < ${path}`;
+    });
+    if (!isForm) setType(FORM);
+  };
+  const choose = (then: (f: string) => void) =>
+    void chooseFile(repoId).then((f) => {
+      if (f) then(f);
+    });
+  return (
+    <>
+      <div className="pr-fh">
+        Body
+        <span className="pr-cap">
+          {isForm
+            ? 'files and fields'
+            : file !== null
+              ? 'file'
+              : isJson
+                ? 'JSON'
+                : ct.includes('form')
+                  ? 'form'
+                  : 'text'}
+        </span>
+      </div>
+      {file !== null ? (
+        <FileRow
+          repoId={repoId}
+          file={sentFile(info.path, file)}
+          written={file}
+          onChoose={useFile}
+          onRemove={() => setBody('')}
+        />
+      ) : (
+        <>
+          {parts.map((p) =>
+            p.file !== undefined ? (
+              <FileRow
+                key={`${p.name}:${p.line}`}
+                repoId={repoId}
+                file={sentFile(info.path, p.file)}
+                written={p.file}
+                label={p.name}
+                onChoose={(f) => setPart(f, p)}
+              />
+            ) : null,
+          )}
+          <BodyText body={body} json={isJson} onChange={setBody} />
+        </>
+      )}
+      {file === null ? (
+        <div className="pr-filebar">
+          {!isForm ? (
+            <button
+              type="button"
+              className="pr-link"
+              onClick={() => choose(useFile)}
+              data-testid="pulse-body-file"
+            >
+              Send a file…
+            </button>
+          ) : null}
+          {isForm || body.trim() === '' ? (
+            <button
+              type="button"
+              className="pr-link"
+              onClick={() => choose((f) => setPart(f, null))}
+              data-testid="pulse-form-file"
+            >
+              {isForm ? '+ Add a file…' : 'Upload as a form…'}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <Foot
-        dirty={body !== start}
+        dirty={body !== start || (type !== null && type !== saved)}
         note={
-          parts
-            ? 'A file part reads its file when the request goes: "logo < ./images/logo.png".'
-            : null
+          isForm
+            ? 'One part on each line: "title = Spring" or "logo < ./images/logo.png".'
+            : file !== null
+              ? 'The file goes as it is when you send. The request keeps its path, not its text.'
+              : null
         }
         onTry={() => void sendTry(repoId, info.path, ops)}
         onSave={() => void saveEdit(repoId, info.path, (t) => applyOps(t, ops))}
@@ -943,6 +1080,9 @@ function LensCard({ repoId, info, resolved, path }: CardProps & { path: string }
   const scalar = node.t === 'str' || node.t === 'num' || node.t === 'lit';
   const value =
     node.t === 'str' ? node.value : node.t === 'num' || node.t === 'lit' ? node.raw : '';
+  // What looks like a secret never goes to the web, and "true" or "12" says nothing there.
+  const picture = node.t === 'str' && isPictureUrl(node.value) ? pictureForWeb(node.value) : null;
+  const words = node.t === 'str' ? valueForWeb(path, value) : null;
   const check = (line: string, label: string) =>
     void proposeEdit(repoId, info.path, label, (t) => addChecks(t, [line])).then((ok) => {
       if (ok) {
@@ -1014,6 +1154,37 @@ function LensCard({ repoId, info, resolved, path }: CardProps & { path: string }
             <Ico name="play" size={13} />
             <span>
               Use it as <span className="pr-mono">{`{{${name}}}`}</span> now
+            </span>
+          </button>
+        ) : null}
+        {picture ? (
+          <button
+            type="button"
+            disabled={!picture.ok}
+            title={
+              picture.ok
+                ? 'Opens Google in your browser with the address of this picture'
+                : picture.why
+            }
+            onClick={() => picture.ok && openUrl(pictureSearchUrl(picture.url))}
+            data-testid="pulse-lens-picture"
+          >
+            <Ico name="picture" size={13} />
+            <span>{picture.ok ? 'Similar pictures on the web' : picture.why}</span>
+          </button>
+        ) : words ? (
+          <button
+            type="button"
+            title={`Opens Google in your browser with: ${words}`}
+            onClick={() => openUrl(searchUrl(words))}
+            data-testid="pulse-lens-search"
+          >
+            <Ico name="search" size={13} />
+            <span>
+              Search the web for{' '}
+              <span className="pr-mono">
+                {words.length > 28 ? `${words.slice(0, 27)}…` : words}
+              </span>
             </span>
           </button>
         ) : null}
@@ -1092,7 +1263,7 @@ async function sendAgain(repoId: string, path: string, t: Try): Promise<void> {
     toast('This try went to another path. Pulse cannot send it from this file.', { tone: 'error' });
     return;
   }
-  await sendTry(repoId, path, ops);
+  await sendTry(repoId, path, applyOps(await textOf(repoId, path), ops));
 }
 
 export function TriesList({ repoId, path, list }: { repoId: string; path: string; list: Try[] }) {
@@ -1184,17 +1355,20 @@ function CopyCard({ repoId, path }: { repoId: string; path: string }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the request changes
   useEffect(() => {
     let live = true;
-    void sentNow(repoId, path).then((r) => {
-      if (!live) return;
-      setReq(r);
-      setProblem(r ? null : 'Pick a place with the values of this request first.');
-    });
+    void shownText(repoId, path)
+      .then((text) => sentNow(repoId, path, text))
+      .catch(() => null)
+      .then((r) => {
+        if (!live) return;
+        setReq(r);
+        setProblem(r ? null : 'Pick a place with the values of this request first.');
+      });
     return () => {
       live = false;
     };
-  }, [repoId, path, info?.doc]);
+  }, [repoId, path, info?.doc, page.line]);
   const plain = req
-    ? {
+    ? fromRoot(path, {
         method: req.method,
         url: req.url,
         headers: req.headers,
@@ -1209,7 +1383,7 @@ function CopyCard({ repoId, path }: { repoId: string; path: string }) {
               })),
             }
           : {}),
-      }
+      })
     : null;
   const code = plain
     ? page.copyLang === 'fetch'
@@ -1261,7 +1435,15 @@ function CopyCard({ repoId, path }: { repoId: string; path: string }) {
 
 // ---- All the cards ----------------------------------------------------------------------------------
 
-export function Floats({ repoId, info, resolved }: CardProps) {
+export function Floats(props: CardProps) {
+  const front = usePage(props.repoId, props.info.path).front;
+  const cards = <Cards {...props} />;
+  // The large view is in front of the page: its cards are in it.
+  const sheet = front ? document.querySelector('.pr-frontb') : null;
+  return sheet ? createPortal(cards, sheet) : cards;
+}
+
+function Cards({ repoId, info, resolved }: CardProps) {
   const page = usePage(repoId, info.path);
   const layout = useMoss((s) => s.pulseLayout.tries);
   const tries = useTriesOf(repoId, info.path);
@@ -1300,7 +1482,7 @@ export function Floats({ repoId, info, resolved }: CardProps) {
       <div
         key={`lens:${page.lens}`}
         className="pr-float pr-glass is-lens"
-        style={placeAt(page.popAt, 340, 'left')}
+        style={placeAt(page.popAt, 340, 'left', 330)}
         role="dialog"
         aria-label="Use this value"
         data-testid="pulse-lens"

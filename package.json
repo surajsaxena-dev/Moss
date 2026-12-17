@@ -1,6 +1,6 @@
 {
   "name": "moss",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Moss: four workspaces in one app (Soul, Atman, Zeal and Gusto).",
   "license": "LicenseRef-Proprietary",
@@ -29,7 +29,8 @@
     "e2e": "vitest run --config vitest.e2e.config.ts",
     "app:dev": "tauri dev --config app/tauri.conf.json",
     "app:build": "tauri build --config app/tauri.conf.json",
-    "app:release": "MOSS_SEAL=1 pnpm app:build && node app/scripts/seal.mjs"
+    "app:release": "MOSS_SEAL=1 pnpm app:build && node app/scripts/seal.mjs && node app/scripts/update.mjs",
+    "app:keys": "node app/scripts/publisher.mjs --new"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.3",
@@ -57,6 +58,7 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.43.14",
     "@lezer/highlight": "1.2.5",
+    "@replit/codemirror-vim": "6.4.0",
     "@tauri-apps/api": "2.13.0",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/addon-search": "0.16.0",

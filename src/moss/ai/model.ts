@@ -19,13 +19,23 @@ import { isMode, type Mode, START_MODE } from './modes.ts';
 
 export type { Mode } from './modes.ts';
 
-export const PROVIDERS = ['claude', 'chatgpt', 'antigravity'] as const;
+/** The assistants that Moss knows: each one is a program of this Mac, with its own sign-in. */
+export const BUILT_IN = ['claude', 'chatgpt', 'antigravity'] as const;
+export type BuiltIn = (typeof BUILT_IN)[number];
+
+/**
+ * "own" holds the assistants that you add yourself: each of its profiles is one assistant (a
+ * program that speaks the Agent Client Protocol, or a model behind an address with the chat API of
+ * OpenAI). It has no default profile.
+ */
+export const PROVIDERS = [...BUILT_IN, 'own'] as const;
 export type ProviderId = (typeof PROVIDERS)[number];
 
 export const PROVIDER_NAME: Record<ProviderId, string> = {
   claude: 'Claude',
   chatgpt: 'ChatGPT',
   antigravity: 'Antigravity',
+  own: 'Your own',
 };
 
 /** The program that the kernel runs for each provider. */
@@ -33,6 +43,7 @@ export const PROGRAM: Record<ProviderId, string> = {
   claude: 'Claude Code',
   chatgpt: 'Codex',
   antigravity: 'the Antigravity CLI',
+  own: 'your own assistant',
 };
 
 /** A name of a program at the start of a sentence: "The Antigravity CLI is missing." */
@@ -68,6 +79,11 @@ export interface AuthInfo {
   org?: string | null | undefined;
 }
 
+/** What an assistant of your own is: a program that Moss starts, or the address of a model. */
+export type OwnSpec =
+  | { kind: 'agent'; command: string; args: string[] }
+  | { kind: 'model'; baseUrl: string; model: string };
+
 export interface ProfileInfo {
   id: string;
   name: string;
@@ -76,6 +92,35 @@ export interface ProfileInfo {
   auth: AuthInfo;
   problem: string | null;
   budget: { dailyUsd: number | null; dailyTokens: number | null };
+  /** An assistant of your own: what it is, whether its program is on this Mac, and its model. */
+  own?: OwnSpec | undefined;
+  installed?: boolean | undefined;
+  models?: ModelInfo[] | undefined;
+}
+
+/** The models of a profile: an assistant of your own has its own; the others share their program's. */
+export function modelsOf(
+  info: ProviderInfo | undefined,
+  profileId: string | null | undefined,
+): ModelInfo[] {
+  const profile = info?.profiles.find((p) => p.id === profileId);
+  return profile?.models ?? info?.models ?? [];
+}
+
+/**
+ * The name of an assistant: "Claude", or the name that you gave an assistant of your own
+ * ("Gemini"). An own one that is gone keeps "Your own".
+ */
+export function nameOf(
+  providers: readonly ProviderInfo[] | null | undefined,
+  provider: ProviderId,
+  profileId: string | null | undefined,
+): string {
+  if (provider === 'own') {
+    const p = providers?.find((x) => x.id === 'own')?.profiles.find((x) => x.id === profileId);
+    if (p?.name) return p.name;
+  }
+  return providers?.find((x) => x.id === provider)?.name ?? PROVIDER_NAME[provider];
 }
 
 /** An assistant on this Mac, with its models, its modes and its profiles (assist.providers). */

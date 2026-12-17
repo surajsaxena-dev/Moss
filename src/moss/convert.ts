@@ -128,8 +128,52 @@ export function hoverText(contents: unknown): string {
   return c.language ? `\`\`\`${c.language}\n${c.value}\n\`\`\`` : c.value;
 }
 
+const HTML = /<(?:span|div|br|p|a\s|h[1-6]|code|hr|img|table|details)(?:[^<>]*)>/i;
+const TAG =
+  /<\/?(?:a|b|br|code|details|div|em|h[1-6]|hr|i|img|kbd|li|ol|p|pre|small|span|strong|sub|summary|sup|table|tbody|td|th|thead|tr|ul)(?:\s[^<>]*)?\/?>/gi;
+const SIGNS: Record<string, string> = {
+  lt: '<',
+  gt: '>',
+  amp: '&',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+};
+
+/** The words of a markdown text that has HTML in it (some extensions write their hover help so). */
+function noHtml(markdown: string): string {
+  if (!HTML.test(markdown)) return markdown;
+  return (
+    markdown
+      // A name or a type in the middle of a sentence, written as a block of one line.
+      .replace(
+        /(<span[^<>]*>)\s*```[^\n]*\n([^\n]+)\n\s*```\s*(?=<\/span>)/gi,
+        (_, tag: string, name: string) => `${tag}'${name.trim()}'`,
+      )
+      .split(/(```[\s\S]*?```)/)
+      .map((part) =>
+        part.startsWith('```')
+          ? `\n${part}\n`
+          : part
+              .replace(/\s*\n\s*(?=<)|(?<=>)\s*\n\s*/g, ' ')
+              .replace(/<br\s*\/?>|<hr\s*\/?>|<\/(?:p|div|li|tr|h[1-6]|summary)>/gi, '\n')
+              .replace(TAG, '')
+              .replace(/&(lt|gt|amp|quot|apos|nbsp);/g, (_, name: string) => SIGNS[name] ?? '')
+              .replace(/&#(\d{1,6});/g, (_, n: string) =>
+                String.fromCodePoint(Math.min(+n, 0x10ffff)),
+              )
+              .replace(/[ \t]{2,}/g, ' ')
+              .replace(/ +(?=[.,;:](?:\s|$))/g, '')
+              .replace(/ *\n */g, '\n')
+              .replace(/\n{3,}/g, '\n\n'),
+      )
+      .join('')
+  );
+}
+
 /** Parts of a markdown text: code blocks and paragraphs. The hover shows them as text. */
-export function markdownParts(text: string): Array<{ code: boolean; text: string }> {
+export function markdownParts(raw: string): Array<{ code: boolean; text: string }> {
+  const text = noHtml(raw);
   const parts: Array<{ code: boolean; text: string }> = [];
   const re = /```[^\n]*\n([\s\S]*?)```/g;
   let at = 0;
@@ -147,10 +191,12 @@ export function markdownParts(text: string): Array<{ code: boolean; text: string
 /** Markdown marks out of a paragraph: emphasis, inline code marks and links. */
 function plain(text: string): string {
   return text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/(\*\*|__)(.+?)\1/g, '$2')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/^#+\s*/gm, '')
+    .replace(/^\s*(?:-{3,}|\*{3,})\s*$/gm, '')
     .replace(/\\([\\`*_{}[\]()#+\-.!])/g, '$1');
 }
 

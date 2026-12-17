@@ -1,0 +1,809 @@
+/*
+ * What your extensions show (moss/extensions/HostLayer.tsx, Pages.tsx, Views.tsx): messages, lists,
+ * pages beside the editor, and their views among your pins.
+ *
+ * Colors come from the IDE in front (--moss-*). Text is 11 to 13 px, as in the rest of Moss. Motion only
+ * when something comes; "reduce motion" is at the end.
+ */
+
+.mh-pic {
+  flex: none;
+  object-fit: contain;
+}
+
+.mh-x {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  flex: none;
+  place-items: center;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--moss-ink3);
+  font: 550 11px var(--moss-font, inherit);
+}
+
+.mh-x:hover {
+  background: var(--moss-hover);
+  color: var(--moss-ink);
+}
+
+:is(.mh-notes, .mh-ask, .mh-pane, .mh-quick, .mh-tree, .mh-form)
+  :is(button, input, select):focus-visible {
+  outline: 2px solid var(--moss-accent);
+  outline-offset: 1px;
+}
+
+.mh-quick .rumi-palette-input:focus-visible {
+  outline: none;
+}
+
+/* ---- Messages ------------------------------------------------------------------------------------- */
+
+.mh-notes {
+  position: absolute;
+  z-index: 60;
+  right: 12px;
+  bottom: calc(var(--bar-h, 30px) + 10px);
+  display: flex;
+  width: min(336px, calc(100% - 24px));
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.mh-notes > * {
+  pointer-events: auto;
+}
+
+.mh-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 7px 9px 11px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--moss-raised2) 96%, transparent);
+  box-shadow: var(--moss-shadow);
+  color: var(--moss-ink);
+  font-size: 12px;
+  line-height: 1.4;
+  animation: mh-in 240ms var(--moss-ease) both;
+  backdrop-filter: blur(24px) saturate(1.5);
+}
+
+@keyframes mh-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.mh-note-mark {
+  display: grid;
+  width: 14px;
+  height: 16px;
+  flex: none;
+  place-items: center;
+  color: var(--moss-accent);
+}
+
+.mh-note.is-warning .mh-note-mark {
+  color: var(--moss-warn);
+}
+
+.mh-note.is-error .mh-note-mark {
+  color: var(--moss-err);
+}
+
+.mh-note-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mh-note-text small,
+.mh-ask small {
+  color: var(--moss-ink3);
+  font-size: 11px;
+}
+
+.mh-note p {
+  overflow: auto;
+  max-height: 132px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  user-select: text;
+  white-space: pre-line;
+}
+
+.mh-note p.is-detail {
+  color: var(--moss-ink2);
+  font-size: 11.5px;
+}
+
+.mh-note-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.mh-note-do button,
+.mh-ok {
+  height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--moss-raised3);
+  color: var(--moss-ink);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 550;
+}
+
+.mh-note-do button:hover {
+  background: var(--moss-line2);
+}
+
+.mh-note-do button.is-first,
+.mh-ok {
+  background: var(--moss-accent-fill);
+  color: var(--moss-accent-fill-ink);
+}
+
+.mh-note-more {
+  align-self: flex-end;
+  padding: 2px 10px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 999px;
+  background: var(--moss-raised2);
+  color: var(--moss-ink2);
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.mh-bar {
+  overflow: hidden;
+  height: 3px;
+  margin-top: 5px;
+  border-radius: 2px;
+  background: var(--moss-line2);
+}
+
+.mh-bar i {
+  display: block;
+  height: 100%;
+  background: var(--moss-accent);
+  transform-origin: 0 50%;
+  transition: transform 180ms var(--moss-ease);
+}
+
+/* A question in the middle. */
+.mh-ask-back {
+  position: absolute;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--moss-page, #000) 50%, transparent);
+}
+
+.mh-ask {
+  display: flex;
+  width: min(380px, 100%);
+  max-height: 80%;
+  flex-direction: column;
+  gap: 5px;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 16px;
+  background: var(--moss-raised2);
+  box-shadow: var(--moss-shadow);
+  color: var(--moss-ink);
+  font-size: 12.5px;
+  line-height: 1.45;
+  animation: mh-in 240ms var(--moss-ease) both;
+}
+
+.mh-ask b {
+  font-size: 13px;
+  font-weight: 620;
+  white-space: pre-line;
+}
+
+.mh-ask p {
+  margin: 0;
+  color: var(--moss-ink2);
+  white-space: pre-line;
+}
+
+.mh-ask .mh-note-do {
+  flex-direction: row-reverse;
+  margin-top: 10px;
+}
+
+/* ---- A list or a field ------------------------------------------------------------------------------ */
+
+.rumi-moss .mh-quick {
+  width: min(600px, 92%);
+  align-self: flex-start;
+}
+
+.mh-quick-head {
+  display: flex;
+  min-height: 26px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 12px;
+  font-size: 12px;
+}
+
+.mh-quick-head b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mh-quick-head small {
+  color: var(--moss-ink3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.mh-quick-do {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+  margin-left: auto;
+}
+
+.mh-quick-busy {
+  flex: none;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+.mh-ok {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.mh-says {
+  margin: 0;
+}
+
+.mh-says.is-error {
+  color: var(--moss-err);
+}
+
+.mh-says.is-warning {
+  color: var(--moss-warn);
+}
+
+.mh-quick-cap {
+  display: block;
+  padding: 7px 10px 3px;
+  color: var(--moss-ink3);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mh-quick-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.mh-quick-row > .mh-quick-do {
+  position: absolute;
+  right: 6px;
+  opacity: 0;
+}
+
+.mh-quick-row:is(:hover, .is-active) > .mh-quick-do {
+  opacity: 1;
+}
+
+.mh-quick-row.is-active .mh-x {
+  color: var(--moss-accent-ink);
+}
+
+.mh-quick-words {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.mh-quick-words > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mh-quick-words small {
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+}
+
+.mh-quick-words > span > small {
+  margin-left: 8px;
+}
+
+.rumi-palette-item.is-active .mh-quick-words small {
+  color: inherit;
+  opacity: 0.78;
+}
+
+.mh-tick {
+  display: grid;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  place-items: center;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  opacity: 0.6;
+}
+
+.mh-tick.is-on {
+  border-color: transparent;
+  background: var(--moss-accent-fill);
+  color: var(--moss-accent-fill-ink);
+  opacity: 1;
+}
+
+.rumi-palette-item.is-active .mh-tick.is-on {
+  background: var(--moss-accent-ink);
+  color: var(--moss-accent);
+}
+
+/* ---- Pages beside the editor -------------------------------------------------------------------------- */
+
+.mh-pane {
+  position: relative;
+  display: flex;
+  min-width: 260px;
+  flex: 0 0 var(--part);
+  flex-direction: column;
+  overflow: clip;
+  margin: 4px 4px 4px 0;
+  border: 1px solid var(--moss-line);
+  border-radius: 8px;
+  background: var(--moss-surface);
+  color: var(--moss-ink);
+}
+
+.mh-edge {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.mh-edge:is(:focus-visible, :active)::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: var(--moss-accent);
+  content: "";
+}
+
+.mh-edge:focus-visible {
+  outline: none;
+}
+
+.mh-pane-head {
+  display: flex;
+  height: 30px;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--moss-line);
+  scrollbar-width: none;
+}
+
+.mh-tab {
+  display: inline-flex;
+  height: 24px;
+  max-width: 220px;
+  flex: none;
+  align-items: center;
+  padding-right: 2px;
+  border-radius: 7px;
+  color: var(--moss-ink2);
+}
+
+.mh-tab.is-on {
+  background: var(--moss-raised2);
+  color: var(--moss-ink);
+}
+
+.mh-tab > button:first-child {
+  display: inline-flex;
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.mh-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mh-pane-body {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: auto;
+}
+
+.mh-pane-body[hidden] {
+  display: none;
+}
+
+/* A frame takes the pointer: while you drag the edge, it must not. */
+.mh-pane-body.is-still {
+  pointer-events: none;
+}
+
+.mh-frame {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  border: 0;
+  background: var(--moss-surface);
+}
+
+/* In an output of a notebook: the page says how high it is. */
+.mh-frame.is-within {
+  display: block;
+  flex: none;
+  background: transparent;
+}
+
+.mh-pane .rumi-codebox.mh-text {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.mh-diff {
+  min-width: max-content;
+  padding: 6px 0;
+  font: 12px / 1.55 var(--moss-mono, ui-monospace, monospace);
+}
+
+.mh-diff-row {
+  display: grid;
+  grid-template-columns: 40px 40px 16px 1fr;
+  padding-right: 12px;
+}
+
+.mh-diff-num {
+  padding-right: 8px;
+  color: var(--moss-ink3);
+  text-align: right;
+  user-select: none;
+}
+
+.mh-diff-row > i {
+  font-style: normal;
+  user-select: none;
+}
+
+.mh-diff-row code {
+  font: inherit;
+  white-space: pre;
+}
+
+.mh-diff-row.is-add {
+  background: color-mix(in srgb, var(--moss-ok, #34c759) 14%, transparent);
+}
+
+.mh-diff-row.is-del {
+  background: color-mix(in srgb, var(--moss-err) 14%, transparent);
+}
+
+.mh-diff-gap {
+  padding: 3px 12px;
+  color: var(--moss-ink3);
+  font-size: 11px;
+}
+
+/* ---- Views among your pins ------------------------------------------------------------------------------ */
+
+.mh-tree {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 2px 0 8px;
+  scrollbar-width: thin;
+}
+
+.mh-twig {
+  display: flex;
+  width: 100%;
+  height: 22px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--moss-ink);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.mh-twig:hover {
+  background: var(--moss-hover);
+}
+
+.mh-twig > svg {
+  flex: none;
+  color: var(--moss-ink2);
+}
+
+.mh-twig-turn {
+  display: grid;
+  width: 10px;
+  flex: none;
+  place-items: center;
+  color: var(--moss-ink3);
+}
+
+.mh-twig-name {
+  overflow: hidden;
+  min-width: 24px;
+  text-overflow: ellipsis;
+}
+
+.mh-twig-note {
+  overflow: hidden;
+  flex: 0 1 auto;
+  color: var(--moss-ink3);
+  font-size: 11px;
+  text-overflow: ellipsis;
+}
+
+.moss-pins-group {
+  display: block;
+  padding: 8px 8px 3px;
+  color: var(--moss-ink3);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* ---- The status of your extensions, in the status popover --------------------------------------------------- */
+
+.mh-status {
+  display: inline-flex;
+  max-width: 190px;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.mh-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.mh-status:hover {
+  color: var(--moss-accent);
+}
+
+.mh-status.is-error {
+  color: var(--moss-err);
+}
+
+.mh-status.is-warning {
+  color: var(--moss-warn);
+}
+
+/* ---- The output of an extension ------------------------------------------------------------------------------- */
+
+.mh-log-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 0;
+}
+
+/* ---- The code of an extension, on its page in the store ------------------------------------------------------- */
+
+.mh-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--moss-line);
+  border-radius: 9px;
+  background: var(--moss-raised);
+}
+
+.mh-code > p {
+  min-width: 180px;
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mh-say {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mh-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--moss-ink3);
+}
+
+.mh-dot.is-on {
+  background: var(--moss-ok, #34c759);
+}
+
+.mh-dot.is-failed {
+  background: var(--moss-err);
+}
+
+.mh-dot.is-busy {
+  background: var(--moss-accent);
+}
+
+.mh-form {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+
+.mh-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 190px);
+  align-items: start;
+  gap: 2px 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--moss-line);
+}
+
+.mh-form-row:last-child {
+  border-bottom: 0;
+}
+
+.mh-form-row b {
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.mh-form-row p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 1px 0 0;
+  -webkit-box-orient: vertical;
+  color: var(--moss-ink3);
+  font-size: 11.5px;
+  -webkit-line-clamp: 2;
+}
+
+.mh-form-row > :last-child {
+  justify-self: end;
+}
+
+.mh-form-row :is(input, select) {
+  width: 100%;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 6px;
+  background: var(--moss-raised);
+  color: var(--moss-ink);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.mh-form input.mh-form-find {
+  width: 100%;
+  height: 26px;
+  margin-top: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--moss-line2);
+  border-radius: 7px;
+  background: var(--moss-raised);
+  color: var(--moss-ink);
+  font: inherit;
+}
+
+.mh-form input[aria-invalid="true"] {
+  border-color: var(--moss-err);
+}
+
+.mh-log {
+  overflow: auto;
+  max-height: 260px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--moss-raised);
+  font: 11.5px / 1.5 var(--moss-mono, ui-monospace, monospace);
+  user-select: text;
+  white-space: pre-wrap;
+}
+
+/* ---- Small windows and less motion ----------------------------------------------------------------------------- */
+
+@media (max-width: 760px) {
+  .mh-pane {
+    position: absolute;
+    z-index: 20;
+    inset: 0;
+  }
+
+  .mh-edge {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mh-note,
+  .mh-ask {
+    animation: none;
+  }
+
+  .mh-bar i {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .mh-note {
+    background: var(--moss-raised2);
+    backdrop-filter: none;
+  }
+}

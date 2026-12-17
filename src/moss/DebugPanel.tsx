@@ -37,6 +37,7 @@ import {
   pauseLabel,
   pauseName,
   placeText,
+  runName,
   type Stall,
   sendInput,
   showPause,
@@ -101,7 +102,7 @@ export function DebugPanel({ repoId }: { repoId: string }) {
       {profile ? (
         <div className="rumi-debug-panel-head">
           <Glyph name="flame" size={14} />
-          <b className="truncate">{baseName(run.program)}</b>
+          <b className="truncate">{runName(run)}</b>
           <span className="rumi-debug-quiet-inline truncate">{stateWords(run, null)}</span>
           <span className="flex-1" />
           <div className="rumi-seg" role="tablist" aria-label="What the panel shows">
@@ -500,7 +501,9 @@ export function RunOutput({ run, repoId }: { run: DebugInfo; repoId: string }) {
           </p>
         )}
       </div>
+      {/* The debugger of an extension has no way for it: such a program asks in a terminal. */}
       <form
+        hidden={run.language === 'extension'}
         className={`rumi-debug-inputline ${canInput ? '' : 'is-off'}`}
         onSubmit={(e) => {
           e.preventDefault();

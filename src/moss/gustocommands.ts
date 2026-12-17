@@ -5,9 +5,9 @@
  */
 import type { IdeDef } from './ides.ts';
 import { type Command, openEverywhere } from './Palette.tsx';
+import { showSide } from './pins/store.ts';
 import { openQuickFix } from './quickfix.tsx';
 import { configsOf, runChosen, runConfig, useRunCapsule } from './RunCapsule.tsx';
-import { useCode } from './store.ts';
 
 export function gustoCommands(def: IdeDef, repoId: string | null): Command[] {
   const list: Command[] = [];
@@ -59,7 +59,7 @@ export function gustoCommands(def: IdeDef, repoId: string | null): Command[] {
       id: 'gusto-blueprint',
       title: 'View: Show Blueprint',
       keys: '⌘7',
-      run: () => useCode.setState({ sidebar: true, side: 'blueprint' }),
+      run: () => showSide('blueprint'),
     },
     {
       id: 'gusto-everywhere',

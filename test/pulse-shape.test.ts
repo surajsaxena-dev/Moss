@@ -6,10 +6,14 @@
 import { describe, expect, it } from 'vitest';
 import { type JsonNode, parseJson } from '../src/moss/pulse/json.ts';
 import {
+  axisOf,
   chartOf,
+  chartsOf,
   csvOf,
   isIsoDate,
+  partsOf,
   rowsOf,
+  rowsOfCsv,
   shapeOf,
   stats,
   type Table,
@@ -140,6 +144,86 @@ describe('a table of records', () => {
       }),
     ).toBeNull();
     expect(chartOf(null)).toBeNull();
+  });
+});
+
+describe('the charts of a table', () => {
+  it('gives every chart that suits the data, the best one first', () => {
+    expect(chartsOf(rowsOf(PAYMENTS)).map((c) => `${c.type} ${c.y} ${c.x}`)).toEqual([
+      'line amount created',
+      'bar amount created',
+      'area amount created',
+      // The parts of a whole go by the column with the fewest groups.
+      'pie amount status',
+    ]);
+    const two = {
+      columns: ['name', 'sales', 'cost'],
+      rows: [
+        { name: 'Tea', sales: 40, cost: 10 },
+        { name: 'Cup', sales: 30, cost: -2 },
+        { name: 'Pot', sales: 20, cost: 5 },
+      ],
+    };
+    expect(chartsOf(two).map((c) => c.type)).toEqual(['bar', 'line', 'area', 'pie', 'scatter']);
+    expect(chartsOf(two).at(-1)).toEqual({ x: 'cost', y: 'sales', type: 'scatter' });
+    // Numbers below zero are no parts of a whole.
+    const below = { columns: ['name', 'cost'], rows: two.rows };
+    expect(chartsOf(below).map((c) => c.type)).toEqual(['bar', 'line', 'area']);
+    expect(chartsOf(null)).toEqual([]);
+    expect(chartsOf({ columns: ['name'], rows: [{ name: 'Tea' }] })).toEqual([]);
+  });
+
+  it('adds up the parts of a pie, the largest first, and the rest is one part', () => {
+    const rows = [
+      { s: 'open', n: 1 },
+      { s: 'paid', n: 5 },
+      { s: 'open', n: 2 },
+      { s: null, n: 2 },
+      { s: 'void', n: 0 },
+    ];
+    expect(partsOf(rows, 's', 'n')).toEqual([
+      { name: 'paid', value: 5, share: 0.5 },
+      { name: 'open', value: 3, share: 0.3 },
+      { name: 'No name', value: 2, share: 0.2 },
+    ]);
+    const many = Array.from({ length: 8 }, (_, i) => ({ s: `p${i}`, n: 10 - i }));
+    expect(partsOf(many, 's', 'n').map((p) => p.name)).toEqual([
+      'p0',
+      'p1',
+      'p2',
+      'p3',
+      'p4',
+      'Other (3)',
+    ]);
+    expect(partsOf(many.slice(0, 6), 's', 'n').at(-1)?.name).toBe('p5');
+    expect(partsOf(many, 's', 'n').reduce((s, p) => s + p.share, 0)).toBeCloseTo(1);
+    expect(partsOf([{ s: 'a', n: 0 }], 's', 'n')).toEqual([]);
+  });
+
+  it('gives an axis steps that read well, below zero too', () => {
+    expect(axisOf(0, 9900)).toEqual([0, 2500, 5000, 7500, 10000]);
+    expect(axisOf(0, 0.3)).toEqual([0, 0.1, 0.2, 0.3]);
+    expect(axisOf(-5, 12)).toEqual([-5, 0, 5, 10, 15]);
+    expect(axisOf(0, 0)).toEqual([0, 0.25, 0.5, 0.75, 1]);
+    expect(axisOf(7, 7).length).toBeGreaterThan(1);
+  });
+});
+
+describe('a CSV answer', () => {
+  it('becomes records: quotes, commas and line breaks in a cell, numbers as numbers', () => {
+    const t = rowsOfCsv(
+      '﻿id,name,price,\r\n1,"Lamp, ""red""",19.5,\r\n02,"two\nlines",,x\r\n',
+    ) as Table;
+    expect(t.columns).toEqual(['id', 'name', 'price', 'Column 4']);
+    expect(t.rows).toEqual([
+      { id: 1, name: 'Lamp, "red"', price: 19.5, 'Column 4': null },
+      { id: '02', name: 'two\nlines', price: null, 'Column 4': 'x' },
+    ]);
+    expect(rowsOfCsv('a\tb\n1\t2', '\t')?.rows).toEqual([{ a: 1, b: 2 }]);
+    expect(rowsOfCsv('n,n\n1,2')?.columns).toEqual(['n', 'n 2']);
+    expect(rowsOfCsv('only one line, here')).toBeNull();
+    expect(rowsOfCsv('one\ncolumn')).toBeNull();
+    expect(rowsOfCsv('a,b\n1,2\n3,4\n5,6', ',', 2)?.rows).toHaveLength(2);
   });
 });
 

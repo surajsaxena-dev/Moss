@@ -98,7 +98,7 @@ async fn the_models_and_levels_come_from_codex() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn ask_keeps_the_change_for_you_and_asks_for_the_command() {
     let mut kit = kit().await;
-    kit.svc.grant_consent(&kit.repo_id, enigma_assist::types::ProviderId::Chatgpt).unwrap();
+    kit.svc.grant_consent(&kit.repo_id, enigma_assist::types::ProviderId::Chatgpt, "default").unwrap();
     kit.allow(false, true);
     let id = session(&kit, json!({ "commands": true, "model": "gpt-x", "effort": "high" })).await;
     kit.ok("assist.send", json!({ "sessionId": id, "text": "fix it" })).await;
@@ -136,7 +136,7 @@ async fn ask_keeps_the_change_for_you_and_asks_for_the_command() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn plan_declines_the_change_and_the_command_and_keep_writes() {
     let mut kit = kit().await;
-    kit.svc.grant_consent(&kit.repo_id, enigma_assist::types::ProviderId::Chatgpt).unwrap();
+    kit.svc.grant_consent(&kit.repo_id, enigma_assist::types::ProviderId::Chatgpt, "default").unwrap();
     kit.allow(true, true);
     // Plan: no proposal, no question about the command.
     let id = session(&kit, json!({ "mode": "plan", "commands": true })).await;

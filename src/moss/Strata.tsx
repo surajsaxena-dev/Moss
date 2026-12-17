@@ -27,31 +27,38 @@ import {
   TOP_PANES,
   TopPaneBody,
   useAtman,
-  useAtmanUi,
 } from './atman.tsx';
+import { showBottom, showTop, useAtmanUi } from './atmanui.ts';
 import { CaretTag } from './caret.tsx';
-import { EditorArea, type LayoutProps, PanelView, SideView, useLook } from './chrome.tsx';
+import {
+  EditorArea,
+  type LayoutProps,
+  PanelView,
+  SideView,
+  useLook,
+  useSidePane,
+} from './chrome.tsx';
 import { PathParts, SymbolButton } from './Editor.tsx';
 import { useEscapeCloses } from './focus.ts';
 import {
   Berth,
   Docking,
-  foldedByWindow,
   type Panes,
+  paneFold,
   panelFold,
   StackEdge,
-  sideFold,
+  togglePane,
   useBerths,
   useDocking,
   useLayoutProps,
-  useWindowFit,
+  usePaneOpen,
 } from './layout/index.ts';
 import { type DockPane, PLACES, type Place } from './layout/model.ts';
 import { togglePref } from './moss.ts';
 import { setRunCellTestId } from './polish.ts';
 import { useFrontTab, useIdeTerminal } from './soul.tsx';
 import { useCode } from './store.ts';
-import { AtmanDialogs, showPanes, useFirstSizes } from './Tide.tsx';
+import { AtmanDialogs, useFirstSizes } from './Tide.tsx';
 
 /** What a slab holds: the pane, and the pin that keeps it in the flow. */
 function Slab({
@@ -154,24 +161,41 @@ function Stage({ prefs, page }: { prefs: Prefs; page: ReactNode }) {
 export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
   const root = useRef<HTMLDivElement | null>(null);
   const { prefs } = useLook(def.id);
-  const sidebar = useCode((s) => s.sidebar);
   const panel = useCode((s) => s.panel);
   const tab = useFrontTab(repoId);
   const colors = useIdeTerminal(def.id);
   const repoName = useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name ?? 'repo');
   const layout = useLayoutProps(def.id);
+  const sidePane = useSidePane(
+    <Slab label="Side view" pinned={prefs.pinSide}>
+      <SideView
+        def={def}
+        repoId={repoId}
+        islands={islands}
+        access={access}
+        extra={
+          <button
+            type="button"
+            className="rumi-moss-icon"
+            aria-pressed={prefs.pinSide}
+            aria-label={
+              prefs.pinSide ? 'Unpin the slab' : 'Pin the slab: the page moves aside, not back'
+            }
+            title={
+              prefs.pinSide
+                ? 'Let the side view slide over the page'
+                : 'Keep the side view beside the page'
+            }
+            onClick={() => togglePref(def.id, 'pinSide')}
+          >
+            <Glyph name={prefs.pinSide ? 'lock' : 'unlock'} size={13} />
+          </button>
+        }
+      />
+    </Slab>,
+  );
   const panes: Panes = {
-    side: {
-      name: 'Side view',
-      open: sidebar,
-      close: sideFold.onFold,
-      reopen: sideFold.onUnfold,
-      node: (
-        <Slab label="Side view" pinned={prefs.pinSide} onPin={() => togglePref(def.id, 'pinSide')}>
-          <SideView repoId={repoId} islands={islands} access={access} />
-        </Slab>
-      ),
-    },
+    side: sidePane,
     panel: {
       name: 'Panel',
       open: panel,
@@ -239,7 +263,7 @@ export function StrataWorkbench({ def, repoId, access, islands }: LayoutProps) {
 }
 
 /** Strata for the science engine (Atman): the panes are slabs that stay pinned on the right. */
-export function StrataScience({ def, repoId, access }: LayoutProps) {
+export function StrataScience({ def, repoId, access, islands }: LayoutProps) {
   const root = useRef<HTMLDivElement | null>(null);
   const layout = useLayoutProps(def.id);
   const { prefs } = useLook(def.id);
@@ -251,7 +275,8 @@ export function StrataScience({ def, repoId, access }: LayoutProps) {
     setRunCellTestId(null);
   }, []);
 
-  // A lip shows its pane, and the panes too when the window folds them.
+  // A lip shows its pane; the lip of the pane in front hides the panes.
+  const toolsOpen = usePaneOpen(def.id);
   const lip = (
     id: string,
     title: string,
@@ -264,23 +289,27 @@ export function StrataScience({ def, repoId, access }: LayoutProps) {
       type="button"
       role="tab"
       className="rumi-lip"
-      aria-selected={on}
+      aria-selected={on && toolsOpen}
       aria-label={title}
       title={title}
-      onClick={() => {
-        go();
-        if (foldedByWindow('tools') && useWindowFit.getState().sheet !== 'tools') showPanes();
-      }}
+      onClick={() => (on && toolsOpen ? togglePane(def.id) : go())}
       data-testid={`atman-tab-${id}`}
     >
       <Glyph name={glyph} size={16} />
     </button>
   );
 
+  const sidePane = useSidePane(
+    <Slab label="Side view" pinned>
+      <SideView def={def} repoId={repoId} islands={islands} access={access} />
+    </Slab>,
+  );
   const panes: Panes = {
+    side: sidePane,
     tools: {
       name: 'The panes',
-      open: true,
+      open: toolsOpen,
+      ...paneFold(def.id, 'tools'),
       node: (
         <div className="rumi-strata-panes">
           <section className="rumi-slab is-pool" aria-label="Variables, plots and help">
@@ -346,19 +375,18 @@ export function StrataScience({ def, repoId, access }: LayoutProps) {
           </div>
         </header>
         <div className="rumi-strata-floor is-science">
-          <Stage prefs={prefs} page={<EditorArea def={def} repoId={repoId} tabs="stack" />} />
+          <Stage
+            prefs={{ ...prefs, pinSide: true }}
+            page={<EditorArea def={def} repoId={repoId} tabs="stack" />}
+          />
           <nav className="rumi-lips is-right" aria-label="Panes">
             <div role="tablist" aria-label="Top slab">
-              {TOP_PANES.map((p) =>
-                lip(p.id, p.title, p.glyph, top === p.id, () => useAtmanUi.setState({ top: p.id })),
-              )}
+              {TOP_PANES.map((p) => lip(p.id, p.title, p.glyph, top === p.id, () => showTop(p.id)))}
             </div>
             <span className="rumi-lips-gap" aria-hidden />
             <div role="tablist" aria-label="Bottom slab">
               {BOTTOM_PANES.map((p) =>
-                lip(p.id, p.title, p.glyph, bottom === p.id, () =>
-                  useAtmanUi.setState({ bottom: p.id }),
-                ),
+                lip(p.id, p.title, p.glyph, bottom === p.id, () => showBottom(p.id)),
               )}
             </div>
           </nav>

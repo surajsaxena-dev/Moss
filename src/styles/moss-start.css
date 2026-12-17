@@ -20,6 +20,8 @@
   --mst-ui: var(--r-font-ui, "Geist", system-ui, sans-serif);
   /* The hue as text: the hue itself on ink, a deeper hue on paper. */
   --mst-hue-text: var(--hue);
+  /* The top bar, the page, the status line. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--mst-bg);
   outline: none;
   animation: mst-in 200ms var(--tw-curve) both;
@@ -65,25 +67,35 @@
 .mst-logo {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  flex: none;
 }
 
+/* The name of the project: in the place of the project button of the bar, but not a button. */
 .mst-chooser {
-  gap: 9px;
-  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  height: 25px;
+  min-width: 0;
+  /* It ends before the rail of the rooms, which stands in the middle of the bar. */
+  max-width: clamp(64px, calc(50vw - 330px), 260px);
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--bar-radius);
   font-size: 12px;
   cursor: default;
+}
+
+.mst-chooser b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mst-chooser .mst-none {
   color: var(--tw-ink-3);
   font-weight: 400;
-}
-
-.mst-chooser > svg:last-child {
-  margin-left: 4px;
-  color: var(--tw-ink-3);
 }
 
 /* The chooser where the thread of the lit project arrives: a ring of its hue, when the thread is there. */
@@ -93,13 +105,27 @@
 
 @keyframes mst-ring {
   from {
-    border-color: var(--tw-line);
+    border-color: transparent;
     box-shadow: 0 0 0 0 transparent;
   }
   to {
     border-color: color-mix(in srgb, var(--hue) 55%, var(--tw-line));
     box-shadow: 0 0 0 3px var(--hue-soft);
   }
+}
+
+/* The rail in the bar of Moss: lower than the one that the switcher shows over a room. */
+.mst-rail {
+  top: 3px;
+  height: 28px;
+  padding: 2px;
+  border-radius: 9px;
+}
+
+.mst-rail button {
+  height: 22px;
+  border-radius: 7px;
+  font-size: 12px;
 }
 
 /* The rooms of the rail sleep until a project opens; Home is the start screen. */
@@ -918,7 +944,7 @@
 
 .mst-row-open {
   display: grid;
-  grid-template-columns: 22px minmax(0, 236px) minmax(0, 112px) minmax(0, 104px) minmax(0, 1fr) 82px 92px;
+  grid-template-columns: 22px minmax(0, 236px) minmax(0, 112px) minmax(0, 1.4fr) minmax(0, 1fr) 82px 92px;
   align-items: center;
   column-gap: 14px;
   width: 100%;
@@ -985,6 +1011,16 @@
   --mst-ico: var(--tw-ink-3);
 }
 
+/* A long name of a branch ends in "…": it never runs into the language. */
+.mst-br .mst-fact {
+  max-width: 100%;
+}
+
+.mst-bn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .mst-lg {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1004,6 +1040,15 @@
 
 .mst-row.is-missing .mst-nm {
   color: var(--tw-ink-2);
+}
+
+/* No branch to show: the note has the room of both. */
+.mst-row.is-missing .mst-br {
+  display: none;
+}
+
+.mst-row.is-missing .mst-lg {
+  grid-column: 4 / 6;
 }
 
 .mst-recent.is-quiet .mst-row {

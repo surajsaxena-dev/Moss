@@ -6,8 +6,14 @@
  * The page builds each tooltip with DOM calls and text, never with HTML from
  * a server.
  */
-import type { Completion, CompletionContext, CompletionSource } from '@codemirror/autocomplete';
-import { EditorState } from '@codemirror/state';
+import {
+  type Completion,
+  type CompletionContext,
+  type CompletionSource,
+  snippet,
+} from '@codemirror/autocomplete';
+import { indentUnit } from '@codemirror/language';
+import type { EditorState } from '@codemirror/state';
 import { type EditorView, hoverTooltip, type Tooltip } from '@codemirror/view';
 import { kernel } from '@engine';
 import {
@@ -22,7 +28,10 @@ import {
   type Range,
   type TextEdit,
 } from './convert.ts';
-import { isOpenInServer, lspRequest } from './lsp.ts';
+import { rebased } from './extensions/history.ts';
+import { canOf, hostAsk, hostCan, hostFlush, hostReady } from './extensions/host.ts';
+import { templateOf } from './extensions/snippet.ts';
+import { hasServer, isOpenInServer, lspRequest } from './lsp.ts';
 
 interface LspCompletionItem {
   label: string;
@@ -31,10 +40,41 @@ interface LspCompletionItem {
   labelDetails?: { detail?: string; description?: string };
   documentation?: unknown;
   insertText?: string;
+  /** 2: the text is a snippet. */
+  insertTextFormat?: number;
+  sortText?: string;
   textEdit?: { range?: Range; insert?: Range; replace?: Range; newText: string };
   additionalTextEdits?: TextEdit[];
   preselect?: boolean;
   data?: unknown;
+  /** What an extension does after its item went in, for example the next list. */
+  command?: { command: string; arguments?: string[] };
+  /** True for an item of an extension (extensions/join.ts). */
+  ext?: boolean;
+}
+
+/** An item of an extension is in the text: its import and what follows come after it. */
+async function follow(
+  repoId: string,
+  path: string,
+  item: LspCompletionItem,
+  view: EditorView,
+  before: EditorView['state']['doc'],
+): Promise<void> {
+  let full = item;
+  if ((item.data as { resolve?: boolean } | undefined)?.resolve && !item.additionalTextEdits) {
+    full =
+      (await lspRequest<LspCompletionItem>(repoId, path, 'completionItem/resolve', {
+        item: item as unknown as Record<string, unknown>,
+      }).catch(() => null)) ?? item;
+    const more = full.additionalTextEdits ?? [];
+    const changes = more.length ? rebased(view.state, before, more) : null;
+    if (changes) view.dispatch({ changes, userEvent: 'input.complete' });
+  }
+  const key = full.command?.arguments?.[0];
+  if (!key) return;
+  hostFlush(repoId, path);
+  await hostAsk(repoId, 'moss/accept', { key }, 900_000).catch(() => null);
 }
 
 /** A small block of text for a tooltip or a completion info. */
@@ -56,6 +96,7 @@ function toCompletion(repoId: string, path: string, item: LspCompletionItem): Co
     ...(detail ? { detail: detail.slice(0, 120) } : {}),
     type: completionType(item.kind),
     ...(item.preselect ? { boost: 5 } : {}),
+    ...(item.ext && item.sortText ? { sortText: item.sortText } : {}),
     info: async () => {
       let doc = item.documentation;
       if (!doc && item.data !== undefined) {
@@ -83,6 +124,22 @@ function toCompletion(repoId: string, path: string, item: LspCompletionItem): Co
       }
       // More edits, for example an import at the top of the file.
       const extra = item.additionalTextEdits ? changesOf(doc, item.additionalTextEdits) : [];
+      if (item.insertTextFormat === 2) {
+        const selected = view.state.sliceDoc(
+          view.state.selection.main.from,
+          view.state.selection.main.to,
+        );
+        const move = view.state.changes(extra.filter((c) => c.to <= start || c.from >= end));
+        if (!move.empty) view.dispatch({ changes: move, userEvent: 'input.complete' });
+        snippet(templateOf(insert, { path, selected }))(
+          view,
+          null,
+          move.mapPos(start, 1),
+          move.mapPos(end, 1),
+        );
+        if (item.ext) void follow(repoId, path, item, view, doc);
+        return;
+      }
       const changes = view.state.changes([
         ...extra.filter((c) => c.to <= start || c.from >= end),
         { from: start, to: end, insert },
@@ -92,6 +149,7 @@ function toCompletion(repoId: string, path: string, item: LspCompletionItem): Co
         selection: { anchor: changes.mapPos(end, 1) },
         userEvent: 'input.complete',
       });
+      if (item.ext) void follow(repoId, path, item, view, doc);
     },
   };
 }
@@ -104,7 +162,9 @@ export function lspCompletion(repoId: string, path: string, flush: () => void): 
     if (!isOpenInServer(repoId, path)) return null;
     const word = ctx.matchBefore(/[\w$]+/);
     const before = ctx.state.sliceDoc(Math.max(0, ctx.pos - 1), ctx.pos);
-    const trigger = !word && TRIGGERS.has(before);
+    const trigger =
+      !word &&
+      (TRIGGERS.has(before) || canOf(repoId, path)?.completionTriggers?.includes(before) === true);
     if (!ctx.explicit && !word && !trigger) return null;
     flush();
     const r = await lspRequest<LspCompletionItem[] | { items: LspCompletionItem[] }>(
@@ -158,11 +218,14 @@ export async function lspFormatEdits(
   state: EditorState,
   flush: () => void,
 ): Promise<TextEdit[] | null> {
-  if (!isOpenInServer(repoId, path)) return null;
+  if (!hostCan(repoId, path, 'formatter')) await hostReady(repoId);
+  if (!hasServer(repoId, path) && !hostCan(repoId, path, 'formatter')) return null;
   flush();
-  const tab = state.facet(EditorState.tabSize);
+  const unit = state.facet(indentUnit);
   const edits = await lspRequest<TextEdit[]>(repoId, path, 'textDocument/formatting', {
-    options: { tabSize: tab, insertSpaces: true },
+    options: unit.startsWith('\t')
+      ? { tabSize: state.tabSize, insertSpaces: false }
+      : { tabSize: unit.length, insertSpaces: true },
   });
   return edits ?? [];
 }

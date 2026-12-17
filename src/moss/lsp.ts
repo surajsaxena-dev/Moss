@@ -6,11 +6,25 @@
  * - The editor sends changes 250 ms after the last key, and sends a waiting
  *   change first before a request (see docs.ts).
  * - Diagnostics come as "lsp.diagnostics" events.
+ * - Your extensions (extensions/host.ts) answer the same questions: `lspRequest` joins both answers,
+ *   and the problems of a file are the problems of both.
  */
 import { kernel, Turns } from '@engine';
 import { create } from 'zustand';
 import { DIALOG_CAP } from '../kernel/access.ts';
 import { toast } from '../ui/toast.ts';
+import {
+  canOf,
+  hostAsk,
+  hostCan,
+  hostFlush,
+  hostTell,
+  isOpenInHost,
+  onHost,
+  onHostStart,
+  useHomes,
+} from './extensions/host.ts';
+import { fromExt, isFromExt, joined, joinProblems } from './extensions/join.ts';
 
 /** A server that Rumi can get: what the dialog and the sheet tell before you press "Get it". */
 export interface InstallOffer {
@@ -76,7 +90,7 @@ export interface Diagnostic {
 interface LspStore {
   /** The language servers of each repo. */
   status: Record<string, LanguageStatus[]>;
-  /** The diagnostics of each file, by "repoId:path". */
+  /** The diagnostics of each file, by "repoId:path": those of its server and of your extensions. */
   diagnostics: Record<string, Diagnostic[]>;
   /** The files that are open in a server, by "repoId:path", with the server id. */
   open: Record<string, string>;
@@ -103,6 +117,29 @@ export function onServersChanged(run: () => void): () => void {
 
 const key = (repoId: string, path: string) => `${repoId}:${path}`;
 
+/** The problems of each file by who found them: the language server, or your extensions. */
+const own = new Map<string, Diagnostic[]>();
+const ext = new Map<string, Diagnostic[]>();
+
+function putProblems(k: string): void {
+  const list = joinProblems(own.get(k) ?? [], ext.get(k) ?? []);
+  useLsp.setState((s) => {
+    const diagnostics = { ...s.diagnostics };
+    if (list.length || own.has(k)) diagnostics[k] = list;
+    else delete diagnostics[k];
+    return { diagnostics };
+  });
+}
+
+/** The problems of the server of a file. The extensions hear them too: Error Lens shows them. */
+function putOwn(repoId: string, path: string, list: Diagnostic[] | null): void {
+  const k = key(repoId, path);
+  if (list) own.set(k, list);
+  else own.delete(k);
+  putProblems(k);
+  hostTell(repoId, 'moss/problems', { path, external: null, diagnostics: list ?? [] });
+}
+
 export async function loadLspStatus(repoId: string): Promise<void> {
   try {
     const r = await kernel.call<{ languages: LanguageStatus[] }>('lsp.status', { repoId });
@@ -119,9 +156,13 @@ export async function reloadAllStatus(): Promise<void> {
 
 /**
  * Get a server of the catalog. The kernel shows its dialog first; a "No" ends it with an error. The
- * progress comes as events, so the sheet and the notes of Blueprint draw the same progress.
+ * progress comes as events, so the sheet and the notes of Blueprint draw the same progress. The answer:
+ * it is here, you said "No", the dialogs have a pause, or it failed (the reason is in `installs`).
  */
-export async function getServer(id: string, label = id): Promise<boolean> {
+export async function getServer(
+  id: string,
+  label = id,
+): Promise<'here' | 'no' | 'pause' | 'failed'> {
   useLsp.setState((s) => ({
     installs: {
       ...s.installs,
@@ -137,7 +178,7 @@ export async function getServer(id: string, label = id): Promise<boolean> {
     });
     await reloadAllStatus();
     for (const run of changed) run();
-    return true;
+    return 'here';
   } catch (error) {
     const err = error as { code?: string; message?: string };
     if (err.code === 'E_RATE') toast(DIALOG_CAP, { tone: 'error' });
@@ -158,7 +199,8 @@ export async function getServer(id: string, label = id): Promise<boolean> {
       return { installs };
     });
     await reloadAllStatus();
-    return false;
+    if (err.code === 'E_CONFIRM_DENIED') return 'no';
+    return err.code === 'E_RATE' ? 'pause' : 'failed';
   }
 }
 
@@ -173,8 +215,25 @@ export async function removeServer(id: string): Promise<void> {
   for (const run of changed) run();
 }
 
-export function isOpenInServer(repoId: string, path: string): boolean {
+/** True when the language server of Moss has the file. */
+export function hasServer(repoId: string, path: string): boolean {
   return key(repoId, path) in useLsp.getState().open;
+}
+
+/** The parts of a language that an extension can give, beside lists of commands and the like. */
+const HELPS = [
+  'Completion',
+  'Hover',
+  'Definition',
+  'CodeActions',
+  'Symbols',
+  'References',
+  'Format',
+];
+
+/** True when something answers questions about the file: its language server, or an extension. */
+export function isOpenInServer(repoId: string, path: string): boolean {
+  return hasServer(repoId, path) || HELPS.some((f) => hostCan(repoId, path, f));
 }
 
 export async function lspOpen(repoId: string, path: string, text: string): Promise<boolean> {
@@ -188,12 +247,9 @@ export async function lspOpen(repoId: string, path: string, text: string): Promi
     useLsp.setState((s) => {
       const why = { ...s.why };
       delete why[k];
-      return {
-        open: { ...s.open, [k]: r.server },
-        why,
-        diagnostics: { ...s.diagnostics, [k]: r.diagnostics },
-      };
+      return { open: { ...s.open, [k]: r.server }, why };
     });
+    putOwn(repoId, path, r.diagnostics);
     void loadLspStatus(repoId);
     return true;
   } catch (error) {
@@ -215,32 +271,30 @@ function inTurn(k: string, send: () => Promise<unknown>): void {
 
 /** Give the server the new text of an open file. */
 export function lspChange(repoId: string, path: string, text: string): void {
-  if (!isOpenInServer(repoId, path)) return;
+  if (!hasServer(repoId, path)) return;
   inTurn(key(repoId, path), () => kernel.call('lsp.change', { repoId, path, text }));
 }
 
 export function lspClose(repoId: string, path: string): void {
   const k = key(repoId, path);
-  if (!isOpenInServer(repoId, path)) return;
+  if (!hasServer(repoId, path)) return;
   useLsp.setState((s) => {
     const open = { ...s.open };
-    const diagnostics = { ...s.diagnostics };
     delete open[k];
-    delete diagnostics[k];
-    return { open, diagnostics };
+    return { open };
   });
+  putOwn(repoId, path, null);
   inTurn(k, () => kernel.call('lsp.close', { repoId, path }));
 }
 
-export async function lspRequest<T>(
+async function askServer(
   repoId: string,
   path: string,
   method: string,
   params: Record<string, unknown>,
-): Promise<T | null> {
-  if (!isOpenInServer(repoId, path)) return null;
+): Promise<unknown> {
   await turns.settled(key(repoId, path));
-  const r = await kernel.call<{ result: T | null }>(
+  const r = await kernel.call<{ result: unknown }>(
     'lsp.request',
     { repoId, path, method, params },
     40_000,
@@ -248,12 +302,120 @@ export async function lspRequest<T>(
   return r.result;
 }
 
+/** What an extension must give for a question, so that Moss asks it. */
+const NEEDS: Record<string, string> = {
+  'textDocument/completion': 'Completion',
+  'textDocument/hover': 'Hover',
+  'textDocument/signatureHelp': 'SignatureHelp',
+  'textDocument/definition': 'Definition',
+  'textDocument/typeDefinition': 'TypeDefinition',
+  'textDocument/implementation': 'Implementation',
+  'textDocument/references': 'References',
+  'textDocument/documentHighlight': 'Highlight',
+  'textDocument/documentSymbol': 'Symbols',
+  'textDocument/formatting': 'formatter',
+  'textDocument/rangeFormatting': 'formatter',
+  'textDocument/codeAction': 'CodeActions',
+  'textDocument/prepareRename': 'Rename',
+  'textDocument/rename': 'Rename',
+  'textDocument/prepareCallHierarchy': 'CallHierarchy',
+};
+
+/** When one answer came, the other one has this long: a slow extension does not hold your typing. */
+const PATIENCE = 900;
+
+const late = (ms: number) =>
+  new Promise<null>((resolve) => {
+    window.setTimeout(() => resolve(null), ms);
+  });
+
+/**
+ * Ask about a file: its language server, your extensions, or both. It fails only when no answer came
+ * and at least one of them failed.
+ */
+export async function lspRequest<T>(
+  repoId: string,
+  path: string,
+  method: string,
+  params: Record<string, unknown>,
+): Promise<T | null> {
+  const toExt = () => {
+    hostFlush(repoId, path);
+    return hostAsk<unknown>(repoId, method, { ...params, textDocument: { path, external: null } });
+  };
+  // An item goes back to who gave it.
+  if (params.item !== undefined) {
+    if (!isFromExt(params.item)) return (await askServer(repoId, path, method, params)) as T | null;
+    return fromExt(await toExt()) as T | null;
+  }
+  const feature = NEEDS[method];
+  const asksExt =
+    isOpenInHost(repoId, path) &&
+    (feature === undefined ? method === 'workspace/symbol' : hostCan(repoId, path, feature));
+  const asksServer =
+    hasServer(repoId, path) && !(feature === 'formatter' && asksExt && canOf(repoId, path));
+  if (!asksServer && !asksExt) return null;
+  if (!asksExt) return (await askServer(repoId, path, method, params)) as T | null;
+  if (!asksServer) return joined(method, null, await toExt()) as T | null;
+  const a = askServer(repoId, path, method, params);
+  const b = toExt();
+  // The first one that has something sets the clock for the other.
+  const some = (p: Promise<unknown>) =>
+    p.then((v) => {
+      const items = (v as { items?: unknown[] } | null)?.items ?? v;
+      if (!v || (Array.isArray(items) && !items.length)) throw new Error('empty');
+    });
+  const limit = Promise.any([some(a), some(b)]).then(
+    () => late(PATIENCE),
+    () => null,
+  );
+  const [x, y] = await Promise.allSettled([Promise.race([a, limit]), Promise.race([b, limit])]);
+  const value = (r: PromiseSettledResult<unknown>) => (r.status === 'fulfilled' ? r.value : null);
+  if (x.status === 'rejected' && (y.status === 'rejected' || y.value === null)) throw x.reason;
+  return joined(method, value(x), value(y)) as T | null;
+}
+
+onHost((repoId, method, p) => {
+  if (method !== 'textDocument/publishDiagnostics' || typeof p.path !== 'string') return;
+  const list = (p.diagnostics as Diagnostic[]).map((d) => ({
+    ...d,
+    source: d.source ?? null,
+    code: d.code === undefined || d.code === null ? null : String(d.code),
+  }));
+  const k = key(repoId, p.path);
+  if (list.length) ext.set(k, list);
+  else ext.delete(k);
+  putProblems(k);
+});
+
+// New extensions know nothing of the problems that the servers found before.
+onHostStart((repoId) => {
+  for (const [k, diagnostics] of own)
+    if (k.startsWith(`${repoId}:`) && diagnostics.length)
+      hostTell(repoId, 'moss/problems', {
+        path: k.slice(repoId.length + 1),
+        external: null,
+        diagnostics,
+      });
+});
+
+// The extensions of a project ended: what they found goes with them.
+useHomes.subscribe((s, before) => {
+  if (s.homes === before.homes) return;
+  for (const repoId of Object.keys(before.homes)) {
+    if (before.homes[repoId]?.state !== 'on' || s.homes[repoId]?.state === 'on') continue;
+    for (const k of [...ext.keys()])
+      if (k.startsWith(`${repoId}:`)) {
+        ext.delete(k);
+        putProblems(k);
+      }
+  }
+});
+
 kernel.onEvent((e) => {
   if (e.event === 'lsp.diagnostics') {
     const d = e.data as { repoId: string; path: string; diagnostics: Diagnostic[] };
-    const k = key(d.repoId, d.path);
-    if (!(k in useLsp.getState().open)) return;
-    useLsp.setState((s) => ({ diagnostics: { ...s.diagnostics, [k]: d.diagnostics } }));
+    if (hasServer(d.repoId, d.path)) putOwn(d.repoId, d.path, d.diagnostics);
   } else if (e.event === 'lsp.install') {
     const d = e.data as InstallProgress;
     useLsp.setState((s) => {
@@ -274,12 +436,19 @@ kernel.onEvent((e) => {
           Object.entries(s.open).filter(([k]) => !k.startsWith(`${d.repoId}:`)),
         ),
       }));
+      for (const k of [...own.keys()])
+        if (k.startsWith(`${d.repoId}:`)) {
+          own.delete(k);
+          putProblems(k);
+        }
     }
     void loadLspStatus(d.repoId);
   }
 });
 
 kernel.onState((s) => {
-  if (s === 'closed')
-    useLsp.setState({ status: {}, diagnostics: {}, open: {}, why: {}, installs: {} });
+  if (s !== 'closed') return;
+  own.clear();
+  ext.clear();
+  useLsp.setState({ status: {}, diagnostics: {}, open: {}, why: {}, installs: {} });
 });

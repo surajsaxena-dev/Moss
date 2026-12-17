@@ -21,7 +21,7 @@ use crate::codex;
 use crate::antigravity;
 use crate::ledger::Ledger;
 use crate::programs::Programs;
-use crate::store::{DEFAULT_PROFILE, DailyBudget, Profiles, Settings};
+use crate::store::{DEFAULT_PROFILE, DailyBudget, Profiles, Settings, consent_key};
 use crate::terms::TaskTerms;
 use crate::types::*;
 use crate::util::{Cancel, Masker, TurnErrorCode, blocking, cut, new_id, now_iso};
@@ -406,8 +406,16 @@ impl Assist {
             ProviderId::Claude => claude::status::status(&self.programs, &self.models, &env, &scratch, deep).await,
             ProviderId::Chatgpt => codex::status(&self.programs, &self.codex_cache, &env, deep).await,
             ProviderId::Antigravity => antigravity::status(&self.programs, &env, deep).await,
+            ProviderId::Own => crate::own::status(&self.programs, &env),
         };
-        self.inner().status.insert(key, (Instant::now(), value.clone()));
+        let mut inner = self.inner();
+        // A fresh read makes the other reads of the profile old (a sign-in just ended): none of them
+        // answers again until it is read anew.
+        if refresh {
+            let mine = format!("{}|{profile_id}|", provider.as_str());
+            inner.status.retain(|k, _| !k.starts_with(&mine));
+        }
+        inner.status.insert(key, (Instant::now(), value.clone()));
         Ok(value)
     }
 
@@ -423,25 +431,34 @@ impl Assist {
 
     // ---- consents -----------------------------------------------------------
 
-    pub fn has_consent(&self, repo_id: &str, provider: ProviderId) -> bool {
-        self.settings.has_consent(repo_id, provider)
+    /// The consent of an assistant for a project. The profile counts only for an assistant of your
+    /// own: each one has its own consent.
+    pub fn has_consent(&self, repo_id: &str, provider: ProviderId, profile_id: &str) -> bool {
+        self.settings.has_consent(repo_id, &consent_key(provider, profile_id))
     }
 
-    pub fn grant_consent(&self, repo_id: &str, provider: ProviderId) -> Result<()> {
+    pub fn grant_consent(&self, repo_id: &str, provider: ProviderId, profile_id: &str) -> Result<()> {
         self.core.repos.get(repo_id)?;
-        self.settings.grant(repo_id, provider)?;
-        self.core.bus.publish("assist.consent", json!({ "repoId": repo_id, "provider": provider.as_str() }));
+        self.settings.grant(repo_id, &consent_key(provider, profile_id))?;
+        self.core.bus.publish("assist.consent", json!({ "repoId": repo_id, "provider": provider.as_str(), "profileId": profile_id }));
         Ok(())
     }
 
     /// Take back the consent of a provider for a project. The turns of its sessions in that
     /// project stop; the sessions stay, and the next turn asks again.
-    pub fn revoke_consent(&self, repo_id: &str, provider: ProviderId) -> Result<usize> {
+    pub fn revoke_consent(&self, repo_id: &str, provider: ProviderId, profile_id: &str) -> Result<usize> {
         self.core.repos.get(repo_id)?;
-        self.settings.revoke(repo_id, provider)?;
-        let stopped = self.stop_turns(|row| row.repo_id == repo_id && row.provider == provider, "The consent for this project ended.");
-        self.core.bus.publish("assist.consent", json!({ "repoId": repo_id, "provider": provider.as_str(), "granted": false }));
+        self.settings.revoke(repo_id, &consent_key(provider, profile_id))?;
+        let mine = |row: &SessionRow| row.provider == provider && (provider != ProviderId::Own || row.profile_id == profile_id);
+        let stopped = self.stop_turns(|row| row.repo_id == repo_id && mine(row), "The consent for this project ended.");
+        self.core.bus.publish("assist.consent", json!({ "repoId": repo_id, "provider": provider.as_str(), "profileId": profile_id, "granted": false }));
         Ok(stopped)
+    }
+
+    /// An assistant of your own went away: its turns stop, and its consents go.
+    pub fn forget_own(&self, profile_id: &str) -> Result<()> {
+        self.stop_turns(|row| row.provider == ProviderId::Own && row.profile_id == profile_id, "The assistant changed, or was removed.");
+        self.settings.forget_key(&consent_key(ProviderId::Own, profile_id))
     }
 
     /// Stop the turns of the sessions that a test picks, and answer "no" to what they wait for.
@@ -836,6 +853,11 @@ impl Assist {
             ProviderId::Claude => claude::extras(&self.programs, profile, root),
             ProviderId::Chatgpt => codex::extras(&self.programs, profile, root),
             ProviderId::Antigravity => antigravity::extras(),
+            ProviderId::Own => crate::extras::Extras {
+                skills_note: Some("An assistant of your own has no skills of Moss.".to_owned()),
+                mcp_note: Some("An assistant of your own has no MCP servers of Moss.".to_owned()),
+                ..Default::default()
+            },
         }
     }
 

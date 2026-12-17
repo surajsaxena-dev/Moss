@@ -36,6 +36,7 @@ Enigma talks to the network only for these, each with its own rules:
 | What | Rules |
 |---|---|
 | Language server downloads | Only after a dialog, only from a fixed list of hosts, with the size and SHA-256 that Moss knows. Archives are unpacked safely: no `..`, no absolute path, no link that leaves, no special file. npm servers install from a lock file, checked package by package, with no script. |
+| The extension store | Only while you use the store. It asks `open-vsx.org` and `openvsx.eclipsecontent.org`, and no other host. A question has the words that you typed and the kind that you opened, nothing of your projects. The pictures of the store come through Enigma too. An address of a .vsix file that you paste goes to the host in it, over https only. |
 | The security check of a project | Only after you allow it. It sends package names, ecosystems and versions to OSV.dev, nothing else. |
 | Web requests of Pulse | Only to hosts that you allowed for that project. No redirects followed, no cookies kept, no proxy. A secret goes only to a host that you allowed it for. |
 | Git fetch, pull, push and clone | Through your own git and its sign-in. |
@@ -56,6 +57,25 @@ Enigma talks to the network only for these, each with its own rules:
   - Auto also runs a fixed list of read-only commands (`git status`, `git diff`, `ls`, `grep`) with checked arguments, and logs each step.
   
   The assistants' own auto and "skip permissions" modes are never turned on. Assistants never read secret files such as `.env`, because what they read goes to their provider. Ultracode stays off until its sub-agents can be shown to pass the same checks.
+- **The code of an extension runs apart, behind a fence.** Color themes, file icons and snippets are only data. Code runs in a Node.js process of its own for each project, never in the screens and never in Enigma.
+  - It needs three things from you: the dialog of its install, and the consents of the project for changes and for terminals. Take one back, and its process ends.
+  - The fence is the sandbox of macOS. The process can't read your SSH, GPG, cloud, Docker, Kubernetes and GitHub keys, your keychains, your browsers, your mail, your messages, or the data of Moss. It can't write your shell start files, your Git settings, your launch agents or your apps.
+  - Inside the fence, an extension can do what your own programs can: read and change your other files, and use the network. Get only extensions that you trust, as in VS Code.
+  - An extension can keep files with a hidden name (`.something`) in its own folder. It can't change the files that came with it, which its signature covers, or the ones of another extension.
+  - What an extension types into a terminal of Moss runs outside the fence, as everything in that terminal does. You see it there.
+  - Passwords that an extension keeps stay in memory, and are gone when it ends. They are not in your keychain.
+  - Its pages come from 127.0.0.1 under a secret address, in a frame with an origin of its own. They can't reach the screens of Moss. A link in them opens only after you say yes to its site.
+  - A file of Open VSX must have the SHA-256 that the gallery names, and its Ed25519 signature must fit the key of Open VSX that is built into Moss. A file that doesn't fit is deleted.
+  - An extension with code, or one with no signature that Moss knows, needs your yes in a native dialog. The dialog says where the file comes from.
+  - The archive is unpacked as safely as a language server: no `..`, no absolute path, no link that leaves, with a limit on files and bytes. A part of an extension can't name a file outside its own folder.
+  - The text of an extension's page shows no pictures and runs nothing.
+- **A program of launch.json starts only after you saw it.** The files of a project can name any program. So before the debugger of an extension starts one, a native dialog shows the command, every other part of the configuration, and the tasks before and after it. Signs that hide or turn text show as their codes, and what is too long for the dialog stands there by its name.
+  - Moss keeps the SHA-256 of what you allowed, for each project, and asks again after any change: of the configuration, of a task, or of the settings of the project that it uses. A project that you remove from the list is forgotten.
+  - What you saw is what runs: the extension gets the configuration from Enigma, not from the file.
+  - The program and its debugger run behind the fence of the extensions, so they can't read your keys. A program that the debugger starts in a terminal of Moss runs outside the fence, as everything in that terminal does.
+  - A run that an extension starts by itself has no such dialog: you let its code run before, and it could start the program without Moss.
+  - Enigma never stops a process because a debugger names its number.
+- **The assistant that finds extensions** gets your words and the names of your extensions. It starts in an empty folder, with no project, no command and no file. Its answer is only a list of names: Moss looks each one up in Open VSX, and you press Get.
 - **Pulse scripts in a sandbox.** They run in QuickJS, with a fresh context for each run, no modules, no network, no files, 64 MB of memory and one second of time.
 - **The local cloud stays local.** The Floci emulators listen on 127.0.0.1 only, with pinned image versions. They get the Docker socket only if you turn that on, and Moss asks again first. Moss never deploys to a real cloud and never holds the keys of a real cloud account: for a real cloud it only writes the script.
 
@@ -68,6 +88,7 @@ Enigma talks to the network only for these, each with its own rules:
   - The check takes about 25 ms.
   - It leaves out only the code signature of the app and the signature part of the main program (codesign covers them), and Finder's `.DS_Store` files.
   - A release build that has lost its list refuses to start too.
+- **Updates.** A new version installs only when two checks pass. The update file has to carry both signatures from the keys inside the installed app. The new app then has to pass the tamper lock with those same keys. If either check fails, the app you have stays as it is. Moss asks before it installs and restarts. You can turn off the daily check in the Moss menu. Moss 1.1 is built with no update address, so it checks nothing yet.
 - **No developer tools** in a release build, and no web inspector.
 
 ## What no app can protect

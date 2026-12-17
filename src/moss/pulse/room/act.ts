@@ -1,8 +1,8 @@
 /**
- * What the cards of the room do with a change of a request: send it as a try
- * (the file stays as it is), save it to the file (you pressed Save), or put
- * it in "Changes to write" (a change that comes from an answer, a script or
- * Assist waits there until you write it).
+ * What the page of a request and its cards do with a change: send it as a
+ * try (the file stays as it is), save it to the file (you pressed Save), or
+ * put it in "Changes to write" (a change that comes from an answer, a script
+ * or Assist waits there until you write it).
  */
 import { toast } from '../../../ui/toast.ts';
 import { setKeys } from '../collections.ts';
@@ -11,17 +11,34 @@ import { noteRun } from '../front.ts';
 import { propose } from '../pending.ts';
 import { textOf } from '../repo.ts';
 import { prepare, sendRequest } from '../run.ts';
-import { applyOps, changeLines, type Op, type SentRequest } from './edits.ts';
+import { applyOps, changeLines, lineOps, type Op, type SentRequest } from './edits.ts';
 import { canWrite, readFile, reload, say, writeFile } from './io.ts';
-import { isLive } from './send.ts';
+import { isLive, sendChecked } from './send.ts';
+import { pageOf } from './state.ts';
 
-/** Send a changed request as a try. A try that is not a GET never goes to a live place. */
+/** The text of a request as its page shows it: the file, with the method and the address that you typed. */
+export async function shownText(repoId: string, path: string): Promise<string> {
+  const text = await textOf(repoId, path);
+  return applyOps(text, lineOps(parseRequest(text), pageOf(repoId, path).line));
+}
+
+/** Send a request as its page shows it: a method or an address that you typed goes as a try. */
+export async function sendShown(repoId: string, path: string): Promise<void> {
+  const text = await shownText(repoId, path).catch(() => null);
+  if (text !== null && text !== (await textOf(repoId, path))) await sendTry(repoId, path, text);
+  else await sendChecked(repoId, path, 'room');
+}
+
+/**
+ * Send a changed request as a try: the text as it is, or the request that the
+ * page shows with some changes. A try that is not a GET never goes to a live place.
+ */
 export async function sendTry(
   repoId: string,
   path: string,
   ops: readonly Op[] | string,
 ): Promise<void> {
-  const text = typeof ops === 'string' ? ops : applyOps(await textOf(repoId, path), ops);
+  const text = typeof ops === 'string' ? ops : applyOps(await shownText(repoId, path), ops);
   const method = parseRequest(text).method?.toUpperCase();
   if (method && method !== 'GET' && (await isLive(repoId, path))) {
     toast(
@@ -110,9 +127,16 @@ export function proposeValue(
   );
 }
 
-/** The request of now as it goes, with the values of the place (the secrets stay names). */
-export async function sentNow(repoId: string, path: string): Promise<SentRequest | null> {
-  const p = await prepare(repoId, path).catch(() => null);
+/**
+ * The request of now as it goes, with the values of the place (the secrets
+ * stay names): the one of the file, or the one of another text.
+ */
+export async function sentNow(
+  repoId: string,
+  path: string,
+  text?: string,
+): Promise<SentRequest | null> {
+  const p = await prepare(repoId, path, undefined, text).catch(() => null);
   if (!p?.ok) return null;
   return {
     method: p.request.method,

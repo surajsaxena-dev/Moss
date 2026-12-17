@@ -16,6 +16,7 @@ import {
   todayKey,
   usageView,
 } from './model.ts';
+import { OwnAssistants } from './Own.tsx';
 import { ensureModels, listen, loadProviders, useAi } from './store.ts';
 
 export function AssistantSettings({ repoId }: { repoId: string | null }) {
@@ -65,13 +66,15 @@ export function AssistantSettings({ repoId }: { repoId: string | null }) {
                 onClick={() => setShown(p)}
               >
                 {PROVIDER_NAME[p]}
-                {providers?.find((x) => x.id === p)?.installed === false ? (
+                {p !== 'own' && providers?.find((x) => x.id === p)?.installed === false ? (
                   <span className="ai-cnt2 is-z">missing</span>
                 ) : null}
               </button>
             ))}
           </div>
-          {repoId ? (
+          {shown === 'own' ? (
+            <OwnAssistants repoId={repoId} />
+          ) : repoId ? (
             <Accounts repoId={repoId} provider={shown} />
           ) : (
             <p className="ai-note">

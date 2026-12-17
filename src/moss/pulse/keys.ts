@@ -15,6 +15,7 @@ import { useCode } from '../store.ts';
 import { closeSheet, frontRequest, toggleSheet, usePulseUi } from './front.ts';
 import { runSetFrom, sendFrom } from './Page.tsx';
 import { cancelPlan, confirmPlan, shownPlan } from './plan.ts';
+import { sendShown } from './room/act.ts';
 
 /** True when the key comes from a field of text that is not a request of Pulse. */
 function inOtherField(e: KeyboardEvent): boolean {
@@ -68,10 +69,13 @@ export function pulseKey(e: KeyboardEvent): boolean {
     return true;
   }
   if (e.key === 'Enter' && e.metaKey && !e.ctrlKey && !e.altKey) {
-    if (inOtherField(e)) return false;
+    // The sheet of a pasted cURL sends its own request.
+    if (inOtherField(e) || usePulseUi.getState().curl) return false;
     const front = frontRequest();
     if (!front) return false;
     if (e.shiftKey) runSetFrom(front.repoId, front.path);
+    else if (useMoss.getState().room === 'pulse' && !usePulseUi.getState().sheet)
+      void sendShown(front.repoId, front.path);
     else sendFrom(front.repoId, front.path);
     return true;
   }

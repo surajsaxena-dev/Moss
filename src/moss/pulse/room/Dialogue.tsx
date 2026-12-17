@@ -15,6 +15,7 @@ import { AnswerPanel } from './AnswerPanel.tsx';
 import { AssistDock } from './Assist.tsx';
 import { Floats } from './Floats.tsx';
 import { Ico } from './icons.tsx';
+import { LineFoot } from './Line.tsx';
 import { Capsule, Chips, ReqHead } from './Request.tsx';
 import { patchPage, useRoomUi } from './state.ts';
 import { useResolved } from './values.ts';
@@ -221,6 +222,7 @@ export function DialoguePage({
       {assist ? <AssistDock repoId={repoId} info={info} /> : null}
       <div className="pr-composer">
         <Chips repoId={repoId} info={info} ideas={assist} />
+        <LineFoot repoId={repoId} info={info} />
         <Capsule repoId={repoId} info={info} resolved={resolved} />
       </div>
       <Floats repoId={repoId} info={info} resolved={resolved} />

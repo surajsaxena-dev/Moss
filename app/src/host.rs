@@ -56,6 +56,24 @@ impl Host for TauriHost {
             rx.await.ok().flatten()
         })
     }
+
+    fn choose_file(&self, message: String, ending: Option<&'static str>) -> BoxFuture<Option<PathBuf>> {
+        let app = self.app.clone();
+        Box::pin(async move {
+            let (tx, rx) = oneshot::channel();
+            let mut dialog = app.dialog().file().set_title(message);
+            if let Some(ending) = ending {
+                dialog = dialog.add_filter(ending, &[ending]);
+            }
+            if let Some(window) = visible_window(&app) {
+                dialog = dialog.set_parent(&window);
+            }
+            dialog.pick_file(move |picked| {
+                let _ = tx.send(picked.and_then(|p| p.into_path().ok()));
+            });
+            rx.await.ok().flatten()
+        })
+    }
 }
 
 /// A short notice with one OK button (a folder that did not open). It does not wait.

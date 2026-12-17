@@ -8,11 +8,15 @@
 //!   (`Terms::open_task`: one task id is one terminal), so they need the consent "shell". The
 //!   install asks you first.
 //! - A session needs the right to read its project: Moss shows the files of the changes.
+//! - An assistant of your own (`assist.own.add`, `assist.own.update`): a program that Moss starts
+//!   only after a dialog shows its command, or a model whose key goes into the vault after a
+//!   dialog. Each one has its own consent for each project; a change of what it is, or of where its
+//!   code goes, takes its consents back.
 
 use crate::programs::{install_command, install_host};
 use crate::service::{Assist, Budget, ChangeState, ULTRACODE_ENABLED, ULTRACODE_REASON, consent_scope};
 use crate::turns::{SendContext, Selection};
-use crate::types::{Mode, ProviderId};
+use crate::types::{Mode, OwnSpec, ProfileEnv, ProviderId};
 use crate::util::{blocking, valid_id};
 use enigma_core::repos::valid_id as valid_repo_id;
 use enigma_core::{Confirm, Ctx, EngineError, Registry, Result, Scope};
@@ -78,8 +82,29 @@ struct Providers {
 struct Consent {
     repo_id: String,
     provider: ProviderId,
+    /// Which assistant of your own (the provider "own" only).
+    #[serde(default)]
+    profile_id: Option<String>,
     #[serde(default)]
     allow: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct OwnAdd {
+    name: String,
+    spec: OwnSpec,
+    /// The key of a model's address, for the vault.
+    #[serde(default)]
+    api_key: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct OwnUpdate {
+    profile_id: String,
+    name: String,
+    spec: OwnSpec,
 }
 
 #[derive(Deserialize)]
@@ -301,7 +326,54 @@ fn consent_words(p: ProviderId) -> &'static str {
         ProviderId::Claude => "Moss runs your own Claude Code. Claude can read the files of this project, but no secret files. The code goes to Anthropic under your Claude plan or your API key.",
         ProviderId::Chatgpt => "Moss runs your own Codex. Codex reads the files with its own commands, in its read-only sandbox with no network, and it can read other files of your user too. The code goes to OpenAI under your ChatGPT plan or your API key.",
         ProviderId::Antigravity => "Moss runs your own Antigravity CLI. Moss checks each read of Antigravity, so it reads no secret file, and a command runs only after you allow it. The code goes to Google through the Antigravity CLI, under your Google account.",
+        // Each assistant of your own says it in its own words (`crate::own::consent_words`).
+        ProviderId::Own => "",
     }
+}
+
+/// A key: 8 to 512 visible characters.
+fn check_key(v: &str) -> Result<()> {
+    if v.len() < 8 || v.len() > 512 || !v.bytes().all(|b| (0x21..=0x7e).contains(&b)) {
+        return Err(EngineError::invalid("A key has 8 to 512 characters, with no spaces and no line breaks."));
+    }
+    Ok(())
+}
+
+/// The command of a program, as the dialogs show it.
+fn shown_command(path: &std::path::Path, args: &[String]) -> String {
+    let words: Vec<String> = std::iter::once(path.to_string_lossy().into_owned()).chain(args.iter().map(|a| crate::util::shell_quote(a))).collect();
+    crate::util::cut(&words.join(" "), 600)
+}
+
+/// Ask before Moss may start a program as your assistant: the dialog shows what will run.
+async fn ask_to_run(ctx: &Ctx, svc: &Assist, name: &str, spec: &OwnSpec) -> Result<()> {
+    let OwnSpec::Agent { command, args } = spec else { return Ok(()) };
+    let Some(path) = svc.programs.locate(command) else {
+        return Err(EngineError::not_found(format!("Moss does not find \"{command}\" on this Mac.")));
+    };
+    ctx.core
+        .ask(Confirm {
+            title: "Run a program as your assistant".to_owned(),
+            message: format!(
+                "Let Moss start this program for each turn of \"{name}\"?\n\n{}\n\nIt runs as you, with its own sign-in, and speaks the Agent Client Protocol. What it asks of Moss goes through the checks of Moss; what it does by itself does not.",
+                shown_command(&path, args)
+            ),
+            action: "Allow".to_owned(),
+        })
+        .await
+}
+
+/// The place where the code of an assistant of your own goes: when it changes, its consents end.
+fn reach_of(spec: &Option<OwnSpec>) -> String {
+    match spec {
+        Some(OwnSpec::Agent { command, args }) => format!("agent:{command}\n{}", args.join("\n")),
+        Some(OwnSpec::Model { base_url, .. }) => format!("model:{base_url}"),
+        None => String::new(),
+    }
+}
+
+fn own_json(row: &crate::store::ProfileRow) -> Value {
+    json!({ "id": row.id, "provider": row.provider, "name": row.name, "createdAt": row.created_at, "own": row.own })
 }
 
 fn session_ultracode(want: Option<bool>) -> Result<()> {
@@ -356,13 +428,31 @@ pub(crate) fn register(r: &mut Registry, svc: &Arc<Assist>) {
                             main = Some(status.clone());
                         }
                         let b = svc.settings.budget(p, &row.id);
-                        profiles.push(json!({
+                        let mut profile = json!({
                             "id": row.id, "name": row.name, "createdAt": row.created_at,
                             "hasKey": has_key, "auth": status.auth, "problem": status.problem,
                             "budget": { "dailyUsd": b.daily_usd, "dailyTokens": b.daily_tokens },
-                        }));
+                        });
+                        if row.own.is_some() {
+                            profile["own"] = json!(row.own);
+                            profile["installed"] = json!(status.installed);
+                            profile["models"] = json!(status.models);
+                        }
+                        profiles.push(profile);
                     }
-                    let main = main.ok_or_else(|| EngineError::internal("The default profile is missing."))?;
+                    // Your own assistants have no default profile: the provider is there when you added one.
+                    let main = match main {
+                        Some(m) => m,
+                        None if p == ProviderId::Own => {
+                            let mut m = crate::own::status(&svc.programs, &ProfileEnv::default());
+                            m.installed = !rows.is_empty();
+                            if m.installed {
+                                m.problem = None;
+                            }
+                            m
+                        }
+                        None => return Err(EngineError::internal("The default profile is missing.")),
+                    };
                     Ok::<Value, EngineError>(provider_json(&svc, p, &main, profiles))
                 }));
             }
@@ -379,22 +469,32 @@ pub(crate) fn register(r: &mut Registry, svc: &Arc<Assist>) {
         let svc = s.clone();
         async move {
             let repo = ctx.core.repos.get(repo_id(&a.repo_id)?)?;
+            let profile = profile_id(a.profile_id.as_deref().unwrap_or("default"))?.to_owned();
+            // The consent of an assistant of your own is for that one: it must exist.
+            let own = if a.provider == ProviderId::Own { Some(svc.profiles.get(ProviderId::Own, &profile)?) } else { None };
             if a.allow == Some(false) {
-                svc.revoke_consent(&repo.id, a.provider)?;
-                return Ok(json!({ "repoId": repo.id, "provider": a.provider, "granted": false }));
+                svc.revoke_consent(&repo.id, a.provider, &profile)?;
+                return Ok(json!({ "repoId": repo.id, "provider": a.provider, "profileId": profile, "granted": false }));
             }
-            if !svc.has_consent(&repo.id, a.provider) {
-                let name = a.provider.name();
+            if !svc.has_consent(&repo.id, a.provider, &profile) {
+                let (name, words) = match &own {
+                    Some(row) => {
+                        let (svc2, id) = (svc.clone(), profile.clone());
+                        let has_key = blocking(move || Ok(svc2.profiles.has_key(ProviderId::Own, &id))).await.unwrap_or(false);
+                        (row.name.clone(), crate::own::consent_words(row, has_key))
+                    }
+                    None => (a.provider.name().to_owned(), consent_words(a.provider).to_owned()),
+                };
                 ctx.core
                     .ask(Confirm {
                         title: format!("Allow {name} to read a project"),
-                        message: format!("Allow {name} to read the code of \"{}\"?\n\n{}", repo.name, consent_words(a.provider)),
+                        message: format!("Allow {name} to read the code of \"{}\"?\n\n{words}", repo.name),
                         action: "Allow".to_owned(),
                     })
                     .await?;
-                svc.grant_consent(&repo.id, a.provider)?;
+                svc.grant_consent(&repo.id, a.provider, &profile)?;
             }
-            Ok(json!({ "repoId": repo.id, "provider": a.provider, "granted": true }))
+            Ok(json!({ "repoId": repo.id, "provider": a.provider, "profileId": profile, "granted": true }))
         }
     });
 
@@ -403,7 +503,7 @@ pub(crate) fn register(r: &mut Registry, svc: &Arc<Assist>) {
         let svc = s.clone();
         async move {
             let repo = ctx.core.repos.get(repo_id(&a.repo_id)?)?;
-            if !svc.has_consent(&repo.id, ProviderId::Claude) {
+            if !svc.has_consent(&repo.id, ProviderId::Claude, crate::store::DEFAULT_PROFILE) {
                 ctx.core
                     .ask(Confirm {
                         title: "Allow Claude to read a project".to_owned(),
@@ -411,7 +511,7 @@ pub(crate) fn register(r: &mut Registry, svc: &Arc<Assist>) {
                         action: "Allow".to_owned(),
                     })
                     .await?;
-                svc.grant_consent(&repo.id, ProviderId::Claude)?;
+                svc.grant_consent(&repo.id, ProviderId::Claude, crate::store::DEFAULT_PROFILE)?;
             }
             ctx.core.bus.publish("agent.consent", json!({ "repoId": repo.id }));
             Ok(json!({ "repoId": repo.id, "granted": true }))
@@ -443,10 +543,17 @@ pub(crate) fn register(r: &mut Registry, svc: &Arc<Assist>) {
                 if !a.provider.takes_key() {
                     return Err(EngineError::invalid("Antigravity signs in with Google. It takes no API key."));
                 }
-                if v.len() < 8 || v.len() > 512 || !v.bytes().all(|b| (0x21..=0x7e).contains(&b)) {
-                    return Err(EngineError::invalid("A key has 8 to 512 characters, with no spaces and no line breaks."));
+                if matches!(profile.own, Some(OwnSpec::Agent { .. })) {
+                    return Err(EngineError::invalid("A program of your own signs in its own way. It takes no key from Moss."));
                 }
+                check_key(v)?;
             }
+            // Where the key goes: the program, or the address of a model of your own.
+            let goes_to = match &profile.own {
+                Some(OwnSpec::Model { base_url, .. }) => crate::own::model::host_of(base_url),
+                _ => format!("{} on this Mac", a.provider.program()),
+            };
+            let name = if a.provider == ProviderId::Own { profile.name.clone() } else { name.to_owned() };
             let ask = match &a.value {
                 None => Confirm {
                     title: format!("Remove an API key for {name}"),
@@ -456,9 +563,8 @@ pub(crate) fn register(r: &mut Registry, svc: &Arc<Assist>) {
                 Some(_) => Confirm {
                     title: format!("Save an API key for {name}"),
                     message: format!(
-                        "Save an API key for {name} (\"{}\") in the vault?\n\nMoss gives it only to {} on this Mac. No call can read it back. Your code then goes to the account of this key.",
+                        "Save an API key for {name} (\"{}\") in the vault?\n\nMoss gives it only to {goes_to}. No call can read it back. Your code then goes to the account of this key.",
                         profile.name,
-                        a.provider.program()
                     ),
                     action: "Save".to_owned(),
                 },
@@ -492,6 +598,7 @@ pub(crate) fn register(r: &mut Registry, svc: &Arc<Assist>) {
                 ProviderId::Claude => crate::claude::login_spec(&svc.programs, &profile),
                 ProviderId::Chatgpt => crate::codex::login_spec(&svc.programs, &profile),
                 ProviderId::Antigravity => crate::antigravity::login_spec(&svc.programs, &profile),
+                ProviderId::Own => return Err(EngineError::invalid("An assistant of your own signs in its own way, outside Moss.")),
             };
             let Some((program, args, env)) = spec else {
                 return Err(EngineError::not_found(format!("{} is not installed.", a.provider.program())));
@@ -512,6 +619,9 @@ pub(crate) fn register(r: &mut Registry, svc: &Arc<Assist>) {
     r.add("assist.install", move |ctx: Ctx, a: Install| {
         let svc = s.clone();
         async move {
+            if a.provider == ProviderId::Own {
+                return Err(EngineError::invalid("Moss installs only Claude Code, Codex and the Antigravity CLI. Install your own program yourself."));
+            }
             let repo = ctx.core.require(repo_id(&a.repo_id)?, Scope::Shell)?;
             let (cols, rows) = size(a.cols, a.rows)?;
             let program = a.provider.program();
@@ -552,6 +662,75 @@ pub(crate) fn register(r: &mut Registry, svc: &Arc<Assist>) {
     });
 
     let s = svc.clone();
+    r.add("assist.own.add", move |ctx: Ctx, a: OwnAdd| {
+        let svc = s.clone();
+        async move {
+            if a.name.trim().is_empty() || a.name.chars().count() > 40 {
+                return Err(EngineError::invalid("A name has 1 to 40 characters."));
+            }
+            let spec = crate::own::check_spec(a.spec)?;
+            if let Some(k) = &a.api_key {
+                if !matches!(spec, OwnSpec::Model { .. }) {
+                    return Err(EngineError::invalid("A program of your own signs in its own way. It takes no key from Moss."));
+                }
+                check_key(k)?;
+            }
+            ask_to_run(&ctx, &svc, a.name.trim(), &spec).await?;
+            if let (Some(_), OwnSpec::Model { base_url, .. }) = (&a.api_key, &spec) {
+                ctx.core
+                    .ask(Confirm {
+                        title: format!("Save an API key for {}", a.name.trim()),
+                        message: format!(
+                            "Save the key of {} in the vault?\n\nMoss gives it only to that address. No call can read it back.",
+                            crate::own::model::host_of(base_url)
+                        ),
+                        action: "Save".to_owned(),
+                    })
+                    .await?;
+            }
+            let (svc2, name, spec2, key) = (svc.clone(), a.name.clone(), spec.clone(), a.api_key.clone());
+            let row = blocking(move || {
+                let row = svc2.profiles.add_own(&name, spec2)?;
+                if let Some(k) = key.as_deref() {
+                    svc2.profiles.set_key(ProviderId::Own, &row.id, Some(k))?;
+                }
+                Ok(row)
+            })
+            .await?;
+            svc.forget_status(ProviderId::Own);
+            if a.api_key.is_some() {
+                svc.forget_masker();
+            }
+            Ok(json!({ "profile": own_json(&row) }))
+        }
+    });
+
+    let s = svc.clone();
+    r.add("assist.own.update", move |ctx: Ctx, a: OwnUpdate| {
+        let svc = s.clone();
+        async move {
+            let id = profile_id(&a.profile_id)?.to_owned();
+            if a.name.trim().is_empty() || a.name.chars().count() > 40 {
+                return Err(EngineError::invalid("A name has 1 to 40 characters."));
+            }
+            let before = svc.profiles.get(ProviderId::Own, &id)?;
+            let spec = crate::own::check_spec(a.spec)?;
+            let moved = reach_of(&before.own) != reach_of(&Some(spec.clone()));
+            if moved {
+                ask_to_run(&ctx, &svc, a.name.trim(), &spec).await?;
+            }
+            let (svc2, id2, name, spec2) = (svc.clone(), id.clone(), a.name.clone(), spec);
+            let row = blocking(move || svc2.profiles.update_own(&id2, &name, spec2)).await?;
+            // The code would go elsewhere now: each project asks again.
+            if moved {
+                svc.forget_own(&id)?;
+            }
+            svc.forget_status(ProviderId::Own);
+            Ok(json!({ "profile": own_json(&row), "consentsEnded": moved }))
+        }
+    });
+
+    let s = svc.clone();
     r.add("assist.profile.remove", move |ctx: Ctx, a: ProfileRemove| {
         let svc = s.clone();
         async move {
@@ -564,8 +743,11 @@ pub(crate) fn register(r: &mut Registry, svc: &Arc<Assist>) {
                     action: "Remove".to_owned(),
                 })
                 .await?;
-            let (svc2, p) = (svc.clone(), a.provider);
-            blocking(move || svc2.profiles.remove(p, &id)).await?;
+            let (svc2, p, id2) = (svc.clone(), a.provider, id.clone());
+            blocking(move || svc2.profiles.remove(p, &id2)).await?;
+            if a.provider == ProviderId::Own {
+                svc.forget_own(&id)?;
+            }
             svc.forget_status(a.provider);
             svc.forget_masker();
             Ok(json!({ "removed": true }))

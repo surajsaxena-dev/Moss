@@ -45,8 +45,11 @@ export function startRemember(): () => void {
       if (s === 'online') soon();
     }),
   ];
+  // The page goes (a reload, a quit) before the wait ends: the place goes to Enigma now.
+  window.addEventListener('pagehide', send);
   return () => {
     window.clearTimeout(timer);
+    window.removeEventListener('pagehide', send);
     for (const stop of stops) stop();
   };
 }

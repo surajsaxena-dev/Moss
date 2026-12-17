@@ -17,13 +17,13 @@ import { redo, selectAll, undo } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
 import { kernel, openApp } from '@engine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { create } from 'zustand';
 import { allowAccess, type RepoAccess } from '../kernel/access.ts';
 import { CodeBox, type CodeBoxHandle } from '../ui/CodeBox.tsx';
 import { Orb, Wait } from '../ui/fx/index.ts';
 import { Glyph } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
 import { plain } from './ansi.ts';
+import { type BottomPane, showBottom, showTop, type TopPane, useAtmanUi } from './atmanui.ts';
 import { NeedsConsent } from './bar/Needs.tsx';
 import { cellAt } from './cells.ts';
 import { DebugPanel } from './DebugPanel.tsx';
@@ -67,7 +67,7 @@ import { PanelTerminal, useIdeTerminal } from './soul.tsx';
 import { type CodeTab, ideTabs, useCode } from './store.ts';
 import { TestLanes } from './TestLanes.tsx';
 import { CodeTree } from './Tree.tsx';
-import { IDE_THEMES, themesFor, threadTheme } from './themes.ts';
+import { themeDef, themesFor, threadTheme } from './themes.ts';
 
 /** The spec to start first: a kernel of the repo in a language of the IDE, then any kernel of those languages, then any kernel. */
 export function preferred(specs: KernelSpec[], languages: readonly string[]): KernelSpec | null {
@@ -124,17 +124,6 @@ async function startOrFind(
   }
 }
 
-export type TopPane =
-  | 'help'
-  | 'variables'
-  | 'plots'
-  | 'files'
-  | 'outline'
-  | 'find'
-  | 'debugger'
-  | 'problems';
-export type BottomPane = 'console' | 'history' | 'terminal' | 'tests' | 'debug';
-
 export const TOP_PANES: ReadonlyArray<{
   id: TopPane;
   title: string;
@@ -161,14 +150,6 @@ export const BOTTOM_PANES: ReadonlyArray<{
   { id: 'tests', title: 'Tests', glyph: 'flask' },
   { id: 'debug', title: 'Debug', glyph: 'bug' },
 ];
-
-/** The panes in front, the help text and the dialog of Atman. They stay when the look changes. */
-export const useAtmanUi = create<{
-  top: TopPane;
-  bottom: BottomPane;
-  help: { name: string; body: string } | null;
-  dialog: 'prefs' | 'keys' | null;
-}>(() => ({ top: 'variables', bottom: 'console', help: null, dialog: null }));
 
 /** The tabs of a pane. Each tab has the test id "atman-tab-<id>". */
 export function PaneTabs<T extends string>({
@@ -883,7 +864,7 @@ export function Preferences({ def, kernelName }: { def: IdeDef; kernelName: stri
                 <fieldset className="flex flex-col gap-1.5">
                   <legend className="rumi-dialog-legend">Theme</legend>
                   {(['auto', ...themesFor(def.id)] as const).map((id) => {
-                    const th = IDE_THEMES[id === 'auto' ? threadTheme(def.id, desktop) : id];
+                    const th = themeDef(id === 'auto' ? threadTheme(def.id, desktop) : id);
                     const sx = th.editor.syntax;
                     return (
                       <label key={id} className="rumi-theme-row">
@@ -1099,7 +1080,7 @@ export function useAtman(def: IdeDef, repoId: string, access: RepoAccess | undef
 
   // A new plot shows the plots, as Spyder does.
   useEffect(() => {
-    if (plots > lastPlots.current) useAtmanUi.setState({ top: 'plots' });
+    if (plots > lastPlots.current) showTop('plots', true);
     lastPlots.current = plots;
   }, [plots]);
 
@@ -1127,8 +1108,8 @@ export function useAtman(def: IdeDef, repoId: string, access: RepoAccess | undef
               name: word || 'Help',
               body: r.found ? r.text : 'The kernel has no help for this name.',
             },
-            top: 'help',
           });
+          showTop('help');
         } catch (e) {
           toast((e as Error).message, { tone: 'error' });
         }
@@ -1164,9 +1145,10 @@ export function useAtman(def: IdeDef, repoId: string, access: RepoAccess | undef
         } else code = state.sliceDoc(sel.from, sel.to);
       }
       if (!code.trim()) return;
+      // Before the kernel starts: when it cannot start, the console says why.
+      showBottom('console', true);
       const s = await ensureSession(repoId, access, languages);
       if (s) {
-        useAtmanUi.setState({ bottom: 'console' });
         const msgId = await execute(s, code);
         if (msgId) {
           noteRun(msgId, {
@@ -1210,8 +1192,6 @@ export function useAtman(def: IdeDef, repoId: string, access: RepoAccess | undef
   const saveAll = async () => {
     for (const t of ideTabs(useCode.getState()).filter((x) => x.dirty)) await save(t.id);
   };
-  const setTop = (top2: TopPane) => useAtmanUi.setState({ top: top2 });
-  const setBottom = (b: BottomPane) => useAtmanUi.setState({ bottom: b });
 
   const menus: Menu[] = [
     {
@@ -1259,7 +1239,7 @@ export function useAtman(def: IdeDef, repoId: string, access: RepoAccess | undef
           run: onEditor((v) => openSearchPanel(v)),
           disabled: !tab,
         },
-        { label: 'Find in files', keys: '⇧⌘F', run: () => setTop('find') },
+        { label: 'Find in files', keys: '⇧⌘F', run: () => showTop('find') },
       ],
     },
     {
@@ -1281,7 +1261,7 @@ export function useAtman(def: IdeDef, repoId: string, access: RepoAccess | undef
           run: () =>
             session && session.state !== 'dead'
               ? void restart(session)
-              : void ensureSession(repoId, access, languages).then(() => setBottom('console')),
+              : void ensureSession(repoId, access, languages).then(() => showBottom('console')),
         },
         {
           label: 'Interrupt the kernel',
@@ -1300,13 +1280,13 @@ export function useAtman(def: IdeDef, repoId: string, access: RepoAccess | undef
       items: [
         ...TOP_PANES.map((p) => ({
           label: p.id === 'variables' ? 'Values' : p.title,
-          run: () => setTop(p.id),
+          run: () => showTop(p.id),
           checked: top === p.id,
         })),
         'sep' as const,
         ...BOTTOM_PANES.map((p) => ({
           label: p.id === 'console' ? 'Console' : p.title,
-          run: () => setBottom(p.id),
+          run: () => showBottom(p.id),
           checked: bottom === p.id,
         })),
         'sep' as const,

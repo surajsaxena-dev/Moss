@@ -96,6 +96,50 @@
   flex-shrink: 0;
 }
 
+/* The tile of a file, in the tint of its kind (Paper.tsx). */
+.rumi-paper-icon > rect {
+  fill: color-mix(in srgb, var(--paper-tint) 20%, transparent);
+}
+
+.rumi-paper-icon > text {
+  fill: var(--paper-tint);
+  font-family: var(--r-font-mono, ui-monospace, monospace);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.rumi-paper-icon > .rumi-paper-lines {
+  fill: none;
+  stroke: var(--paper-tint);
+  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+
+.rumi-moss.is-light .rumi-paper-icon > rect {
+  fill: color-mix(in srgb, var(--paper-tint) 26%, transparent);
+}
+
+.rumi-moss.is-light .rumi-paper-icon > text {
+  fill: color-mix(in srgb, var(--paper-tint) 52%, #1c1e2a);
+}
+
+.rumi-moss.is-light .rumi-paper-icon > .rumi-paper-lines {
+  stroke: color-mix(in srgb, var(--paper-tint) 60%, #1c1e2a);
+}
+
+/* On the fill of the row in front, the tile takes the ink of the row. */
+.rumi-ftree-row.is-current .rumi-paper-icon > rect {
+  fill: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.rumi-ftree-row.is-current .rumi-paper-icon > text {
+  fill: currentColor;
+}
+
+.rumi-ftree-row.is-current .rumi-paper-icon > .rumi-paper-lines {
+  stroke: currentColor;
+}
+
 /* The links of the tree to the file in front. */
 .rumi-link-mark {
   margin-left: auto;

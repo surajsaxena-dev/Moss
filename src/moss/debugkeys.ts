@@ -11,7 +11,7 @@
 import { useAccess } from '../kernel/access.ts';
 import { useWorld } from '../kernel/world.ts';
 import { toast } from '../ui/toast.ts';
-import { useAtmanUi } from './atman.tsx';
+import { showBottom, showTop, toggleView } from './atmanui.ts';
 import {
   control,
   type DebugTarget,
@@ -28,6 +28,8 @@ import {
 } from './debug.ts';
 import { save, stateOf } from './docs.ts';
 import type { IdeDef, Keymap } from './ides.ts';
+import { configFor, hasDebugger, launchTarget, loadLaunch, useLaunch } from './launchjson.ts';
+import { showSide, toggleSide } from './pins/store.ts';
 import { getTab, useCode } from './store.ts';
 
 export type DebugAction =
@@ -176,25 +178,20 @@ function frontTab(repoId: string) {
 
 /** Show the side view "Run and Debug" (in Atman: the pane "Debugger"). */
 export function showDebugSide(def: IdeDef): void {
-  if (def.engine === 'science') useAtmanUi.setState({ top: 'debugger' });
-  else useCode.setState({ sidebar: true, side: 'debug' });
+  if (def.engine === 'science') showTop('debugger');
+  else showSide('debug');
 }
 
 /** Show the side view "Run and Debug", or hide it when it shows (the keys of the view toggle it). */
 export function toggleDebugSide(def: IdeDef): void {
-  if (def.engine === 'science') {
-    useAtmanUi.setState((s) => ({ top: s.top === 'debugger' ? 'variables' : 'debugger' }));
-    return;
-  }
-  useCode.setState((s) =>
-    s.sidebar && s.side === 'debug' ? { sidebar: false } : { sidebar: true, side: 'debug' },
-  );
+  if (def.engine === 'science') toggleView('debugger');
+  else toggleSide('debug');
 }
 
 /** Show the Debug panel (in Atman: the pane "Debug"). */
 export function showDebugPanel(def: IdeDef, view: 'output' | 'flame' = 'output'): void {
   useDebugUi.setState({ panelView: view });
-  if (def.engine === 'science') useAtmanUi.setState({ bottom: 'debug' });
+  if (def.engine === 'science') showBottom('debug');
   else useCode.setState({ panel: true, panelTab: 'debug' });
 }
 
@@ -237,12 +234,17 @@ async function targetOfFile(repoId: string, path: string): Promise<DebugTarget |
 
 /**
  * The program to start with a key or a command. It is the program that you
- * chose in the start area of Run and Debug, else the file in front. Null
+ * chose in the start area of Run and Debug, else the file in front (for a
+ * file that Moss does not run itself: its configuration in launch.json). Null
  * when there is none: a key never starts a program that you did not choose.
  */
 export async function programToStart(repoId: string): Promise<DebugTarget | null> {
   const chosen = useDebugUi.getState().program[repoId];
-  if (chosen && chosen !== FRONT_FILE) {
+  const launch = async () => useLaunch.getState().repos[repoId] ?? (await loadLaunch(repoId));
+  if (chosen?.startsWith('extension:')) {
+    const found = (await launch())?.configs.find((c) => targetKey(launchTarget(c)) === chosen);
+    if (found && !found.why) return launchTarget(found);
+  } else if (chosen && chosen !== FRONT_FILE) {
     if (!useDebug.getState().targets[repoId]) await loadTargets(repoId);
     const list = useDebug.getState().targets[repoId]?.targets ?? [];
     const t = list.find((x) => targetKey(x) === chosen);
@@ -250,6 +252,8 @@ export async function programToStart(repoId: string): Promise<DebugTarget | null
   }
   const tab = frontTab(repoId);
   if (!tab) return null;
+  const config = hasDebugger(tab.path) ? configFor(tab.path, (await launch()) ?? undefined) : null;
+  if (config) return launchTarget(config);
   const t = await targetOfFile(repoId, tab.path);
   if (!t && debugLanguageOf(tab.path) === 'java')
     toast(`Moss found no main method in ${tab.path.split('/').pop()}.`, { tone: 'error' });
@@ -281,10 +285,12 @@ export async function startProgram(
     return false;
   }
   const tab = frontTab(repoId);
-  if (tab?.dirty && program.program === tab.path) await save(tab.id);
-  const info = await startRun(repoId, program, mode);
+  const ext = program.language === 'extension';
+  if (tab?.dirty && (ext || program.program === tab.path)) await save(tab.id);
+  const how = ext ? 'debug' : mode;
+  const info = await startRun(repoId, program, how);
   if (!info) return false;
-  if (mode === 'profile') showFlame(def);
+  if (how === 'profile') showFlame(def);
   else showDebugSide(def);
   return true;
 }
@@ -304,9 +310,9 @@ function caretLine(tabId: string): number | null {
 
 /** The place for a breakpoint: the caret in the editor, or the caret of the file in front. */
 function placeOf(repoId: string, at: EditorPlace | null): { path: string; line: number } | null {
-  if (at) return at.path && debugLanguageOf(at.path) ? { path: at.path, line: at.line } : null;
+  if (at) return at.path && hasDebugger(at.path) ? { path: at.path, line: at.line } : null;
   const tab = frontTab(repoId);
-  if (!tab || !debugLanguageOf(tab.path)) return null;
+  if (!tab || !hasDebugger(tab.path)) return null;
   const line = caretLine(tab.id);
   return line === null ? null : { path: tab.path, line };
 }

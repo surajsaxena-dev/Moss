@@ -21,6 +21,8 @@
   --gi: #14503e;
   --sf: #cfe3ff;
   --si: #183f73;
+  --of: #e4def8;
+  --oi: #3d2f7a;
   --addb: #ddf3e4;
   --addi: #1b5530;
   --delb: #fbe0e4;
@@ -62,6 +64,8 @@
   --gi: #b4f0d9;
   --sf: #1e3352;
   --si: #bcd7ff;
+  --of: #2e2752;
+  --oi: #d4cbff;
   --addb: #1c3a28;
   --addi: #a9e8be;
   --delb: #47202a;
@@ -90,6 +94,12 @@
 .ai-scope[data-hue="antigravity"] {
   --af: var(--sf);
   --ai: var(--si);
+}
+/* An assistant of your own: a quiet violet, the same for each one; its name tells them apart. */
+.ai-scope [data-hue="own"],
+.ai-scope[data-hue="own"] {
+  --af: var(--of);
+  --ai: var(--oi);
 }
 
 @keyframes ai-rise {
@@ -186,6 +196,7 @@
   background: var(--panel);
   overflow: hidden;
   isolation: isolate;
+  container: ai-panel / size;
   animation: ai-slide 0.42s var(--ease) both;
 }
 .moss-berth.is-right .ai-panel {
@@ -268,6 +279,19 @@
 .ai-bead:focus-visible {
   outline: 2px solid var(--ai);
   outline-offset: 1px;
+}
+/* Add an assistant of your own: a small + after the beads, quieter than they are. */
+.ai-bead.is-add {
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  color: var(--ink3);
+  opacity: 0.6;
+  transition: opacity 0.2s var(--ease);
+}
+.ai-bead.is-add:hover,
+.ai-bead.is-add:focus-visible {
+  opacity: 1;
 }
 .ai-bead.is-on {
   width: auto;
@@ -1479,8 +1503,11 @@ button.ai-src {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 60vh;
+  /* The height of the panel (its container), not of the window or of the composer that holds the
+     sheet: 70 px below for the composer and 10 px above. */
+  max-height: min(100cqh - 80px, 680px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px;
   border-radius: 18px;
   background: var(--raise);
@@ -1488,6 +1515,11 @@ button.ai-src {
   box-shadow: var(--shadow);
   animation: ai-pop 0.35s var(--spring) both;
   transform-origin: bottom center;
+}
+/* The sheet scrolls; its rows keep their height. A row with a min-height of its own would shrink to
+   it when the sheet is full, and its text would run over the next row. */
+.ai-pop > * {
+  flex: none;
 }
 .ai-pop h4 {
   margin: 6px 4px 2px;
@@ -1566,7 +1598,9 @@ button.ai-src {
     sans-serif;
 }
 .ai-tog small {
+  display: block;
   font-size: 12px;
+  line-height: 1.4;
   color: var(--ink3);
   /* A command or a path has no spaces: it breaks where it must, never sideways. */
   overflow-wrap: anywhere;
@@ -2811,9 +2845,11 @@ button.ai-src {
   .ai-bloom {
     display: none;
   }
+  /* What says "at work" goes on: it only fades. */
   .ai-band .ai-dot,
   .ai-caret {
-    animation: none !important;
+    animation-duration: 1.6s !important;
+    animation-iteration-count: infinite !important;
   }
   .ai-gb:hover:not(:disabled)::before,
   .ai-gb:hover:not(:disabled)::after {
@@ -2832,4 +2868,52 @@ button.ai-src {
   .ai-bloom {
     display: none;
   }
+}
+
+/* ---- your own assistants ---- */
+.ai-flabel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font:
+    600 11.5px -apple-system,
+    system-ui,
+    sans-serif;
+  color: var(--ink3);
+}
+.ai-field.is-mono {
+  font:
+    12.5px ui-monospace,
+    "SF Mono",
+    monospace;
+}
+.ai-note.is-warn {
+  color: var(--wi);
+}
+.ai-pill.is-warn {
+  background: var(--wf);
+  color: var(--wi);
+}
+.ai-prow.is-add {
+  min-height: 44px;
+  background: transparent;
+  border-style: dashed;
+}
+.ai-prow.is-add strong {
+  font-weight: 500;
+  color: var(--ink2);
+}
+/* A long command stays on one line: the whole of it is in the tooltip. */
+.ai-prow-t:has(.ai-own-line) {
+  min-width: 0;
+}
+.ai-own-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ai-own-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
 }

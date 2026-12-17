@@ -1,0 +1,23 @@
+{
+  "publisher": "acme",
+  "name": "lines",
+  "version": "1.0.0",
+  "displayName": "Lines",
+  "description": "A debugger for the tests of Moss. It runs a file line by line.",
+  "main": "./extension.js",
+  "activationEvents": ["onDebug"],
+  "contributes": {
+    "commands": [{ "command": "lines.run", "title": "Run the open file" }],
+    "breakpoints": [{ "language": "lua" }],
+    "debuggers": [
+      {
+        "type": "lines",
+        "label": "Lines",
+        "program": "./adapter.js",
+        "runtime": "node",
+        "variables": { "count": "lines.count" },
+        "initialConfigurations": [{ "type": "lines", "request": "launch", "name": "Run the lines", "program": "${workspaceFolder}/main.lua" }]
+      }
+    ]
+  }
+}

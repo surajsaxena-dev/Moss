@@ -17,7 +17,7 @@
 //! - It leaves out a package for another kind of computer (such as an
 //!   optional package for Linux), and a package of development.
 
-use crate::install::{DownloadOptions, Downloader};
+use crate::install::{DownloadOptions, Downloader, Hosts};
 use crate::unpack::{Cancel, UnpackLimits, unpack_tar_gz};
 use enigma_core::{EngineError, Result};
 use ring::digest;
@@ -311,7 +311,7 @@ pub async fn install_lock(o: InstallLock) -> Result<usize> {
                 let Some(pkg) = plan.get(i) else { return Ok(()) };
                 let file = files[i].clone();
                 let result = async {
-                    let options = DownloadOptions { max_bytes: MAX_FILE_BYTES, cancel: stop.clone(), on_progress: Arc::new(|_, _| {}) };
+                    let options = DownloadOptions { hosts: Hosts::Catalog, max_bytes: MAX_FILE_BYTES, cancel: stop.clone(), on_progress: Arc::new(|_, _| {}) };
                     download(pkg.resolved.clone(), file.clone(), options).await?;
                     let integrity = tokio::task::spawn_blocking(move || sha512_of(&file))
                         .await

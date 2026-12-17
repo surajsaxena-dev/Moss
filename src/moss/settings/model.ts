@@ -70,7 +70,7 @@ import {
   useMoss,
 } from '../moss.ts';
 import { SWITCHER_STYLES } from '../switcher/model.ts';
-import { IDE_THEMES, NAMED_THEME_IDS, threadTheme } from '../themes.ts';
+import { isThemeId, themeDef, themesFor as themeIds } from '../themes.ts';
 import { HOME_LAYOUTS } from '../thread/homeLayouts.tsx';
 import type { FigOptions } from './figs.tsx';
 
@@ -439,20 +439,20 @@ export function looksFor(ide: IdeId): readonly LookId[] {
   return looksOf(familyOf(ideDef(ide).engine)).map((l) => l.id);
 }
 
-/** The color choices of an IDE: Auto, its Dark and its Pastel, then the eight named themes. */
+/** The color choices of an IDE: Auto, then the themes of its list (your extensions come last). */
 export function themesFor(ide: IdeId): readonly string[] {
-  return ['auto', threadTheme(ide, 'dark'), threadTheme(ide, 'pastel'), ...NAMED_THEME_IDS];
+  return ['auto', ...themeIds(ide)];
 }
 
 /** The name of a color choice: "Auto", "Dark", "Pastel" or the name of a theme. */
 export function themeName(id: string): string {
   if (id === 'auto') return 'Auto';
-  return (IDE_THEMES as Record<string, { label: string } | undefined>)[id]?.label ?? id;
+  return isThemeId(id) ? themeDef(id).label : id;
 }
 
 function themeIdea(id: string): string {
   if (id === 'auto') return 'Dark or Pastel, as the finish of Moss.';
-  return (IDE_THEMES as Record<string, { idea: string } | undefined>)[id]?.idea ?? '';
+  return isThemeId(id) ? themeDef(id).idea : '';
 }
 
 function lookRow(ide: IdeId): Row {

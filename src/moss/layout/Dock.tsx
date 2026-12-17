@@ -9,6 +9,7 @@
  * - The bar of a berth has a grip for each pane: its chip and its name. Drag
  *   it and three berths rise over the look; drop it on one and the pane moves
  *   there. The ⋯ menu and ⌃⌥ with an arrow on a grip do the same with keys.
+ *   The × hides the pane in front; its icon in the bottom bar shows it again.
  * - A narrow window folds a side (fit.ts); a pane that does not fit even
  *   alone shows as a sheet over the editor.
  *
@@ -337,7 +338,7 @@ function Sheet({ d, pane, place }: { d: DockState; pane: DockPane; place: Place 
 const ARROWS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'bottom' } as const;
 const KEYS: Record<Place, string> = { left: '⌃⌥←', right: '⌃⌥→', bottom: '⌃⌥↓' };
 
-/** The bar of a berth: a grip (a tab when the place is shared) for each pane, and the ⋯ menu. */
+/** The bar of a berth: a grip (a tab when the place is shared) for each pane, the ⋯ menu, and the × that hides it. */
 function BerthBar({
   d,
   place,
@@ -443,6 +444,20 @@ function BerthBar({
           <circle cx="12.5" cy="8" r="1.3" />
         </svg>
       </button>
+      {def?.close ? (
+        <button
+          type="button"
+          className="moss-berth-more is-hide"
+          aria-label={`Hide ${def.name}`}
+          title={`Hide ${def.name}`}
+          onClick={def.close}
+          data-testid={`berth-hide-${place}`}
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+            <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+          </svg>
+        </button>
+      ) : null}
       {menu ? (
         <div ref={box} className="moss-berth-menu" role="menu" aria-label={`Move ${def?.name}`}>
           {PLACES.map((to) => (
@@ -469,7 +484,7 @@ function BerthBar({
                   def.close?.();
                 }}
               >
-                Close {def.name}
+                Hide {def.name}
               </button>
             </>
           ) : null}

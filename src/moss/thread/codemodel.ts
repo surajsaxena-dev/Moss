@@ -435,26 +435,11 @@ export function focusKey(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Keys and captions
-
-/** The keys of the side views of Gusto: the numbers of its tool windows. */
-const GUSTO_SIDE_KEYS: Partial<Record<SoulSide, string>> = {
-  files: '1',
-  scm: '9',
-  problems: '6',
-  debug: '5',
-  blueprint: '7',
-};
-
-/** The key of the side panel in front: its number in Gusto; "1" (the first panel) in Soul. */
-export function sideKey(java: boolean, side: SoulSide): string | undefined {
-  return java ? GUSTO_SIDE_KEYS[side] : '1';
-}
+// Captions
 
 /** The title of a side view in its caption. Gusto calls the files "Project". */
 export function sideCaption(java: boolean, side: SoulSide, title: string): string {
   if (side === 'files') return java ? 'Project' : 'Files';
-  if (side === 'scm') return 'Changes';
   return title;
 }
 

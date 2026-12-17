@@ -2,7 +2,8 @@
  * The assistant pane (pane id "ai"): the right slot of every IDE of Moss.
  *
  * - The header is a bead rail: the open assistant is a named pill, each
- *   other one is a dot (its name on hover). It takes any number of them.
+ *   other one is a dot (its name on hover). It takes any number of them:
+ *   Moss's three, then each assistant of your own, then a + that adds one.
  * - A new session blooms in from the + button in the hue of the assistant.
  * - Below 900 px the pane is a sheet over the editor; below 640 px it takes
  *   the whole width. Esc closes the sheet.
@@ -13,12 +14,15 @@ import { Accounts } from './Accounts.tsx';
 import { Composer } from './Composer.tsx';
 import { BriefView, ChangesView, DuetView, OutboxView, ProofView, RelayView } from './Extras.tsx';
 import { ModesView } from './Modes.tsx';
-import { PROVIDER_NAME, PROVIDERS, runningTurn, type SessionInfo } from './model.ts';
+import { BUILT_IN, nameOf, type ProfileInfo, runningTurn, type SessionInfo } from './model.ts';
+import { OwnAssistants } from './Own.tsx';
+import { describeOwn } from './own.ts';
 import { Glint, Icon, timeOf } from './parts.tsx';
 import { SecurityView } from './Security.tsx';
 import { Hello, Stream } from './Stream.tsx';
 import {
   type AiView,
+  addAssistant,
   answer,
   chooseProvider,
   closeAi,
@@ -29,39 +33,78 @@ import {
   newSession,
   openSession,
   resume,
+  sessionKey,
   setView,
   useAi,
   useThread,
   useWaiting,
 } from './store.ts';
 
+const NO_OWN: ProfileInfo[] = [];
+
 function Beads({ repoId }: { repoId: string }) {
   const provider = useAi((s) => s.provider);
+  const ownId = useAi((s) => s.profileOf.own);
   const providers = useAi((s) => s.providers);
+  const own = providers?.find((x) => x.id === 'own')?.profiles ?? NO_OWN;
+  const bead = (
+    key: string,
+    hue: string,
+    name: string,
+    more: string | null,
+    on: boolean,
+    go: () => void,
+  ) => (
+    <button
+      type="button"
+      key={key}
+      role="tab"
+      aria-selected={on}
+      data-hue={hue}
+      className={`ai-bead${on ? ' is-on' : ''}`}
+      aria-label={on ? undefined : name}
+      title={on ? undefined : `${name}${more ? ` · ${more}` : ''}`}
+      data-testid={`ai-bead-${key}`}
+      onClick={go}
+    >
+      <i />
+      {on ? name : null}
+    </button>
+  );
   return (
-    <div className="ai-beads" role="tablist" aria-label="Assistant">
-      {PROVIDERS.map((p) => {
-        const info = providers?.find((x) => x.id === p);
-        const plan = info?.profiles[0]?.auth.plan;
-        const on = p === provider;
-        return (
-          <button
-            type="button"
-            key={p}
-            role="tab"
-            aria-selected={on}
-            data-hue={p}
-            className={`ai-bead${on ? ' is-on' : ''}`}
-            aria-label={on ? undefined : PROVIDER_NAME[p]}
-            title={on ? undefined : `${PROVIDER_NAME[p]}${plan ? ` · ${plan}` : ''}`}
-            data-testid={`ai-bead-${p}`}
-            onClick={() => chooseProvider(p, repoId)}
-          >
-            <i />
-            {on ? PROVIDER_NAME[p] : null}
-          </button>
-        );
-      })}
+    <div className="ai-beads">
+      <div className="ai-beads" role="tablist" aria-label="Assistant">
+        {BUILT_IN.map((p) =>
+          bead(
+            p,
+            p,
+            nameOf(providers, p, null),
+            providers?.find((x) => x.id === p)?.profiles[0]?.auth.plan ?? null,
+            p === provider,
+            () => chooseProvider(p, repoId),
+          ),
+        )}
+        {own.map((p) =>
+          bead(
+            `own-${p.id}`,
+            'own',
+            p.name,
+            describeOwn(p.own),
+            provider === 'own' && p.id === ownId,
+            () => chooseProvider('own', repoId, p.id),
+          ),
+        )}
+      </div>
+      <button
+        type="button"
+        className="ai-bead is-add"
+        aria-label="Add an assistant…"
+        title="Add an assistant of your own"
+        data-testid="ai-bead-add"
+        onClick={addAssistant}
+      >
+        <Icon name="plus" size={12} />
+      </button>
     </div>
   );
 }
@@ -70,6 +113,7 @@ function SessionsView({ repoId }: { repoId: string }) {
   const all = useAi((s) => s.sessions);
   const sessions = all.filter((x) => x.repoId === repoId);
   const current = useAi((s) => s.current);
+  const providers = useAi((s) => s.providers);
   const [q, setQ] = useState('');
   useEffect(() => {
     void loadSessions(repoId);
@@ -82,7 +126,7 @@ function SessionsView({ repoId }: { repoId: string }) {
     ['TODAY', shown.filter((x) => new Date(x.updatedAt).toDateString() === today)],
     ['EARLIER', shown.filter((x) => new Date(x.updatedAt).toDateString() !== today)],
   ];
-  const isOn = (x: SessionInfo) => current[`${x.repoId}:${x.provider}`] === x.id;
+  const isOn = (x: SessionInfo) => current[sessionKey(x)] === x.id;
   // A branch comes right under its parent.
   const ordered = (xs: SessionInfo[]) => {
     const roots = xs.filter((x) => !x.parent || !xs.some((y) => y.id === x.parent?.sessionId));
@@ -123,7 +167,7 @@ function SessionsView({ repoId }: { repoId: string }) {
                     <time>{timeOf(x.updatedAt)}</time>
                     <small>
                       {x.parent ? 'Branch · ' : ''}
-                      {PROVIDER_NAME[x.provider]}
+                      {nameOf(providers, x.provider, x.profileId)}
                       {x.model ? ` · ${x.model}` : ''} · {x.usage.turns} turn
                       {x.usage.turns === 1 ? '' : 's'}
                       {x.usage.costUsd !== null && x.usage.costUsd > 0
@@ -157,12 +201,13 @@ function ApprovalSheet({ repoId }: { repoId: string }) {
   const turn = runningTurn(thread);
   const w = turn?.waiting;
   const sheet = useRef<HTMLDivElement | null>(null);
+  const providers = useAi((s) => s.providers);
   useEffect(() => {
     if (w?.kind === 'approval')
       sheet.current?.querySelector<HTMLButtonElement>('[data-first]')?.focus();
   }, [w]);
   if (!thread || !w || w.kind !== 'approval') return null;
-  const who = PROVIDER_NAME[thread.session.provider];
+  const who = nameOf(providers, thread.session.provider, thread.session.profileId);
   const sid = thread.session.id;
   return (
     <>
@@ -215,6 +260,7 @@ const MENU: Array<[AiView, string]> = [
   ['brief', 'One brief for all'],
   ['security', 'Security check'],
   ['accounts', 'Accounts'],
+  ['own', 'Your own assistants'],
 ];
 
 function ViewMenu({ onClose }: { onClose(): void }) {
@@ -359,7 +405,9 @@ export function AiPanel({ repoId }: { repoId: string }) {
         ) : view === 'changes' ? (
           <ChangesView repoId={repoId} />
         ) : view === 'accounts' ? (
-          <Accounts repoId={repoId} provider={provider} />
+          <Accounts repoId={repoId} provider={provider} inPanel />
+        ) : view === 'own' ? (
+          <OwnAssistants repoId={repoId} inPanel />
         ) : view === 'modes' ? (
           <ModesView thread={thread} />
         ) : view === 'security' ? (

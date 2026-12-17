@@ -8,6 +8,7 @@
 //! - The menus (`menu.rs`) and the folders that come from the menu, the Dock
 //!   and the Finder (`open.rs`) are native.
 //! - The window (`window.rs`) hides when you close it, and comes back from the Dock.
+//! - The self-update (`update.rs`): Moss › Check for Updates…, checked with the keys of the seal.
 
 mod bounds;
 mod host;
@@ -20,6 +21,7 @@ mod recent;
 pub mod seal;
 mod shell;
 mod shellpath;
+pub mod update;
 mod window;
 
 use enigma::{CoreOptions, store::KeychainKey};
@@ -188,6 +190,7 @@ fn try_start(app: &AppHandle) -> Result<(), String> {
     shell::spawn_event_pump(app.clone(), shell);
     menu::install(app).map_err(|e| e.to_string())?;
     window::create(app).map_err(|e| e.to_string())?;
+    update::start(app);
     // The folders that the start came with: from `open -a Moss <folder>`, or a folder on the icon.
     let early = std::mem::take(&mut *EARLY_FOLDERS.lock().unwrap_or_else(|e| e.into_inner()));
     if !early.is_empty() {

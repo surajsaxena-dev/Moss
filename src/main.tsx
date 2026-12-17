@@ -37,11 +37,14 @@ import './styles/moss-light.css';
 import './styles/moss-switcher.css';
 import './styles/moss-layout.css';
 import './styles/moss-dock.css';
+import './styles/moss-pins.css';
 import './styles/moss-blueprint.css';
 import './styles/moss-files.css';
 import './styles/moss-git.css';
 import './styles/moss-pulse-room.css';
 import './styles/moss-languages.css';
+import './styles/moss-store.css';
+import './styles/moss-ext.css';
 import './styles/moss-lsp.css';
 import './styles/moss-ai.css';
 import './styles/moss-ai-v4.css';
@@ -61,7 +64,7 @@ import { useThemeStore } from './theme.ts';
 
 /**
  * The event topics of Moss: projects (repo.*), files, git, jobs (the scan of a
- * project), terminals, kernels, VS Code and language servers, and what Enigma
+ * project), terminals, kernels, VS Code, language servers and extensions, and what Enigma
  * asks of the page itself (app.*, for example app.open).
  */
 const TOPICS = [
@@ -73,6 +76,7 @@ const TOPICS = [
   'jupyter.*',
   'vscode.*',
   'lsp.*',
+  'ext.*',
   'app.*',
   // Test runs and debug runs: Enigma sends these only to the page that started
   // or attached the run, and only if the page subscribed to the topic.

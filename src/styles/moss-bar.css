@@ -7,11 +7,13 @@
  * properties (--bar-*), and the IDE gives them its hue (--moss-hue-fill).
  *
  * Motion uses transforms and opacity only. "Reduce transparency" gives solid colors; "reduce motion"
- * gives fades, and the orb of a working icon shows one still frame.
+ * gives fades; the orb of a working icon still turns.
  */
 
 .rumi-moss {
-  --bar-h: 44px;
+  /* The two bars are thin: the editor gets the room. */
+  --bar-h: 36px;
+  --foot-h: 30px;
   --bar-bg: var(--moss-bedrock);
   --bar-line: var(--moss-line);
   --bar-ink: var(--moss-ink2);
@@ -19,7 +21,7 @@
   --bar-hover: color-mix(in srgb, var(--moss-ink) 8%, transparent);
   --bar-open: var(--moss-hue-fill, var(--moss-accent-fill));
   --bar-open-ink: var(--moss-hue-fill-ink, var(--moss-accent-fill-ink));
-  --bar-radius: 8px;
+  --bar-radius: 7px;
   --bar-pop: color-mix(in srgb, var(--moss-raised2) 96%, transparent);
   --bar-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
 }
@@ -65,18 +67,18 @@
 .moss-pill,
 .moss-search {
   display: inline-flex;
-  height: 30px;
+  height: 25px;
   align-items: center;
   border: 1px solid transparent;
   background: transparent;
   color: var(--moss-ink);
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .moss-mark {
-  width: 30px;
+  width: 26px;
   justify-content: center;
   border-radius: var(--bar-radius);
 }
@@ -129,6 +131,7 @@
 
 .moss-search {
   min-width: 190px;
+  flex: none;
   gap: 8px;
   padding: 0 8px 0 10px;
   border-color: var(--moss-line2);
@@ -154,12 +157,45 @@
   border: 1px solid var(--moss-line2);
   border-radius: 5px;
   color: var(--moss-ink2);
-  font: 11px var(--r-font-mono, ui-monospace, monospace);
+  font: 10.5px var(--r-font-mono, ui-monospace, monospace);
 }
 
 .moss-top .rumi-debug-capsule,
 .moss-top [data-testid="debug-capsule"] {
   min-width: 0;
+}
+
+/* The capsule of a run is as high as what stands beside it, and has the middle of the bar. */
+.moss-top .rumi-debug-capsule {
+  height: 27px;
+  border-radius: 14px;
+  box-shadow: none;
+  font-size: 12px;
+}
+
+.moss-top .rumi-debug-words {
+  height: 21px;
+  border-radius: 11px;
+}
+
+.moss-top .rumi-debug-control {
+  width: 27px;
+  height: 21px;
+  border-radius: 11px;
+}
+
+/* With a run in front, Search gives its room first, then the words of the run: the project stays. */
+@media (max-width: 1100px) {
+  .moss-top:has(.rumi-debug-capsule) .moss-search {
+    min-width: 0;
+  }
+  .moss-top:has(.rumi-debug-capsule) .moss-search span {
+    display: none;
+  }
+  .moss-top:has(.rumi-debug-capsule) .moss-repo {
+    max-width: 20vw;
+    flex-shrink: 0;
+  }
 }
 
 @media (max-width: 760px) {
@@ -190,12 +226,12 @@
 
 .moss-bar-row {
   display: flex;
-  min-height: var(--bar-h);
+  min-height: var(--foot-h);
   flex-wrap: nowrap;
   align-items: center;
   gap: 2px;
   min-width: 0;
-  padding: 4px 8px;
+  padding: 2px 6px;
 }
 
 .moss-bar-group {
@@ -219,8 +255,8 @@
 .moss-bar-btn {
   position: relative;
   display: inline-flex;
-  width: 34px;
-  height: 32px;
+  width: 28px;
+  height: 25px;
   flex: none;
   align-items: center;
   justify-content: center;
@@ -275,11 +311,11 @@
 }
 
 /* The extras of an IDE, at the end of Make: the ink of the hue of the IDE. */
-.moss-bar-btn.is-extra {
+.moss-bar-btn.is-extra:not(.is-open) {
   color: var(--moss-accent);
 }
 
-.moss-bar-btn.is-extra:hover {
+.moss-bar-btn.is-extra:not(.is-open):hover {
   color: var(--moss-accent);
 }
 
@@ -305,18 +341,19 @@
 /* Needs you: a count in a small bead. */
 .moss-bar-badge {
   position: absolute;
-  top: 1px;
-  right: 1px;
+  top: -2px;
+  right: -3px;
+  z-index: 1;
   box-sizing: border-box;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 4px;
-  border-radius: 8px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 7px;
   background: var(--moss-accent-fill);
   color: var(--moss-accent-fill-ink);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
-  line-height: 15px;
+  line-height: 13px;
   text-align: center;
 }
 
@@ -345,8 +382,7 @@
 
 /*
  * Working: an orb takes the place of the glyph (src/ui/fx); the Run icon keeps its glyph and gets a
- * beam on its border instead. With "reduce motion" the orb shows one still frame, and the beam
- * becomes a calm ring.
+ * beam on its border instead. With "reduce motion" the beam becomes a calm ring that fades in and out.
  */
 @media (prefers-reduced-motion: reduce) {
   .moss-bar-btn,
@@ -405,17 +441,17 @@
 .moss-kernel-chip {
   display: inline-flex;
   min-width: 0;
-  height: 28px;
+  height: 24px;
   align-items: center;
   gap: 6px;
-  padding: 0 8px;
+  padding: 0 7px;
   border: 0;
   border-radius: var(--bar-radius);
   background: transparent;
   color: var(--moss-ink2);
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .moss-status-chip:hover,
@@ -430,6 +466,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The mode of the Vim keys. Typing in a wrong mode changes the file, so it stands first. */
+.moss-status-vim {
+  flex: none;
+  color: var(--moss-accent);
+  font-weight: 600;
+}
+
+.moss-status-vim::first-letter {
+  text-transform: uppercase;
 }
 
 .moss-status-dot {
@@ -570,8 +617,8 @@
 
 .moss-bar .moss-lay-button {
   display: inline-flex;
-  width: 34px;
-  height: 32px;
+  width: 28px;
+  height: 25px;
   align-items: center;
   justify-content: center;
   border: 0;
@@ -591,19 +638,19 @@
 .moss-assist {
   position: relative;
   display: inline-flex;
-  height: 32px;
+  height: 24px;
   flex: none;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   margin-left: 4px;
-  padding: 0 12px 0 10px;
+  padding: 0 10px 0 8px;
   border: 1px solid var(--moss-line2);
   border-radius: 999px;
   background: var(--moss-raised);
   color: var(--moss-ink);
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -780,6 +827,14 @@
   color: var(--moss-ink3);
 }
 
+/* The place of the mark of the one that you chose. */
+.moss-menu-check {
+  display: grid;
+  width: 12px;
+  flex: none;
+  place-items: center;
+}
+
 .moss-menu-item:disabled {
   color: var(--moss-ink3);
   cursor: default;
@@ -842,7 +897,7 @@
 .moss-access-text small {
   color: var(--moss-ink2);
   font-size: 11.5px;
-  line-height: 15px;
+  line-height: 13px;
 }
 
 .moss-access-switch {
@@ -1204,18 +1259,19 @@
   }
 }
 
-@media (max-width: 760px) {
+/* Under SMALL in bar/model.ts the Assistant has no name. */
+@media (max-width: 759px) {
   .moss-bar-row {
-    padding: 4px 6px;
+    padding: 2px 4px;
   }
   .moss-bar-group {
     padding: 0 4px;
   }
   .moss-bar-btn {
-    width: 30px;
+    width: 26px;
   }
   .moss-assist {
-    width: 32px;
+    width: 28px;
     justify-content: center;
     padding: 0;
   }
@@ -1226,8 +1282,8 @@
 
 .moss-kernel-stop {
   display: inline-flex;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   align-items: center;
   justify-content: center;
   border: 0;

@@ -31,6 +31,7 @@ import { AiPanes, aiCommands, PresenceLayer } from './ai/index.tsx';
 // The bars: the top bar, the bottom bar and the question sheet (bar/).
 import { AskSheet, MossBar, MossTop, startBarKeys } from './bar/index.ts';
 import { ConstellationScience, ConstellationWorkbench } from './Constellation.tsx';
+import { codeIdeFor } from './CrashText.tsx';
 import { CallsLayer, openCalls } from './calls.tsx';
 import type { LayoutProps } from './chrome.tsx';
 import { attachRuns } from './debug.ts';
@@ -49,6 +50,14 @@ import {
   viewOf,
 } from './docs.ts';
 import { EnvSheet } from './EnvDoctor.tsx';
+import { runCommand, startHosts } from './extensions/answers.ts';
+import { HostLayer } from './extensions/HostLayer.tsx';
+import { useHomes } from './extensions/host.ts';
+import { startExtensions, useExtensions } from './extensions/installed.ts';
+import { shownKey } from './extensions/keys.ts';
+import { HostPages } from './extensions/Pages.tsx';
+import { ExtensionStore } from './extensions/Store.tsx';
+import { openStore } from './extensions/store.ts';
 import { fileCommands } from './files/commands.ts';
 import { DropSheet } from './files/DropViews.tsx';
 import { FileMenuLayer } from './files/FileMenu.tsx';
@@ -96,7 +105,11 @@ import {
   useMoss,
 } from './moss.ts';
 import { goTo, PickLayer } from './navigate.tsx';
+import { saveNotebook, useNotebooks } from './notebook/docs.ts';
+import { showNotebook } from './notebook/follow.ts';
+import { isNotebook, openAs, otherKinds } from './notebook/kinds.ts';
 import { type Command, doubleShift, filesOf, openEverywhere, Palette } from './Palette.tsx';
+import { showSide, toggleSide } from './pins/store.ts';
 import { PulseRoom, PulseSheet, pulseCommands, usePulseApp } from './pulse/index.ts';
 import { openQuickFix, QuickFixLayer } from './quickfix.tsx';
 import { openRename, RenameLayer } from './rename.tsx';
@@ -259,9 +272,20 @@ function useFitFiles(): void {
 /** The commands of the palette for the IDE in front. */
 function useCommands(def: IdeDef | null, repoId: string | null, write: boolean): Command[] {
   const activeId = useCode((s) => s.active);
+  // The notebook in front, or the file: the list of Zeal opens a notebook with no tab.
+  const book = useNotebooks((s) =>
+    repoId && def?.engine === 'notebook' ? s.active[repoId] : undefined,
+  );
+  const bookPath = useNotebooks((s) => (book ? s.docs[book]?.path : undefined));
+  const tabPath = useCode((s) => s.tabs.find((t) => t.id === s.active)?.path);
+  const front = bookPath ?? tabPath;
   const fit = useMoss((s) => s.fit);
   // Pulse: the words of "Show on the rail / Hide from the rail" follow the choice.
   const pulseRail = useMoss((s) => s.pulseOnRail);
+  // The commands of your extensions.
+  const added = useHomes((s) => (repoId ? s.homes[repoId]?.commands : undefined));
+  const exts = useExtensions((s) => s.list);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the kinds of notebooks come with "exts"
   return useMemo<Command[]>(() => {
     if (!def) return [];
     const list: Command[] = [
@@ -271,7 +295,15 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
         keys: '⌘P',
         run: () => useCode.setState({ palette: 'files' }),
       },
-      { id: 'save', title: 'File: Save', keys: '⌘S', run: () => activeId && void save(activeId) },
+      {
+        id: 'save',
+        title: 'File: Save',
+        keys: '⌘S',
+        run: () => {
+          if (book) void saveNotebook(book);
+          else if (activeId) void save(activeId);
+        },
+      },
       { id: 'close', title: 'View: Close the Editor', run: () => activeId && closeTab(activeId) },
       {
         id: 'reload',
@@ -322,6 +354,17 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
         title: 'Languages: Show the Language Servers of This Repo',
         run: () => openLanguages(null),
       },
+      {
+        id: 'moss-extensions',
+        title: 'Extensions: Open the Store',
+        keys: '⇧⌘X',
+        run: () => openStore(),
+      },
+      {
+        id: 'moss-extensions-mine',
+        title: 'Extensions: Show Those You Have',
+        run: () => openStore({ place: { at: 'installed' } }),
+      },
       // Layouts: Focus, Balanced, Wide, yours, and Reset (layout/Layouts.tsx).
       ...layoutCommands(def.id),
       {
@@ -354,13 +397,13 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
         id: 'search',
         title: 'Search: Find in Files',
         keys: '⇧⌘F',
-        run: () => useCode.setState({ sidebar: true, side: 'search' }),
+        run: () => showSide('search'),
       },
       {
         id: 'scm',
-        title: 'View: Show Source Control',
+        title: 'View: Show Changes (Source Control)',
         keys: '⌃⇧G',
-        run: () => useCode.setState({ sidebar: true, side: 'scm' }),
+        run: () => showSide('scm'),
       },
       {
         id: 'git',
@@ -527,8 +570,38 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
         run: () => void revokeAccess(repoId, 'write'),
       });
     }
+    for (const c of added ?? [])
+      if (repoId && c.title)
+        list.push({
+          id: `ext:${c.ext}:${c.id}`,
+          title: c.group && !c.title.startsWith(c.group) ? `${c.group}: ${c.title}` : c.title,
+          keys: shownKey(c.key),
+          run: () => void runCommand(repoId, c.id),
+        });
+    // A file that an extension can read as a notebook.
+    if (repoId && front) {
+      const name = front.split('/').pop();
+      for (const k of otherKinds(front))
+        list.push({
+          id: `open-as:${k.type}`,
+          title: `File: Open ${name} as a Notebook: ${k.label}`,
+          run: () => void showNotebook(repoId, front, k.type),
+        });
+      if (isNotebook(front))
+        list.push({
+          id: 'open-as-text',
+          title: `File: Open ${name} as Text`,
+          run: () => {
+            openAs(front, null);
+            stayed.add(front);
+            const ide = codeIdeFor(front);
+            if (ide) switchTo(ide);
+            void openFile(repoId, front);
+          },
+        });
+    }
     return def.id === 'gusto' ? forGusto(list) : list;
-  }, [def, activeId, repoId, write, fit, pulseRail]);
+  }, [def, activeId, book, front, repoId, write, fit, pulseRail, added, exts]);
 }
 
 /** Go back to the file before (Control-Tab): the second file of the tray. */
@@ -581,6 +654,8 @@ function useIdeKeys(root: React.RefObject<HTMLDivElement | null>): void {
       if (e.ctrlKey && !e.metaKey && e.key === 'Tab') previousFile();
       else if (mod && !e.shiftKey && !e.altKey && k === 'p' && def.keymap !== 'intellij')
         useCode.setState({ palette: 'files' });
+      else if (mod && e.shiftKey && !e.altKey && k === 'p' && def.keymap !== 'intellij')
+        useCode.setState({ palette: 'commands' });
       else if (def.engine !== 'workbench') handled = false;
       else if (def.keymap === 'intellij')
         handled = intellijKey(e, () => {
@@ -594,19 +669,18 @@ function useIdeKeys(root: React.RefObject<HTMLDivElement | null>): void {
       else if (mod && k === 't' && Date.now() - chord < 1500) {
         chord = 0;
         useCode.setState({ palette: 'themes' });
-      } else if (mod && e.shiftKey && k === 'p') useCode.setState({ palette: 'commands' });
-      else if (mod && k === 'b') useCode.setState((s) => ({ sidebar: !s.sidebar }));
+      } else if (mod && k === 'b') useCode.setState((s) => ({ sidebar: !s.sidebar }));
       else if (mod && k === 'j') useCode.setState((s) => ({ panel: !s.panel }));
       else if (e.ctrlKey && e.key === '`') useCode.setState({ panel: true, panelTab: 'terminal' });
       else if (mod && e.key === '\\') {
         const id = useCode.getState().active;
         if (id) moveTab(id, useCode.getState().focus === 0 ? 1 : 0);
       } else if (mod && e.shiftKey && k === 'f') {
-        useCode.setState({ sidebar: true, side: 'search' });
+        showSide('search');
       } else if (mod && e.shiftKey && k === 'e') {
-        useCode.setState({ sidebar: true, side: 'files' });
+        showSide('files');
       } else if (e.ctrlKey && e.shiftKey && k === 'g') {
-        useCode.setState({ sidebar: true, side: 'scm' });
+        showSide('scm');
       } else if (mod && (e.key === '1' || e.key === '2') && useCode.getState().split)
         focusGroup(e.key === '1' ? 0 : 1);
       else handled = false;
@@ -615,8 +689,16 @@ function useIdeKeys(root: React.RefObject<HTMLDivElement | null>): void {
         e.stopPropagation();
       }
     };
+    // With nothing in focus (Moss just opened), the keys go to the page itself.
+    const onPage = (e: KeyboardEvent) => {
+      if (e.target === document.body) onKey(e);
+    };
     el.addEventListener('keydown', onKey);
-    return () => el.removeEventListener('keydown', onKey);
+    document.addEventListener('keydown', onPage);
+    return () => {
+      el.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onPage);
+    };
   }, [root]);
 }
 
@@ -650,11 +732,7 @@ function intellijKey(e: KeyboardEvent, _shiftTwice: () => boolean): boolean {
   } else if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.key === 'Enter') {
     if (!activeId || !viewOf(activeId)) return false;
     void openQuickFix(activeId);
-  } else if (cmd && !e.shiftKey && !e.altKey && e.key === '7')
-    useCode.setState((s) => ({
-      sidebar: !(s.sidebar && s.side === 'blueprint'),
-      side: 'blueprint',
-    }));
+  } else if (cmd && !e.shiftKey && !e.altKey && e.key === '7') toggleSide('blueprint');
   else if (cmd && e.shiftKey && e.key === 'F10') {
     // A key in a search field, the commit message or a terminal runs no tests.
     if (inOtherTextField(e)) return false;
@@ -664,10 +742,8 @@ function intellijKey(e: KeyboardEvent, _shiftTwice: () => boolean): boolean {
     if (isTestFile(tab.path)) void runTestFiles(tab.repoId, [tab.path]);
     else toast(`${tab.path.split('/').pop()} is not a test file. ⌃⇧R runs all the tests.`);
   } else if (cmd && !e.shiftKey && !e.altKey && code === 'KeyE') previousFile();
-  else if (cmd && e.key === '1')
-    useCode.setState((s) => ({ sidebar: !(s.sidebar && s.side === 'files'), side: 'files' }));
-  else if (cmd && (e.key === '9' || e.key === '0'))
-    useCode.setState({ sidebar: true, side: 'scm' });
+  else if (cmd && e.key === '1') toggleSide('files');
+  else if (cmd && (e.key === '9' || e.key === '0')) showSide('scm');
   else if (cmd && e.key === '6') useCode.setState({ panel: true, panelTab: 'problems' });
   else if (e.altKey && e.key === 'F12')
     useCode.setState((s) => ({ panel: !s.panel, panelTab: 'terminal' }));
@@ -744,6 +820,12 @@ export function MossApp({ params }: { params: Record<string, string> }) {
     const t = window.setTimeout(() => setArriving(false), 400);
     return () => window.clearTimeout(t);
   }, [arrive]);
+
+  // The extensions: their colors, file icons and snippets, and the ones that run code.
+  useEffect(() => {
+    startExtensions();
+    startHosts();
+  }, []);
 
   // After a lock, the unsaved changes come back from their drafts: then their project is open.
   useEffect(() => {
@@ -841,7 +923,13 @@ export function MossApp({ params }: { params: Record<string, string> }) {
     body = (
       <Fragment key={`${def.id}:${look}`}>
         {def.id === 'gusto' ? (
-          <GustoRoom repoId={repoId} code={layoutOf(def, look)({ def, repoId, access, islands })} />
+          <GustoRoom
+            def={def}
+            repoId={repoId}
+            access={access}
+            islands={islands}
+            code={layoutOf(def, look)({ def, repoId, access, islands })}
+          />
         ) : (
           layoutOf(def, look)({ def, repoId, access, islands })
         )}
@@ -877,6 +965,8 @@ export function MossApp({ params }: { params: Record<string, string> }) {
         ) : (
           body
         )}
+        {/* The pages of your extensions stand beside the editor. */}
+        {repoId && def && !showStart && !settings ? <HostPages repoId={repoId} /> : null}
         {/* Gauge fills the room, and leaves the bars in view. */}
         {repoId && def && def.engine !== 'notebook' && !showStart && !settings ? (
           <GaugeLayer repoId={repoId} def={def} />
@@ -901,15 +991,23 @@ export function MossApp({ params }: { params: Record<string, string> }) {
                       (c.id.startsWith('debug-') ||
                         c.id.startsWith('tests-') ||
                         c.id.startsWith('gauge-'))) ||
-                    (def !== null && (c.id === 'goto' || c.id === 'theme')),
+                    (def !== null &&
+                      (c.id === 'goto' ||
+                        c.id === 'theme' ||
+                        c.id === 'save' ||
+                        c.id.startsWith('open-as') ||
+                        c.id.startsWith('ext:'))),
                 )
           }
           root={root}
           atCaret={atCaret}
           onClosed={() => {
+            // A file opens after the palette closed: you can have opened the palette again by then.
+            if (useCode.getState().palette) return;
             // The app takes the focus at once, so its keys work; then the editor in front takes it.
             root.current?.focus();
             window.setTimeout(() => {
+              if (document.activeElement !== root.current) return;
               const id = useCode.getState().active;
               const view = id ? viewOf(id) : null;
               if (view) view.focus();
@@ -933,6 +1031,8 @@ export function MossApp({ params }: { params: Record<string, string> }) {
       {repoId ? <PulseSheet repoId={repoId} /> : null}
       {/* The Languages sheet: the chip of the language server, a note of Blueprint, or the palette opens it. */}
       {repoId ? <LanguagesSheet repoId={repoId} /> : null}
+      {/* The extension store: over any room, also with no project. */}
+      <ExtensionStore />
       {/* The commit guard asks in every IDE: a commit of the Git sheet can come from a notebook too. */}
       {repoId && !showStart && !settings ? <GuardSheet repoId={repoId} /> : null}
       {/* The Git sheet: the branch chip in the status bar, ⌃⌘G or the palette opens it. */}
@@ -944,6 +1044,8 @@ export function MossApp({ params }: { params: Record<string, string> }) {
           <DropSheet />
         </>
       ) : null}
+      {/* The messages and the lists of your extensions. */}
+      {repoId && !showStart ? <HostLayer repoId={repoId} /> : null}
       {/* The question sheet: a feature that needs a consent of the repo asks here. */}
       <AskSheet />
       <SwitcherHud fits={fit?.best ?? null} />

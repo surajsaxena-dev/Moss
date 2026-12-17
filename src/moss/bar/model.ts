@@ -28,10 +28,12 @@ export type ItemId =
   | 'pulse'
   | 'cloud'
   | 'languages'
+  | 'extensions'
   // The extras of the IDEs.
   | 'variables'
   | 'plots'
   | 'cells'
+  | 'loom'
   | 'launch'
   | 'runsettings';
 
@@ -86,7 +88,7 @@ const item = (
   ...(TEST_IDS[id] ? { testId: TEST_IDS[id] } : {}),
 });
 
-/** The fifteen features of each IDE, in their places. */
+/** The sixteen features of each IDE, in their places. */
 export const ITEMS: readonly ItemDef[] = [
   item('files', 'explore', 'Files', 'files', 'The folders of the repo'),
   item('search', 'explore', 'Search in files', 'search', 'Text and symbols'),
@@ -103,6 +105,7 @@ export const ITEMS: readonly ItemDef[] = [
   item('pulse', 'connect', 'Pulse', 'pulse', 'Send web requests', 'Pulse, web requests'),
   item('cloud', 'connect', 'Local cloud', 'cloud', 'AWS, Azure, GCP, OCI on this Mac'),
   item('languages', 'connect', 'Languages', 'languages', 'Language servers'),
+  item('extensions', 'connect', 'Extensions', 'extensions', 'Themes, icons, snippets and more'),
 ];
 
 /** What an IDE adds at the end of Make, in its hue. Its id is the key. */
@@ -111,14 +114,17 @@ export const EXTRAS: Readonly<Record<string, readonly ItemDef[]>> = {
     item('variables', 'make', 'Variables', 'variables', 'The values of the console'),
     item('plots', 'make', 'Plots', 'plots', 'The charts that the console drew'),
   ],
-  zeal: [item('cells', 'make', 'Cells', 'cells', 'The outline of the notebook')],
+  zeal: [
+    item('cells', 'make', 'Cells', 'cells', 'The outline of the notebook'),
+    item('loom', 'make', 'Loom', 'variables', 'The values of the notebook'),
+  ],
   gusto: [
     item('launch', 'make', 'Launch path', 'launch', 'From a fresh clone to a running app'),
     item('runsettings', 'make', 'Run settings', 'runsettings', 'The run configurations'),
   ],
 };
 
-/** The icons of an IDE in a group: the fifteen, and its own at the end of Make. */
+/** The icons of an IDE in a group: the sixteen, and its own at the end of Make. */
 export function itemsOf(ide: string | null, group: GroupId): ItemDef[] {
   const base = ITEMS.filter((i) => i.group === group);
   return group === 'make' && ide ? [...base, ...(EXTRAS[ide] ?? [])] : base;
@@ -145,8 +151,8 @@ interface KeySpec {
  * The extras of the IDEs have no keys.
  */
 const KEYS: Partial<Record<ItemId, KeySpec>> = {
-  files: { base: '⇧⌘E', by: { intellij: '⌘1', jupyter: '⌘P' } },
-  search: { base: '⇧⌘F', by: { jupyter: null } },
+  files: { base: '⇧⌘E', by: { intellij: '⌘1' } },
+  search: { base: '⇧⌘F' },
   blueprint: { base: '⌘7', by: { jupyter: null } },
   orbit: { base: '⇧⌘O', by: { intellij: null, spyder: null, jupyter: null } },
   run: { base: '⌃R', by: { spyder: 'F5', jupyter: '⌃⇧↩' } },
@@ -160,6 +166,7 @@ const KEYS: Partial<Record<ItemId, KeySpec>> = {
   pulse: { base: '⌃⌘R' },
   cloud: { base: '⌃⌘L' },
   languages: { base: '⌃⌘J' },
+  extensions: { base: '⇧⌘X' },
 };
 
 /** The key of a feature in an IDE (its keymap), or null when it has none. */
@@ -202,7 +209,8 @@ export interface BoundKey {
 }
 
 export const BOUND: readonly BoundKey[] = [
-  { id: 'files', keymaps: ['spyder'], code: 'KeyE', meta: true, shift: true },
+  { id: 'files', keymaps: ['spyder', 'jupyter'], code: 'KeyE', meta: true, shift: true },
+  { id: 'search', keymaps: ['jupyter'], code: 'KeyF', meta: true, shift: true },
   { id: 'blueprint', keymaps: ['vscode', 'spyder'], code: 'Digit7', meta: true },
   { id: 'orbit', keymaps: ['vscode'], code: 'KeyO', meta: true, shift: true },
   { id: 'run', keymaps: ['vscode'], code: 'KeyR', ctrl: true },
@@ -231,27 +239,25 @@ export const BOUND: readonly BoundKey[] = [
     meta: true,
     ctrl: true,
   },
+  {
+    id: 'extensions',
+    keymaps: ['vscode', 'intellij', 'spyder', 'jupyter'],
+    code: 'KeyX',
+    meta: true,
+    shift: true,
+  },
 ];
 
 // ---- What an engine has --------------------------------------------------------------------------------
 
 /**
  * The features that an engine does not have a view for. Their icons keep their places, quiet, and
- * the tooltip says why. Zeal is a notebook: it has no file tree, terminal, debugger or panel.
+ * the tooltip says why. Zeal is a notebook: it has no terminal, debugger or panel.
  */
 const MISSING: Record<IdeEngine, ReadonlySet<ItemId>> = {
   workbench: new Set(),
   science: new Set(['orbit']),
-  notebook: new Set([
-    'search',
-    'blueprint',
-    'orbit',
-    'debug',
-    'tests',
-    'terminal',
-    'problems',
-    'gauge',
-  ]),
+  notebook: new Set(['blueprint', 'orbit', 'debug', 'tests', 'terminal', 'problems', 'gauge']),
 };
 
 /** The reason that a feature has no view in an IDE, or null when it has one. */
@@ -261,6 +267,10 @@ export function missingIn(
   look: string | null,
 ): string | null {
   if (MISSING[ide.engine].has(id)) return `not in ${ide.name}`;
+  // Lens shows its cells as beads beside the page: it has no list of them.
+  if (id === 'cells' && look === 'lens') return 'not in this look';
+  // The loom stands beside the page in Threadwork only: the other looks show the values their way.
+  if (id === 'loom' && look !== 'threadwork') return 'not in this look';
   // The orbit map: Strata has none, and the Java workbench of Threadwork has none.
   if (id === 'orbit' && ide.engine === 'workbench') {
     if (look === 'strata') return 'not in this look';

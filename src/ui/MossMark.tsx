@@ -23,7 +23,8 @@ export function MossMark({
       className={`moss-mark${open ? ' is-open' : ''}`}
       width={size}
       height={size}
-      viewBox="0 0 200 200"
+      // The block stands 4 above the middle, for the haze under it. A small mark has no haze.
+      viewBox={small ? '0 -4 200 200' : '0 0 200 200'}
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}

@@ -31,13 +31,32 @@ impl Programs {
         find_program(name, &self.home, path.as_deref(), !self.only_path)
     }
 
-    /// The absolute path of the program of a provider, or None when it is not installed.
+    /// The absolute path of the program of a provider, or None when it is not installed. An
+    /// assistant of your own names its program itself (`locate`).
     pub fn find(&self, provider: ProviderId) -> Option<PathBuf> {
         match provider {
             ProviderId::Claude => self.claude.clone().or_else(|| self.search("claude")),
             ProviderId::Chatgpt => self.codex.clone().or_else(|| self.search("codex")),
             ProviderId::Antigravity => self.agy.clone().or_else(|| self.search("agy")),
+            ProviderId::Own => None,
         }
+    }
+
+    /// The program of an assistant of your own: its absolute path, or a name on the PATH.
+    pub fn locate(&self, command: &str) -> Option<PathBuf> {
+        if command.starts_with('/') {
+            let path = PathBuf::from(command);
+            return crate::util::runs(&path).then_some(path);
+        }
+        if command.is_empty() || command.contains('/') {
+            return None;
+        }
+        self.search(command)
+    }
+
+    /// The PATH that Enigma has (from your login shell, in Moss.app).
+    pub fn path_var(&self) -> String {
+        self.path_var.clone().or_else(|| std::env::var("PATH").ok()).unwrap_or_default()
     }
 }
 
@@ -51,6 +70,7 @@ pub fn install_command(provider: ProviderId) -> &'static str {
         ProviderId::Claude => "curl -fsSL https://claude.ai/install.sh | bash",
         ProviderId::Chatgpt => "npm install -g @openai/codex",
         ProviderId::Antigravity => "curl -fsSL https://antigravity.google/cli/install.sh | sh",
+        ProviderId::Own => "",
     }
 }
 
@@ -60,6 +80,7 @@ pub fn install_host(provider: ProviderId) -> &'static str {
         ProviderId::Claude => "claude.ai",
         ProviderId::Chatgpt => "the npm registry",
         ProviderId::Antigravity => "antigravity.google",
+        ProviderId::Own => "",
     }
 }
 

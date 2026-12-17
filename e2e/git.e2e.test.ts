@@ -245,6 +245,36 @@ describe('the Git sheet', () => {
     await close();
   });
 
+  it('shows what Git said, in the sheet, when a pull stops', async () => {
+    // Someone else pushes a change of README.md, and the same file has a change here that is not committed.
+    const other = join(env.base, 'gitshop-other');
+    git(env.base, env.user, 'clone', '-q', remote, other);
+    writeFileSync(join(other, 'README.md'), '# Shop\n\nChanged by someone else.\n');
+    git(other, env.user, 'commit', '-qam', 'Change the readme');
+    git(other, env.user, 'push', '-q', 'origin', 'main');
+    const before = readFileSync(join(root, 'README.md'), 'utf8');
+    writeFileSync(join(root, 'README.md'), `${before}Not committed.\n`);
+    const { page, moss, problems, close } = await newPage();
+    await moss.getByTestId('git-chip').click();
+    await sheet(moss).waitFor();
+    await moss.getByTestId('git-pull').click();
+    const bar = moss.getByTestId('git-bar-error');
+    await bar.waitFor({ timeout: 30_000 });
+    await hasText(bar, 'would be overwritten by merge');
+    await hasText(bar.getByTestId('git-output'), 'README.md');
+    expect(await bar.innerText()).not.toContain('Read its output');
+    await page.waitForTimeout(450);
+    await shot(page, 'git-6b-pull-stopped');
+    await bar.getByRole('button', { name: 'Dismiss' }).click();
+    await hasCount(bar, 0);
+    await noProblems(page, problems);
+    await close();
+    // The repo and its remote go back to how the next tests expect them.
+    writeFileSync(join(root, 'README.md'), before);
+    git(other, env.user, 'push', '-q', '--force', 'origin', 'HEAD~1:main');
+    g('fetch', '-q', 'origin');
+  });
+
   it('makes a branch and switches back, with the branch menu', async () => {
     const { page, moss, problems, close } = await newPage();
     await moss.getByTestId('git-chip').click();

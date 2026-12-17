@@ -90,4 +90,13 @@
   .fx-pill {
     transition: none;
   }
+  .fx-beam[data-active]:not(.is-lit) {
+    animation: fx-breathe 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes fx-breathe {
+  50% {
+    opacity: 0.35;
+  }
 }

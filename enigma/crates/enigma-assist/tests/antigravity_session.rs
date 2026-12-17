@@ -100,7 +100,7 @@ async fn the_account_is_the_email_and_the_levels_come_from_the_help() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn each_call_goes_through_the_hook_and_enigma_answers() {
     let mut kit = kit().await;
-    kit.svc.grant_consent(&kit.repo_id, enigma_assist::types::ProviderId::Antigravity).unwrap();
+    kit.svc.grant_consent(&kit.repo_id, enigma_assist::types::ProviderId::Antigravity, "default").unwrap();
     kit.allow(false, true);
     let id = session(&kit, json!({ "commands": true, "model": "gem-fast", "effort": "high" })).await;
     kit.ok("assist.send", json!({ "sessionId": id, "text": "do things" })).await;
@@ -144,7 +144,7 @@ async fn each_call_goes_through_the_hook_and_enigma_answers() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn plan_refuses_the_write_and_the_command_and_a_step_that_skipped_the_hook_stops_the_turn() {
     let mut kit = kit().await;
-    kit.svc.grant_consent(&kit.repo_id, enigma_assist::types::ProviderId::Antigravity).unwrap();
+    kit.svc.grant_consent(&kit.repo_id, enigma_assist::types::ProviderId::Antigravity, "default").unwrap();
     kit.allow(true, true);
     let id = session(&kit, json!({ "mode": "plan", "commands": true })).await;
     let events = kit.turn(&id, "plan").await;
@@ -167,7 +167,7 @@ async fn plan_refuses_the_write_and_the_command_and_a_step_that_skipped_the_hook
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn keep_writes_the_change_at_once_and_a_project_with_cli_settings_does_not_start() {
     let mut kit = kit().await;
-    kit.svc.grant_consent(&kit.repo_id, enigma_assist::types::ProviderId::Antigravity).unwrap();
+    kit.svc.grant_consent(&kit.repo_id, enigma_assist::types::ProviderId::Antigravity, "default").unwrap();
     kit.allow(true, false);
     let id = session(&kit, json!({ "mode": "keep" })).await;
     let events = kit.turn(&id, "do it").await;

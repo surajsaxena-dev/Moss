@@ -1,5 +1,5 @@
-//! A client of the Debug Adapter Protocol (DAP) over TCP, with the "Content-Length" frames of the
-//! protocol.
+//! A client of the Debug Adapter Protocol (DAP): over TCP, with the "Content-Length" frames of the
+//! protocol, or through two channels to an adapter that another module holds (`types::Given`).
 //!
 //! - It connects only to 127.0.0.1.
 //! - A frame larger than 32 MB stops the connection.
@@ -16,7 +16,7 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::net::tcp::OwnedWriteHalf;
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc, oneshot};
 
 const MAX_FRAME: usize = 32 * 1024 * 1024;
 pub const REQUEST_MS: u64 = 10_000;
@@ -72,8 +72,15 @@ impl FrameReader {
 
 type Pending = (String, oneshot::Sender<Result<Value>>);
 
+/// The way to the adapter.
+enum Way {
+    Tcp(tokio::sync::Mutex<OwnedWriteHalf>),
+    /// None after the end: the module that holds the adapter then ends it.
+    Given(Mutex<Option<mpsc::UnboundedSender<Value>>>),
+}
+
 pub struct DapClient {
-    writer: tokio::sync::Mutex<OwnedWriteHalf>,
+    way: Way,
     seq: AtomicU64,
     pending: Mutex<HashMap<u64, Pending>>,
     closed: AtomicBool,
@@ -99,13 +106,7 @@ impl DapClient {
         };
         stream.set_nodelay(true).ok();
         let (mut rd, wr) = stream.into_split();
-        let client = Arc::new(Self {
-            writer: tokio::sync::Mutex::new(wr),
-            seq: AtomicU64::new(1),
-            pending: Mutex::new(HashMap::new()),
-            closed: AtomicBool::new(false),
-            on_close: Box::new(on_close),
-        });
+        let client = Self::new(Way::Tcp(tokio::sync::Mutex::new(wr)), on_close);
         let c = client.clone();
         tokio::spawn(async move {
             let mut frames = FrameReader::default();
@@ -135,6 +136,37 @@ impl DapClient {
             }
         });
         Ok(client)
+    }
+
+    /// Speak with an adapter that another module holds.
+    pub fn over(
+        to: mpsc::UnboundedSender<Value>,
+        mut from: mpsc::UnboundedReceiver<Value>,
+        on_event: impl Fn(String, Value) + Send + Sync + 'static,
+        on_close: impl Fn(String) + Send + Sync + 'static,
+    ) -> Arc<Self> {
+        let client = Self::new(Way::Given(Mutex::new(Some(to))), on_close);
+        let c = client.clone();
+        tokio::spawn(async move {
+            while let Some(m) = from.recv().await {
+                if c.is_closed() {
+                    return;
+                }
+                c.dispatch(m, &on_event).await;
+            }
+            c.close("The debug adapter ended.");
+        });
+        client
+    }
+
+    fn new(way: Way, on_close: impl Fn(String) + Send + Sync + 'static) -> Arc<Self> {
+        Arc::new(Self {
+            way,
+            seq: AtomicU64::new(1),
+            pending: Mutex::new(HashMap::new()),
+            closed: AtomicBool::new(false),
+            on_close: Box::new(on_close),
+        })
     }
 
     pub fn is_closed(&self) -> bool {
@@ -185,32 +217,44 @@ impl DapClient {
             return Err(std::io::ErrorKind::NotConnected.into());
         }
         message["seq"] = json!(self.seq.fetch_add(1, Ordering::SeqCst));
-        let data = encode_message(&message);
-        let mut w = self.writer.lock().await;
-        w.write_all(&data).await
+        self.send(message).await
     }
 
-    /// Send a request. The answer is the body of the response.
-    pub async fn request(&self, command: &str, args: Option<Value>, timeout_ms: u64) -> Result<Value> {
+    async fn send(&self, message: Value) -> std::io::Result<()> {
+        match &self.way {
+            Way::Tcp(w) => w.lock().await.write_all(&encode_message(&message)).await,
+            Way::Given(to) => to
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .and_then(|to| to.send(message).ok())
+                .ok_or_else(|| std::io::ErrorKind::NotConnected.into()),
+        }
+    }
+
+    /// Send a request. The answer comes later: the body of the response.
+    pub async fn begin(&self, command: &str, args: Option<Value>) -> Result<(u64, oneshot::Receiver<Result<Value>>)> {
+        let gone = || EngineError::unavailable("The debug adapter is not connected.");
         if self.is_closed() {
-            return Err(EngineError::unavailable("The debug adapter is not connected."));
+            return Err(gone());
         }
-        // The sequence number of the request is the next one that `write` takes.
         let (tx, rx) = oneshot::channel();
-        let seq;
-        {
-            let mut w = self.writer.lock().await;
-            seq = self.seq.fetch_add(1, Ordering::SeqCst);
-            self.pending().insert(seq, (command.to_owned(), tx));
-            let mut message = json!({ "seq": seq, "type": "request", "command": command });
-            if let Some(a) = args {
-                message["arguments"] = a;
-            }
-            if w.write_all(&encode_message(&message)).await.is_err() {
-                self.pending().remove(&seq);
-                return Err(EngineError::unavailable("The debug adapter is not connected."));
-            }
+        let seq = self.seq.fetch_add(1, Ordering::SeqCst);
+        self.pending().insert(seq, (command.to_owned(), tx));
+        let mut message = json!({ "seq": seq, "type": "request", "command": command });
+        if let Some(a) = args {
+            message["arguments"] = a;
         }
+        if self.send(message).await.is_err() {
+            self.pending().remove(&seq);
+            return Err(gone());
+        }
+        Ok((seq, rx))
+    }
+
+    /// Send a request, and wait for its answer.
+    pub async fn request(&self, command: &str, args: Option<Value>, timeout_ms: u64) -> Result<Value> {
+        let (seq, rx) = self.begin(command, args).await?;
         match tokio::time::timeout(Duration::from_millis(timeout_ms), rx).await {
             Ok(Ok(r)) => r,
             Ok(Err(_)) => Err(EngineError::unavailable("The connection to the debug adapter closed.")),
@@ -230,9 +274,14 @@ impl DapClient {
             let _ = tx.send(Err(EngineError::unavailable(reason.to_owned())));
         }
         (self.on_close)(reason.to_owned());
-        // The write half closes when the reader task drops the client; ask the socket to shut now.
-        if let Ok(mut w) = self.writer.try_lock() {
-            let _ = shutdown_socket(&mut w);
+        match &self.way {
+            // The write half closes when the reader task drops the client; ask the socket to shut now.
+            Way::Tcp(w) => {
+                if let Ok(mut w) = w.try_lock() {
+                    let _ = shutdown_socket(&mut w);
+                }
+            }
+            Way::Given(to) => drop(to.lock().unwrap_or_else(|e| e.into_inner()).take()),
         }
     }
 }

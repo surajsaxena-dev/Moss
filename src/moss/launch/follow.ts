@@ -1,7 +1,8 @@
 /**
  * Gusto shows its launch path first. A part of the code view that you reach by
- * its old way (a file that opens, a key that shows the panel or the side view,
- * a command of the palette) brings the code view with it: the way still works.
+ * its old way (a file that opens, a key that shows the panel, a command of the
+ * palette) brings the code view with it: the way still works. The side view is
+ * not such a part: it stands beside the launch path too.
  */
 import { useEffect } from 'react';
 import { useCode } from '../store.ts';
@@ -9,7 +10,7 @@ import { useGustoView } from './view.ts';
 
 /** The state of the workbench that only the code view shows. */
 function mark(s: ReturnType<typeof useCode.getState>): string {
-  return [s.active, s.panel, s.panelTab, s.sidebar, s.side, s.split, s.tabs.length].join('|');
+  return [s.active, s.panel, s.panelTab, s.split, s.tabs.length].join('|');
 }
 
 /** While the launch path shows, a change of the workbench opens the code view. */

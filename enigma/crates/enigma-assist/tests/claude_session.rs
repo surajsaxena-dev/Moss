@@ -73,6 +73,23 @@ fn models_json() -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_fresh_look_after_a_sign_in_makes_every_look_fresh() {
+    let kit = Kit::new().await;
+    let mut s = script(models());
+    s["auth"] = json!({ "loggedIn": false });
+    kit.set_script(s);
+    let out = kit.ok("assist.providers", json!({})).await;
+    assert_eq!(out["providers"][0]["profiles"][0]["auth"]["signedIn"], false);
+    // The sign-in ends; the page looks again, deep and fresh, as the card of a sign-in does.
+    kit.set_script(script(models()));
+    let out = kit.ok("assist.providers", json!({ "deep": true, "refresh": true })).await;
+    assert_eq!(out["providers"][0]["profiles"][0]["auth"]["signedIn"], true);
+    // A plain look (Pulse asks this way) is not the old one of 30 seconds.
+    let out = kit.ok("assist.providers", json!({})).await;
+    assert_eq!(out["providers"][0]["profiles"][0]["auth"]["signedIn"], true);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_turn_streams_asks_enigma_and_keeps_a_proposal() {
     let mut kit = Kit::new().await;
     kit.allow_claude();
@@ -841,5 +858,5 @@ async fn a_turn_stops_when_its_consent_ends_or_its_project_goes() {
     let end = kit.until_end(&ask).await;
     assert_eq!(end.last().unwrap()["error"]["code"], "cancelled");
     // Its consent is gone with the project.
-    assert!(!kit.svc.has_consent(&kit.repo_id, enigma_assist::types::ProviderId::Claude));
+    assert!(!kit.svc.has_consent(&kit.repo_id, enigma_assist::types::ProviderId::Claude, "default"));
 }

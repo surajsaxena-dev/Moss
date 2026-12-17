@@ -12,12 +12,24 @@
  *   views of the console, which never run a script.
  * - The unsaved changes of a notebook go to its draft in the kernel
  *   (../drafts.ts). After a lock, restoreNotebookDraft opens it again.
+ * - A notebook of an extension ("*.restbook") is the same here. Its extension
+ *   reads the file, writes the text of the file and runs the cells
+ *   (../extensions/notebooks.ts). A kernel of an extension can run an .ipynb too.
  */
 import { type KernelCallError, kernel, Turns } from '@engine';
 import { create } from 'zustand';
 import { useAccess } from '../../kernel/access.ts';
 import { toast } from '../../ui/toast.ts';
 import { forgetDraft, markKept, scheduleDraft } from '../drafts.ts';
+import { type HostKernel, homeOf, hostReady } from '../extensions/host.ts';
+import {
+  kernelOf,
+  readNotebook,
+  runInHost,
+  stopInHost,
+  tellNotebook,
+  writeNotebook,
+} from '../extensions/notebooks.ts';
 import {
   execute,
   interrupt,
@@ -32,6 +44,7 @@ import {
   stopSession,
   useJupyter,
 } from '../jupyter.ts';
+import { JUPYTER, type NotebookKind, notebookType, openAs } from './kinds.ts';
 import {
   applyOutput,
   changeType as changeCellType,
@@ -55,6 +68,7 @@ import {
   setSource as setCellSource,
   splitCell,
   updateDisplay,
+  withLanguages,
 } from './model.ts';
 
 /** The most bytes of a notebook file that Zeal opens (the limit of a read of the kernel). */
@@ -75,6 +89,8 @@ export interface NbDoc {
   key: string;
   repoId: string;
   path: string;
+  /** Jupyter (.ipynb), or the type of an extension that reads this file (kinds.ts). */
+  type: string;
   nb: Notebook | null;
   loading: boolean;
   error: string | null;
@@ -90,6 +106,10 @@ export interface NbDoc {
   /** The second lens of the Lens look (Option-click on a bead). */
   lens2: string | null;
   session: string | null;
+  /** The kernel of an extension that you chose. Null: the one of its extension, or the Jupyter of Moss. */
+  kernel: string | null;
+  /** Its file keeps no outputs, so a new output is no change to save. */
+  transient: boolean;
   runs: Record<string, CellRun>;
   /** The deletes that Z can take back, the newest last. */
   undo: RemovedCell[][];
@@ -114,16 +134,24 @@ export const nbKey = (repoId: string, path: string) => `${repoId}:${path}`;
 const runOwner = new Map<string, { key: string; cellId: string }>();
 const clearNext = new Map<string, boolean>();
 
-function patch(key: string, fn: (d: NbDoc) => Partial<NbDoc>): void {
+export function patch(key: string, fn: (d: NbDoc) => Partial<NbDoc>): void {
   useNotebooks.setState((s) => {
     const d = s.docs[key];
     if (!d) return s;
-    return { docs: { ...s.docs, [key]: { ...d, ...fn(d) } } };
+    const next = { ...d, ...fn(d) };
+    // A cell comes from an extension, from the clipboard or from a text: its language gets its place.
+    if (next.nb && next.nb !== d.nb)
+      next.nb = withLanguages(
+        next.nb,
+        next.type === JUPYTER,
+        extKernel(next)?.languages[0] ?? 'plaintext',
+      );
+    return { docs: { ...s.docs, [key]: next } };
   });
 }
 
 /** Change the notebook of a doc. "edit": a change of the cells that the file must keep. */
-function change(key: string, fn: (nb: Notebook) => Notebook, edit = true): void {
+export function change(key: string, fn: (nb: Notebook) => Notebook, edit = true): void {
   patch(key, (d) => {
     if (!d.nb) return {};
     const nb = fn(d.nb);
@@ -135,17 +163,20 @@ export function docOf(key: string | null | undefined): NbDoc | null {
   return key ? (useNotebooks.getState().docs[key] ?? null) : null;
 }
 
+/** The kernel of an extension that runs a notebook now, or null. */
+export const extKernel = (d: NbDoc | null): HostKernel | null =>
+  d ? kernelOf(d, homeOf(d.repoId).kernels) : null;
+
 // ---------------------------------------------------------------------------
 // Open, save, new.
 
-export async function openNotebook(repoId: string, path: string): Promise<void> {
+function blank(repoId: string, path: string, type: string): NbDoc {
   const key = nbKey(repoId, path);
-  useNotebooks.setState((s) => ({ active: { ...s.active, [repoId]: key } }));
-  if (useNotebooks.getState().docs[key]) return;
-  const doc: NbDoc = {
+  return {
     key,
     repoId,
     path,
+    type,
     nb: null,
     loading: true,
     error: null,
@@ -158,45 +189,94 @@ export async function openNotebook(repoId: string, path: string): Promise<void> 
     selected: [],
     lens2: null,
     session: null,
+    kernel: savedKernel(key),
+    transient: false,
     runs: {},
     undo: [],
     folded: {},
     lineNumbers: false,
   };
-  useNotebooks.setState((s) => ({ docs: { ...s.docs, [key]: doc } }));
-  try {
-    const r = await kernel.call<{
-      content: string;
-      encoding: string;
-      truncated: boolean;
-      sha: string | null;
-    }>('fs.read', { repoId, path, maxBytes: MAX_BYTES }, 60_000);
+}
+
+const put = (doc: NbDoc) =>
+  useNotebooks.setState((s) => ({
+    docs: { ...s.docs, [doc.key]: doc },
+    active: { ...s.active, [doc.repoId]: doc.key },
+  }));
+
+const readFile = (d: NbDoc) =>
+  kernel.call<{ content: string; encoding: string; truncated: boolean; sha: string | null }>(
+    'fs.read',
+    { repoId: d.repoId, path: d.path, maxBytes: MAX_BYTES },
+    60_000,
+  );
+
+/** The read of each notebook that goes on: a newer one takes its place. */
+const loads = new Map<string, Promise<void>>();
+
+/** Read the file of a notebook. One of an extension waits until the extensions run (follow.ts). */
+export function loadNotebook(key: string): Promise<void> {
+  const d = docOf(key);
+  if (!d || (d.type !== JUPYTER && homeOf(d.repoId).state !== 'on')) return Promise.resolve();
+  const mine = (p: Partial<NbDoc>) => {
+    if (loads.get(key) !== run) return;
+    loads.delete(key);
+    patch(key, () => ({ ...p, loading: false }));
+  };
+  const run = (async () => {
+    const r = await readFile(d);
     if (r.encoding !== 'utf8' || r.truncated)
       throw new Error('This notebook is too large or is not text.');
-    const nb = parseNotebook(r.content);
-    patch(key, () => ({ nb, sha: r.sha, loading: false, focus: nb.cells[0]?.id ?? null }));
+    const own = d.type === JUPYTER ? null : await readNotebook(d, r.content);
+    let nb = own?.nb ?? parseNotebook(r.content);
+    // A new file of an extension has no cell: you can start to write at once.
+    if (own && nb.cells.length === 0) nb = insertCell(nb, 0, 'code').nb;
+    mine({
+      nb,
+      error: null,
+      sha: r.sha,
+      transient: own?.transient ?? false,
+      focus: nb.cells[0]?.id ?? null,
+    });
     // A kernel of this notebook from before a reload of the page comes back.
     const saved = savedSession(key);
     if (saved && useJupyter.getState().sessions[saved]?.state !== 'dead')
       patch(key, () => ({ session: saved }));
-  } catch (e) {
-    patch(key, () => ({ loading: false, error: (e as Error).message }));
-  }
+  })().catch((e) => mine({ error: (e as Error).message }));
+  loads.set(key, run);
+  patch(key, () => ({ loading: true, error: null }));
+  return run;
 }
 
-/** Make a new notebook file next to a path (or at the root) and open it. */
+export async function openNotebook(repoId: string, path: string): Promise<void> {
+  const key = nbKey(repoId, path);
+  const now = docOf(key);
+  const type = notebookType(path) ?? now?.type ?? JUPYTER;
+  if (now && now.type !== type && now.dirty)
+    toast('This notebook has unsaved changes. Save it, then open it in the other way.');
+  else if (now?.type !== type) {
+    put(blank(repoId, path, type));
+    return loadNotebook(key);
+  }
+  useNotebooks.setState((s) => ({ active: { ...s.active, [repoId]: key } }));
+  await loads.get(key);
+}
+
+/** Make a new notebook file next to a path (or at the root) and open it. `kind`: one of an extension. */
 export async function createNotebook(
   repoId: string,
   dir: string,
   spec: KernelSpec | null,
+  kind: NotebookKind | null = null,
 ): Promise<void> {
   const base = dir ? `${dir.replace(/\/$/, '')}/` : '';
   const files = await kernel.call<{ paths: string[] }>('fs.files', { repoId }, 40_000).then(
     (r) => new Set(r.paths),
     () => new Set<string>(),
   );
-  let name = `${base}Untitled.ipynb`;
-  for (let i = 1; files.has(name); i++) name = `${base}Untitled ${i}.ipynb`;
+  const end = kind?.ending ?? '.ipynb';
+  let name = `${base}Untitled${end}`;
+  for (let i = 1; files.has(name); i++) name = `${base}Untitled ${i}${end}`;
   const nb = newNotebook({
     name: spec?.id ?? 'python3',
     displayName: spec?.displayName ?? 'Python 3',
@@ -206,7 +286,8 @@ export async function createNotebook(
     await kernel.call('fs.write', {
       repoId,
       path: name,
-      content: serializeNotebook(nb),
+      // An extension reads an empty file as a new notebook, as in VS Code.
+      content: kind ? '' : serializeNotebook(nb),
       create: true,
     });
     await openNotebook(repoId, name);
@@ -214,6 +295,22 @@ export async function createNotebook(
     toast((e as Error).message, { tone: 'error' });
   }
 }
+
+/** True when only the outputs of a notebook changed. */
+const sameText = (a: Notebook, b: Notebook): boolean =>
+  a.metadata === b.metadata &&
+  a.cells.length === b.cells.length &&
+  a.cells.every((c, i) => {
+    const o = b.cells[i];
+    return (
+      o !== undefined &&
+      c.id === o.id &&
+      c.type === o.type &&
+      c.source === o.source &&
+      c.language === o.language &&
+      c.metadata === o.metadata
+    );
+  });
 
 export async function saveNotebook(key: string, overwrite = false): Promise<boolean> {
   const d = docOf(key);
@@ -225,13 +322,19 @@ export async function saveNotebook(key: string, overwrite = false): Promise<bool
   const nb = d.nb;
   patch(key, () => ({ saving: true }));
   try {
+    const content =
+      d.type === JUPYTER ? serializeNotebook(nb) : await writeNotebook(d, extKernel(d)?.id ?? null);
     const r = await kernel.call<{ sha: string }>('fs.write', {
       repoId: d.repoId,
       path: d.path,
-      content: serializeNotebook(nb),
+      content,
       ...(overwrite ? {} : { baseSha: d.sha }),
     });
-    patch(key, (now) => ({ sha: r.sha, dirty: now.nb !== nb, conflict: false }));
+    patch(key, (now) => ({
+      sha: r.sha,
+      dirty: now.nb !== nb && !(now.transient && now.nb && sameText(now.nb, nb)),
+      conflict: false,
+    }));
     return true;
   } catch (error) {
     const e = error as KernelCallError;
@@ -255,6 +358,15 @@ export async function reloadNotebook(key: string): Promise<void> {
   await openNotebook(d.repoId, d.path);
 }
 
+/** The draft of a notebook. One of an extension keeps its cells: only the extension can write its file. */
+const draftOf = (d: NbDoc, nb: Notebook): string =>
+  d.type === JUPYTER ? serializeNotebook(nb) : JSON.stringify({ mossNotebook: d.type, nb });
+
+/** The notebook of an extension in a draft, or null. */
+export function ownDraft(text: string): { mossNotebook: string; nb: Notebook } | null {
+  return text.startsWith('{"mossNotebook":') ? JSON.parse(text) : null;
+}
+
 /**
  * Open a notebook again with its draft (../restore.ts): the cells of the
  * draft are unsaved changes. When the file changed on disk after the changes
@@ -269,6 +381,19 @@ export async function restoreNotebookDraft(
 ): Promise<boolean> {
   const key = nbKey(repoId, path);
   if (useNotebooks.getState().docs[key]) return false;
+  const own = ownDraft(text);
+  if (own) {
+    openAs(path, own.mossNotebook);
+    const { nb } = own;
+    const d = { ...blank(repoId, path, own.mossNotebook), nb, loading: false, sha: baseSha };
+    const sha = await readFile(d).then(
+      (r) => r.sha,
+      () => null,
+    );
+    put({ ...d, dirty: true, conflict: sha !== baseSha, focus: nb.cells[0]?.id ?? null });
+    markKept(repoId, path);
+    return true;
+  }
   let nb: Notebook;
   try {
     nb = parseNotebook(text);
@@ -417,7 +542,8 @@ export function splitAt(key: string, id: string, offset: number): void {
 
 export function setType(key: string, type: NbCellType): void {
   patch(key, (d) => {
-    if (!d.nb) return {};
+    // Only a Jupyter notebook has raw cells.
+    if (!d.nb || (type === 'raw' && d.type !== JUPYTER)) return {};
     let nb = d.nb;
     for (const id of selectionOf(d)) nb = changeCellType(nb, id, type);
     return nb === d.nb ? {} : { nb, dirty: true };
@@ -460,6 +586,36 @@ function savedSession(key: string): string | null {
     return id && isNotebookSession(id) ? id : null;
   } catch {
     return null;
+  }
+}
+
+const KERNEL_KEY = 'moss.notebook.kernel.';
+
+function savedKernel(key: string): string | null {
+  try {
+    return localStorage.getItem(KERNEL_KEY + key);
+  } catch {
+    return null;
+  }
+}
+
+/** Run a notebook with the kernel of an extension, or (null) with the one that it has without your choice. */
+export function chooseKernel(key: string, to: HostKernel | null): void {
+  const language = to?.languages[0];
+  patch(key, (d) => {
+    const next = { kernel: to?.id ?? null, runs: {} };
+    if (!d.nb || d.type !== JUPYTER || !to || !language) return next;
+    if (to.languages.includes(nbLanguage(d.nb))) return next;
+    // The file says which language its cells have, as Jupyter writes it.
+    const kernelspec = { name: to.id.split('/').at(-1), display_name: to.label, language };
+    const metadata = { ...d.nb.metadata, kernelspec, language_info: { name: language } };
+    return { ...next, nb: { ...d.nb, metadata }, dirty: true };
+  });
+  try {
+    if (to) localStorage.setItem(KERNEL_KEY + key, to.id);
+    else localStorage.removeItem(KERNEL_KEY + key);
+  } catch {
+    // The choice stays for this page only.
   }
 }
 
@@ -541,6 +697,7 @@ async function sendCells(key: string, ids: readonly string[]): Promise<void> {
   );
   // A Markdown cell "runs": it shows its text.
   if (cells.length === 0) return;
+  if (d.type !== JUPYTER || d.kernel) return runOutside(key, cells);
   const s = await ensureKernel(key);
   if (!s) return;
   for (const c of cells) {
@@ -563,6 +720,52 @@ async function sendCells(key: string, ids: readonly string[]): Promise<void> {
     }));
     // A new run clears the old outputs of its cell at its first output (not before: no flash).
     clearNext.set(msgId, true);
+  }
+}
+
+/** Wait for the kernel of an extension: it makes it when it starts, at the first notebook of its kind. */
+async function kernelReady(key: string): Promise<HostKernel> {
+  const d = docOf(key);
+  if (d) await hostReady(d.repoId);
+  for (let i = 0; i < 40 && d && homeOf(d.repoId).state === 'on'; i++) {
+    const k = extKernel(docOf(key));
+    if (k) return k;
+    await new Promise((done) => setTimeout(done, 200));
+  }
+  throw new Error(
+    d && homeOf(d.repoId).state === 'on'
+      ? 'No extension that you have runs these cells.'
+      : 'The extension that runs these cells is not on.',
+  );
+}
+
+/** Let the kernel of an extension run cells. It says itself when each one starts and ends (follow.ts). */
+async function runOutside(key: string, cells: readonly NbCell[]): Promise<void> {
+  const wait = (status: CellRun['status']) =>
+    patch(key, (d) => ({
+      runs: {
+        ...d.runs,
+        ...Object.fromEntries(
+          cells.map((c): [string, CellRun] => [
+            c.id,
+            { msgId: '', status, startedAt: null, endedAt: null, source: c.source },
+          ]),
+        ),
+      },
+    }));
+  wait('queued');
+  try {
+    const k = await kernelReady(key);
+    const d = docOf(key);
+    if (!d) return;
+    tellNotebook(d, k.id);
+    await runInHost(
+      d,
+      cells.map((c) => c.id),
+    );
+  } catch (e) {
+    wait('aborted');
+    toast((e as Error).message, { tone: 'error' });
   }
 }
 
@@ -595,7 +798,10 @@ export function runAll(key: string, from?: string): void {
 }
 
 export async function interruptKernel(key: string): Promise<void> {
-  const s = sessionOf(docOf(key));
+  const d = docOf(key);
+  if (d && extKernel(d))
+    return void stopInHost(d).catch((e) => toast((e as Error).message, { tone: 'error' }));
+  const s = sessionOf(d);
   if (s) await interrupt(s);
 }
 
@@ -682,9 +888,7 @@ useNotebooks.subscribe((s, before) => {
     if (!d.nb || (b && b.nb === d.nb && b.dirty === d.dirty && b.sha === d.sha)) continue;
     scheduleDraft(d.repoId, d.path, () => {
       const now = docOf(key);
-      return now?.nb
-        ? { text: serializeNotebook(now.nb), baseSha: now.sha, dirty: now.dirty }
-        : null;
+      return now?.nb ? { text: draftOf(now, now.nb), baseSha: now.sha, dirty: now.dirty } : null;
     });
   }
   for (const [key, b] of Object.entries(before.docs))

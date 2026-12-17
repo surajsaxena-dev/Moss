@@ -20,7 +20,6 @@
  *
  * Nothing here writes a file.
  */
-import { kernel } from '@engine';
 import type { CheckResult } from './checks.ts';
 import { parsePath } from './checks.ts';
 import { parseVersionMeta, setKeys, versionOf } from './collections.ts';
@@ -33,9 +32,10 @@ import {
   pathFrom,
   type RequestDoc,
   secretsIn,
+  sentFile,
 } from './format.ts';
 import { nodeAt, parseJson } from './json.ts';
-import type { NetAnswer } from './net.ts';
+import type { BodyPiece, NetAnswer } from './net.ts';
 import { propose } from './pending.ts';
 import { textOf, valuesFor } from './repo.ts';
 import { authOf } from './room/auth.ts';
@@ -298,65 +298,34 @@ export async function proposeSaves(
 
 // ---- 5. The send: a form with files, cookies, redirects ----------------------------------------------
 
-/** A form with files as the bytes of a body, with its boundary. Files come from the repo. */
-export async function multipartBody(
-  repoId: string,
+/**
+ * A form as the pieces of a body, with its boundary: texts, and the files
+ * that Enigma reads itself when the request goes.
+ */
+export function multipartBody(
   path: string,
   parts: ReadonlyArray<Omit<MultipartPart, 'line'>>,
-): Promise<
-  | { ok: true; body?: string; bodyBase64?: string; contentType: string }
-  | { ok: false; problem: string }
-> {
+): { ok: true; pieces: BodyPiece[]; contentType: string } | { ok: false; problem: string } {
   const boundary = `----PulseForm${Math.random().toString(36).slice(2, 12)}${Date.now().toString(36)}`;
-  const enc = new TextEncoder();
-  const chunks: Uint8Array[] = [];
-  let binary = false;
-  let secrets = false;
   const quote = (s: string) => s.replace(/["\r\n]/g, (c) => (c === '"' ? '%22' : ' '));
-  for (const p of parts) {
-    let head = `--${boundary}\r\nContent-Disposition: form-data; name="${quote(p.name)}"`;
-    let data: Uint8Array;
-    if (p.file !== undefined) {
-      const file = pathFrom(path, p.file);
-      if (!file) return { ok: false, problem: `The file ${p.file} is outside the repo.` };
-      let r: { content: string; encoding: string; truncated?: boolean };
-      try {
-        r = await kernel.call('fs.read', { repoId, path: file, maxBytes: 5 * 1024 * 1024 });
-      } catch {
-        return { ok: false, problem: `Pulse cannot read the file ${p.file}.` };
-      }
-      if (r.truncated) return { ok: false, problem: `The file ${p.file} is larger than 5 MB.` };
-      if (r.encoding === 'base64') {
-        binary = true;
-        data = Uint8Array.from(atob(r.content), (c) => c.charCodeAt(0));
-      } else data = enc.encode(r.content);
-      head += `; filename="${quote(baseOf(file))}"\r\nContent-Type: ${p.type ?? typeOf(file)}`;
-    } else {
-      if (/\{\{secret:/.test(p.value ?? '')) secrets = true;
-      data = enc.encode(p.value ?? '');
-    }
-    chunks.push(enc.encode(`${head}\r\n\r\n`), data, enc.encode('\r\n'));
-  }
-  chunks.push(enc.encode(`--${boundary}--\r\n`));
-  const size = chunks.reduce((n, c) => n + c.length, 0);
-  if (size > 5 * 1024 * 1024) return { ok: false, problem: 'A form can have 5 MB at most.' };
-  const all = new Uint8Array(size);
-  let at = 0;
-  for (const c of chunks) {
-    all.set(c, at);
-    at += c.length;
-  }
-  const contentType = `multipart/form-data; boundary=${boundary}`;
-  if (!binary) return { ok: true, body: new TextDecoder().decode(all), contentType };
-  if (secrets)
-    return { ok: false, problem: 'A form with a binary file cannot name a secret in a field yet.' };
+  const pieces: BodyPiece[] = [];
   let text = '';
-  for (let i = 0; i < all.length; i += 0x8000)
-    text += String.fromCharCode(...all.subarray(i, i + 0x8000));
-  return { ok: true, bodyBase64: btoa(text), contentType };
+  for (const p of parts) {
+    text += `--${boundary}\r\nContent-Disposition: form-data; name="${quote(p.name)}"`;
+    if (p.file !== undefined) {
+      const file = sentFile(path, p.file);
+      if (!file) return { ok: false, problem: `The file ${p.file} is outside the repo.` };
+      text += `; filename="${quote(baseOf(file))}"\r\nContent-Type: ${p.type ?? fileType(file)}\r\n\r\n`;
+      pieces.push({ text }, { file });
+      text = '\r\n';
+    } else text += `\r\n\r\n${p.value ?? ''}\r\n`;
+  }
+  pieces.push({ text: `${text}--${boundary}--\r\n` });
+  return { ok: true, pieces, contentType: `multipart/form-data; boundary=${boundary}` };
 }
 
-function typeOf(file: string): string {
+/** The media type of a file, by its name. */
+export function fileType(file: string): string {
   const ext = file.slice(file.lastIndexOf('.') + 1).toLowerCase();
   const types: Record<string, string> = {
     png: 'image/png',

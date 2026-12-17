@@ -18,6 +18,7 @@
  */
 import { kindOf } from '../fit.ts';
 import { type IdeId, ideDef } from '../ides.ts';
+import { isNotebook } from '../notebook/kinds.ts';
 
 /**
  * The folders of tools and downloads. The scan of the kernel does not read
@@ -124,8 +125,6 @@ export function familyOf(path: string): Family | null {
 export function ideOfFamily(f: Family): IdeId {
   return f === 'python' ? 'atman' : f === 'jvm' ? 'gusto' : 'soul';
 }
-
-const isNotebook = (path: string) => path.toLowerCase().endsWith('.ipynb');
 
 /** The code files of a language, with their share of all the code files. */
 export interface Lang {

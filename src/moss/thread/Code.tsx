@@ -29,7 +29,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useBlueprintModel } from '../Blueprint.tsx';
-import { EditorArea, type LayoutProps, sideTitle, useLook } from '../chrome.tsx';
+import { EditorArea, type LayoutProps, SideView, useLook, useSidePane } from '../chrome.tsx';
 import { SymbolButton } from '../Editor.tsx';
 import { EditorMenu } from '../EditorMenu.tsx';
 import { groupsOf, type IdeDef } from '../ides.ts';
@@ -37,31 +37,32 @@ import {
   Berth,
   Docking,
   type Panes,
+  paneFold,
   panelFold,
-  sideFold,
-  toolsFold,
+  showPane,
+  togglePane,
   useBerths,
   useDocking,
   useLayoutProps,
+  usePaneOpen,
 } from '../layout/index.ts';
 import { Orbit } from '../Orbit.tsx';
+import { useFilesShow } from '../pins/store.ts';
 // Pulse: the place and Send of a request page in the tab bar, its history in the panel of the tools.
 import { isRequestPath } from '../pulse/format.ts';
 import { HistoryPanel, PulseTools } from '../pulse/index.ts';
 import { useSyntaxVars } from '../pulse/Page.tsx';
 import { useReachFocus } from '../reach.ts';
 import { useScrub } from '../Scrubber.tsx';
-import { SideBody, toggleSplit, useFrontTab, useIdeTerminal } from '../soul.tsx';
+import { toggleSplit, useFrontTab, useIdeTerminal } from '../soul.tsx';
 import { type CodeTab, type PanelTab, useCode } from '../store.ts';
 import { BlueprintCard, BlueprintList } from './Blueprint.tsx';
-import { sideCaption, sideKey } from './codemodel.ts';
 import { InfoButton } from './Info.tsx';
 import { BottomPanel } from './Panel.tsx';
-import { Panel } from './parts.tsx';
+import { Panel, SideFrame } from './parts.tsx';
 import { LensAnchor, ReachBody, type ReachView, useReachView } from './Reach.tsx';
 import { type Thread, Threads } from './Threads.tsx';
 import { TwFrame } from './Window.tsx';
-import { setToolsPanel, toggleToolsPanel, useToolsOpen } from './workbench.ts';
 
 /** The size of an element, as it changes. */
 function useSize<T extends HTMLElement>(): [
@@ -97,12 +98,12 @@ function useBlueprintPlace(def: IdeDef): void {
   useEffect(() => {
     // Blueprint asked for before the room showed (for example from Moss Home): its panel opens.
     if (useCode.getState().side === 'blueprint') {
-      setToolsPanel(def.id, true);
+      showPane(def.id);
       useCode.setState({ side: 'files' });
     }
     const off = useCode.subscribe((s, b) => {
       if (s.side !== 'blueprint' || b.side === 'blueprint') return;
-      setToolsPanel(def.id, true);
+      showPane(def.id);
       useCode.setState({ side: b.side, sidebar: b.sidebar });
     });
     if (!java) return off;
@@ -110,7 +111,7 @@ function useBlueprintPlace(def: IdeDef): void {
       if (!e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.key !== '7') return;
       e.preventDefault();
       e.stopPropagation();
-      toggleToolsPanel(def.id);
+      togglePane(def.id);
     };
     document.addEventListener('keydown', onKey, true);
     return () => {
@@ -120,52 +121,28 @@ function useBlueprintPlace(def: IdeDef): void {
   }, [def.id, java]);
 }
 
-/** The side view in front, in a panel: "1 FILES" with the orbit map under it in Soul. */
+/** The side view in a panel: the stack of the pins, with the orbit map under it in Soul. */
 function SidePanel({
   def,
   repoId,
   islands,
-  writable,
+  access,
   tab,
   orbit,
 }: {
   def: IdeDef;
   repoId: string;
   islands: LayoutProps['islands'];
-  writable: boolean;
+  access: LayoutProps['access'];
   tab: CodeTab | null;
   orbit: boolean;
 }) {
-  const side = useCode((s) => s.side);
-  const java = def.flavor === 'java';
+  const files = useFilesShow();
   return (
-    <Panel
-      k={sideKey(java, side)}
-      title={sideCaption(java, side, sideTitle(side))}
-      className="tw-side"
-      label="Side view"
-      actions={
-        islands.length > 1 ? (
-          <select
-            className="tw-select"
-            value={repoId}
-            onChange={(e) => useCode.setState({ repoId: e.target.value, selected: null })}
-            aria-label="Repo"
-          >
-            {islands.map((i) => (
-              <option key={i.repoId} value={i.repoId}>
-                {i.name}
-              </option>
-            ))}
-          </select>
-        ) : undefined
-      }
-    >
-      <div className="tw-side-view">
-        <SideBody repoId={repoId} writable={writable} />
-      </div>
-      {orbit && side === 'files' ? <OrbitSection repoId={repoId} path={tab?.path ?? null} /> : null}
-    </Panel>
+    <SideFrame>
+      <SideView def={def} repoId={repoId} islands={islands} access={access} />
+      {orbit && files ? <OrbitSection repoId={repoId} path={tab?.path ?? null} /> : null}
+    </SideFrame>
   );
 }
 
@@ -408,38 +385,31 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
   const java = def.flavor === 'java';
   const grid = useRef<HTMLDivElement | null>(null);
   const { prefs } = useLook(def.id);
-  const sidebar = useCode((s) => s.sidebar);
-  const side = useCode((s) => s.side);
   const panel = useCode((s) => s.panel);
   const panelTab = useCode((s) => s.panelTab);
   const tab = useFrontTab(repoId);
   const colors = useIdeTerminal(def.id);
-  const toolsOpen = useToolsOpen(def.id);
+  const toolsOpen = usePaneOpen(def.id);
   // Pulse: the history of a request page takes the place of the panel of the tools.
   const scrubbed = useScrub((s) => s.tabId);
   const pulseHistory = tab !== null && scrubbed === tab.id && isRequestPath(tab.path);
   const pulseVars = useSyntaxVars();
   const tools = toolsOpen || pulseHistory;
-  const writable = access?.write === true;
+  const _writable = access?.write === true;
   useBlueprintPlace(def);
 
+  const sidePane = useSidePane(
+    <SidePanel
+      def={def}
+      repoId={repoId}
+      islands={islands}
+      access={access}
+      tab={tab}
+      orbit={!java && prefs.orbit}
+    />,
+  );
   const panes: Panes = {
-    side: {
-      name: 'Side view',
-      open: sidebar && side !== 'blueprint',
-      close: sideFold.onFold,
-      reopen: sideFold.onUnfold,
-      node: (
-        <SidePanel
-          def={def}
-          repoId={repoId}
-          islands={islands}
-          writable={writable}
-          tab={tab}
-          orbit={!java && prefs.orbit}
-        />
-      ),
-    },
+    side: sidePane,
     panel: {
       name: 'Panel',
       open: panel,
@@ -450,8 +420,7 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
     tools: {
       name: java ? 'Blueprint' : 'Reach',
       open: tools,
-      close: toolsFold(def.id).onFold,
-      reopen: toolsFold(def.id).onUnfold,
+      ...paneFold(def.id, 'tools'),
       node:
         pulseHistory && tab ? (
           <section className="tw-panel pl-scope" style={pulseVars}>
@@ -489,7 +458,7 @@ export function ThreadworkWorkbench({ def, repoId, access, islands }: LayoutProp
  * The grid of the workbench: the left place, the editor over the foot, the right place. The first
  * size of a place is the first size of the pane in front of it.
  */
-function CodeGrid({
+export function CodeGrid({
   ide,
   grid,
   children,

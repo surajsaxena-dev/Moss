@@ -577,6 +577,33 @@ async fn files_that_open_at_once_share_one_process_and_a_new_text_is_sent() {
     env.end().await;
 }
 
+/// The server of TypeScript sends nothing by itself: Moss asks it after each change, for each open file.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_server_that_waits_for_a_question_is_asked() {
+    let mut env = Env::new(true, |home, data| {
+        let mut spec = fake("fake-lua", "lua", false, &data.join("lua.log"));
+        spec.env.push(("FAKE_ASK".into(), "1".into()));
+        LspOptions { extra_servers: vec![spec], locator: Some(locator(home, data)), ..Default::default() }
+    })
+    .await;
+    env.allow("write").await;
+    env.write("a.lua", "abc");
+    env.write("b.lua", "x");
+    env.open("a.lua", "abc").await;
+    // The answer of the question stands beside what the server sent by itself.
+    let both = env.events.diag("a.lua", "asked len=3").await;
+    assert_eq!((both["diagnostics"].as_array().map(Vec::len), &both["diagnostics"][0]["source"]), (Some(2), &json!("fake")), "{both}");
+    env.open("b.lua", "x").await;
+    env.events.diag("b.lua", "asked len=1").await;
+    env.events.drain();
+    env.events.seen.clear();
+    // A change in one file: the server is asked for the other one too.
+    env.ok("lsp.change", json!({ "repoId": env.repo_id, "path": "a.lua", "text": "abcde" })).await;
+    env.events.diag("a.lua", "asked len=5").await;
+    env.events.diag("b.lua", "asked len=1").await;
+    env.end().await;
+}
+
 /// Is the process there? `kill -0` tells.
 fn alive(pid: u32) -> bool {
     std::process::Command::new("/bin/kill").args(["-0", &pid.to_string()]).output().is_ok_and(|o| o.status.success())

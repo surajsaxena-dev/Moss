@@ -57,7 +57,7 @@ export function SearchPanel({ repoId }: { repoId: string }) {
   }, [result]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-testid="code-search">
+    <div className="rumi-search flex min-h-0 flex-1 flex-col" data-testid="code-search">
       <form
         className="flex flex-col gap-1.5 p-2"
         onSubmit={(e) => {

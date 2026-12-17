@@ -30,6 +30,7 @@
 
 mod adapter;
 mod dap;
+mod dapadapter;
 mod go;
 mod java;
 mod javabuild;
@@ -117,6 +118,15 @@ fn check_breakpoints(list: &[SourceBreakpoint]) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The breakpoints that a screen sends for a start, by the path of their file.
+pub fn checked_breakpoints(all: HashMap<String, Vec<SourceBreakpoint>>) -> Result<HashMap<String, Vec<SourceBreakpoint>>> {
+    for (path, list) in &all {
+        check_path(path)?;
+        check_breakpoints(list)?;
+    }
+    Ok(all)
 }
 
 /// The consent "shell" of the project, and the form of the ids.
@@ -315,26 +325,25 @@ pub fn register(r: &mut Registry, core: &Arc<Core>) -> Arc<Debugger> {
                 && p.len() > 1024 {
                     return Err(EngineError::invalid("The folder of the build is too long."));
                 }
-            let breakpoints = a.breakpoints.unwrap_or_default();
-            for (path, list) in &breakpoints {
-                check_path(path)?;
-                check_breakpoints(list)?;
-            }
+            let breakpoints = checked_breakpoints(a.breakpoints.unwrap_or_default())?;
             let repo = ctx.core.require(&a.repo_id, Scope::Shell)?;
             let info = m
-                .start(StartOptions {
-                    repo,
-                    conn: ctx.conn.id,
-                    language: a.language,
-                    mode: a.mode,
-                    program: a.program,
-                    module: a.module == Some(true),
-                    project: a.project,
-                    stop_on_entry: a.stop_on_entry == Some(true),
-                    watch: a.watch == Some(true),
-                    breakpoints,
-                    exceptions: a.exceptions.unwrap_or(ExceptionMode::Uncaught),
-                })
+                .start(
+                    StartOptions {
+                        repo,
+                        conn: ctx.conn.id,
+                        language: a.language,
+                        mode: a.mode,
+                        program: a.program,
+                        module: a.module == Some(true),
+                        project: a.project,
+                        stop_on_entry: a.stop_on_entry == Some(true),
+                        watch: a.watch == Some(true),
+                        breakpoints,
+                        exceptions: a.exceptions.unwrap_or(ExceptionMode::Uncaught),
+                    },
+                    None,
+                )
                 .await?;
             Ok(json!({ "session": info }))
         }

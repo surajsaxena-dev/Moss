@@ -76,6 +76,7 @@ fn main() {
     }
     log(&format!("start cwd={}", std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_default()));
     let mut init: Value = Value::Null;
+    let mut asked = false;
     let mut texts: HashMap<String, String> = HashMap::new();
     let stdin = std::io::stdin();
     let mut input = stdin.lock();
@@ -125,10 +126,14 @@ fn main() {
             ("initialize", Some(id)) => {
                 log(&format!("initialize client={}", params["clientInfo"]["name"].as_str().unwrap_or("")));
                 init = params;
-                send(json!({ "id": id, "result": { "capabilities": {
+                let mut can = json!({
                     "hoverProvider": true, "definitionProvider": true, "textDocumentSync": 1,
                     "renameProvider": { "prepareProvider": true }, "callHierarchyProvider": true,
-                } } }));
+                });
+                if std::env::var("FAKE_ASK").is_ok() {
+                    can["diagnosticProvider"] = json!({ "interFileDependencies": true, "workspaceDiagnostics": false });
+                }
+                send(json!({ "id": id, "result": { "capabilities": can } }));
             }
             ("initialized", None) => log("initialized"),
             ("textDocument/didOpen", None) => {
@@ -165,6 +170,15 @@ fn main() {
             ("textDocument/didClose", None) => {
                 log("didClose");
                 texts.remove(&uri);
+            }
+            // The first question comes too early: the client has to ask again.
+            ("textDocument/diagnostic", Some(id)) if !asked => {
+                asked = true;
+                send(json!({ "id": id, "error": { "code": -32802, "message": "busy" } }));
+            }
+            ("textDocument/diagnostic", Some(id)) => {
+                let len = texts.get(&uri).map_or(0, String::len);
+                send(json!({ "id": id, "result": { "kind": "full", "items": [{ "range": range(0, 0, 2), "severity": 2, "message": format!("asked len={len}") }] } }));
             }
             ("textDocument/hover", Some(id)) => {
                 let p = &params["position"];

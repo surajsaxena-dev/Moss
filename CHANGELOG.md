@@ -1,5 +1,58 @@
 # Changes
 
+## 1.1.0
+
+Moss 1.1 updates itself, takes assistants of your own, and sends files of your Mac from Pulse.
+
+- **Updates.** Moss › Check for Updates…, and a look once a day that Moss › Check for Updates
+  Automatically turns off. An update installs only when you click Install and Restart, and only
+  when both of its signatures (Ed25519 and ML-DSA-65) and the seal of the new app hold with the
+  keys of the Moss that you have. Any failure leaves Moss as it was. This build has no address of
+  updates yet, so it looks for none.
+- **Your own assistants.** The + after the assistants in the panel, or Settings › Assistants › Your
+  own, adds a program of the Agent Client Protocol or a model behind an address with the chat API
+  of OpenAI (one on your Mac, or a service with a key). Each one gets its own bead, chat and
+  consent, and what it asks of Moss goes through the same checks. A program runs as you.
+- **Sign in first.** An assistant that is not signed in asks you to sign in first, in the panel and
+  in Pulse, then goes on with your question by itself.
+- **Pulse.** Requests send files of your Mac: a body file, the files of a form, and the files of a
+  cURL (`@file`, `-F name=@file`, `-T`); a file outside the project asks first. Untracked requests
+  to try have their own place in the rail. A request, a set and Pulse itself can be deleted or
+  closed.
+- **Notebooks of extensions.** Notebooks that an extension adds open with its kernels and its
+  renderers.
+- **Motion.** One thinking orb for every loader, also with Reduce Motion, where it keeps turning
+  slowly.
+- **For the builder.** `pnpm app:keys` makes the publisher keys once and never replaces them.
+  `pnpm app:release` also packs the update: a zip of the app and its signed `moss-update.json`.
+  THIRD-PARTY-NOTICES.txt lists every Rust crate in the app.
+- **License.** The proprietary license now covers the Mac app and its updates, with no Rumi Store.
+
+## 1.0.0
+
+Moss 1.0 is a Mac app of its own. It needs no Rumi, no Node.js and no lock screen.
+
+- **Enigma.** The engine of Moss is new, written in Rust, and runs inside Moss.app: files, search,
+  git, terminals, language servers, debuggers, notebooks, Pulse, the assistants and extensions.
+  Moss.app is 62 MB (the Electron app was 212 MB), and its disk image 24.7 MB.
+- **A calm window.** The top bar has the mark, the project, one IDE pill and Search. Every feature
+  is an icon of one bottom bar. The side view holds the views that you pin, the panes beside the
+  code start hidden, and text, rows and tabs are smaller, so the editor has the window.
+- **Extensions.** A store over Open VSX, with search, a page for each extension, an install from
+  an address or a .vsix file, and Ask assistant. Themes, file icons, snippets, code colors, Vim keys,
+  and the code of extensions behind a sandbox of macOS: problems, completions, formatters, views and
+  debuggers of `launch.json`.
+- **Pulse.** The method, the address and each part of a pasted cURL change in place. Answers show
+  as JSON, a table, five charts, a picture or CSV, with Similar and a search of the web.
+- **Assistants.** Claude Code, Codex and the Antigravity CLI, each with its own sign-in.
+- **Your git, your files.** Git uses your own sign-in and settings. You can open every file,
+  `.env` included. Each save writes a new file and renames it into place.
+- **Security.** TLS 1.3 with X25519MLKEM768 first for every connection of Enigma, the vault and the
+  key of the drafts in your login Keychain, and a tamper lock that checks every file of Moss.app at
+  each start against Ed25519 and ML-DSA-65 signatures. See SECURITY.md.
+
+Known limits are listed in `docs/moss-1.0-notes.md`.
+
 ## 0.4.1
 
 - **Moss Desktop starts again.** The 0.4.0 app left out a part that its kernel needs, so the

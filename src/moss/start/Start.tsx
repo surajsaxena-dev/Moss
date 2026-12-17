@@ -8,15 +8,14 @@
  *   ways in as one typeset sentence), Threads (each project a thread that
  *   leads into the window) and Ledger (a quiet ruled ledger with an empty
  *   line for the next project). The control is in the status line.
- * - The top bar keeps the frame of Threadwork: the chooser says "No project",
- *   the rooms sleep until a project opens, and the empty strip moves the window.
+ * - The top bar is the one of every room (moss-bar.css): the chooser says "No
+ *   project", and the rooms sleep until a project opens.
  * - Keys, only while it shows: ⌘O open a folder, ⌘L get a project from an
  *   address, ⌘N new project; ↑ ↓ choose, ↩ opens, Esc goes back or stops.
  * - Motion only on a change of state; with "reduce motion", fades only.
  */
 import { useEffect, useRef } from 'react';
 import { AppLogo } from '../../ui/AppLogo.tsx';
-import { Glyph } from '../../ui/icons.tsx';
 import { IDES } from '../ides.ts';
 import { MossMenu } from '../MossMenu.tsx';
 import {
@@ -194,14 +193,12 @@ function Chooser({ name, lit }: { name: string | null; lit: string | null }) {
     <span
       // The chooser where the thread of the lit project arrives: a ring of its hue.
       key={lit ?? 'none'}
-      className={`tw-crumb tw-home-repo mst-chooser ${lit ? 'is-lit' : ''}`}
+      className={`mst-chooser ${lit ? 'is-lit' : ''}`}
       style={lit ? hue : undefined}
       data-mst-anchor="chooser"
       title={name ? `The project: ${name}` : 'No project is open'}
     >
-      <Glyph name="island" size={13} />
-      <b className={name ? 'tw-home-repo-name' : 'mst-none'}>{name ?? 'No project'}</b>
-      <Glyph name="chevron-down" size={10} />
+      <b className={name ? '' : 'mst-none'}>{name ?? 'No project'}</b>
     </span>
   );
 }
@@ -277,7 +274,7 @@ export function StartScreen({
       data-mode={mode}
       tabIndex={-1}
     >
-      <header className="tw-top mst-top" data-window-drag>
+      <header className="moss-top mst-top" data-window-drag data-testid="moss-start-top">
         {behind ? (
           <MossMenu compact />
         ) : (
@@ -286,8 +283,6 @@ export function StartScreen({
           </span>
         )}
         <Chooser name={behindName} lit={litIde} />
-        {/* An empty part of the top bar: it moves the window, as the rest of the bar does. */}
-        <span className="tw-home-grip" aria-hidden />
         <StartRail awake={behind} room={room} />
       </header>
       <main className="tw-body mst-body" aria-label="Start screen">

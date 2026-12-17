@@ -5,7 +5,7 @@
  */
 import { warm } from './env.ts';
 
-export const orbs = () => import('thinking-orbs');
+export const orbs = () => import('thinking-orbs/engine');
 export const beam = () => import('border-beam');
 export const gooey = () => import('liquid-gooey');
 export const metal = () => import('metal-fx');

@@ -1,7 +1,7 @@
 /**
  * Helpers for the viewers of an answer: its shape in plain words, the first
- * list of records as a table, a chart for that table, the times of a run,
- * and the table as CSV.
+ * list of records as a table (or the lines of a CSV answer), the charts that
+ * suit that table, the times of a run, and the table as CSV.
  *
  * All functions here are pure.
  */
@@ -408,10 +408,12 @@ export function rowsOf(root: JsonNode, base = 'body'): Table | null {
   return null;
 }
 
+export type ChartKind = 'bar' | 'line' | 'area' | 'pie' | 'scatter';
+
 export interface Chart {
   x: string;
   y: string;
-  type: 'bar' | 'line';
+  type: ChartKind;
 }
 
 /** A column that names a record (id, order_id, userId): a poor measure for a chart. */
@@ -454,6 +456,156 @@ export function chartOf(table: Pick<Table, 'rows' | 'columns'> | null): Chart | 
   if (date) return { x: date, y, type: 'line' };
   const text = kinds.find(([, k]) => k === 'string')?.[0];
   return text ? { x: text, y, type: 'bar' } : null;
+}
+
+/** The number of a column in a row, or null. */
+const numberAt = (r: Record<string, unknown>, col: string): number | null => {
+  const v = r[col];
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+};
+
+/** The column that puts the rows in the fewest groups (a status before a name, never an address), or null. */
+function groupOf(table: Pick<Table, 'rows' | 'columns'>): string | null {
+  let best: { col: string; n: number } | null = null;
+  for (const col of table.columns) {
+    if (columnKind(table.rows, col) !== 'string') continue;
+    if (table.rows.some((r) => /^https?:/i.test(String(r[col] ?? '')))) continue;
+    const n = new Set(table.rows.map((r) => String(r[col] ?? ''))).size;
+    if (n > 1 && (!best || n < best.n)) best = { col, n };
+  }
+  return best?.col ?? null;
+}
+
+/**
+ * Every chart that suits a table, the best one first: bars, a line and an
+ * area for a measure by a name or a date; a pie when the parts make a whole
+ * (no number below zero, two parts or more); a scatter when two columns hold
+ * measures. Empty when the table has no column of numbers.
+ */
+export function chartsOf(table: Pick<Table, 'rows' | 'columns'> | null): Chart[] {
+  const best = chartOf(table);
+  const out: Chart[] = [];
+  if (!table) return out;
+  if (best) {
+    const { x, y } = best;
+    out.push(best);
+    for (const type of ['bar', 'line', 'area'] as const)
+      if (type !== best.type) out.push({ x, y, type });
+    const values = table.rows.flatMap((r) => numberAt(r, y) ?? []);
+    const name = groupOf(table) ?? x;
+    const parts = new Set(table.rows.map((r) => String(r[name] ?? '')));
+    if (parts.size > 1 && values.every((v) => v >= 0) && values.some((v) => v > 0))
+      out.push({ x: name, y, type: 'pie' });
+  }
+  const measures = table.columns.filter(
+    (c) => !ID_COLUMN.test(c) && columnKind(table.rows, c) === 'number',
+  );
+  const [first, second] = measures;
+  if (first && second && table.rows.length > 2) out.push({ x: second, y: first, type: 'scatter' });
+  return out;
+}
+
+export interface Part {
+  name: string;
+  value: number;
+  /** The share of the whole, from 0 to 1. */
+  share: number;
+}
+
+/**
+ * The parts of a whole for a pie: one for each name (the rows of a name add
+ * up), the largest first. After `max` parts, the rest is one part, "Other".
+ */
+export function partsOf(
+  rows: ReadonlyArray<Record<string, unknown>>,
+  x: string,
+  y: string,
+  max = 5,
+): Part[] {
+  const sums = new Map<string, number>();
+  for (const r of rows) {
+    const v = numberAt(r, y);
+    if (v === null || v <= 0) continue;
+    const name = r[x] === null || r[x] === undefined || r[x] === '' ? 'No name' : String(r[x]);
+    sums.set(name, (sums.get(name) ?? 0) + v);
+  }
+  const all = [...sums.values()].reduce((s, v) => s + v, 0);
+  if (all <= 0) return [];
+  const sorted = [...sums].sort((a, b) => b[1] - a[1]);
+  const part = (name: string, value: number): Part => ({ name, value, share: value / all });
+  if (sorted.length <= max) return sorted.map(([n, v]) => part(n, v));
+  const rest = sorted.slice(max);
+  return [
+    ...sorted.slice(0, max).map(([n, v]) => part(n, v)),
+    part(
+      rest.length === 1 ? (rest[0] as [string, number])[0] : `Other (${rest.length})`,
+      rest.reduce((s, [, v]) => s + v, 0),
+    ),
+  ];
+}
+
+/** Steps of an axis that read well (1, 2, 2.5 or 5 times a power of 10), from `lo` to `hi` at least. */
+export function axisOf(lo: number, hi: number, steps = 4): number[] {
+  // One value only: the axis goes on from it, so the value has a place.
+  const top = hi > lo ? hi : lo + (Math.abs(lo) || 1);
+  const raw = (top - lo) / steps;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw * 0.999) ?? raw;
+  const from = Math.floor(lo / step + 1e-9);
+  const to = Math.max(from + 1, Math.ceil(top / step - 1e-9));
+  // 0.1 + 0.2 is not 0.3: each tick is a whole number of steps.
+  return Array.from({ length: to - from + 1 }, (_, i) =>
+    Number(((from + i) * step).toPrecision(12)),
+  );
+}
+
+// ---- CSV as records ------------------------------------------------------------------------------------
+
+/**
+ * The records of a CSV text (RFC 4180; a tab for TSV): the first line names
+ * the columns. A cell that is a plain number becomes a number. Null when the
+ * text has no second line or only one column.
+ */
+export function rowsOfCsv(text: string, comma: ',' | '\t' = ',', maxRows = 5000): Table | null {
+  const lines: string[][] = [];
+  let line: string[] = [];
+  let cell = '';
+  let quoted = false;
+  const endLine = () => {
+    line.push(cell);
+    if (line.length > 1 || line[0] !== '') lines.push(line);
+    line = [];
+    cell = '';
+  };
+  for (let i = text.startsWith('\uFEFF') ? 1 : 0; i < text.length && lines.length <= maxRows; i++) {
+    const ch = text[i] as string;
+    if (quoted) {
+      if (ch !== '"') cell += ch;
+      else if (text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else quoted = false;
+    } else if (ch === '"' && cell === '') quoted = true;
+    else if (ch === comma) {
+      line.push(cell);
+      cell = '';
+    } else if (ch === '\n') endLine();
+    else if (ch !== '\r') cell += ch;
+  }
+  if (cell !== '' || line.length > 0) endLine();
+  const [head, ...rest] = lines;
+  if (!head || head.length < 2 || rest.length === 0) return null;
+  const names = head.map((h, i) => h.trim() || `Column ${i + 1}`);
+  const columns = names.map((n, i) => (names.indexOf(n) === i ? n : `${n} ${i + 1}`));
+  const value = (s: string | undefined) =>
+    s === undefined || s === '' ? null : /^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(s) ? Number(s) : s;
+  return {
+    path: 'the lines',
+    columns,
+    rows: rest
+      .slice(0, maxRows)
+      .map((r) => Object.fromEntries(columns.map((c, i) => [c, value(r[i])]))),
+  };
 }
 
 // ---- Times and CSV -------------------------------------------------------------------------------

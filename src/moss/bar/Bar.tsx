@@ -114,14 +114,14 @@ function BarButton({
       {orb ? (
         <Orb activity="running" size={20} surface={e.open ? 'light' : undefined} />
       ) : (
-        <BarGlyph name={e.def.glyph} size={18} />
+        <BarGlyph name={e.def.glyph} size={16} />
       )}
       {e.count > 0 ? (
         <span className={`moss-bar-badge is-${e.tone}`} aria-hidden>
           {e.count > 99 ? '99+' : e.count}
         </span>
       ) : null}
-      {e.def.id === 'run' ? <Beam active={e.working} hue={hue} size="sm" radius={8} /> : null}
+      {e.def.id === 'run' ? <Beam active={e.working} hue={hue} size="sm" radius={7} /> : null}
     </button>
   );
 }
@@ -169,7 +169,7 @@ function More({
         onFocusCapture={() => onCursor('more')}
         {...tipProps(api, 'More')}
       >
-        {working ? <Orb activity="running" size={20} /> : <BarGlyph name="more" size={18} />}
+        {working ? <Orb activity="running" size={20} /> : <BarGlyph name="more" size={16} />}
         {needs > 0 ? (
           <span className="moss-bar-badge is-hue" aria-hidden>
             {needs > 99 ? '99+' : needs}
@@ -256,7 +256,7 @@ function AssistantPill({
       {working ? (
         <Orb activity="thinking" size={20} surface={open ? 'light' : undefined} />
       ) : (
-        <BarGlyph name="assistant" size={16} />
+        <BarGlyph name="assistant" size={14} />
       )}
       {name ? <span>Assistant</span> : null}
     </button>
@@ -400,7 +400,7 @@ export function MossBar({ repoId }: { repoId: string | null }) {
           onFocusCapture={() => setCursor('settings')}
           {...tipProps(api, tipOf('Settings', KEY_SETTINGS))}
         >
-          <BarGlyph name="settings" size={18} />
+          <BarGlyph name="settings" size={16} />
         </button>
         <AssistantPill
           repoId={repoId}

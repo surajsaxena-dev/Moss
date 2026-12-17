@@ -11,8 +11,9 @@ import { modelOf } from './levels.ts';
 import {
   fmtTokens,
   fmtUsd,
+  modelsOf,
+  nameOf,
   PROGRAM,
-  PROVIDER_NAME,
   programTitle,
   type Question,
   receiptShares,
@@ -23,7 +24,17 @@ import {
 } from './model.ts';
 import { PlanCard } from './PlanCard.tsx';
 import { Glint, Icon, ModelText } from './parts.tsx';
-import { answer, ask, forkAt, newSession, runInPanel, useAi } from './store.ts';
+import { SignInFirst } from './SignIn.tsx';
+import {
+  accountFor,
+  answer,
+  ask,
+  assistantName,
+  forkAt,
+  newSession,
+  runInPanel,
+  useAi,
+} from './store.ts';
 
 /** Seconds since a time, ticking while `on`. */
 export function useSeconds(from: string, on: boolean): number {
@@ -251,7 +262,9 @@ function QuestionCard({
 
 function ErrorCard({ turn, thread, repoId }: { turn: Turn; thread: Thread; repoId: string }) {
   const provider = thread.session.provider;
-  const who = PROVIDER_NAME[provider];
+  const who = useAi((s) => nameOf(s.providers, provider, thread.session.profileId));
+  // An assistant of your own has no sign-in or install of Moss: its form fixes both.
+  const own = provider === 'own';
   if (turn.state === 'cancelled')
     return (
       <div className="ai-notice" role="status">
@@ -278,12 +291,16 @@ function ErrorCard({ turn, thread, repoId }: { turn: Turn; thread: Thread; repoI
       turn.error?.message ?? 'Raise the budget in Settings to go on.',
       'w',
     ],
-    auth: ['Sign in again', 'The sign-in on this Mac expired. Your sessions stay.', 'i'],
-    missing: [
-      `${programTitle(provider)} is missing`,
-      'Moss opens a terminal with the official install command.',
-      'i',
-    ],
+    auth: own
+      ? ['Sign in again', `${who} wants its sign-in, or a key. Your sessions stay.`, 'i']
+      : ['Sign in again', 'The sign-in on this Mac expired. Your sessions stay.', 'i'],
+    missing: own
+      ? [`Moss does not find ${who}`, turn.error?.message ?? 'Change it in its form.', 'i']
+      : [
+          `${programTitle(provider)} is missing`,
+          'Moss opens a terminal with the official install command.',
+          'i',
+        ],
     network: ['The reply stopped', 'The connection dropped. Nothing was written.', 'e'],
     failed: ['The reply stopped', turn.error?.message ?? 'Nothing was written.', 'e'],
     cancelled: ['You stopped the reply', 'Nothing was written.', 'e'],
@@ -307,7 +324,12 @@ function ErrorCard({ turn, thread, repoId }: { turn: Turn; thread: Thread; repoI
               Try again
             </Glint>
           ) : null}
-          {code === 'auth' || code === 'missing' ? (
+          {own && (code === 'auth' || code === 'missing') ? (
+            <Glint tone="p" size="sm" onClick={() => useAi.setState({ view: 'accounts' })}>
+              Change {who}
+            </Glint>
+          ) : null}
+          {!own && (code === 'auth' || code === 'missing') ? (
             <Glint
               tone="p"
               size="sm"
@@ -382,7 +404,7 @@ function TurnView({
 }) {
   const live = turn.state === 'running';
   const secs = useSeconds(turn.at, live);
-  const who = PROVIDER_NAME[thread.session.provider];
+  const who = useAi((s) => nameOf(s.providers, thread.session.provider, thread.session.profileId));
   const waiting = turn.waiting;
   const thinking = live && !turn.text && turn.steps.every((s) => s.state !== 'running');
   // The orb on the rail follows what the assistant does; it rests while the turn waits for you.
@@ -488,6 +510,7 @@ export function Stream({ thread, repoId }: { thread: Thread; repoId: string }) {
           canFork={p?.canFork === true}
         />
       ))}
+      <SignInFirst repoId={repoId} />
     </div>
   );
 }
@@ -495,31 +518,45 @@ export function Stream({ thread, repoId }: { thread: Thread; repoId: string }) {
 /** A new session: the greeting and the first steps, that rise in after the bloom. */
 export function Hello({ thread, repoId }: { thread: Thread | null; repoId: string }) {
   const provider = useAi((s) => s.provider);
-  const who = PROVIDER_NAME[provider];
+  const who = useAi(assistantName);
   const providers = useAi((s) => s.providers);
+  const account = useAi((s) => accountFor(s, repoId));
+  const ready = account === null || account === 'signed-in';
   const picked = thread?.session.model ?? null;
   const model = picked
-    ? (modelOf(providers?.find((p) => p.id === provider)?.models ?? [], picked)?.name ?? picked)
+    ? (modelOf(
+        modelsOf(
+          providers?.find((p) => p.id === provider),
+          thread?.session.profileId,
+        ),
+        picked,
+      )?.name ?? picked)
     : null;
   return (
     <div className="ai-hello" data-testid="ai-hello">
       <h2>A new session with {who}</h2>
       <p>{model ? `${model} · ` : ''}reads this repo. Nothing has left your Mac yet.</p>
-      <div className="ai-starts">
-        <Glint size="sm" onClick={() => void ask(repoId, 'Explain the file that I have open.')}>
-          Explain this file
-        </Glint>
-        <Glint
-          size="sm"
-          onClick={() => void ask(repoId, 'Find the most likely bug in the files I have open.')}
-        >
-          Find the bug
-        </Glint>
-        <Glint size="sm" onClick={() => void ask(repoId, 'Write a test for the file I have open.')}>
-          Write a test
-        </Glint>
-      </div>
-      {thread ? null : (
+      {ready ? null : <SignInFirst repoId={repoId} />}
+      {ready ? (
+        <div className="ai-starts">
+          <Glint size="sm" onClick={() => void ask(repoId, 'Explain the file that I have open.')}>
+            Explain this file
+          </Glint>
+          <Glint
+            size="sm"
+            onClick={() => void ask(repoId, 'Find the most likely bug in the files I have open.')}
+          >
+            Find the bug
+          </Glint>
+          <Glint
+            size="sm"
+            onClick={() => void ask(repoId, 'Write a test for the file I have open.')}
+          >
+            Write a test
+          </Glint>
+        </div>
+      ) : null}
+      {thread || !ready ? null : (
         <Glint size="sm" onClick={() => void newSession(repoId)}>
           Start a session
         </Glint>

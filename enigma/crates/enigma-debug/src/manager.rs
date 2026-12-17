@@ -1,7 +1,7 @@
 //! The runs of Moss with a debugger, with a watch, or with a profile.
 //!
 //! - "debug": breakpoints, steps and values, through the adapter of the language (Node, Python,
-//!   Go or Java). Each pause of a run stays, with its place, its stack and the values of its
+//!   Go or Java), or through the one of an extension (`Given`). Each pause of a run stays, with its place, its stack and the values of its
 //!   frame, so the screens can show it again and compare two pauses.
 //! - "watch": no breakpoints. The adapter watches for a blocked event loop or main thread, and
 //!   for deadlocks of threads.
@@ -14,6 +14,8 @@
 //!   consent ends and when the project leaves the list.
 //! - The screens name a file, a module, a package folder or a class. They never send a command
 //!   line. The arguments go to the program as a list.
+//! - The adapter of an extension lives in the process of the extensions, behind its fence. Enigma
+//!   starts no program for it, and takes no process number from it.
 //! - The debuggers listen only on 127.0.0.1 (or on pipes). The environment of the program has
 //!   no secret of Enigma.
 //! - Output goes only to the connections that started or attached the run (the field `conns` of
@@ -21,6 +23,7 @@
 //!   absolute path: a place outside the project has no file.
 
 use crate::adapter::Adapter;
+use crate::dapadapter::DapAdapter;
 use crate::mask::{MaskSource, MaskStream, Masker, NoMasks};
 use crate::profile::{self, FlameNode, Profile, ProfileDiff};
 use crate::proc::{self, Exit};
@@ -42,6 +45,8 @@ const MAX_PAUSES: usize = 100;
 const CALL_MS: u64 = 15_000;
 const START_MS: u64 = 90_000;
 const BUILD_MS: u64 = 5 * 60_000;
+/// An extension can ask you something before the start, and a task of the project can build it.
+const READY_MS: u64 = 15 * 60_000;
 const FLUSH_AFTER_MS: u64 = 150;
 
 /// The record of a run, as the screens get it.
@@ -51,8 +56,12 @@ pub struct Info {
     pub id: String,
     pub repo_id: String,
     pub language: Language,
+    /// The kind of the debugger of an extension, as launch.json names it: "lldb".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub debugger: Option<String>,
     pub mode: Mode,
-    /// The repo path of the file, the package folder, the module, or the main class.
+    /// The repo path of the file, the package folder, the module, the main class, or the name of the
+    /// configuration of launch.json.
     pub program: String,
     /// "building", "starting", "running", "paused" or "ended".
     pub state: &'static str,
@@ -522,8 +531,13 @@ impl DebugManager {
     }
 
     /// Check the program before the run starts, so the screens get the error at once.
-    fn check_program(o: &StartOptions) -> Result<()> {
+    fn check_program(o: &StartOptions, given: Option<&Given>) -> Result<()> {
         match (o.language, o.module) {
+            (Language::Extension, _) => {
+                if given.is_none() || o.mode != Mode::Debug {
+                    return Err(EngineError::invalid("The debugger of an extension starts from launch.json."));
+                }
+            }
             (Language::Java, _) => {
                 if !is_java_class_name(&o.program) {
                     return Err(EngineError::invalid("Give the full name of a main class, for example com.shop.App."));
@@ -549,11 +563,12 @@ impl DebugManager {
         Ok(())
     }
 
-    pub async fn start(self: &Arc<Self>, o: StartOptions) -> Result<Info> {
+    /// Start a run. `given` is the adapter of an extension, for the language `Extension` only.
+    pub async fn start(self: &Arc<Self>, o: StartOptions, given: Option<Given>) -> Result<Info> {
         if self.closed.load(Ordering::SeqCst) {
             return Err(EngineError::unavailable("Enigma is stopping."));
         }
-        Self::check_program(&o)?;
+        Self::check_program(&o, given.as_ref())?;
         let id = new_run_id();
         let runtime_dir = self.core.data_dir.join("runtime").join("debug").join(&id);
         {
@@ -577,6 +592,7 @@ impl DebugManager {
                     id: id.clone(),
                     repo_id: o.repo.id.clone(),
                     language: o.language,
+                    debugger: given.as_ref().map(|g| g.kind.clone()),
                     mode: o.mode,
                     program: o.program.clone(),
                     state: "starting",
@@ -618,9 +634,12 @@ impl DebugManager {
         let me = self.clone();
         let s = session.clone();
         tokio::spawn(async move {
-            if let Err(e) = me.run(&s, o).await {
+            if let Err(e) = me.run(&s, o, given).await {
                 tracing::debug!(code = e.code, "a debug run failed");
                 s.end(None, Some(e.message));
+                if let Some(a) = s.adapter() {
+                    a.stop().await;
+                }
             }
         });
         Ok(info)
@@ -648,7 +667,7 @@ impl DebugManager {
             .with_details(json!({ "consent": "needed", "scope": "shell" }))
     }
 
-    async fn run(self: &Arc<Self>, s: &Arc<Session>, o: StartOptions) -> Result<()> {
+    async fn run(self: &Arc<Self>, s: &Arc<Session>, o: StartOptions, given: Option<Given>) -> Result<()> {
         let tools = self.tools(s);
         let env = proc::clean_env(&self.core.home, Some(o.language));
         let mut launch = Launch {
@@ -663,6 +682,7 @@ impl DebugManager {
             stop_on_entry: o.stop_on_entry,
             watch: o.watch || o.mode == Mode::Watch,
             tools: tools.clone(),
+            given: None,
             runtime_dir: s.runtime_dir.clone(),
         };
         // The program (checked in start): a file, a module, a package folder or a main class.
@@ -679,7 +699,7 @@ impl DebugManager {
                 launch.program = o.program.clone();
                 launch.classpath = self.build_java(s, &o, &launch).await?;
             }
-            (Language::Python, true) => launch.program = o.program.clone(),
+            (Language::Python, true) | (Language::Extension, _) => launch.program = o.program.clone(),
             _ => {
                 let abs = program_abs(&s.repo.root, &o.program)?;
                 if !abs.exists() {
@@ -709,10 +729,28 @@ impl DebugManager {
         if o.mode == Mode::Profile {
             return self.run_profile(s, &o, &launch).await;
         }
-        let adapter = Arc::new(Adapter::of(o.language));
-        *s.adapter.lock().unwrap_or_else(|e| e.into_inner()) = Some(adapter.clone());
-        s.set_state(|i| i.state = "starting");
         let events: Arc<dyn AdapterEvents> = Arc::new(Events(Arc::downgrade(s)));
+        let put = |a: Adapter| {
+            let a = Arc::new(a);
+            *s.adapter.lock().unwrap_or_else(|e| e.into_inner()) = Some(a.clone());
+            a
+        };
+        let adapter = match (given, Adapter::of(o.language)) {
+            (Some(g), _) => {
+                // From here a stop of the run ends what the extension does for it.
+                let adapter = put(Adapter::Dap(DapAdapter::given(g.to, g.from, launch.cwd.clone(), events.clone())));
+                s.set_state(|i| i.state = "building");
+                launch.given = Some(within(READY_MS, "The extension", g.ready).await?);
+                if s.stopped.load(Ordering::SeqCst) {
+                    adapter.stop().await;
+                    return Ok(());
+                }
+                adapter
+            }
+            (None, Some(a)) => put(a),
+            (None, None) => return Err(EngineError::internal("The run has no debugger.")),
+        };
+        s.set_state(|i| i.state = "starting");
         let pid = within(START_MS, "The start of the program", adapter.start(&launch, events)).await?;
         if s.stopped.load(Ordering::SeqCst) {
             adapter.stop().await;
@@ -851,6 +889,7 @@ impl DebugManager {
                 let a = profile::go::test_profile_args(&out, std::slice::from_ref(&launch.program))?;
                 (go.clone(), a, Read::Go(out, go))
             }
+            Language::Extension => return Err(EngineError::invalid("The debugger of an extension makes no profile.")),
         };
         s.set_state(|i| i.state = "running");
         let cmd = proc::command(&program, &argv, &s.repo.root, &launch.env);

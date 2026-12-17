@@ -14,6 +14,7 @@ pub mod diff;
 pub mod extras;
 pub mod guard;
 pub mod ledger;
+pub mod own;
 pub mod programs;
 pub mod rpc;
 pub mod secrets;
@@ -24,6 +25,7 @@ pub mod turns;
 pub mod types;
 pub mod util;
 
+mod find;
 mod proof;
 mod pulse;
 mod relay;
@@ -52,6 +54,7 @@ pub fn register_with(r: &mut Registry, core: &Arc<Core>, options: Options) -> Ar
     let svc = Assist::new(core, options);
     calls::register(r, &svc);
     pulse::register(r, &svc);
+    find::register(r, &svc);
     proof::register(r, core, vault);
     relay::register(r, core);
     // A project that leaves the list, or loses a consent: what needs it stops.

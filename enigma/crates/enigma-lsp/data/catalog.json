@@ -8,7 +8,8 @@
     "release-assets.githubusercontent.com",
     "github-releases.githubusercontent.com",
     "releases.hashicorp.com",
-    "registry.npmjs.org"
+    "registry.npmjs.org",
+    "nodejs.org"
   ],
   "recipes": [
     {
@@ -55,6 +56,58 @@
         }
       },
       "entry": "Contents/Home/bin/java"
+    },
+    {
+      "id": "node",
+      "label": "Node.js 24 runtime",
+      "version": "24.24.0",
+      "license": "MIT",
+      "homepage": "https://nodejs.org/",
+      "source": "archive",
+      "runtime": true,
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-darwin-arm64.tar.gz",
+          "sha256": "a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14",
+          "size": 53188409,
+          "format": "tar.gz",
+          "strip": 1
+        },
+        "darwin-x64": {
+          "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-darwin-x64.tar.gz",
+          "sha256": "584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272",
+          "size": 54598457,
+          "format": "tar.gz",
+          "strip": 1
+        }
+      },
+      "entry": "bin/node"
+    },
+    {
+      "id": "ripgrep",
+      "label": "ripgrep",
+      "version": "16.0.0",
+      "license": "MIT OR Unlicense",
+      "homepage": "https://github.com/BurntSushi/ripgrep",
+      "source": "archive",
+      "runtime": true,
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-apple-darwin.tar.gz",
+          "sha256": "5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1",
+          "size": 1750703,
+          "format": "tar.gz",
+          "strip": 1
+        },
+        "darwin-x64": {
+          "url": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-apple-darwin.tar.gz",
+          "sha256": "aa9183b0e0bfac03c5818895ad18b75001c402d230063898abfe5a58cd413caa",
+          "size": 1855282,
+          "format": "tar.gz",
+          "strip": 1
+        }
+      },
+      "entry": "rg"
     },
     {
       "id": "kotlin-lsp",

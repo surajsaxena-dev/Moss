@@ -21,6 +21,7 @@ enigma-lsp = { path = "../enigma-lsp" }
 enigma-jupyter = { path = "../enigma-jupyter" }
 enigma-net = { path = "../enigma-net" }
 enigma-assist = { path = "../enigma-assist" }
+enigma-ext = { path = "../enigma-ext" }
 # The same version and features as enigma-net: a hook can add a root certificate for TLS.
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
 tokio.workspace = true

@@ -10,6 +10,7 @@
  */
 import { useEffect, useState } from 'react';
 import { type AccountRow, accountView } from './account.ts';
+import { KeyCard } from './KeyCard.tsx';
 import * as k from './kernel.ts';
 import {
   PROGRAM,
@@ -19,6 +20,7 @@ import {
   type ProviderInfo,
   programTitle,
 } from './model.ts';
+import { OwnAssistants } from './Own.tsx';
 import { Glint, Icon } from './parts.tsx';
 import { SigninCard } from './SignIn.tsx';
 import { signinKey } from './signin.ts';
@@ -26,65 +28,6 @@ import { chooseProfile, loadProviders, startTask, useAi } from './store.ts';
 
 function say(error: unknown): string {
   return k.problemOf(error).message;
-}
-
-function KeyCard({
-  provider,
-  profileId,
-  hasKey,
-}: {
-  provider: ProviderId;
-  profileId: string;
-  hasKey: boolean;
-}) {
-  const [value, setValue] = useState('');
-  const [note, setNote] = useState<string | null>(null);
-  return (
-    <div className="ai-acct">
-      <h3>
-        <Icon name="key" size={18} />
-        API key
-      </h3>
-      <input
-        className="ai-field"
-        type="password"
-        autoComplete="off"
-        aria-label={`${PROVIDER_NAME[provider]} API key`}
-        placeholder={hasKey ? 'A key is in the vault' : 'Paste a key'}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-      />
-      <div className="ai-row2">
-        <Glint
-          tone="p"
-          disabled={value.trim().length < 8}
-          onClick={async () => {
-            try {
-              await k.setKey(provider, profileId, value.trim());
-              setValue('');
-              setNote('The key is in the vault.');
-              await loadProviders();
-            } catch (error) {
-              setNote(say(error));
-            }
-          }}
-        >
-          Keep the key
-        </Glint>
-        {hasKey ? (
-          <Glint
-            onClick={async () => {
-              await k.setKey(provider, profileId, null).catch((e) => setNote(say(e)));
-              await loadProviders();
-            }}
-          >
-            Remove it
-          </Glint>
-        ) : null}
-      </div>
-      <p className="ai-note">{note ?? 'Kept in the vault. Moss never reads it back.'}</p>
-    </div>
-  );
 }
 
 /** The rows of the account of a profile, with Show and Hide for the email and Copy for an id. */
@@ -194,13 +137,30 @@ function AccountCard({
   );
 }
 
-export function Accounts({ repoId, provider }: { repoId: string; provider: ProviderId }) {
+export function Accounts({
+  repoId,
+  provider,
+  inPanel = false,
+}: {
+  repoId: string;
+  provider: ProviderId;
+  inPanel?: boolean;
+}) {
   const info = useAi((s) => s.providers?.find((p) => p.id === provider));
   const chosen = useAi((s) => s.profileOf[provider] ?? 'default');
   const [name, setName] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const [key, setKey] = useState(false);
   const who = PROVIDER_NAME[provider];
+  // Your own assistants have no sign-in of Moss: each one is a profile, with its own form.
+  if (provider === 'own')
+    return (
+      <OwnAssistants
+        repoId={repoId}
+        inPanel={inPanel}
+        startWith={chosen === 'default' ? null : chosen}
+      />
+    );
   if (!info) return <p className="ai-note">Moss looks for the assistants on this Mac…</p>;
   const installKey = signinKey('install', provider, 'default');
   if (!info.installed)

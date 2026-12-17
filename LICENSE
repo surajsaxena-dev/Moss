@@ -9,8 +9,12 @@ licensed, not sold.
 1. Permission
 
    The Owner gives you a personal, non-exclusive, non-transferable and
-   revocable permission to install the Software from the Rumi Store, and
-   to use it in Rumi for your own work.
+   revocable permission to install the Software, from a release that the
+   Owner made available, on Mac computers that you own or control, and to
+   use it for your own work.
+
+   Updates. The Software can look for updates and install one when you
+   agree. Each update is part of the Software, and this license covers it.
 
 2. Restrictions
 
@@ -41,6 +45,12 @@ licensed, not sold.
    The Software includes open-source packages. Each of them keeps its own
    license, and this license does not change those licenses. The file
    THIRD-PARTY-NOTICES.txt in the Software lists them with their licenses.
+
+   Your work and other services. The Owner claims no right in the files,
+   projects and data that you make or open with the Software. A program,
+   model or service that you connect to the Software (an assistant, a
+   language server, an extension, a host that you send a request to) keeps
+   its own terms, and the Owner is not responsible for it.
 
 5. End of this license
 

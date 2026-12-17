@@ -139,7 +139,6 @@ describe('the choice of each effect', () => {
 
   it('moves everything when nothing is asked', () => {
     expect(fxChoice(ok)).toEqual({
-      orb: 'live',
       beam: 'live',
       glow: true,
       goo: true,
@@ -147,9 +146,8 @@ describe('the choice of each effect', () => {
     });
   });
 
-  it('shows still frames with "reduce motion"', () => {
+  it('rests with "reduce motion"', () => {
     const c = fxChoice({ ...ok, reduceMotion: true });
-    expect(c.orb).toBe('still');
     expect(c.beam).toBe('still');
     expect(c.goo).toBe(false);
     expect(c.metal).toBe('still');
@@ -167,7 +165,6 @@ describe('the choice of each effect', () => {
     const c = fxChoice({ ...ok, sheets: false });
     expect(c.metal).toBe('plain');
     expect(c.beam).toBe('still');
-    expect(c.orb).toBe('live');
   });
 });
 

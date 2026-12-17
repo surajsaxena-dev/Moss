@@ -18,8 +18,8 @@
  *   the cells that use it ("→ 2") or "old". The values of the cell in front
  *   are in the pastel fill of the hue. A click goes to the cell.
  * - The contents start on the left and the loom on the right; both dock at
- *   any place (moss/layout/Dock.tsx) and never close. The foot under the page
- *   is a place too.
+ *   any place (moss/layout/Dock.tsx). The loom starts hidden: its icon in the
+ *   bottom bar shows it. The foot under the page is a place too.
  *
  * The cells, their keys (⇧↩, A, B, D D, M, Y…) and their test ids are the
  * cells of Zeal (Zeal.tsx, notebook/), so the looks of Zeal work the same.
@@ -29,23 +29,24 @@ import {
   type CSSProperties,
   type ReactNode,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { Orb, Wait } from '../../ui/fx/index.ts';
+import { Orb } from '../../ui/fx/index.ts';
 import { Glyph } from '../../ui/icons.tsx';
-import type { LayoutProps } from '../chrome.tsx';
+import { type LayoutProps, SideView, useSidePane } from '../chrome.tsx';
 import type { IdeId } from '../ides.ts';
 import {
   Berth,
   Docking,
   type Panes,
+  paneFold,
   useBerths,
   useDocking,
   useLayoutProps,
+  usePaneOpen,
 } from '../layout/index.ts';
 import { themeOf, useMoss } from '../moss.ts';
 import {
@@ -55,16 +56,15 @@ import {
   focusCell,
   moveSelection,
   type NbDoc,
-  openNotebook,
   reloadNotebook,
   runCells,
   saveNotebook,
 } from '../notebook/docs.ts';
-import { type NbCell, nbLanguage } from '../notebook/model.ts';
+import type { NbCell } from '../notebook/model.ts';
+import { cellsToFollow, NotebookWait, useFrontNotebook } from '../notebook/parts.tsx';
 import { type Threads, threadsOf } from '../notebook/threads.ts';
 // Pulse: a request in front shows its request page in Zeal too.
 import { useZealRequest, ZealRequestPage } from '../pulse/index.ts';
-import { useCode } from '../store.ts';
 import {
   CellShell,
   KeysSheet,
@@ -76,29 +76,29 @@ import {
 import { Icon } from './art.tsx';
 import { InfoButton } from './Info.tsx';
 import { type Arc, arcPlan, contentsOf, type LoomValue, linksOf, loomValues } from './nb.ts';
-import { Panel } from './parts.tsx';
+import { Panel, SideFrame } from './parts.tsx';
 import { TwFrame } from './Window.tsx';
 
 /** The threads of the values of a notebook (notebook/threads.ts), or null with no notebook. */
 function useNbThreads(doc: NbDoc | null): Threads | null {
   const nb = doc?.nb ?? null;
   const runs = doc?.runs;
+  const kernel = doc?.kernel;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these are all that the threads read
   return useMemo(() => {
     if (!nb) return null;
     return threadsOf(
-      nb.cells
-        .filter((c) => c.type === 'code')
-        .map((c) => {
-          const run = runs?.[c.id];
-          return {
-            id: c.id,
-            code: c.source,
-            ranAt: run?.endedAt ?? null,
-            edited: run ? run.source !== c.source : false,
-          };
-        }),
+      cellsToFollow(doc).map((c) => {
+        const run = runs?.[c.id];
+        return {
+          id: c.id,
+          code: c.source,
+          ranAt: run?.endedAt ?? null,
+          edited: run ? run.source !== c.source : false,
+        };
+      }),
     );
-  }, [nb, runs]);
+  }, [nb, runs, kernel]);
 }
 
 /** The run number of a code cell in a round marker: "*" while it runs, a ring before its first run. */
@@ -172,7 +172,7 @@ function Contents({ doc, threads }: { doc: NbDoc | null; threads: Threads | null
     [doc?.nb, doc?.focus, threads],
   );
   return (
-    <Panel k="O" title="Contents" className="tw-nb-contents" testId="zeal-contents">
+    <div className="tw-nb-contents" data-testid="zeal-contents">
       {items.length === 0 ? (
         <p className="tw-empty">The headings of the text cells show here.</p>
       ) : (
@@ -198,7 +198,7 @@ function Contents({ doc, threads }: { doc: NbDoc | null; threads: Threads | null
           ))}
         </ol>
       )}
-    </Panel>
+    </div>
   );
 }
 
@@ -352,7 +352,6 @@ function Page({
   }, [ids]);
 
   if (!nb) return null;
-  const language = nbLanguage(nb);
   return (
     <div className="tw-nb-sheet" ref={sheet}>
       {nb.cells.map((cell, i) => {
@@ -364,7 +363,6 @@ function Page({
             cell={cell}
             index={i}
             theme={theme}
-            language={language}
             readOnly={readOnly}
             frame={({ body, outputs, focused }) =>
               cell.type === 'code' ? (
@@ -418,24 +416,18 @@ function Page({
   );
 }
 
-export function ThreadworkNotebook({ def, repoId, access }: LayoutProps) {
+export function ThreadworkNotebook({ def, repoId, access, islands }: LayoutProps) {
   // The keys of the notebook work in the whole room: also after a click on the top bar.
   const root = useRef<HTMLDivElement | null>(null);
   const doc = useFrontDoc(repoId);
   const theme = useMoss((s) => themeOf(def.id, s));
-  const front = useCode(
-    (s) => s.tabs.find((t) => t.id === s.active && t.repoId === repoId)?.path ?? null,
-  );
   const [help, setHelp] = useState(false);
   const onHelp = useCallback(() => setHelp(true), []);
   const readOnly = access?.write !== true;
   useCommandKeys(root, doc, onHelp);
   useCellFocus(root, doc);
 
-  // A notebook that came to the front (Go to File, or from another IDE) opens here.
-  useEffect(() => {
-    if (front?.toLowerCase().endsWith('.ipynb')) void openNotebook(repoId, front);
-  }, [front, repoId]);
+  useFrontNotebook(repoId);
 
   const threads = useNbThreads(doc);
   const code = useMemo(
@@ -461,26 +453,33 @@ export function ThreadworkNotebook({ def, repoId, access }: LayoutProps) {
   let page: ReactNode;
   if (request) page = <ZealRequestPage tab={request} />;
   else if (!doc) page = <NoNotebook repoId={repoId} />;
-  else if (doc.loading)
-    page = (
-      <p className="tw-empty">
-        <Wait activity="opening">Opening {doc.path}…</Wait>
-      </p>
-    );
-  else if (doc.error || !doc.nb)
-    page = <p className="tw-empty is-error">{doc.error ?? 'This notebook did not open.'}</p>;
+  else if (doc.loading || doc.error || !doc.nb)
+    page = <NotebookWait doc={doc} className="tw-empty is-block" />;
   else page = <Page doc={doc} theme={theme} readOnly={readOnly} threads={threads} arcs={arcs} />;
 
-  // The contents and the loom always show, at the place where you docked them.
+  // The contents of the notebook are a row of the side view. The loom shows with its icon.
+  const sidePane = useSidePane(
+    <SideFrame>
+      <SideView
+        def={def}
+        repoId={repoId}
+        islands={islands}
+        access={access}
+        own={{
+          title: 'Contents',
+          glyph: 'list',
+          node: <Contents doc={ready ? doc : null} threads={threads} />,
+        }}
+      />
+    </SideFrame>,
+  );
+  const loomOpen = usePaneOpen(def.id);
   const panes: Panes = {
-    side: {
-      name: 'Contents',
-      open: true,
-      node: <Contents doc={ready ? doc : null} threads={threads} />,
-    },
+    side: sidePane,
     tools: {
       name: 'Loom',
-      open: true,
+      open: loomOpen,
+      ...paneFold(def.id, 'tools'),
       node: <Loom doc={ready ? doc : null} values={values} />,
     },
   };

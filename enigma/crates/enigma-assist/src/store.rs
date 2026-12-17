@@ -2,10 +2,11 @@
 //!
 //! - the profiles (their names; never a key) and, for each profile other than the default one,
 //!   its own config folder: its sign-in and its sessions stay there;
-//! - the consents of each provider for each project, and the budget of each day;
+//! - the consents of each provider for each project (of each assistant of your own, one by one),
+//!   and the budget of each day;
 //! - the API keys, in the vault (the Keychain). No call returns a key.
 
-use crate::types::{ProfileEnv, ProviderId};
+use crate::types::{OwnSpec, ProfileEnv, ProviderId};
 use crate::util::{new_id, now_iso};
 use enigma_net::Vault;
 use enigma_core::store::{make_private_dir, write_atomic};
@@ -22,6 +23,15 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+fn clean_name(name: &str) -> Result<String> {
+    let clean: String = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    let clean = crate::util::cut(&clean, 40);
+    if clean.is_empty() {
+        return Err(EngineError::invalid("Give the profile a name."));
+    }
+    Ok(clean)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileRow {
@@ -29,6 +39,18 @@ pub struct ProfileRow {
     pub provider: ProviderId,
     pub name: String,
     pub created_at: String,
+    /// What an assistant of your own is (the provider "own" only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own: Option<OwnSpec>,
+}
+
+/// The key of a consent: the provider, or one assistant of your own ("own:<profile>"), since each
+/// one sends the code to its own place.
+pub fn consent_key(provider: ProviderId, profile_id: &str) -> String {
+    match provider {
+        ProviderId::Own => format!("own:{profile_id}"),
+        p => p.as_str().to_owned(),
+    }
 }
 
 /// The name of the API key of a profile in the vault.
@@ -59,7 +81,8 @@ impl Profiles {
         write_atomic(&self.dir.join("profiles.json"), &bytes, 0o600)
     }
 
-    /// The profiles, with the default profile of each provider first.
+    /// The profiles, with the default profile of each provider first. The assistants of your own
+    /// have no default profile: each one is a profile that you added.
     pub fn list(&self, provider: Option<ProviderId>) -> Vec<ProfileRow> {
         let rows = lock(&self.rows).clone();
         let mut out = Vec::new();
@@ -67,12 +90,15 @@ impl Profiles {
             if provider.is_some_and(|only| only != p) {
                 continue;
             }
-            out.push(ProfileRow {
-                id: DEFAULT_PROFILE.to_owned(),
-                provider: p,
-                name: "My account on this Mac".to_owned(),
-                created_at: String::new(),
-            });
+            if p != ProviderId::Own {
+                out.push(ProfileRow {
+                    id: DEFAULT_PROFILE.to_owned(),
+                    provider: p,
+                    name: "My account on this Mac".to_owned(),
+                    created_at: String::new(),
+                    own: None,
+                });
+            }
             out.extend(rows.iter().filter(|r| r.provider == p).cloned());
         }
         out
@@ -83,16 +109,41 @@ impl Profiles {
     }
 
     pub fn add(&self, provider: ProviderId, name: &str) -> Result<ProfileRow> {
-        let clean: String = name.split_whitespace().collect::<Vec<_>>().join(" ");
-        let clean = crate::util::cut(&clean, 40);
-        if clean.is_empty() {
-            return Err(EngineError::invalid("Give the profile a name."));
+        if provider == ProviderId::Own {
+            return Err(EngineError::invalid("Add an assistant of your own with what it is: a program or a model."));
         }
+        self.insert(provider, name, None)
+    }
+
+    /// Add an assistant of your own.
+    pub fn add_own(&self, name: &str, spec: OwnSpec) -> Result<ProfileRow> {
+        self.insert(ProviderId::Own, name, Some(spec))
+    }
+
+    /// Change the name or what an assistant of your own is. Its sessions and its key stay.
+    pub fn update_own(&self, id: &str, name: &str, spec: OwnSpec) -> Result<ProfileRow> {
+        let clean = clean_name(name)?;
+        let mut rows = lock(&self.rows);
+        let mut next = rows.clone();
+        let row = next
+            .iter_mut()
+            .find(|r| r.provider == ProviderId::Own && r.id == id)
+            .ok_or_else(|| EngineError::not_found("The assistant does not exist."))?;
+        row.name = clean;
+        row.own = Some(spec);
+        let row = row.clone();
+        self.save(&next)?;
+        *rows = next;
+        Ok(row)
+    }
+
+    fn insert(&self, provider: ProviderId, name: &str, own: Option<OwnSpec>) -> Result<ProfileRow> {
+        let clean = clean_name(name)?;
         let mut rows = lock(&self.rows);
         if rows.iter().filter(|r| r.provider == provider).count() >= MAX_PROFILES {
             return Err(EngineError::limit(format!("A provider can have at most {MAX_PROFILES} more profiles.")));
         }
-        let row = ProfileRow { id: new_id("pf", 10), provider, name: clean, created_at: now_iso() };
+        let row = ProfileRow { id: new_id("pf", 10), provider, name: clean, created_at: now_iso(), own };
         make_private_dir(&self.folder(provider, &row.id))?;
         let mut next = rows.clone();
         next.push(row.clone());
@@ -139,7 +190,8 @@ impl Profiles {
         } else {
             None
         };
-        Ok(ProfileEnv { home, api_key })
+        let own = self.get(provider, id)?.own;
+        Ok(ProfileEnv { home, api_key, own })
     }
 
     pub fn has_key(&self, provider: ProviderId, id: &str) -> bool {
@@ -176,7 +228,9 @@ pub struct DailyBudget {
 /// The consents of each provider for each project, and the budgets of the days.
 pub struct Settings {
     dir: PathBuf,
-    consents: Mutex<BTreeMap<String, BTreeSet<ProviderId>>>,
+    /// The keys of `consent_key` for each project. Older files hold the names of the providers:
+    /// they are the same keys.
+    consents: Mutex<BTreeMap<String, BTreeSet<String>>>,
     budgets: Mutex<BTreeMap<String, DailyBudget>>,
 }
 
@@ -194,30 +248,45 @@ impl Settings {
         write_atomic(&self.dir.join(name), &bytes, 0o600)
     }
 
-    pub fn has_consent(&self, repo_id: &str, provider: ProviderId) -> bool {
-        lock(&self.consents).get(repo_id).is_some_and(|set| set.contains(&provider))
+    pub fn has_consent(&self, repo_id: &str, key: &str) -> bool {
+        lock(&self.consents).get(repo_id).is_some_and(|set| set.contains(key))
     }
 
-    pub fn grant(&self, repo_id: &str, provider: ProviderId) -> Result<()> {
+    pub fn grant(&self, repo_id: &str, key: &str) -> Result<()> {
         let mut c = lock(&self.consents);
         let mut next = c.clone();
-        next.entry(repo_id.to_owned()).or_default().insert(provider);
+        next.entry(repo_id.to_owned()).or_default().insert(key.to_owned());
         self.save("consents.json", &next)?;
         *c = next;
         Ok(())
     }
 
-    pub fn revoke(&self, repo_id: &str, provider: ProviderId) -> Result<()> {
+    pub fn revoke(&self, repo_id: &str, key: &str) -> Result<()> {
         let mut c = lock(&self.consents);
         let mut next = c.clone();
         if let Some(set) = next.get_mut(repo_id) {
-            set.remove(&provider);
+            set.remove(key);
             if set.is_empty() {
                 next.remove(repo_id);
             }
         }
         self.save("consents.json", &next)?;
         *c = next;
+        Ok(())
+    }
+
+    /// An assistant of your own went away: its consents in every project go with it.
+    pub fn forget_key(&self, key: &str) -> Result<()> {
+        let mut c = lock(&self.consents);
+        let mut next = c.clone();
+        for set in next.values_mut() {
+            set.remove(key);
+        }
+        next.retain(|_, set| !set.is_empty());
+        if next != *c {
+            self.save("consents.json", &next)?;
+            *c = next;
+        }
         Ok(())
     }
 
@@ -293,18 +362,53 @@ mod tests {
     fn consents_and_budgets_persist() {
         let dir = tempfile::tempdir().unwrap();
         let s = Settings::load(dir.path());
-        assert!(!s.has_consent("r_abc", ProviderId::Claude));
-        s.grant("r_abc", ProviderId::Claude).unwrap();
-        s.grant("r_abc", ProviderId::Chatgpt).unwrap();
+        assert!(!s.has_consent("r_abc", "claude"));
+        s.grant("r_abc", "claude").unwrap();
+        s.grant("r_abc", "chatgpt").unwrap();
         s.set_budget(ProviderId::Claude, DEFAULT_PROFILE, DailyBudget { daily_usd: Some(5.0), daily_tokens: None }).unwrap();
         let again = Settings::load(dir.path());
-        assert!(again.has_consent("r_abc", ProviderId::Claude) && again.has_consent("r_abc", ProviderId::Chatgpt));
-        assert!(!again.has_consent("r_abc", ProviderId::Antigravity));
+        assert!(again.has_consent("r_abc", "claude") && again.has_consent("r_abc", "chatgpt"));
+        assert!(!again.has_consent("r_abc", "antigravity"));
         assert_eq!(again.budget(ProviderId::Claude, DEFAULT_PROFILE).daily_usd, Some(5.0));
         assert_eq!(again.budget(ProviderId::Chatgpt, DEFAULT_PROFILE), DailyBudget::default());
-        again.revoke("r_abc", ProviderId::Claude).unwrap();
-        assert!(!again.has_consent("r_abc", ProviderId::Claude) && again.has_consent("r_abc", ProviderId::Chatgpt));
+        again.revoke("r_abc", "claude").unwrap();
+        assert!(!again.has_consent("r_abc", "claude") && again.has_consent("r_abc", "chatgpt"));
         again.drop_repo("r_abc");
-        assert!(!Settings::load(dir.path()).has_consent("r_abc", ProviderId::Chatgpt));
+        assert!(!Settings::load(dir.path()).has_consent("r_abc", "chatgpt"));
+    }
+
+    #[test]
+    fn a_consent_file_of_before_reads_the_same() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("consents.json"), r#"{"r_abc":["claude","antigravity"]}"#).unwrap();
+        let s = Settings::load(dir.path());
+        assert!(s.has_consent("r_abc", &consent_key(ProviderId::Claude, DEFAULT_PROFILE)));
+        assert!(s.has_consent("r_abc", &consent_key(ProviderId::Antigravity, "pf_x")));
+        assert!(!s.has_consent("r_abc", &consent_key(ProviderId::Chatgpt, DEFAULT_PROFILE)));
+    }
+
+    #[test]
+    fn each_assistant_of_your_own_has_its_own_consent() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = Profiles::load(dir.path(), Arc::new(MemoryVault::new()));
+        let spec = OwnSpec::Agent { command: "gemini".to_owned(), args: vec!["--experimental-acp".to_owned()] };
+        let a = p.add_own("Gemini", spec.clone()).unwrap();
+        let b = p.add_own("Local", OwnSpec::Model { base_url: "http://127.0.0.1:11434/v1".to_owned(), model: "qwen3".to_owned() }).unwrap();
+        // No default profile for them, and no plain profile either.
+        let own: Vec<String> = p.list(Some(ProviderId::Own)).into_iter().map(|r| r.id).collect();
+        assert_eq!(own, [a.id.clone(), b.id.clone()]);
+        assert_eq!(p.add(ProviderId::Own, "plain").unwrap_err().code, "E_INVALID");
+        assert_eq!(p.env(ProviderId::Own, &a.id).unwrap().own, Some(spec));
+        let s = Settings::load(dir.path());
+        s.grant("r_abc", &consent_key(ProviderId::Own, &a.id)).unwrap();
+        assert!(s.has_consent("r_abc", &consent_key(ProviderId::Own, &a.id)));
+        assert!(!s.has_consent("r_abc", &consent_key(ProviderId::Own, &b.id)));
+        s.forget_key(&consent_key(ProviderId::Own, &a.id)).unwrap();
+        assert!(!Settings::load(dir.path()).has_consent("r_abc", &consent_key(ProviderId::Own, &a.id)));
+        // A change keeps the id: its sessions and its consent stay its own.
+        let changed = p.update_own(&a.id, "Gemini 3", OwnSpec::Agent { command: "/opt/bin/gemini".to_owned(), args: vec![] }).unwrap();
+        assert_eq!((changed.id, changed.name), (a.id.clone(), "Gemini 3".to_owned()));
+        let again = Profiles::load(dir.path(), Arc::new(MemoryVault::new()));
+        assert_eq!(again.get(ProviderId::Own, &a.id).unwrap().own, Some(OwnSpec::Agent { command: "/opt/bin/gemini".to_owned(), args: vec![] }));
     }
 }

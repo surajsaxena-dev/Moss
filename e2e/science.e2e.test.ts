@@ -93,8 +93,7 @@ describe('Atman and your VS Code on the dev server', () => {
     const page = await context.newPage();
     const problems = await openPage(env, page);
     const moss = await openMoss(page, 'atman');
-    await moss.getByTestId('atman-tab-files').click();
-    await moss.getByTestId('code-file-analysis.py').click();
+    await moss.getByTestId('pin-files').getByTestId('code-file-analysis.py').click();
     await moss.getByTestId('code-editor').locator('.cm-line', { hasText: 'total = int' }).click();
     await moss.getByTestId('atman-run-cell').click();
     await moss

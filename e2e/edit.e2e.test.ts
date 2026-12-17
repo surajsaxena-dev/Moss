@@ -110,6 +110,21 @@ describe('Soul in Moss', () => {
       .poll(() => moss.getByTestId('code-editor').locator('.cm-line').first().textContent())
       .toBe('// theirs');
 
+    // The editor keeps the focus through a save: you type on, with no click.
+    await moss.getByTestId('code-editor').locator('.cm-line').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' one');
+    await page.keyboard.press('Meta+s');
+    await page.keyboard.type(' two');
+    await expect.poll(() => unsaved(moss)).toBe(true);
+    await page.keyboard.press('Meta+s');
+    await expect.poll(() => unsaved(moss)).toBe(false);
+    await page.keyboard.type(' three');
+    expect(readFileSync(path, 'utf8')).toMatch(/^\/\/ theirs one two\n/);
+    await expect
+      .poll(() => moss.getByTestId('code-editor').locator('.cm-line').first().textContent())
+      .toBe('// theirs one two three');
+
     await noProblems(page, problems);
     await context.close();
   });

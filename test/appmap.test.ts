@@ -12,7 +12,9 @@ vi.mock('../src/ui/toast.ts', () => ({ toast: (text: string) => toasts.push(text
 let capsule = false;
 const focused: string[] = [];
 (globalThis as { window?: unknown }).window ??= globalThis;
+(globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
 (globalThis as { document?: unknown }).document = {
+  documentElement: { dataset: {} },
   querySelector: (selector: string) =>
     selector.includes('runsettings')
       ? capsule
@@ -24,8 +26,12 @@ const focused: string[] = [];
 const { openApp } = await import('../src/engine/index.ts');
 const { openMossApp, registerMossApps } = await import('../src/moss/appmap.ts');
 const { useCode } = await import('../src/moss/store.ts');
+const { sideShows, usePins } = await import('../src/moss/pins/store.ts');
 const { useGit } = await import('../src/moss/git/store.ts');
 const { useParams } = await import('../src/nav.ts');
+
+const filesShow = () =>
+  sideShows('files', { ...useCode.getState(), pins: usePins.getState().pins });
 
 const reset = () => {
   toasts.length = 0;
@@ -76,19 +82,17 @@ describe('openApp in Moss', () => {
 
   it('explorer shows the Files view, with the path selected when it is given', async () => {
     await openMossApp('explorer', { repoId: 'r_front', path: 'src/a.bin' });
-    expect(useCode.getState()).toMatchObject({
-      sidebar: true,
-      side: 'files',
-      selected: 'src/a.bin',
-    });
+    expect(filesShow()).toBe(true);
+    expect(useCode.getState().selected).toBe('src/a.bin');
     useCode.setState({ selected: null, side: 'search' });
     await openMossApp('explorer', { repoId: 'r_front' });
-    expect(useCode.getState()).toMatchObject({ sidebar: true, side: 'files', selected: null });
+    expect(filesShow()).toBe(true);
+    expect(useCode.getState().selected).toBeNull();
   });
 
   it('docs shows the Files view and says where the docs are', async () => {
     await openMossApp('docs', { repoId: 'r_front' });
-    expect(useCode.getState()).toMatchObject({ sidebar: true, side: 'files' });
+    expect(filesShow()).toBe(true);
     expect(toasts).toEqual(['The docs of a project are its Markdown files: open one from Files.']);
   });
 

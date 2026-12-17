@@ -652,7 +652,9 @@ function RecentRow({
             {(b) => (
               <>
                 <StartIcon name="branch" size={12} />
-                {String(b)}
+                <span className="mst-bn" title={String(b)}>
+                  {String(b)}
+                </span>
               </>
             )}
           </Fact>

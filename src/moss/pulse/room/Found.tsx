@@ -19,12 +19,13 @@ import { openFile } from '../../docs.ts';
 import { useDialogFocus } from '../../focus.ts';
 import { openRoom } from '../../moss.ts';
 import { useCode } from '../../store.ts';
-import { AssistProblem, allowClaude, askAssist, type PlaceProposal } from '../assist.ts';
+import { askAssist, type PlaceProposal } from '../assist.ts';
 import { setKeys } from '../collections.ts';
 import { usePulseUi } from '../front.ts';
 import { clearCookies, forgetTokens } from '../pipeline.ts';
 import { clearRunValues, useRunValues } from '../scripts.ts';
 import type { RepoRequests } from '../sets.ts';
+import { tellAssist } from './Assist.tsx';
 import { InRoom } from './InRoom.tsx';
 import { Ico } from './icons.tsx';
 import { canWrite, readFile, reload, say, writeFile } from './io.ts';
@@ -125,9 +126,7 @@ export function FoundPlaces({ repoId, repo }: { repoId: string; repo: RepoReques
           : 'Claude found no other place.',
       );
     } catch (error) {
-      if (error instanceof AssistProblem && error.consent) {
-        if (await allowClaude(repoId)) void ask();
-      } else toast((error as Error).message, { tone: 'error' });
+      tellAssist(error);
     } finally {
       setAsking(false);
     }

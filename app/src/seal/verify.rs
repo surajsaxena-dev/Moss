@@ -152,10 +152,12 @@ fn read_seal_file(contents: &Path, rel: &str) -> Result<Vec<u8>, Damage> {
     Ok(data)
 }
 
-/// Both signatures over the bytes of the list, or the reason they do not hold.
-fn verify_signatures(data: &[u8], sig_file: &[u8], keys: &PublicKeys) -> Result<(), Damage> {
-    let sigs: Signatures = serde_json::from_slice(sig_file)
-        .map_err(|_| Damage("the signatures of the list of files do not read".into()))?;
+/// Both signatures over `data`, or the reason they do not hold. `sig_file` is JSON with the two
+/// signatures in hex (`ed25519`, `mldsa65`); `what` names what they sign, for the reason: the list
+/// of files of the seal, or an update (`update.rs`).
+pub(crate) fn verify_signatures(data: &[u8], sig_file: &[u8], keys: &PublicKeys, what: &str) -> Result<(), Damage> {
+    let sigs: Signatures =
+        serde_json::from_slice(sig_file).map_err(|_| Damage(format!("the signatures of {what} do not read")))?;
     let ed = hex_decode(&sigs.ed25519).filter(|s| s.len() == ED25519_SIGNATURE);
     let pq = hex_decode(&sigs.mldsa65).filter(|s| s.len() == MLDSA65_SIGNATURE);
     let ed_ok = keys.ed25519.len() == ED25519_PUBLIC
@@ -165,7 +167,7 @@ fn verify_signatures(data: &[u8], sig_file: &[u8], keys: &PublicKeys) -> Result<
                 .is_ok()
         });
     if !ed_ok {
-        return damage("the Ed25519 signature of the list of files is wrong");
+        return damage(format!("the Ed25519 signature of {what} is wrong"));
     }
     let pq_ok = keys.mldsa65.len() == MLDSA65_PUBLIC
         && pq.is_some_and(|sig| {
@@ -174,7 +176,7 @@ fn verify_signatures(data: &[u8], sig_file: &[u8], keys: &PublicKeys) -> Result<
                 .is_ok()
         });
     if !pq_ok {
-        return damage("the ML-DSA-65 signature of the list of files is wrong");
+        return damage(format!("the ML-DSA-65 signature of {what} is wrong"));
     }
     Ok(())
 }
@@ -348,7 +350,7 @@ pub fn verify(contents: &Path, keys: &PublicKeys) -> Result<Report, Damage> {
     }
     let data = read_seal_file(contents, MANIFEST)?;
     let sig_file = read_seal_file(contents, SIGNATURES)?;
-    verify_signatures(&data, &sig_file, keys)?;
+    verify_signatures(&data, &sig_file, keys, "the list of files")?;
     let manifest: Manifest = serde_json::from_slice(&data)
         .map_err(|_| Damage("the list of files does not read".into()))?;
     if manifest.spec != SPEC {

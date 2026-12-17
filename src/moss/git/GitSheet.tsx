@@ -29,6 +29,7 @@ import { allowAccess, useAccess } from '../../kernel/access.ts';
 import { useWorld } from '../../kernel/world.ts';
 import { reducedMotion } from '../../motion/spring.ts';
 import { Orb, Wait } from '../../ui/fx/index.ts';
+import { toast } from '../../ui/toast.ts';
 import { useCode } from '../store.ts';
 import { fetchAll, merge, pull, push, rebase, switchBranch } from './actions.ts';
 import { BranchMenu, type MenuAt, MiniMenu } from './BranchMenu.tsx';
@@ -445,9 +446,11 @@ function Layer({ repoId, closing }: { repoId: string; closing: boolean }) {
   const behind = status?.behind ?? 0;
   const ahead = status?.ahead ?? 0;
   const remoteName = status?.upstream ?? null;
+  const error = notice?.tone === 'error' && !notice.need ? notice : null;
+  // An error has its own bar under the header, with what git wrote: the header does not repeat it.
   const line = working
     ? { cls: 'rgit-busy', icon: 'fetch' as const, spin: true, text: `${working}…`, undo: null }
-    : notice
+    : notice && !error
       ? {
           cls: notice.tone === 'error' ? 'rgit-no' : 'rgit-ok',
           icon: notice.tone === 'error' ? ('warn' as const) : ('check' as const),
@@ -470,7 +473,6 @@ function Layer({ repoId, closing }: { repoId: string; closing: boolean }) {
 
   const needsWrite = !write;
   const needsShell = write && !shell && (notice?.need === 'shell' || share.remote);
-  const error = notice?.tone === 'error' && !notice.need ? notice.text : null;
 
   /** In a small window the two columns stack: a press on a part of the bar scrolls to it. */
   const jump = (to: 'changes' | 'history') =>
@@ -689,8 +691,22 @@ function Layer({ repoId, closing }: { repoId: string; closing: boolean }) {
               <GitIcon name="warn" size={15} />
             </span>
             <span className="rgit-tx">
-              <b>This did not work.</b> {error}
+              <b>This did not work.</b> {error.text}
             </span>
+            {error.output ? (
+              <button
+                type="button"
+                className="rgit-gbtn rgit-sm"
+                onClick={() => {
+                  void navigator.clipboard.writeText(error.output ?? '').then(
+                    () => toast('The output of Git is on the clipboard.'),
+                    () => toast('Moss could not copy the output.', { tone: 'error' }),
+                  );
+                }}
+              >
+                Copy
+              </button>
+            ) : null}
             <button
               type="button"
               className="rgit-xbtn rgit-sm"
@@ -699,6 +715,12 @@ function Layer({ repoId, closing }: { repoId: string; closing: boolean }) {
             >
               <GitIcon name="close" size={13} />
             </button>
+            {error.output ? (
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: a long output scrolls, also with the keys
+              <pre className="rgit-said" tabIndex={0} data-testid="git-output">
+                {error.output}
+              </pre>
+            ) : null}
           </div>
         ) : null}
         {narrow && status && !status.operation ? (

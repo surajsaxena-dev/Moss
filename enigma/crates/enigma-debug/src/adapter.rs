@@ -1,6 +1,6 @@
-//! The adapter of one run: one of the four languages, behind the same calls.
+//! The adapter of one run, behind the same calls: one of the four languages, or one of an extension.
 
-use crate::go::GoAdapter;
+use crate::dapadapter::DapAdapter;
 use crate::java::JavaAdapter;
 use crate::node::NodeAdapter;
 use crate::python::PythonAdapter;
@@ -11,8 +11,9 @@ use std::sync::Arc;
 pub enum Adapter {
     Node(Arc<NodeAdapter>),
     Python(Arc<PythonAdapter>),
-    Go(Arc<GoAdapter>),
     Java(Arc<JavaAdapter>),
+    /// Delve for Go, or the adapter of an extension.
+    Dap(Arc<DapAdapter>),
 }
 
 macro_rules! each {
@@ -20,20 +21,22 @@ macro_rules! each {
         match $self {
             Adapter::Node($a) => $e,
             Adapter::Python($a) => $e,
-            Adapter::Go($a) => $e,
             Adapter::Java($a) => $e,
+            Adapter::Dap($a) => $e,
         }
     };
 }
 
 impl Adapter {
-    pub fn of(language: Language) -> Self {
-        match language {
+    /// The adapter of a language. None for an extension: it brings its own (`DapAdapter::given`).
+    pub fn of(language: Language) -> Option<Self> {
+        Some(match language {
             Language::Node => Adapter::Node(NodeAdapter::new()),
             Language::Python => Adapter::Python(PythonAdapter::new()),
-            Language::Go => Adapter::Go(GoAdapter::new()),
+            Language::Go => Adapter::Dap(DapAdapter::delve()),
             Language::Java => Adapter::Java(JavaAdapter::new()),
-        }
+            Language::Extension => return None,
+        })
     }
 
     /// Start the program and connect to it. It stays paused (or does not start) until

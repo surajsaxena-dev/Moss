@@ -6,6 +6,7 @@
  */
 import type { IdeEngine } from '../ides.ts';
 import type { SwitcherStyleId } from '../moss.ts';
+import { isNotebook } from '../notebook/kinds.ts';
 
 /** The styles of the switcher, in the order of their commands (moss.ts SWITCHER_STYLE_IDS). */
 export const SWITCHER_STYLES: ReadonlyArray<{ id: SwitcherStyleId; name: string; idea: string }> = [
@@ -211,7 +212,7 @@ export interface FrontFile {
  */
 export function comesWith(front: FrontFile | null, engine: IdeEngine): boolean {
   if (!front || front.binary || front.error) return false;
-  const notebook = front.path.toLowerCase().endsWith('.ipynb');
+  const notebook = isNotebook(front.path);
   return notebook === (engine === 'notebook');
 }
 

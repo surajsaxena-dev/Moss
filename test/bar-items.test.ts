@@ -21,26 +21,11 @@ vi.hoisted(() => {
 
 vi.mock('../src/ui/toast.ts', () => ({ toast: () => {} }));
 // The parts that draw with CodeMirror need a page: the icons need only their stores.
-vi.mock('../src/moss/atman.tsx', async () => {
-  const { create } = await import('zustand');
-  return {
-    useAtmanUi: create(() => ({ top: 'variables', bottom: 'console', help: null, dialog: null })),
-  };
-});
 vi.mock('../src/moss/Gauge.tsx', async () => {
   const { useCode } = await import('../src/moss/store.ts');
   return {
     openGauge: (view: 'load' | 'now' | 'code' | 'data' | 'deploy' = 'load') =>
       useCode.setState({ gauge: view }),
-  };
-});
-vi.mock('../src/moss/soul.tsx', async () => {
-  const { useCode } = await import('../src/moss/store.ts');
-  return {
-    toggleSide: (id: string) => {
-      const open = !(useCode.getState().sidebar && useCode.getState().side === id);
-      useCode.setState(open ? { sidebar: true, side: id as never } : { sidebar: false });
-    },
   };
 });
 vi.mock('../src/moss/ai/store.ts', async () => {
@@ -62,8 +47,11 @@ vi.mock('../src/moss/notebook/docs.ts', async () => {
 });
 const { ctxNow, isOpen, runItem, snapNow, workingOf } = await import('../src/moss/bar/items.ts');
 const { useCode } = await import('../src/moss/store.ts');
-const { useMoss, openRoom } = await import('../src/moss/moss.ts');
-const { useAtmanUi } = await import('../src/moss/atman.tsx');
+const { usePins } = await import('../src/moss/pins/store.ts');
+const { FIRST_PINS } = await import('../src/moss/pins/model.ts');
+const { useMoss, openRoom, setLook } = await import('../src/moss/moss.ts');
+const { showBottom, showTop, useAtmanUi } = await import('../src/moss/atmanui.ts');
+const { setPane, useHidden } = await import('../src/moss/layout/hide.ts');
 const { useAi } = await import('../src/moss/ai/store.ts');
 const { useGustoView } = await import('../src/moss/launch/view.ts');
 const { useLanguagesUi } = await import('../src/moss/languages/ui.ts');
@@ -84,21 +72,28 @@ beforeEach(() => {
     gauge: null,
   });
   useAi.setState({ open: false, view: 'chat' });
-  useAtmanUi.setState({ top: 'variables', bottom: 'console' });
+  usePins.setState({ pins: FIRST_PINS, guest: null, last: null });
+  useAtmanUi.setState({
+    top: 'variables',
+    bottom: 'console',
+    parts: { view: true, plots: null },
+  });
+  useHidden.setState({ hidden: {} });
   useGustoView.setState({ view: 'launch', cloud: false });
   useLanguagesUi.setState({ open: false, focus: null });
 });
 
 describe('an icon of a workbench IDE (Soul)', () => {
-  it('opens its side view, and a second click closes it', () => {
+  it('opens its side view, and a second click puts it away: the pinned files stay', () => {
     runItem('files');
-    expect(useCode.getState()).toMatchObject({ sidebar: true, side: 'files' });
     expect(open('files')).toBe(true);
     runItem('search');
-    expect(useCode.getState()).toMatchObject({ sidebar: true, side: 'search' });
-    expect(open('files')).toBe(false);
+    expect(open('files')).toBe(true);
     expect(open('search')).toBe(true);
     runItem('search');
+    expect(open('search')).toBe(false);
+    expect(open('files')).toBe(true);
+    runItem('files');
     expect(useCode.getState().sidebar).toBe(false);
   });
 
@@ -117,13 +112,20 @@ describe('an icon of a workbench IDE (Soul)', () => {
     runItem('run');
     expect(useCode.getState()).toMatchObject({ panel: true, panelTab: 'debug' });
     runItem('debug');
-    expect(useCode.getState()).toMatchObject({ sidebar: true, side: 'debug' });
+    expect(open('debug')).toBe(true);
   });
 
-  it('shows Git as the Source Control view', () => {
+  it('shows Git as the changes of the side view, beside the files', () => {
     runItem('git');
-    expect(useCode.getState()).toMatchObject({ sidebar: true, side: 'scm' });
     expect(open('git')).toBe(true);
+    expect(open('files')).toBe(true);
+    // Back to the files: both stay. A second click on the same icon puts its view away.
+    runItem('files');
+    expect(open('git')).toBe(true);
+    expect(open('files')).toBe(true);
+    runItem('files');
+    expect(open('git')).toBe(true);
+    expect(open('files')).toBe(false);
   });
 
   it('opens and closes Gauge', () => {
@@ -157,21 +159,93 @@ describe('an icon of a workbench IDE (Soul)', () => {
 });
 
 describe('an icon of Atman', () => {
-  beforeEach(() => openRoom('atman'));
+  beforeEach(() => {
+    openRoom('atman');
+    setLook('atman', 'threadwork');
+  });
 
-  it('brings a pane of its pools to the front, and keeps it there', () => {
+  it('starts with every pane hidden: the editor has the window', () => {
+    for (const id of ['variables', 'plots', 'run', 'tests', 'debug', 'problems'] as const)
+      expect(open(id), id).toBe(false);
+  });
+
+  it('shows the values and the plots each alone, or both', () => {
+    runItem('variables');
+    expect([open('variables'), open('plots')]).toEqual([true, false]);
+    runItem('plots');
+    expect([open('variables'), open('plots')]).toEqual([true, true]);
+    runItem('variables');
+    expect([open('variables'), open('plots')]).toEqual([false, true]);
+    runItem('plots');
+    expect([open('variables'), open('plots')]).toEqual([false, false]);
+    // The pane comes back with the one that you ask for.
+    runItem('plots');
+    expect([open('variables'), open('plots')]).toEqual([false, true]);
+  });
+
+  it('brings another view to the front, and hides the pane with the view in front', () => {
     runItem('debug');
     expect(useAtmanUi.getState().top).toBe('debugger');
     runItem('problems');
-    expect(useAtmanUi.getState().top).toBe('problems');
+    expect([open('debug'), open('problems')]).toEqual([false, true]);
     runItem('tests');
-    expect(useAtmanUi.getState().bottom).toBe('tests');
+    expect([open('tests'), open('problems')]).toEqual([true, true]);
+    runItem('run');
+    expect([open('run'), open('tests')]).toEqual([true, false]);
+    runItem('run');
+    expect([open('run'), open('problems')]).toEqual([false, true]);
+  });
+
+  it('shows the console for a run and the plots for a new plot, not when you hid them', () => {
+    showBottom('console', true);
+    showTop('plots', true);
+    expect([open('run'), open('plots'), open('variables')]).toEqual([true, true, false]);
+    runItem('run');
     runItem('plots');
-    expect(useAtmanUi.getState().top).toBe('plots');
-    expect(open('plots')).toBe(true);
+    showBottom('console', true);
+    showTop('plots', true);
+    expect([open('run'), open('plots')]).toEqual([false, false]);
+  });
+
+  it('keeps the values alone when you hid the plots, also with a new plot', () => {
     runItem('variables');
-    expect(open('plots')).toBe(false);
-    expect(open('variables')).toBe(true);
+    showTop('plots', true);
+    expect(open('plots')).toBe(true);
+    runItem('plots');
+    showTop('plots', true);
+    expect([open('variables'), open('plots')]).toEqual([true, false]);
+  });
+
+  it('has one pane with two pools in the other looks', () => {
+    setLook('atman', 'tide');
+    runItem('plots');
+    expect([open('plots'), open('run'), open('variables')]).toEqual([true, true, false]);
+    runItem('variables');
+    expect([open('plots'), open('variables')]).toEqual([false, true]);
+    runItem('variables');
+    expect([open('variables'), open('run')]).toEqual([false, false]);
+  });
+});
+
+describe('the tools of the other IDEs', () => {
+  it('shows and hides the tools of Soul with Blueprint', () => {
+    expect(open('blueprint')).toBe(false);
+    runItem('blueprint');
+    expect(open('blueprint')).toBe(true);
+    runItem('blueprint', true);
+    expect(open('blueprint')).toBe(true);
+    setPane('soul', 'tools', false);
+    expect(open('blueprint')).toBe(false);
+  });
+
+  it('shows and hides the loom of Zeal', () => {
+    openRoom('zeal');
+    setLook('zeal', 'threadwork');
+    expect(open('loom')).toBe(false);
+    runItem('loom');
+    expect(open('loom')).toBe(true);
+    runItem('loom');
+    expect(open('loom')).toBe(false);
   });
 });
 
@@ -183,7 +257,7 @@ describe('an icon from another room', () => {
     runItem('files');
     expect(useMoss.getState().room).toBe('atman');
     await new Promise((r) => setTimeout(r, 120));
-    expect(useAtmanUi.getState().top).toBe('files');
+    expect(open('files')).toBe(true);
   });
 
   it('opens the sheets that need no IDE without leaving the room', () => {

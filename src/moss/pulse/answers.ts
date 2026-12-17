@@ -167,6 +167,21 @@ export async function keptAnswers(
   return live;
 }
 
+/** The newest kept answers of each request of a repo, by request and place (none is older than 30 days). */
+export async function answersOfRepo(
+  repoId: string,
+  now = Date.now(),
+): Promise<Array<{ path: string; answers: StoredAnswer[] }>> {
+  const keys = (await current().keys()).filter((k) => k.startsWith(`${repoId}\n`));
+  const all = await Promise.all(
+    keys.map(async (key) => ({
+      path: key.split('\n')[1] ?? '',
+      answers: fresh(await current().get(key), now),
+    })),
+  );
+  return all.filter((a) => a.path && a.answers.length > 0);
+}
+
 /** An answer as Pulse keeps it: with no cookie that the host set, and no body that is too large. */
 export function keptForm(a: StoredAnswer): StoredAnswer {
   const headers = a.headers.filter(([name]) => !NOT_KEPT.test(name));
@@ -199,11 +214,12 @@ export async function forgetOldAnswers(now = Date.now()): Promise<number> {
   return gone;
 }
 
-/** Remove all the kept answers of a repo. Returns how many requests had answers. */
-export async function forgetAnswers(repoId: string): Promise<number> {
+/** Remove the kept answers of a repo, or of one request. Returns how many requests had answers. */
+export async function forgetAnswers(repoId: string, path?: string): Promise<number> {
+  const of = path === undefined ? `${repoId}\n` : answerKey(repoId, path, null);
   let n = 0;
   for (const key of await current().keys()) {
-    if (!key.startsWith(`${repoId}\n`)) continue;
+    if (!key.startsWith(of)) continue;
     await current().delete(key);
     n++;
   }

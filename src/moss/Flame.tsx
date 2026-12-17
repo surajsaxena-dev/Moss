@@ -30,6 +30,7 @@ import {
   keyedBy,
   loadProfile,
   type Profile,
+  runName,
   runsOfRepo,
   setStartMode,
   stopRun,
@@ -228,7 +229,7 @@ export function FlamePanel({ repoId }: { repoId: string }) {
                   title={r.program}
                   data-testid={r.state === 'ended' ? `flame-run-${n}` : 'flame-run-live'}
                 >
-                  <span className="rumi-flame-run-name">{baseName(r.program)}</span>
+                  <span className="rumi-flame-run-name">{runName(r)}</span>
                   <span className="rumi-flame-run-when">
                     {r.state === 'ended' ? (
                       new Date(r.startedAt).toLocaleTimeString([], {
@@ -349,7 +350,7 @@ function FlameMain({
               <option value="">No other run</option>
               {others.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {baseName(r.program)} ·{' '}
+                  {runName(r)} ·{' '}
                   {new Date(r.startedAt).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit',

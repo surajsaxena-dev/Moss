@@ -3,8 +3,8 @@
  * look of Moss places them in its own way (Tide.tsx, Strata.tsx,
  * Constellation.tsx); the parts and their keys stay the same.
  *
- * - The side views: Files (⇧⌘E), Search (⇧⌘F), Source Control (⌃⇧G) and
- *   Problems; Run and Docs open their apps.
+ * - The side views (SIDE_VIEWS): Files (⇧⌘E), Search (⇧⌘F), Changes (⌃⇧G) and the others. The stack
+ *   of the pins (pins/Stack.tsx) shows them.
  * - The panel: Terminal (⌃`), Problems and Output (⌘J shows or hides it).
  * - The status: branch, problems, save, line and column, language server,
  *   format on save, format, blame, save, and the lock of changes.
@@ -20,21 +20,24 @@ import { Orb } from '../ui/fx/index.ts';
 import { Glyph, type GlyphName } from '../ui/icons.tsx';
 import { toast } from '../ui/toast.ts';
 import { Blueprint } from './Blueprint.tsx';
+import type { ItemId } from './bar/model.ts';
 import { NeedsConsent } from './bar/Needs.tsx';
 import { DebugPanel } from './DebugPanel.tsx';
 import { DebugSide } from './DebugSide.tsx';
 import { openFile } from './docs.ts';
 import { languageOfPath } from './Editor.tsx';
+import { Output } from './extensions/Status.tsx';
+import { ExtSide } from './extensions/Views.tsx';
 import { FlamePanel } from './Flame.tsx';
 import { guardBeforeCommit } from './Guard.tsx';
 import { useRepoGit } from './git/store.ts';
-import { type IdeDef, ideDef } from './ides.ts';
+import type { IdeDef } from './ides.ts';
 import { languageLabel } from './langtable.ts';
-import { foldedByWindow, opened } from './layout/fit.ts';
 import { useLsp } from './lsp.ts';
 import { themeOf, useMoss } from './moss.ts';
 import { ProblemsPanel, SearchPanel } from './Panels.tsx';
 import { Paper } from './Paper.tsx';
+import { OpenFiles, Timeline } from './pins/views.tsx';
 import { type CodeTab, moveTab, type PanelTab, type SoulSide, unsplit, useCode } from './store.ts';
 import { TestLanes } from './TestLanes.tsx';
 import { CodeTree, type LinkMark } from './Tree.tsx';
@@ -220,20 +223,13 @@ export function PanelBody({
   colors: ITheme;
 }) {
   const tab = useCode((s) => s.panelTab);
-  const output = useCode((s) => s.output);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {tab === 'terminal' ? (
         <PanelTerminal repoId={repoId} access={access} colors={colors} />
       ) : null}
       {tab === 'problems' ? <ProblemsPanel /> : null}
-      {tab === 'output' ? (
-        <pre className="rumi-moss-output" data-testid="code-output">
-          {output.length
-            ? output.join('\n')
-            : 'Saves, formats and the language servers write here.'}
-        </pre>
-      ) : null}
+      {tab === 'output' ? <Output repoId={repoId} /> : null}
       {tab === 'tests' ? <TestLanes repoId={repoId} /> : null}
       {tab === 'debug' ? <DebugPanel repoId={repoId} /> : null}
       {tab === 'profile' ? <FlamePanel repoId={repoId} /> : null}
@@ -410,7 +406,7 @@ export function ScmView({ repoId, writable }: { repoId: string; writable: boolea
 
   if (error) return <p className="rumi-moss-note">{error}</p>;
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-testid="moss-scm">
+    <div className="rumi-scm" data-testid="moss-scm">
       <div className="rumi-scm-box">
         <textarea
           className="rumi-moss-input"
@@ -430,13 +426,14 @@ export function ScmView({ repoId, writable }: { repoId: string; writable: boolea
         />
         <div className="rumi-scm-actions">
           {status?.branch ? (
-            <span className="rumi-scm-branch">
-              <Glyph name="branch" size={12} /> {status.branch}
+            <span className="rumi-scm-branch" title={status.branch}>
+              <Glyph name="branch" size={12} /> <span>{status.branch}</span>
             </span>
           ) : null}
           <button
             type="button"
             className="rumi-moss-button is-primary ml-auto"
+            title="Commit ⌘↩"
             onClick={() => void commit()}
             disabled={!writable || busy || entries.length === 0}
             data-testid="moss-scm-commit"
@@ -452,7 +449,7 @@ export function ScmView({ repoId, writable }: { repoId: string; writable: boolea
           <p className="rumi-moss-note">Nothing is staged: Commit stages all the changes first.</p>
         ) : null}
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="rumi-scm-files">
         {staged.length > 0 ? (
           <section aria-label="Staged Changes">
             <p className="rumi-scm-head">
@@ -471,10 +468,11 @@ export function ScmView({ repoId, writable }: { repoId: string; writable: boolea
       </div>
       <button
         type="button"
-        className="rumi-moss-link m-3 self-start"
+        className="rumi-moss-link rumi-scm-more"
+        title="The history, the branches and the stashes"
         onClick={() => openApp('git', { repoId })}
       >
-        <Glyph name="branch" size={12} /> Open Git (history, branches, stashes)
+        <Glyph name="branch" size={12} /> Open Git
       </button>
     </div>
   );
@@ -484,32 +482,20 @@ export interface SideViewDef {
   id: SoulSide;
   glyph: GlyphName;
   title: string;
-  keys?: string;
-  /** Only the IDEs with this flavor show the view (Blueprint is a tool of Gusto). */
-  flavor?: 'java';
+  /** Its icon in the bottom bar, which has the key of each IDE. */
+  item?: ItemId;
 }
 
 export const SIDE_VIEWS: readonly SideViewDef[] = [
-  { id: 'files', glyph: 'files', title: 'Files', keys: '⇧⌘E' },
-  { id: 'search', glyph: 'seek', title: 'Search', keys: '⇧⌘F' },
-  { id: 'scm', glyph: 'branch', title: 'Source Control', keys: '⌃⇧G' },
+  { id: 'files', glyph: 'files', title: 'Files', item: 'files' },
+  { id: 'open', glyph: 'cards', title: 'Open files' },
+  { id: 'search', glyph: 'seek', title: 'Search', item: 'search' },
+  { id: 'scm', glyph: 'branch', title: 'Changes', item: 'git' },
+  { id: 'timeline', glyph: 'history', title: 'Timeline' },
   { id: 'problems', glyph: 'problems', title: 'Problems' },
-  { id: 'debug', glyph: 'bug', title: 'Run and Debug', keys: '⇧⌘D' },
-  { id: 'blueprint', glyph: 'blueprint', title: 'Blueprint', keys: '⌘7' },
+  { id: 'debug', glyph: 'bug', title: 'Run and Debug', item: 'debug' },
+  { id: 'blueprint', glyph: 'blueprint', title: 'Blueprint', item: 'blueprint' },
 ];
-
-/** A click on a view of the activity: open it, or close the side view when it shows already. */
-export function toggleSide(id: SoulSide): void {
-  // A side view that the window folds (it is open) shows, in the place of the tools.
-  if (foldedByWindow('side')) {
-    opened('side');
-    useCode.setState({ side: id });
-    return;
-  }
-  const open = !(useCode.getState().sidebar && useCode.getState().side === id);
-  if (open) opened('side');
-  useCode.setState(open ? { sidebar: true, side: id } : { sidebar: false });
-}
 
 /** Split the editor, or join the groups when it is split. */
 export function toggleSplit(): void {
@@ -532,60 +518,40 @@ export function useProblemCount(): number {
     );
 }
 
-/** The head of a side view: its title and the repo. */
-export function SideHead({
-  repoId,
-  islands,
-  title,
-  children,
-}: {
-  repoId: string;
-  islands: Array<{ repoId: string; name: string }>;
-  title: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className="rumi-side-head">
-      <p className="rumi-side-title">{title}</p>
-      <select
-        className="rumi-moss-select ml-auto"
-        value={repoId}
-        onChange={(e) => useCode.setState({ repoId: e.target.value, selected: null })}
-        aria-label="Repo"
-      >
-        {islands.map((i) => (
-          <option key={i.repoId} value={i.repoId}>
-            {i.name}
-          </option>
-        ))}
-      </select>
-      {children}
-    </div>
-  );
-}
-
-/** The side view in front: files, search, source control or problems. */
+/** The contents of a view of the side. */
 export function SideBody({
+  id,
+  def,
   repoId,
   writable,
   marks,
 }: {
+  id: SoulSide;
+  def: IdeDef;
   repoId: string;
   writable: boolean;
   marks?: ReadonlyMap<string, LinkMark> | null;
 }) {
-  const side = useCode((s) => s.side);
-  const ide = useCode((s) => s.ide);
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {side === 'files' ? <CodeTree repoId={repoId} writable={writable} marks={marks} /> : null}
-      {side === 'search' ? <SearchPanel repoId={repoId} /> : null}
-      {side === 'scm' ? <ScmView repoId={repoId} writable={writable} /> : null}
-      {side === 'problems' ? <ProblemsPanel /> : null}
-      {side === 'debug' ? <DebugSide repoId={repoId} def={ideDef(ide)} /> : null}
-      {side === 'blueprint' ? <Blueprint repoId={repoId} /> : null}
-    </div>
-  );
+  switch (id) {
+    case 'files':
+      return <CodeTree repoId={repoId} writable={writable} marks={marks} />;
+    case 'open':
+      return <OpenFiles repoId={repoId} />;
+    case 'search':
+      return <SearchPanel repoId={repoId} />;
+    case 'scm':
+      return <ScmView repoId={repoId} writable={writable} />;
+    case 'timeline':
+      return <Timeline repoId={repoId} />;
+    case 'problems':
+      return <ProblemsPanel />;
+    case 'debug':
+      return <DebugSide repoId={repoId} def={def} />;
+    case 'blueprint':
+      return <Blueprint repoId={repoId} />;
+    default:
+      return <ExtSide repoId={repoId} view={id.slice(4)} />;
+  }
 }
 
 /** The branch of a repo, read again after each change of git (the store of the Git sheet). */

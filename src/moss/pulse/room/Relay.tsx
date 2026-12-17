@@ -9,6 +9,8 @@
  * A click on a station shows its answer under the rail.
  */
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { openRoom } from '../../moss.ts';
+import { useCode } from '../../store.ts';
 import { versionOf } from '../collections.ts';
 import { baseOf, type RequestDoc, valuesIn } from '../format.ts';
 import { usePulseUi } from '../front.ts';
@@ -20,7 +22,9 @@ import { runKey, setKey, usePulse } from '../run.ts';
 import { type RepoRequests, setTitle } from '../sets.ts';
 import { loadTries, triesStats, tryKey, useTries } from '../tries.ts';
 import { AnswerPanel } from './AnswerPanel.tsx';
+import { DeleteCard } from './DeleteCard.tsx';
 import { Ico } from './icons.tsx';
+import { deletePaths } from './manage.ts';
 import { sendNow } from './Request.tsx';
 import { SnapshotsLine } from './Snapshots.tsx';
 import { Spark } from './Spark.tsx';
@@ -65,6 +69,7 @@ export function SetHead({
     .flatMap((c) => c.versions.map((v) => ({ c, v })))
     .find((x) => x.v.dir === dir);
   const ran = run !== undefined;
+  const [deleting, setDeleting] = useState<DOMRect | null>(null);
   return (
     <div className="pr-head">
       <div className="pr-crumb">
@@ -104,7 +109,39 @@ export function SetHead({
           <Ico name="play" size={12} />
           {ran ? 'Run again' : 'Run the set'} <span className="pr-kbd">⇧⌘↩</span>
         </button>
+        <span className="pr-ends">
+          <button
+            type="button"
+            className="pr-btn is-ghost is-sm is-icon"
+            aria-label={at ? 'Delete the version' : 'Delete the set'}
+            title={at ? 'Delete the version' : 'Delete the set'}
+            disabled={!first}
+            onClick={(e) => setDeleting(e.currentTarget.getBoundingClientRect())}
+            data-testid="pulse-delete-set"
+          >
+            <Ico name="trash" size={13} />
+          </button>
+          <button
+            type="button"
+            className="pr-btn is-ghost is-sm is-icon"
+            aria-label="Close Pulse"
+            title="Close Pulse"
+            onClick={() => openRoom(useCode.getState().ide)}
+            data-testid="pulse-close"
+          >
+            <Ico name="x" size={12} />
+          </button>
+        </span>
       </div>
+      {deleting ? (
+        <DeleteCard
+          repoId={repoId}
+          repo={repo}
+          dir={dir}
+          at={deleting}
+          onClose={() => setDeleting(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -139,7 +176,7 @@ export function Health({
   return (
     <div className="pr-health" data-testid="pulse-health">
       <div className="pr-hx">
-        <StatsRing f={of ? passed / of : 0} size={40} />
+        <StatsRing f={of ? passed / of : 0} size={28} />
         <div>
           <b>{of ? `${Math.round((passed / of) * 100)}%` : '—'}</b>
           <small>checks passed this week</small>
@@ -412,6 +449,16 @@ export function RelayPage({
                   data-testid="pulse-open-request"
                 >
                   Open
+                </button>
+                <button
+                  type="button"
+                  className="pr-btn is-ghost is-sm is-icon"
+                  aria-label={`Delete ${pick.title}`}
+                  title="Delete the request"
+                  onClick={() => void deletePaths(repoId, [pick.path])}
+                  data-testid="pulse-delete-station"
+                >
+                  <Ico name="trash" size={12} />
                 </button>
               </span>
             </div>

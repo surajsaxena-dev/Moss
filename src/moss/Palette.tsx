@@ -46,7 +46,7 @@ import { isOpenInServer, lspRequest, useLsp } from './lsp.ts';
 import { restoreTheme, setTheme, themeChoiceOf, useMoss } from './moss.ts';
 import { Paper } from './Paper.tsx';
 import { useCode } from './store.ts';
-import { IDE_THEMES, type ThemeId, themesFor, threadTheme } from './themes.ts';
+import { type ThemeId, themeDef, themesFor, threadTheme } from './themes.ts';
 
 export interface Command {
   id: string;
@@ -158,7 +158,7 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
         swatch: threadTheme(ide, desktop),
       },
       ...themesFor(ide).map((id) => {
-        const t = IDE_THEMES[id];
+        const t = themeDef(id);
         return { id, label: t.label, mode: t.dark ? 'dark' : 'light', idea: t.idea, swatch: id };
       }),
     ],
@@ -361,15 +361,13 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
                     <span
                       className="rumi-palette-swatch"
                       style={{
-                        background: item.swatch ? IDE_THEMES[item.swatch].editor.bg : undefined,
+                        background: item.swatch ? themeDef(item.swatch).editor.bg : undefined,
                       }}
                       aria-hidden
                     >
                       <i
                         style={{
-                          background: item.swatch
-                            ? IDE_THEMES[item.swatch].chrome.accent
-                            : undefined,
+                          background: item.swatch ? themeDef(item.swatch).chrome.accent : undefined,
                         }}
                       />
                     </span>

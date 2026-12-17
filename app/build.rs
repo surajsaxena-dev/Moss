@@ -8,6 +8,8 @@ fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("tauri-build failed: check tauri.conf.json and capabilities/");
     seal_keys();
+    // The address of the updates (`src/update.rs`), given when a release is built. None: no look.
+    println!("cargo:rerun-if-env-changed=MOSS_UPDATE_FEED");
 }
 
 /// The public keys of the tamper lock (`src/seal/`), as Rust source in `$OUT_DIR/seal_keys.rs`.

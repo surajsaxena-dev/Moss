@@ -8,7 +8,7 @@
  */
 import { useWorld } from '../kernel/world.ts';
 import { toast } from '../ui/toast.ts';
-import { useAtmanUi } from './atman.tsx';
+import { showBottom } from './atmanui.ts';
 import { inOtherTextField } from './debugkeys.ts';
 import { clearLanes, loadImpact, runAll, runFailed, runTestFiles } from './devtools.ts';
 import { checkStaged } from './Guard.tsx';
@@ -19,7 +19,7 @@ import { useCode } from './store.ts';
 /** Show the test lanes: the panel of Soul and Gusto, or the bottom pane of Atman. */
 function showLanes(def: IdeDef): void {
   if (def.engine === 'workbench') useCode.setState({ panel: true, panelTab: 'tests' });
-  else if (def.engine === 'science') useAtmanUi.setState({ bottom: 'tests' });
+  else if (def.engine === 'science') showBottom('tests');
 }
 
 /** Run the tests that the change of the repo reaches. */
