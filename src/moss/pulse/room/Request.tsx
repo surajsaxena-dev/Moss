@@ -14,7 +14,7 @@ import { openFile } from '../../docs.ts';
 import { openRoom } from '../../moss.ts';
 import { useCode } from '../../store.ts';
 import { versionOf } from '../collections.ts';
-import type { RequestDoc } from '../format.ts';
+import { bodyFileOf, type RequestDoc } from '../format.ts';
 import { noteRun, usePulseUi } from '../front.ts';
 import { PlanCard, usePlanFor } from '../Plan.tsx';
 import { PlaceSwitch } from '../parts.tsx';
@@ -30,6 +30,7 @@ import { shownLine } from './edits.ts';
 import { Floats } from './Floats.tsx';
 import { Ico } from './icons.tsx';
 import { LineFoot, RequestLine } from './Line.tsx';
+import { deletePaths } from './manage.ts';
 import { useLean } from './motion.tsx';
 import {
   anchorOf,
@@ -59,6 +60,9 @@ export function openInIde(repoId: string, path: string): void {
   void openFile(repoId, path);
 }
 
+/** Close the page of a request: its set comes back. */
+export const closeRequest = () => usePulseUi.setState({ roomPage: 'sets', roomOpen: null });
+
 /** The head of the page: the way back to the set, Changes to write, Assist and the place. */
 export function ReqHead({
   repoId,
@@ -77,12 +81,7 @@ export function ReqHead({
   return (
     <div className="pr-head">
       <div className="pr-crumb">
-        <button
-          type="button"
-          className="pr-link"
-          onClick={() => usePulseUi.setState({ roomPage: 'sets', roomOpen: null })}
-          data-testid="pulse-back"
-        >
+        <button type="button" className="pr-link" onClick={closeRequest} data-testid="pulse-back">
           {back}
         </button>
         <span>/</span>
@@ -93,6 +92,28 @@ export function ReqHead({
         <TrayPill repoId={repoId} />
         <AssistToggle />
         <PlaceSwitch repoId={repoId} />
+        <span className="pr-ends">
+          <button
+            type="button"
+            className="pr-btn is-ghost is-sm is-icon"
+            aria-label="Delete the request"
+            title="Delete the request"
+            onClick={() => void deletePaths(repoId, [info.path])}
+            data-testid="pulse-delete-request"
+          >
+            <Ico name="trash" size={13} />
+          </button>
+          <button
+            type="button"
+            className="pr-btn is-ghost is-sm is-icon"
+            aria-label="Close the request"
+            title="Close the request (Esc)"
+            onClick={closeRequest}
+            data-testid="pulse-close-request"
+          >
+            <Ico name="x" size={12} />
+          </button>
+        </span>
       </div>
     </div>
   );
@@ -181,7 +202,7 @@ function bodyKindOf(doc: RequestDoc): string | null {
   if (doc.body === null || doc.body === '') return null;
   const ct =
     doc.headers.find((h) => h.name.toLowerCase() === 'content-type')?.value.toLowerCase() ?? '';
-  if (ct.includes('multipart')) return 'Files';
+  if (ct.includes('multipart') || bodyFileOf(doc.body) !== null) return 'File';
   if (ct.includes('x-www-form-urlencoded')) return 'Form';
   try {
     JSON.parse(doc.body.replace(/\{\{[^}]+\}\}/g, '0'));

@@ -35,13 +35,13 @@ const MAX_LOG: usize = 200 * 1024;
 macro_rules! files {
     ($($name:literal),+ $(,)?) => { [$(($name, include_str!(concat!("../host/", $name)))),+] };
 }
-const FILES: [(&str, &str); 15] = files!(
-    "main.cjs", "api.cjs", "base.cjs", "basics.cjs", "debug.cjs", "documents.cjs", "enums.cjs", "features.cjs", "files.cjs", "settings.cjs", "types.cjs", "web.cjs",
-    "when.cjs", "window.cjs", "wire.cjs",
+const FILES: [(&str, &str); 16] = files!(
+    "main.cjs", "api.cjs", "base.cjs", "basics.cjs", "debug.cjs", "documents.cjs", "enums.cjs", "features.cjs", "files.cjs", "notebooks.cjs", "settings.cjs", "types.cjs",
+    "web.cjs", "when.cjs", "window.cjs", "wire.cjs",
 );
 
 /// What a screen may say to the extensions, without an answer.
-pub const SAYS: [&str; 17] = [
+pub const SAYS: [&str; 20] = [
     "textDocument/didOpen",
     "textDocument/didChange",
     "textDocument/didClose",
@@ -57,11 +57,14 @@ pub const SAYS: [&str; 17] = [
     "moss/terminalEnded",
     "moss/filed",
     "moss/webEvent",
+    "moss/notebook",
+    "moss/notebookClose",
+    "moss/notebookFront",
     "moss/again",
     "moss/nothing",
 ];
 /// What a screen may ask, besides the questions to a language server.
-pub const ASKS: [&str; 17] = [
+pub const ASKS: [&str; 22] = [
     "moss/can",
     "moss/listCommands",
     "moss/views",
@@ -76,6 +79,11 @@ pub const ASKS: [&str; 17] = [
     "moss/webview",
     "moss/custom",
     "moss/debugFirst",
+    "moss/notebookRead",
+    "moss/notebookWrite",
+    "moss/notebookRun",
+    "moss/notebookStop",
+    "moss/notebookDraw",
     "textDocument/codeLens",
     "textDocument/inlayHint",
     "textDocument/documentColor",

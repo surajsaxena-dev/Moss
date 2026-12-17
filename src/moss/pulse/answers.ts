@@ -214,11 +214,12 @@ export async function forgetOldAnswers(now = Date.now()): Promise<number> {
   return gone;
 }
 
-/** Remove all the kept answers of a repo. Returns how many requests had answers. */
-export async function forgetAnswers(repoId: string): Promise<number> {
+/** Remove the kept answers of a repo, or of one request. Returns how many requests had answers. */
+export async function forgetAnswers(repoId: string, path?: string): Promise<number> {
+  const of = path === undefined ? `${repoId}\n` : answerKey(repoId, path, null);
   let n = 0;
   for (const key of await current().keys()) {
-    if (!key.startsWith(`${repoId}\n`)) continue;
+    if (!key.startsWith(of)) continue;
     await current().delete(key);
     n++;
   }

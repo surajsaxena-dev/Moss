@@ -7,11 +7,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   addChecks,
+  bodyFileOf,
   buildRequest,
+  fileFrom,
   multipartParts,
   parseRequest,
   parseValues,
   pathFrom,
+  sentFile,
   setQueryParam,
   setScript,
   setSetting,
@@ -195,6 +198,15 @@ describe('the settings and the scripts of a request', () => {
     expect(pathFrom('api/users/me.http', './login.http')).toBe('api/users/login.http');
     expect(pathFrom('api/users/me.http', '../../auth/./login.http')).toBe('auth/login.http');
     expect(pathFrom('me.http', '../login.http')).toBeNull();
+    // The way back: a file of the repo, as the request names it.
+    expect(fileFrom('api/users/me.http', 'api/users/a.json')).toBe('./a.json');
+    expect(fileFrom('api/users/me.http', 'api/data/a.json')).toBe('../data/a.json');
+    expect(fileFrom('me.http', 'data/a.json')).toBe('./data/a.json');
+    expect(fileFrom('api/users/me.http', '~/a.json')).toBe('~/a.json');
+    expect(sentFile('api/users/me.http', '../data/a.json')).toBe('api/data/a.json');
+    expect(sentFile('api/users/me.http', '~/a.json')).toBe('~/a.json');
+    expect(bodyFileOf('< ./a b.json\n')).toBe('./a b.json');
+    for (const text of ['<xml/>', '< a\nb', '{"a":1}', null]) expect(bodyFileOf(text)).toBeNull();
   });
 
   it('says what is wrong with @token', () => {

@@ -26,8 +26,8 @@ impl Host for TestHost {
     fn choose_folder(&self, _: String) -> BoxFuture<Option<PathBuf>> {
         Box::pin(async { None })
     }
-    fn choose_file(&self, _: String, ending: &'static str) -> BoxFuture<Option<PathBuf>> {
-        assert_eq!(ending, "vsix");
+    fn choose_file(&self, _: String, ending: Option<&'static str>) -> BoxFuture<Option<PathBuf>> {
+        assert_eq!(ending, Some("vsix"));
         let file = self.file.lock().unwrap().take();
         Box::pin(async move { file })
     }
@@ -540,4 +540,111 @@ async fn code_of_an_old_install_waits_for_its_own_yes() {
     *k.host.allow.lock().unwrap() = true;
     assert_eq!(k.call("ext.allowCode", json!({ "id": "acme.run" })).await.unwrap()["codeAllowed"], true);
     assert!(k.asked()[1].contains("run its code?"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_notebook_of_an_extension_opens_runs_and_goes_back_to_its_file() {
+    let k = kit();
+    if node().is_none() {
+        eprintln!("no Node.js here: the test has nothing to run");
+        return;
+    }
+    let core = k.engine.core().clone();
+    let root = core.home.join("shop");
+    std::fs::create_dir_all(&root).unwrap();
+    let repo = core.repos.mount(&root).unwrap().0.id;
+    core.repos.set(&repo, enigma_core::Scope::Write, true).unwrap();
+    core.repos.set(&repo, enigma_core::Scope::Shell, true).unwrap();
+    let files = [("extension.js", include_str!("toy/sums/extension.js")), ("renderer.js", include_str!("toy/sums/renderer.js"))];
+    k.publish(serde_json::from_str(include_str!("toy/sums/package.json")).unwrap(), &files);
+    k.call("ext.install", json!({ "id": "acme.sums" })).await.unwrap();
+    let mut rx = core.bus.subscribe();
+    k.call("ext.host.start", json!({ "repoId": repo, "theme": "dark", "settings": {} })).await.unwrap();
+    let tell = async |method: &str, params: Value| k.call("ext.host.tell", json!({ "repoId": repo, "method": method, "params": params })).await.unwrap();
+    let ask = async |method: &str, params: Value| k.call("ext.host.ask", json!({ "repoId": repo, "method": method, "params": params })).await.map(|r| r["result"].clone());
+    let at = |more: Value| {
+        let mut p = json!({ "path": "a.sums", "external": null });
+        p.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        p
+    };
+
+    // The extension starts with its first notebook, and reads the file.
+    const FILE: &str = "# Prices\n\n1 + 2\n=> 3\n\nwait\n\nbars 3 5\n\nfail\n";
+    let read = ask("moss/notebookRead", at(json!({ "type": "sums-book", "text": FILE }))).await.unwrap();
+    let cells = read["cells"].as_array().unwrap().clone();
+    let shape: Vec<_> = cells.iter().map(|c| (c["kind"].as_str().unwrap(), c["language"].as_str().unwrap(), c["text"].as_str().unwrap())).collect();
+    assert_eq!(shape, [("markdown", "markdown", "# Prices"), ("code", "sums", "1 + 2"), ("code", "sums", "wait"), ("code", "sums", "bars 3 5"), ("code", "sums", "fail")]);
+    assert_eq!(cells[1]["outputs"], json!([{ "items": [{ "mime": "text/plain", "text": "3" }], "metadata": "{}" }]));
+    let kernels = next(&mut rx, "moss/notebookKernels", |p| p["kernels"].as_array().is_some_and(|k| k.len() == 2)).await;
+    assert_eq!(kernels["kernels"][0], json!({ "id": "acme.sums/sums", "type": "sums-book", "label": "Sums", "ext": "Sums", "languages": ["sums", "plaintext"], "first": [] }));
+
+    // Moss has it now. A cell that stays comes with its name only; what it had in the file is still there.
+    let id = |i: usize| cells[i]["id"].as_str().unwrap().to_owned();
+    let names = |list: &[usize]| list.iter().map(|i| json!({ "id": id(*i) })).collect::<Vec<_>>();
+    tell("moss/notebook", at(json!({ "type": "sums-book", "cells": names(&[0, 1, 2, 3, 4]), "metadata": "{}", "kernel": "acme.sums/sums" }))).await;
+    tell("moss/notebookFront", at(json!({ "from": 0, "to": 1 }))).await;
+    assert_eq!(ask("moss/notebookWrite", at(json!({}))).await.unwrap()["text"], FILE);
+
+    // A run says where it is, and what it writes.
+    let run = async |i: usize| ask("moss/notebookRun", at(json!({ "cells": [id(i)] }))).await.unwrap();
+    run(3).await;
+    let out = next(&mut rx, "moss/notebookOutputs", |p| p["cell"] == json!(id(3))).await;
+    assert_eq!(out["path"], "a.sums");
+    let items = out["outputs"][0]["items"].as_array().unwrap();
+    assert_eq!(items[0]["mime"], "application/vnd.sums.bars+json");
+    assert!(items[0]["text"].as_str().unwrap().contains("kept as it is"), "Enigma does not read it for addresses");
+    assert_eq!(items[1], json!({ "mime": "text/plain", "text": "8" }));
+    let done = next(&mut rx, "moss/notebookRun", |p| p["cell"] == json!(id(3)) && p["state"] == "ok").await;
+    assert_eq!(done["count"], 1);
+    run(4).await;
+    let wrong = next(&mut rx, "moss/notebookOutputs", |p| p["cell"] == json!(id(4))).await;
+    assert_eq!(wrong["outputs"][0]["items"][0]["mime"], "application/vnd.code.notebook.error");
+    next(&mut rx, "moss/notebookRun", |p| p["cell"] == json!(id(4)) && p["state"] == "error").await;
+    // One that waits ends when you stop it.
+    run(2).await;
+    next(&mut rx, "moss/notebookOutputs", |p| p["cell"] == json!(id(2)) && p["outputs"][0]["items"][0]["text"] == "waiting\n").await;
+    ask("moss/notebookStop", at(json!({}))).await.unwrap();
+    next(&mut rx, "moss/notebookRun", |p| p["cell"] == json!(id(2)) && p["state"] == "aborted").await;
+
+    // You change a cell, take one away and add one. An extension adds one too, through Moss.
+    let mut list = names(&[0, 1, 3]);
+    list[1]["text"] = json!("1 + 4");
+    list[1]["outputs"] = json!([]);
+    list.push(json!({ "id": "mine", "kind": "code", "language": "sums", "text": "7", "outputs": [], "metadata": "{}" }));
+    tell("moss/notebook", at(json!({ "type": "sums-book", "cells": list, "dirty": true, "kernel": "acme.sums/sums" }))).await;
+    assert_eq!(ask("moss/notebookWrite", at(json!({}))).await.unwrap()["text"], "# Prices\n\n1 + 4\n\nbars 3 5\n=> 8\n\n7\n");
+    let added = tokio::join!(ask("moss/run", json!({ "command": "sums.total" })), async {
+        let q = next(&mut rx, "moss/ask", |p| p["kind"] == "notebookEdit").await;
+        let e = &q["edits"][0];
+        assert_eq!((&e["from"], &e["to"], &e["cells"][0]["text"]), (&json!(4), &json!(4), &json!("1 + 4 + 3 + 5 + 7")));
+        let mut list = names(&[0, 1, 3]);
+        list.extend([json!({ "id": "mine" }), json!({ "id": e["cells"][0]["id"] })]);
+        tell("moss/notebook", at(json!({ "type": "sums-book", "cells": list, "dirty": true, "saved": true, "kernel": "acme.sums/sums" }))).await;
+        tell("moss/answer", json!({ "id": q["id"], "value": true })).await;
+    });
+    added.0.unwrap();
+
+    // Its renderer draws in a frame of its own, at an address of this Mac.
+    let frame = ask("moss/notebookDraw", json!({ "renderer": "sums-bars", "item": items[0], "items": items, "metadata": "{}" })).await.unwrap();
+    assert!(frame["url"].as_str().unwrap().starts_with("http://127.0.0.1:"));
+    assert_eq!(ask("moss/notebookDraw", json!({ "renderer": "none", "item": items[0], "items": [], "metadata": "{}" })).await.unwrap_err().code, "E_UNAVAILABLE");
+
+    // A new notebook of an extension is a new file. Nothing that is there goes away.
+    std::fs::write(root.join("Untitled.sums"), "mine").unwrap();
+    let made = tokio::join!(ask("moss/run", json!({ "command": "sums.new" })), async {
+        let q = next(&mut rx, "moss/ask", |p| p["kind"] == "notebook").await;
+        assert_eq!((&q["path"], &q["type"]), (&json!("Untitled 2.sums"), &json!("sums-book")));
+        tell("moss/answer", json!({ "id": q["id"], "value": true })).await;
+    });
+    made.0.unwrap();
+    assert_eq!(std::fs::read_to_string(root.join("Untitled 2.sums")).unwrap(), "1 + 1\n");
+    assert_eq!(std::fs::read_to_string(root.join("Untitled.sums")).unwrap(), "mine");
+
+    tell("moss/notebookClose", at(json!({}))).await;
+    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    let log = k.call("ext.host.log", json!({ "repoId": repo, "id": "acme.sums" })).await.unwrap()["channels"][0]["text"].as_str().unwrap().to_owned();
+    for part in ["open a.sums 1:markdown 2:sums 2:sums 2:sums 2:sums", "kernel true", "text 1 1 + 4", "cells 4-4 -0 +1", "added true 5", "saved a.sums", "kernel false", "closed a.sums"] {
+        assert!(log.contains(part), "{part} in {log}");
+    }
+    assert_eq!(ask("moss/notebookWrite", at(json!({}))).await.unwrap_err().code, "E_UNAVAILABLE");
 }

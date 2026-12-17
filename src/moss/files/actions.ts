@@ -242,11 +242,14 @@ export async function duplicatePath(repoId: string, path: string): Promise<strin
   }
 }
 
-/** Delete files or folders. They go to the trash of the repo, and Undo takes them out again. */
-export async function removePaths(repoId: string, paths: readonly string[]): Promise<void> {
-  if (paths.length === 0) return;
-  for (const p of paths) if (unsaved(repoId, p)) return;
-  if (!(await ensureWrite(repoId))) return;
+/**
+ * Delete files or folders. They go to the trash of the repo, and Undo takes
+ * them out again. Returns the paths that went.
+ */
+export async function removePaths(repoId: string, paths: readonly string[]): Promise<string[]> {
+  if (paths.length === 0) return [];
+  for (const p of paths) if (unsaved(repoId, p)) return [];
+  if (!(await ensureWrite(repoId))) return [];
   const done: Array<{ path: string; trash: string }> = [];
   try {
     for (const path of paths) {
@@ -257,7 +260,7 @@ export async function removePaths(repoId: string, paths: readonly string[]): Pro
   } catch (error) {
     toast(say(error), { tone: 'error' });
   }
-  if (done.length === 0) return;
+  if (done.length === 0) return [];
   useSelection.setState({ repoId: null, paths: [], anchor: null });
   useCode.setState({ selected: null });
   toast(
@@ -266,6 +269,7 @@ export async function removePaths(repoId: string, paths: readonly string[]): Pro
       action: { label: 'Undo', run: () => void restore(repoId, done) },
     },
   );
+  return done.map((d) => d.path);
 }
 
 async function restore(

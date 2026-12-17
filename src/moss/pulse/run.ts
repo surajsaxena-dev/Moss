@@ -19,16 +19,20 @@ import { keepAnswer, keptAnswers, type StoredAnswer } from './answers.ts';
 import { type CheckResult, passedOf, runChecks } from './checks.ts';
 import {
   type BuiltRequest,
+  bodyFileOf,
   buildRequest,
   parseRequest,
   placesIn,
   type RequestDoc,
   secretsIn,
+  sentFile,
   titleOf,
 } from './format.ts';
 import { type DiffMarks, jsonDiff, noChange, nodeCount, parseJson } from './json.ts';
 import {
   allowedHost,
+  type BodyPiece,
+  fileAllow,
   type NetAnswer,
   netAllow,
   netSend,
@@ -314,16 +318,11 @@ export function holdText(repoId: string, request: BuiltRequest | null, host: str
   return asked.length > 0 ? `${host} · new ${names}` : `${host} is a new host`;
 }
 
-/** Ask Rumi for a host in a repo (it shows its own dialog). True for a yes. */
-async function askHost(
-  key: string,
-  repoId: string,
-  origin: string,
-  secrets: readonly string[],
-): Promise<boolean> {
+/** Ask for a host or a file in a repo (Rumi shows its own dialog). True for a yes. */
+async function askDialog(key: string, allow: () => Promise<unknown>): Promise<boolean> {
   patchRun(key, { phase: 'waiting', text: WORDS.waiting });
   try {
-    await netAllow(origin, secrets, repoId);
+    await allow();
     return true;
   } catch (error) {
     const p = problemOf(error);
@@ -556,7 +555,7 @@ export async function sendRequest(
     return null;
   }
   const ask = async (origin: string, secrets: readonly string[]) => {
-    const yes = await askHost(key, repoId, origin, secrets);
+    const yes = await askDialog(key, () => netAllow(origin, secrets, repoId));
     if (!yes && runOf(repoId, path).phase === 'no') declined?.add(origin);
     return yes;
   };
@@ -584,16 +583,20 @@ export async function sendRequest(
     let url = request.url;
     let method = request.method;
     let headers: Array<[string, string]> = request.headers.map(([n, v]) => [n, v]);
-    let body: { body?: string; bodyBase64?: string } = {};
+    let body: { body?: string; pieces?: BodyPiece[] } = {};
+    const named = bodyFileOf(request.body);
     if (request.parts) {
-      const form = await multipartBody(repoId, path, request.parts);
+      const form = multipartBody(path, request.parts);
       if (!form.ok) return fail(form.problem, request.host);
       headers = [
         ...headers.filter(([n]) => n.toLowerCase() !== 'content-type'),
         ['Content-Type', form.contentType],
       ];
-      body =
-        form.body !== undefined ? { body: form.body } : { bodyBase64: form.bodyBase64 as string };
+      body = { pieces: form.pieces };
+    } else if (named !== null) {
+      const file = sentFile(path, named);
+      if (!file) return fail(`The file ${named} is outside the repo.`, request.host);
+      body = { pieces: [{ file }] };
     } else if (request.body !== null && request.body !== '') body = { body: request.body };
     let total = 0;
     for (let hop = 0; ; hop++) {
@@ -627,6 +630,12 @@ export async function sendRequest(
             asked.add(p.host);
             const secrets = p.secrets.length > 0 ? p.secrets : secretsOf(request, signs);
             if (!(await ask(p.host, secrets))) return null;
+            continue;
+          }
+          // A file outside the repo: the dialog names it, then Pulse sends again, once for each file.
+          if (p.kind === 'file' && !asked.has(p.file)) {
+            asked.add(p.file);
+            if (!(await askDialog(key, () => fileAllow(repoId, p.file)))) return null;
             continue;
           }
           if (p.kind === 'old' || p.kind === 'blocked')

@@ -97,7 +97,7 @@ pub fn register(r: &mut Registry, core: &Arc<Core>, options: ExtOptions) -> Arc<
     r.add("ext.installFile", move |ctx: Ctx, _: Empty| {
         let s = s.clone();
         async move {
-            let Some(file) = ctx.core.host.choose_file("Choose an extension (a .vsix file).".into(), "vsix").await else {
+            let Some(file) = ctx.core.host.choose_file("Choose an extension (a .vsix file).".into(), Some("vsix")).await else {
                 return Ok(Value::Null);
             };
             Ok(summary(&s.install_file(file).await?))

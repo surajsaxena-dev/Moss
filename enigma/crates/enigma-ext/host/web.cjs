@@ -14,12 +14,13 @@ const { icon } = require('./window.cjs');
 const PORTS = [7349, 7348, 7347, 7346, 7345, 7344, 7343, 7342, 7341, 7340];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.map': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.wasm': 'application/wasm', '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.txt': 'text/plain' };
 
-const outer = (id) => `<!doctype html><meta charset="utf-8"><title>Extension</title><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;display:block;overflow:hidden;background:transparent}</style><iframe id="f" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals"></iframe><script>
+/** Its scheme is the one of the frames around it and in it: else the browser paints a ground behind them. */
+const outer = (id, kind) => `<!doctype html><html style="color-scheme:${kind}"><meta charset="utf-8"><title>Extension</title><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;display:block;overflow:hidden;background:transparent}</style><iframe id="f" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals"></iframe><script>
 const f=document.getElementById('f');let n=0,ready=false,wait=[];
 const load=()=>{ready=false;f.src='../html/${id}?'+(++n)};
-addEventListener('message',(e)=>{if(e.source!==f.contentWindow||!e.data||!e.data.moss)return;if(e.data.moss==='ready'){ready=true;for(const m of wait.splice(0))f.contentWindow.postMessage({mossData:m},'*');return}fetch('../post/${id}',{method:'POST',body:JSON.stringify(e.data)})});
+addEventListener('message',(e)=>{if(e.source!==f.contentWindow||!e.data||!e.data.moss)return;if(e.data.moss==='size'){parent.postMessage({mossSize:e.data.data},'*');return}if(e.data.moss==='ready'){ready=true;for(const m of wait.splice(0))f.contentWindow.postMessage({mossData:m},'*');return}fetch('../post/${id}',{method:'POST',body:JSON.stringify(e.data)})});
 const s=new EventSource('../events/${id}');
-s.onmessage=(e)=>{const m=JSON.parse(e.data);if(m.load)load();else if(m.look)f.contentWindow.postMessage({mossLook:m.look},'*');else if(ready)f.contentWindow.postMessage({mossData:m.data},'*');else wait.push(m.data)};
+s.onmessage=(e)=>{const m=JSON.parse(e.data);if(m.load)load();else if(m.look){document.documentElement.style.colorScheme=m.look.kind;f.contentWindow.postMessage({mossLook:m.look},'*')}else if(ready)f.contentWindow.postMessage({mossData:m.data},'*');else wait.push(m.data)};
 load();</script>`;
 
 /** Runs first in the page of an extension, before its own policy counts. */
@@ -39,7 +40,7 @@ class Webs {
     this.views = new Map();
     this.customs = new Map();
     this.serializers = new Map();
-    this.look = { kind: host.theme === 'light' ? 'light' : 'dark', colors: {} };
+    this.look = { kind: host.theme === 'light' ? 'light' : 'dark', colors: host.colors ?? {} };
   }
   /** The server starts with the first page. */
   start() {
@@ -77,7 +78,7 @@ class Webs {
     }
     const w = this.all.get(rest[0]);
     if (!w) return void s.writeHead(404, headers).end();
-    if (kind === 'view') return void s.writeHead(200, { ...headers, 'Content-Type': 'text/html' }).end(outer(w.id));
+    if (kind === 'view') return void s.writeHead(200, { ...headers, 'Content-Type': 'text/html' }).end(outer(w.id, this.look.kind));
     if (kind === 'html') {
       const html = w.html || '<!doctype html>';
       const add = inner(w.state, this.look);
@@ -162,6 +163,11 @@ class Webs {
     };
     return w;
   }
+  drop(w) {
+    this.all.delete(w.id);
+    for (const s of w.lines) s.end();
+    w.gone?.();
+  }
   address(w) {
     return `http://127.0.0.1:${this.port}/${this.token}/view/${w.id}`;
   }
@@ -200,8 +206,7 @@ class Webs {
       dispose() {
         if (d.gone) return;
         d.gone = true;
-        webs.all.delete(w.id);
-        for (const s of w.lines) s.end();
+        webs.drop(w);
         tell({ gone: true });
         on.gone.fire();
       },
@@ -247,7 +252,7 @@ class Webs {
   }
   heard({ id, event, visible }) {
     const w = this.all.get(id);
-    if (event === 'closed') w?.panel?.dispose();
+    if (event === 'closed' && w) w.panel ? w.panel.dispose() : this.drop(w);
     else if (event === 'shown') w?.shown?.(visible);
   }
   close() {

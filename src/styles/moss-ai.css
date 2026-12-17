@@ -21,6 +21,8 @@
   --gi: #14503e;
   --sf: #cfe3ff;
   --si: #183f73;
+  --of: #e4def8;
+  --oi: #3d2f7a;
   --addb: #ddf3e4;
   --addi: #1b5530;
   --delb: #fbe0e4;
@@ -62,6 +64,8 @@
   --gi: #b4f0d9;
   --sf: #1e3352;
   --si: #bcd7ff;
+  --of: #2e2752;
+  --oi: #d4cbff;
   --addb: #1c3a28;
   --addi: #a9e8be;
   --delb: #47202a;
@@ -90,6 +94,12 @@
 .ai-scope[data-hue="antigravity"] {
   --af: var(--sf);
   --ai: var(--si);
+}
+/* An assistant of your own: a quiet violet, the same for each one; its name tells them apart. */
+.ai-scope [data-hue="own"],
+.ai-scope[data-hue="own"] {
+  --af: var(--of);
+  --ai: var(--oi);
 }
 
 @keyframes ai-rise {
@@ -269,6 +279,19 @@
 .ai-bead:focus-visible {
   outline: 2px solid var(--ai);
   outline-offset: 1px;
+}
+/* Add an assistant of your own: a small + after the beads, quieter than they are. */
+.ai-bead.is-add {
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  color: var(--ink3);
+  opacity: 0.6;
+  transition: opacity 0.2s var(--ease);
+}
+.ai-bead.is-add:hover,
+.ai-bead.is-add:focus-visible {
+  opacity: 1;
 }
 .ai-bead.is-on {
   width: auto;
@@ -2822,9 +2845,11 @@ button.ai-src {
   .ai-bloom {
     display: none;
   }
+  /* What says "at work" goes on: it only fades. */
   .ai-band .ai-dot,
   .ai-caret {
-    animation: none !important;
+    animation-duration: 1.6s !important;
+    animation-iteration-count: infinite !important;
   }
   .ai-gb:hover:not(:disabled)::before,
   .ai-gb:hover:not(:disabled)::after {
@@ -2843,4 +2868,52 @@ button.ai-src {
   .ai-bloom {
     display: none;
   }
+}
+
+/* ---- your own assistants ---- */
+.ai-flabel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font:
+    600 11.5px -apple-system,
+    system-ui,
+    sans-serif;
+  color: var(--ink3);
+}
+.ai-field.is-mono {
+  font:
+    12.5px ui-monospace,
+    "SF Mono",
+    monospace;
+}
+.ai-note.is-warn {
+  color: var(--wi);
+}
+.ai-pill.is-warn {
+  background: var(--wf);
+  color: var(--wi);
+}
+.ai-prow.is-add {
+  min-height: 44px;
+  background: transparent;
+  border-style: dashed;
+}
+.ai-prow.is-add strong {
+  font-weight: 500;
+  color: var(--ink2);
+}
+/* A long command stays on one line: the whole of it is in the tooltip. */
+.ai-prow-t:has(.ai-own-line) {
+  min-width: 0;
+}
+.ai-own-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ai-own-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
 }

@@ -194,7 +194,7 @@ impl Host for DevHost {
         self.fixed.choose_folder(message)
     }
 
-    fn choose_file(&self, message: String, ending: &'static str) -> BoxFuture<Option<PathBuf>> {
+    fn choose_file(&self, message: String, ending: Option<&'static str>) -> BoxFuture<Option<PathBuf>> {
         self.fixed.choose_file(message, ending)
     }
 }

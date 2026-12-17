@@ -142,10 +142,11 @@ class WorkspaceEdit {
   }
   set(uri, edits) {
     const key = uri.toString();
-    this._all = this._all.filter((e) => e.kind !== 'text' || e.uri.toString() !== key);
+    this._all = this._all.filter((e) => (e.kind !== 'text' && e.kind !== 'notebook') || e.uri.toString() !== key);
     for (const one of edits ?? []) {
       const edit = Array.isArray(one) ? one[0] : one;
-      if (edit?.snippet) this._all.push({ kind: 'text', uri, edit: new TextEdit(edit.range, edit.snippet.value) });
+      if (edit instanceof NotebookEdit) this._all.push({ kind: 'notebook', uri, edit });
+      else if (edit?.snippet) this._all.push({ kind: 'text', uri, edit: new TextEdit(edit.range, edit.snippet.value) });
       else if (edit?.range) this._all.push({ kind: 'text', uri, edit });
     }
   }
@@ -423,9 +424,30 @@ class NotebookRange {
     return new NotebookRange(c.start ?? this.start, c.end ?? this.end);
   }
 }
+class NotebookEdit {
+  static replaceCells(range, cells) {
+    return new NotebookEdit(range, cells);
+  }
+  static insertCells(index, cells) {
+    return new NotebookEdit(new NotebookRange(index, index), cells);
+  }
+  static deleteCells(range) {
+    return new NotebookEdit(range, []);
+  }
+  static updateCellMetadata(index, metadata) {
+    return Object.assign(new NotebookEdit(new NotebookRange(index, index), []), { newCellMetadata: metadata });
+  }
+  static updateNotebookMetadata(metadata) {
+    return Object.assign(new NotebookEdit(new NotebookRange(0, 0), []), { newNotebookMetadata: metadata });
+  }
+  constructor(range, newCells) {
+    this.range = range;
+    this.newCells = newCells;
+  }
+}
 class NotebookCellOutputItem {
   static text(value, mime = 'text/plain') {
-    return new NotebookCellOutputItem(Buffer.from(value), mime);
+    return new NotebookCellOutputItem(Buffer.from(String(value)), mime);
   }
   static json(value, mime = 'text/x-json') {
     return NotebookCellOutputItem.text(JSON.stringify(value, undefined, '\t'), mime);
@@ -456,7 +478,6 @@ const plain = {
   InlineValueVariableLookup: ['range', 'variableName', 'caseSensitiveLookup'],
   InlineValueEvaluatableExpression: ['range', 'expression'],
   DocumentHighlight: ['range', 'kind'],
-  NotebookEdit: ['range', 'newCells'],
   SemanticTokens: ['data', 'resultId'],
   SemanticTokensEdit: ['start', 'deleteCount', 'data'],
   SemanticTokensEdits: ['edits', 'resultId'],
@@ -543,7 +564,7 @@ module.exports = {
   // Some extensions forget the "new" of this one.
   ThemeColor: new Proxy(ThemeColor, { apply: (made, _, args) => new made(...args) }), ThemeIcon, MarkdownString, SnippetString, TextEdit, SnippetTextEdit, WorkspaceEdit, CodeActionKind, CompletionItem, CompletionList,
   Diagnostic, Location, Hover, CodeLens, SymbolInformation, DocumentSymbol, SignatureHelp, SignatureInformation, SemanticTokensLegend, SemanticTokensBuilder,
-  InlayHint, FileSystemError, TreeItem, TaskGroup, Task, ProcessExecution, ShellExecution, DataTransferItem, DataTransfer, NotebookRange, NotebookCellOutputItem,
+  InlayHint, FileSystemError, TreeItem, TaskGroup, Task, ProcessExecution, ShellExecution, DataTransferItem, DataTransfer, NotebookRange, NotebookEdit, NotebookCellOutputItem,
   LanguageModelError, LanguageModelChatMessage: toolMessage, DocumentDropOrPasteEditKind: DropKind,
   QuickInputButtons: { Back: { iconPath: new ThemeIcon('arrow-left'), tooltip: 'Back' } },
 };

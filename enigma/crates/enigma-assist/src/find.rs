@@ -103,7 +103,8 @@ pub fn read_answer(text: &str) -> Option<Value> {
 
 /// The assistant of the question: the one that you chose, or the first that is ready.
 async fn pick(svc: &Arc<Assist>, wanted: Option<ProviderId>) -> Result<ProviderId> {
-    for p in wanted.map_or(ProviderId::ALL.to_vec(), |p| vec![p]) {
+    // The assistants of your own are not asked here: they have no default profile.
+    for p in wanted.filter(|p| *p != ProviderId::Own).map_or(ProviderId::BUILT_IN.to_vec(), |p| vec![p]) {
         let s = svc.provider_status(p, DEFAULT_PROFILE, false, false).await?;
         let profiles = svc.clone();
         let key = blocking(move || Ok(profiles.profiles.has_key(p, DEFAULT_PROFILE))).await.unwrap_or(false);
@@ -168,6 +169,7 @@ async fn find(svc: Arc<Assist>, a: FindArgs, cancel: Cancel) -> Result<Value> {
         ProviderId::Claude => claude::turn(&svc.programs, req).await,
         ProviderId::Chatgpt => codex::turn(&svc.programs, req).await,
         ProviderId::Antigravity => antigravity::turn(&svc.programs, req).await,
+        ProviderId::Own => crate::own::turn(&svc.programs, req).await,
     };
     let late = timer.is_finished();
     timer.abort();

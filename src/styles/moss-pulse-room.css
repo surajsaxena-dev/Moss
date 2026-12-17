@@ -245,6 +245,11 @@
   color: var(--pr-live);
 }
 
+.pr-btn.is-bad {
+  border-color: color-mix(in srgb, var(--pr-err) 45%, transparent);
+  color: var(--pr-err);
+}
+
 .pr-btn.is-sm {
   height: 24px;
   padding: 0 9px;
@@ -446,6 +451,90 @@
 
 .pr-rail-sub {
   margin: 14px 8px 6px;
+}
+
+/* Untracked: one quiet line for each request, its two buttons show with the pointer or the focus. */
+.pr-rail-h.is-sub {
+  margin: 10px 6px 2px 8px;
+}
+
+.pr-unt-none {
+  margin: 0 8px;
+}
+
+.pr-unts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pr-unt {
+  display: flex;
+  align-items: center;
+  padding-right: 2px;
+  border-radius: 8px;
+}
+
+.pr-unt:hover {
+  background: var(--pr-hover);
+}
+
+.pr-unt.is-on {
+  background: var(--pr-r2);
+}
+
+.pr-unt-go {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--pr-ink2);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pr-unt.is-on .pr-unt-go {
+  color: var(--pr-ink);
+  font-weight: 600;
+}
+
+.pr-unt-go small {
+  flex: none;
+  width: 34px;
+  overflow: hidden;
+  color: var(--pr-hue-text);
+  font: 600 10px var(--pr-mono);
+}
+
+.pr-unt-go .pr-nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-unt-acts {
+  display: flex;
+  flex: none;
+  opacity: 0;
+}
+
+.pr-unt:hover .pr-unt-acts,
+.pr-unt:focus-within .pr-unt-acts {
+  opacity: 1;
+}
+
+/* The last buttons of a head: delete and close. */
+.pr-ends {
+  display: inline-flex;
+  gap: 2px;
 }
 
 .pr-rail-foot {
@@ -1031,6 +1120,67 @@ button.pr-adr:focus-visible,
 .pr-row.is-off .pr-v {
   color: var(--pr-ink4);
   text-decoration: line-through;
+}
+
+/* A file that a request sends: its icon, its name with its size, and the button for another one. */
+.pr-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px;
+  border-top: 1px solid var(--pr-line);
+  color: var(--pr-ink2);
+  font-size: 12.5px;
+}
+
+.pr-fh + .pr-file {
+  border-top: 0;
+}
+
+.pr-file .pr-k {
+  flex: none;
+  width: 96px;
+  overflow: hidden;
+  font: 12px var(--pr-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-file > svg {
+  flex: none;
+}
+
+.pr-file-n {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pr-file-n b {
+  overflow: hidden;
+  color: var(--pr-ink);
+  font: 500 12px var(--pr-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-file-n small {
+  flex: none;
+  color: var(--pr-ink3);
+  font-size: 11.5px;
+}
+
+.pr-file[data-state="missing"] .pr-file-n small {
+  color: var(--pr-err);
+}
+
+.pr-filebar {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0;
 }
 
 .pr-src {

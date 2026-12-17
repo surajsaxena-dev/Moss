@@ -42,6 +42,8 @@ export interface NbCell {
   metadata: Record<string, unknown>;
   /** The files of a Markdown or raw cell ("attachment:chart.png"). */
   attachments?: Record<string, unknown>;
+  /** The language of a code cell in a notebook of an extension. A Jupyter notebook has it in the metadata. */
+  language?: string;
 }
 
 export interface Notebook {
@@ -139,7 +141,7 @@ function textOf(v: unknown): string | null {
   return null;
 }
 
-const isJsonMime = (mime: string) =>
+export const isJsonMime = (mime: string) =>
   mime === 'application/json' || (mime.startsWith('application/') && mime.endsWith('+json'));
 
 /** Image data other than SVG is base64 text. */
@@ -556,6 +558,7 @@ export function mergeCells(nb: Notebook, ids: readonly string[]): Notebook {
     outputs: [],
     count: null,
     metadata: first.metadata,
+    ...(first.language ? { language: first.language } : {}),
   };
   if (first.type !== 'code') {
     const files: Json = {};
@@ -583,6 +586,7 @@ export function splitCell(nb: Notebook, id: string, offset: number): Notebook {
   const first: NbCell = { ...cell, source: cell.source.slice(0, at).replace(/\n+$/, '') };
   const second = makeCell(cell.type, cell.source.slice(at).replace(/^\n+/, ''), idsOf(nb));
   if (cell.attachments) second.attachments = cell.attachments;
+  if (cell.language) second.language = cell.language;
   const cells = [...nb.cells];
   cells.splice(i, 1, first, second);
   return { ...nb, cells };
@@ -602,6 +606,51 @@ export function changeType(nb: Notebook, id: string, type: NbCellType): Notebook
 
 export function setSource(nb: Notebook, id: string, source: string): Notebook {
   return mapCell(nb, id, (cell) => (cell.source === source ? cell : { ...cell, source }));
+}
+
+/** The language of a code cell: its own one, or the one of its notebook. */
+export function languageIn(nb: Notebook, cell: NbCell): string {
+  const { vscode } = cell.metadata;
+  const own = isObject(vscode) && typeof vscode.languageId === 'string' ? vscode.languageId : null;
+  return cell.language ?? own ?? nbLanguage(nb);
+}
+
+/** Give a code cell a language, where its kind of notebook keeps it. */
+export function setLanguage(
+  nb: Notebook,
+  id: string,
+  language: string,
+  jupyter: boolean,
+): Notebook {
+  return mapCell(nb, id, (cell) => {
+    if (!jupyter) return { ...cell, language };
+    const { vscode: _, ...metadata } = cell.metadata;
+    if (language !== nbLanguage(nb)) metadata.vscode = { languageId: language };
+    return { ...cell, metadata };
+  });
+}
+
+/**
+ * The same notebook with the language of each code cell in its place: a cell comes from an extension,
+ * from the clipboard, or from a text that became code. `first`: the language when no cell has one.
+ */
+export function withLanguages(nb: Notebook, jupyter: boolean, first: string): Notebook {
+  let near = nb.cells.find((c) => c.language)?.language ?? first;
+  let changed = false;
+  const cells = nb.cells.map((cell) => {
+    if (cell.type !== 'code') return cell;
+    if (jupyter ? !cell.language : cell.language) {
+      near = cell.language ?? near;
+      return cell;
+    }
+    changed = true;
+    if (!jupyter) return { ...cell, language: near };
+    const { language, ...rest } = cell;
+    if (language === 'raw') return { ...rest, type: 'raw' as const, outputs: [], count: null };
+    if (language === nbLanguage(nb)) return rest;
+    return { ...rest, metadata: { ...cell.metadata, vscode: { languageId: language } } };
+  });
+  return changed ? { ...nb, cells } : nb;
 }
 
 /** Clear the outputs and the execution counts of some code cells, or of all of them. */

@@ -1,6 +1,6 @@
 # Moss
 
-Moss is one app with four IDEs. It installs into Rumi as a web app.
+Moss is one Mac app with four IDEs. Its engine, Enigma, is written in Rust and runs inside Moss.app.
 
 - **Soul**: code in any language. Files, search, changes and a panel are one key away.
 - **Atman**: run a line and see the result. The values, the plots and the help stand next to the code.
@@ -61,7 +61,7 @@ tooltip says so.
 Point at an icon: its name and its key show after half a second ("Tests · ⌃⇧T"). An icon opens or
 focuses the view of its feature at its dock place; a second click closes it. It has five states:
 rest, pointer over, open (the fill of the hue of the IDE), working (a thin thread runs under it while a
-run, a test run or a terminal command goes on, also with Reduce motion, then standing still), and
+run, a test run or a terminal command goes on; with Reduce motion a line fades in and out), and
 needs you (a count in a bead: problems, changed files, failed tests). The bar is one toolbar for the
 keyboard: Tab enters it, the arrows, Home and End move along it.
 
@@ -133,8 +133,8 @@ At the first start, the editor has the window: only the side view shows beside i
   over the editor. Below 640 px, the assistant opens over the whole width. Esc closes a sheet.
 - The bottom bar folds its groups into More when the window is narrow (see "The window").
 - In the Pulse room, a window narrower than 760 px folds the collections rail into a sheet.
-- With Reduce motion, the window does not draw back and the berths and sheets only fade. With
-  Reduce transparency, the berths and the sheets are solid.
+- With Reduce motion, the window does not draw back and the berths and sheets only fade. The loaders
+  keep turning, as the progress wheel of macOS does. With Reduce transparency, the berths and the sheets are solid.
 
 ## The side view: your pins
 
@@ -169,11 +169,11 @@ The extension store opens over any room of Moss: click the Extensions icon of th
   pins, and its pages open beside the editor. Its status items are in the status popover at the bottom
   right, and its log is in Output.
 
-A card says **Works in Moss** when we tried the extension in Moss with a real project: 43 of the most used ones
+A card says **Works in Moss** when we tried the extension in Moss with a real project: 45 of the most used ones
 now, such as Prettier, ESLint, GitLens, Python, Ruff, Tailwind CSS, Rust Analyzer, YAML, Code Spell Checker,
-Error Lens, Todo Tree and Vim. Other extensions with code can be installed too; their page says that we did not try
-them. **Coming soon** stands on what Moss has no place for yet: notebooks, and extensions that need the
-TypeScript extension of VS Code.
+Error Lens, Todo Tree, REST Book and Vim. Other extensions with code can be installed too; their page says that we did not try
+them. **Coming soon** stands on what Moss can't run yet, such as extensions that need the TypeScript
+extension of VS Code.
 
 **Debuggers.** Moss debugs Node, Python, Go and Java itself. For another language, get its debugger from the kind
 Debuggers of the store:
@@ -189,6 +189,17 @@ Debuggers of the store:
 
 The pauses, the values, the watch and the steps are the same as for the languages of Moss. Watch and Profile are
 Moss's own, so they are not there for these. The debugger often needs a tool on your Mac too: its page says which.
+
+**Notebooks.** The notebooks of extensions open in Zeal, as `.ipynb` files do: a `.restbook` of REST Book, for
+example.
+
+- The extension runs the cells, and draws its own kinds of output in the cell.
+- The bottom bar names the kernel. Click it to choose another one: an extension can run an `.ipynb` too, beside
+  the kernels of Jupyter.
+- Jupyter Notebook Renderers draws the charts of Plotly in your `.ipynb` files.
+- The start page of Zeal has a button for a new notebook of each kind.
+- A file that Moss opens as text, such as `.md`, stays a text. Use File: Open … as a Notebook in the palette to
+  open it the other way, and File: Open … as Text to go back.
 
 **The keys of Vim.** Get the Vim extension, and your files have its keys. Moss has the keys itself, so the code
 of the extension doesn't run and needs no consent. The status at the bottom right says the mode. `:w`, `:q`,
@@ -236,13 +247,13 @@ A server gives errors, hints, Go to Definition and rename while you type.
 - Click the Languages icon of the bottom bar (⌃⌘J), or the language server in the popover of the
   status chip (for example "Java · needs a server"), or use the command "Languages: Show the Language
   Servers of This Repo". The Languages sheet opens.
-- The sheet has one row for each language of the repo. A row says if its server runs, if Rumi found
-  one on this computer, or if Rumi can get one. A thread runs from the language to its server.
-- "Get it" asks Rumi to get the server. Rumi shows a dialog with the name, the size, the host and the
-  licence. The thread fills while the file comes. Rumi checks the SHA-256 before it unpacks the file.
+- The sheet has one row for each language of the repo. A row says if its server runs, if Moss found
+  one on this computer, or if Moss can get one. A thread runs from the language to its server.
+- "Get it" gets the server. A dialog of your Mac shows the name, the size, the host and the licence.
+  The thread fills while the file comes. Moss checks the SHA-256 before it unpacks the file.
 - The Java server needs Java 21. When this computer has no Java 21, the row offers "Get Java 21".
-  The Java of Rumi is only for the language servers.
-- A server that Rumi got shows "Remove". A server that Rumi found on the computer stays where it is.
+  The Java that Moss gets is only for the language servers.
+- A server that Moss got shows "Remove". A server that Moss found on the computer stays where it is.
 - A server starts when the repo allows changes. A server that can run code of the repo needs
   terminals too. The row has the button for the consent that is missing.
 
@@ -259,7 +270,7 @@ In the editor, the language server also gives these actions.
 
 A rename shows the change before it applies. It lists the lines of the file in front and the number
 of lines in each other file. A rename of a Java class also renames its file: Moss saves the changed
-files first, then Rumi moves the file.
+files first, then moves the file.
 
 ## Git
 
@@ -322,8 +333,7 @@ Blueprint and Orbit work for every file, not only for code that has a language s
 - **Drop from Finder.** Drop files on the tree, on Blueprint or on Orbit. The frame shows the target
   folder before you let go: on the tree it is the folder under the pointer, and on Blueprint and Orbit
   it is the folder of the file in front. A file with a name that exists asks "Keep both" or "Replace".
-  Each file uploads with its progress. Rumi refuses secret file names, files over 50 MB, and paths
-  outside the repo. The new file flashes in the tree, and its node flies into Orbit with its links.
+  Each file uploads with its progress. Moss refuses files over 50 MB and paths outside the repo. The new file flashes in the tree, and its node flies into Orbit with its links.
 
 ## Pulse: web requests in the repo
 
@@ -357,7 +367,7 @@ It also has "Forget the answers of this repo" and "Show in the bottom bar" (or "
 - **The method and the address** change in place, in each layout: click the address, type, and Return
   sends it. The file keeps its own line until you press Save; "Put it back" takes your change away.
 - **Paste a cURL.** Pulse reads a request that you copied as cURL. It finds its place (a place of the
-  repo, or one that it found in the code) and its secrets: Rumi keeps each one in its vault, and the
+  repo, or one that it found in the code) and its secrets: Moss keeps each one in its vault, and the
   file names it. The same method and path as a saved request goes as a try of that request. You can
   change every part before and after a send: the method, the address, each header, the body, and the
   value of a secret (the old value never shows).
@@ -385,19 +395,34 @@ It also has "Forget the answers of this repo" and "Show in the bottom bar" (or "
 - **Scripts.** The studio has two sides. A pre-request script sets the request up (values,
   headers, a signature with `pulse.sign`). A post-response script tests the answer
   (`pulse.test`, `pulse.expect`), draws it (`pulse.visualize`) and keeps values (`pulse.values.set`).
-  Rumi runs scripts in a sealed worker: no network, no files, no secrets, one second. Each app and
-  repo gets its own worker.
+  Scripts run in QuickJS, with a fresh context for each run: no network, no files, no secrets,
+  64 MB and one second.
 - **Scripts copied from other API tools.** The global `pm` gives their common words:
   `pm.environment`, `pm.variables` and `pm.collectionVariables` (`get`, `set`, `unset`, `has`, on
   the values of `pulse.values`), `pm.request`, `pm.response` (`code`, `status`, `json()`, `text()`,
   `responseTime`, `headers.get`, `to.have.status`), `pm.test` and `pm.expect`. Any other word, such
   as `pm.sendRequest` or `pm.require`, stops the script with a plain error that lists the words
   Pulse knows.
-- **Places found in the code.** The Places page lists the web addresses of the API that Rumi finds in
+- **Places found in the code.** The Places page lists the web addresses of the API that Moss finds in
   the repo (configs, deploy files, .env files, the API description, the docs), each with its file
   and line. Accept writes one `<env>.values` file.
-- **Assist.** A switch asks the agent of Rumi about the request and its answer: checks, an explanation, a fix,
-  a script or a name. Rumi masks each secret first. The agent only proposes.
+- **Assist.** A switch asks Claude about the request and its answer: checks, an explanation, a fix,
+  a script or a name. Moss masks each secret first. Claude only proposes. When Claude Code is not
+  signed in (or not on this Mac), the card says so and signs you in right there, in a small
+  terminal; then your question goes on by itself.
+- **Files of your Mac.** A body can be a file: a body of one line `< ./path` sends that file, and a
+  part of a form is `name < ./path`. "Send a file…" and "Upload as a form…" in the Body card, and
+  "+ Add a file…" in the sheet of a cURL, choose one in Finder. A pasted cURL keeps its files:
+  `-d @file`, `--data-binary @file`, `--json @file`, `-F name=@file` and `-T file`. A file of the
+  project goes as it is. A file outside the project goes only after a dialog of your Mac names it,
+  and only for this project; the list of hosts shows those files too, each with End. A file
+  is 100 MB at most, and a link is never followed.
+- **Untracked.** The rail lists the requests that git does not track yet, under Untracked. Its "+"
+  makes a new request to try, in an `untracked` folder that stays out of the sets. "Keep in git"
+  moves a request out of that folder and stages it; Delete removes it.
+- **Delete and close.** A request, a set and a collection each have Delete (the trash of the
+  project, with Undo). ✕ closes the page of a request, and Esc does too when no card is open. ✕ at
+  the top of the rail closes Pulse and goes back to your IDE.
 
 ### The plan of a set
 
@@ -407,7 +432,7 @@ For each secret that a request names, the plan shows where the secret goes: a he
 "Send N requests" (↩) runs the set. Cancel (Esc) closes the plan.
 
 - The place of a set stays the same from its start to its end. The switch of the places rests while the set runs.
-- The set stops at the first "no" in a dialog of Rumi, and at the first failure of a request that
+- The set stops at the first "no" in a dialog of your Mac, and at the first failure of a request that
   names a secret. The requests after it send nothing.
 - A request that changed after the plan (another host, other secrets) sends nothing.
 
@@ -445,7 +470,8 @@ Authorization: Bearer {{secret:shop.token}}
 - A script block `< {% … %}` above the request line runs before it; `> {% … %}` after the body runs
   after the answer. `< ./sign.pre.js` names a script file instead.
 - A body with `Content-Type: multipart/form-data` has one part per line: `name = value`, or
-  `name < ./path` for a file of the repo.
+  `name < ./path` for a file. A body that is one line `< ./path` sends the whole file. A path is from
+  the folder of the request; `~/…` and `/…` are files of your Mac outside the project.
 
 ### Places and secrets
 
@@ -459,18 +485,18 @@ Authorization: Bearer {{secret:shop.token}}
   `{{secret:name}}` in the request itself.
 - An address has no user part (put the user in an Authorization header) and no hidden characters
   (controls, zero-width or bidi marks). The page shows the host of each address as its own part.
-- `{{secret:<name>}}` stays as it is in what Moss sends. Rumi adds the value from its vault, only
+- `{{secret:<name>}}` stays as it is in what the screens send. Enigma adds the value from its vault, only
   for a host that you allowed with that secret, and masks it in the answer. Moss never sees a secret
   value. A check cannot read a secret.
 
 ### Hosts and answers
 
-- Rumi sends each request only to a host that you allowed for Moss in this repo.
+- Enigma sends each request only to a host that you allowed for Moss in this repo.
   A consent is for one repo: a host that you allowed for one repo does not open another.
-- The first send to a new host asks you in a dialog of Rumi. The dialog names the repo.
+- The first send to a new host asks you in a dialog of your Mac. The dialog names the repo.
 - The hosts of the repo show under each request page, in the sheet, in the room and in the popover of the repo chip.
-  Each host has End. Rumi asks first, and End stops the consent of this repo only.
-- Rumi adds the values of secrets and masks them in the answers. The host gets the values.
+  Each host has End. Moss asks first, and End stops the consent of this repo only.
+- Enigma adds the values of secrets and masks them in the answers. The host gets the values.
 - The answers stay on this computer, never in git. Moss keeps the last five answers of each request
   and place in the storage of the app. With them, it shows what changed since the last run (new, changed, gone).
 - Moss never keeps a cookie that a host sets, and it forgets an answer after 30 days.
@@ -481,14 +507,16 @@ Authorization: Bearer {{secret:shop.token}}
 
 ## The assistant panels
 
-Moss has a panel for three assistants that you install yourself: the agent of Rumi, ChatGPT
-(Codex) and Antigravity (the Antigravity CLI of Google). Moss bundles none of them.
+Moss has a panel for three assistants that you install yourself: Claude (Claude Code), ChatGPT
+(Codex) and Antigravity (the Antigravity CLI of Google). Moss bundles none of them. An assistant
+that is not signed in says so first, and "Sign in" runs its sign-in in a small terminal in the
+panel; a question that you asked meanwhile waits and goes when you are signed in.
 ⌃⌘A opens or closes the panel; it is a pane, so it docks like the others.
 
 - Each assistant needs its own consent for each repo. The dialog says where the code goes.
 - An assistant never writes a file. Each change comes as a card; you keep it or skip it.
 - A command waits for your answer, and only a repo with the consent "shell" can have one.
-- Antigravity reads only the repo and never a secret file: Rumi checks each of its tool calls. It
+- Antigravity reads only the repo and never a secret file: Enigma checks each of its tool calls. It
   does not start in a repo that has its own settings for the CLI (`.agents` and the like).
 - **Sessions** keep each conversation. **Relay** plans, writes and reviews with up to three assistants;
   **Duet** asks two at once. **Proof runs** start the app and a browser to check a change.
@@ -498,6 +526,26 @@ Moss has a panel for three assistants that you install yourself: the agent of Ru
 - Select code and ask: "Ask about the selection", "Explain", "Fix" and "Write a test". A failed
   test, a conflict, a Pulse error and a failed command each have "Ask" too.
 - "What leaves your Mac" lists what each assistant sent.
+
+### Your own assistants
+
+The **+** after the assistants in the panel adds one of your own; Settings › Assistants › Your own
+lists them, where you change or remove each one. Each gets its own bead, chat, sessions and consent
+for each repo.
+
+- **A program** that speaks the [Agent Client Protocol](https://agentclientprotocol.com): its name
+  on the PATH or its full path, and its arguments. A dialog shows the command before Moss adds it,
+  and again when you change it; a change of what runs also ends its consents. Moss starts it for
+  each turn in the folder of the repo. What it asks of Moss goes through the same checks as Claude:
+  reading a file (never a secret file, never outside the repo), a change (a card that you keep or
+  skip), a command (it waits for you, and needs the consent "shell"). **What the program does by
+  itself does not go through Moss: it runs as you, with your rights.** Add only a program that you
+  trust. It signs in its own way.
+- **A model** behind an address with the chat API of OpenAI: the address, the name of the model, and
+  a key if it needs one. The address is `https://`, or `http://` on this Mac only (Ollama, LM
+  Studio). Moss runs the turn itself, with tools that read, search and propose changes through the
+  same checks. The key stays in the vault and goes to that address only.
+- Relay and Duet use Moss's three assistants only.
 
 ### The security check
 
@@ -509,196 +557,119 @@ shows the command of each fix.
 ## The mark of Moss
 
 The mark of Moss is a block of glass that holds the two leaves of Moss. It shows on the start
-screen, while Moss opens, in the Moss menu, in the Dock and the Store of Rumi, and as the icon of
-Moss Desktop.
+screen, while Moss opens, in the Moss menu, in the Dock, and as the icon of Moss.app.
 
-## Install Moss into Rumi
+## Moss.app for the Mac
 
-1. Install the packages. The command uses only the local package store:
+Moss is one Mac app. Enigma, its engine, is written in Rust and runs inside Moss.app. The screens
+are TypeScript and React, shown by the Mac's own WebKit. There is no server, no Node.js runtime and
+no browser engine of its own.
 
-   ```sh
-   pnpm install --offline
-   ```
+### Install it and start it the first time
 
-2. Make your publisher key. Do this one time only:
+1. Open the disk image `Moss_1.1.0_aarch64.dmg`.
+2. Drag Moss to Applications.
+3. In Applications, Control-click Moss, choose Open, then click Open in the dialog. On macOS 15 and
+   later the dialog can have no Open button: then open System Settings › Privacy & Security and
+   click Open Anyway for Moss. You do this one time only.
 
-   ```sh
-   pnpm key
-   ```
+Moss.app has an ad-hoc signature, not a Developer ID, and Apple did not notarize it. So after each
+new version, macOS asks once to let Moss read its key in your login Keychain: click Always Allow.
 
-   The keys go to `~/.config/moss/publisher.key`, outside the project: an
-   ed25519 key and an ML-DSA-65 key, which is quantum-safe. Keep this file
-   safe. An update of Moss must have the same keys. A key file of an older
-   SDK gets its ML-DSA key with `pnpm key:quantum`.
+The data of Moss is in `~/Library/Application Support/dev.moss.ide`. Help › Show the Data Folder of
+Moss and Help › Show the Logs in Finder show its folders.
 
-3. Make the installer:
+### Use the app
 
-   ```sh
-   pnpm pack:app
-   ```
+- To open a project, choose File › Open Folder… (⌘O) or File › Open Recent, use the start screen,
+  or drop a folder on the Moss icon in the Dock. A folder dropped on the window does not open.
+- Each project starts read-only. "Allow changes" lets Moss write its files, and "Allow terminals"
+  lets terminals, tasks, debuggers, kernels and git hooks run. Moss asks in its own sheet, then
+  macOS asks in a dialog.
+- Close Window keeps Moss running. Click the Dock icon to show the window again.
+- Quit stops Enigma. The next start keeps your projects.
 
-   The installer is `release/Moss-0.3.0.rumiapp`.
+### Updates
 
-4. Install it in Rumi. Use one of these two ways:
+Moss › Check for Updates… looks for a newer Moss, and Moss › Check for Updates Automatically (on at
+first) looks once a day. An update installs only when you click Install and Restart. Then Moss:
 
-   - Open `release/Moss-0.3.0.rumiapp` in the Files app of Rumi.
-   - Run `rumi app install release/Moss-0.3.0.rumiapp`.
+1. Reads the update file only if both of its signatures (Ed25519 and ML-DSA-65) hold with the
+   publisher keys inside the Moss that you have.
+2. Downloads the new app over https and checks its size and SHA-256 against the signed file.
+3. Unpacks it beside the app, and checks its tamper-lock seal with the same keys, its identifier and
+   its version.
+4. Swaps the two apps with two renames, so any failure leaves your Moss as it was, and starts again.
+   Your projects, settings and drafts stay.
 
-Rumi shows the publisher, the fingerprint of the key and the capabilities.
-You approve the install. Then Moss opens from the Dock of Rumi.
+Moss needs to be able to write in the folder that holds it (Applications, for an admin user).
+Otherwise it says so, and you install the new version by hand.
 
-## Moss Desktop for the Mac
-
-Moss Desktop is Moss in its own Mac app.
-It has its own Rumi kernel inside, so it does not need your Rumi.
-Moss fills the window, and the window buttons of your Mac sit at the start of its top bar (the bar leaves room for them and moves the window).
+The address of the updates is set when a release is built (`MOSS_UPDATE_FEED`, an https address
+of `moss-update.json`). A build without it looks for nothing, and says so. Moss 1.1 is built
+without it.
 
 ### Build the app
 
 You need these things:
 
-- A Mac with Apple silicon.
-- Node 24.7 or later, npm and pnpm 11.
-- A checkout of Rumi at `../Rumi`, with its packages (`pnpm install` in it). Set `RUMI_DIR` to use another checkout.
-- The installer of Moss in `release/` (`pnpm pack:app`).
-
-Run these commands:
-
-```sh
-cd desktop
-npm install
-npm run build:mac
-```
-
-The build gets the official Node.js from nodejs.org and checks it against `SHASUMS256.txt`.
-Then it builds the Rumi desktop of the checkout and copies the Rumi runtime into the app.
-The app has no Developer ID signature, and Apple did not notarize it.
-The disk image is `release/desktop/Moss-0.3.0-arm64.dmg`.
-
-### Build the protected app
-
-The protected build makes the app hard to change and hard to read:
-
-- The app checks each of its files at each start. The publisher keys of Moss sign the list of the files, with Ed25519 and with ML-DSA-65. A changed file stops the app.
-- AES-256-GCM encrypts the code of Rumi in the app. The kernel opens it in memory only.
-- The main code of the app is V8 bytecode. Electron cannot run it as Node.js or with a debugger.
-- The Node.js of the app has a new signature with the hardened runtime. A debugger cannot attach to it, and it takes no DYLD variables.
-- At each start, the app makes a new secret for this start. The kernel gets it from the app, not from a file. The servers of the kernel answer only the requests with this secret, and only the app adds it. Another program of your Mac gets the answer 403.
-- The disk image has a password.
-
-These things stay open:
-
-- The check runs inside the app. The ad-hoc signature has no Developer ID, so a person who changes the app can sign it again and remove the check.
-- The check covers all of `Contents`, also the files of Electron in `Contents/MacOS` and `Contents/Frameworks`. But these files run before the check, and the library check of macOS stays off until the app has a Developer ID.
-- The key of the code is in the bytecode of the app. A person with much time can read bytecode.
-- The kernel, its terminals and your shells run as you. A program with your rights can read the files that the kernel writes in its home, and it can stop the app.
-- The bootstrap files stay readable: the import hook of Rumi, the loader of the bytecode, and the preload of the window. They hold no key.
-- Some servers of the kernel have no secret: the local ports of the Jupyter kernels and of the debuggers. The Unix socket of the rumi command needs the secret of the launch, and only your user can use it.
-
-The password of the disk image comes from your Keychain.
-Make its Keychain item one time:
-
-```sh
-security add-generic-password -a "$USER" -s moss.dmg.password -w
-```
-
-The command asks for the password two times. Then run these commands:
-
-```sh
-cd desktop
-npm run build:mac:protected
-```
-
-The build never shows the password.
-It reads the publisher keys of Moss from `~/.config/moss/publisher.key` to sign the list of the files.
-The app itself does not use your Keychain. Only its Rumi kernel keeps its keys there, in an item of its own.
-
-### Install it and start it the first time
-
-1. Open the disk image.
-2. Drag Moss to Applications.
-3. In Applications, Control-click Moss.
-4. Choose Open.
-5. Click Open in the dialog.
-
-On macOS 15 and later, the dialog can have no Open button.
-Then open System Settings › Privacy & Security.
-Click Open Anyway for Moss.
-You do this one time only.
-
-At the first start, Moss starts its kernel and installs Moss into it.
-The data of Moss is in `~/Library/Application Support/Moss`. The kernel uses the `rumi` folder in it.
-Moss never uses your own Rumi in `~/.rumi`, and it uses its own ports: 7437, 7457 and 7477.
-
-### Use the app
-
-- To open a repo, choose File › Open Folder… (⌘O), or drop a folder on the window or on the Dock icon.
-- File › Open Recent shows the folders that you opened last.
-- Each repo starts read-only. For each change of a consent, Moss shows a dialog of your Mac.
-- Close Window keeps Moss open. Click the Dock icon to show the window again.
-- Quit stops the kernel. The next start keeps your repos.
-- Help › Show the Logs in Finder shows the logs of the app.
-
-### Work on the app
+- A Mac with Apple silicon, and Apple's command line tools.
+- Node 22.18 or later, and pnpm 11.
+- Rust (rustup, the stable toolchain).
+- For the tamper lock and the updates: the publisher keys of Moss in
+  `~/.config/moss/publisher.key` (an Ed25519 key and an ML-DSA-65 key). `pnpm app:keys` makes the
+  file once. It never replaces a file that is there, because each Moss that you shipped trusts only
+  the keys that it was built with: a new key stops its updates. Keep a copy of the file somewhere
+  safe and offline. `MOSS_PUBLISHER_KEY` names another file, and
+  `node app/scripts/publisher.mjs --fingerprints` prints the SHA-256 of the public keys.
 
 | Command | What it does |
 | --- | --- |
-| `npm run stage` | Puts Node.js, the Rumi runtime and Moss into `desktop/dist/stage`. |
-| `npm start` | Starts the app from its source, with the runtime in `desktop/dist/stage`. |
-| `npm test` | Runs the unit tests of the app. |
-| `npm run build:mac` | Builds the app and the disk image. |
-| `npm run build:mac:protected` | Builds the protected app and the disk image with a password. |
+| `pnpm app:dev` | Starts Moss.app from its source. Run `pnpm dev` first: the app takes its screens from it. |
+| `pnpm app:build` | Builds Moss.app and its disk image, with no tamper lock. |
+| `pnpm app:release` | Builds Moss.app, seals it with the tamper lock and signs it, makes its disk image, then packs the update: a zip of the app and `moss-update.json`, signed. |
+| `pnpm app:keys` | Makes the publisher keys, once. |
 
-`desktop/` has its own `package.json` and its own lockfile.
+The app is `target/release/bundle/macos/Moss.app`, and the disk image is
+`target/release/bundle/dmg/Moss_1.1.0_aarch64.dmg`. The update is in `target/release/bundle/update/`:
+`Moss_1.1.0_aarch64.app.zip` and `moss-update.json`. Put both side by side at the address of the
+feed. To give a build its feed, run `MOSS_UPDATE_FEED=https://…/moss-update.json pnpm app:release`. The build of the screens writes
+`THIRD-PARTY-NOTICES.txt` into the app: the licenses of the npm packages, the fonts, and each Rust
+crate in the binary. A crate whose notice Moss cannot give stops the build of the app.
 
 ## Development
 
-You need Node 22.18 or later and pnpm 11.
-
 | Command | What it does |
 | --- | --- |
-| `pnpm dev` | Starts the dev server on `http://127.0.0.1:7378`. |
-| `pnpm build` | Builds the app into `dist/`. |
+| `pnpm dev` | Starts the dev server of the screens on `http://127.0.0.1:7378`. |
+| `pnpm build` | Builds the screens into `dist/`. |
 | `pnpm typecheck` | Checks the types. |
 | `pnpm lint` | Checks the code style with Biome. |
-| `pnpm test` | Runs the unit tests with Vitest. |
-| `pnpm e2e` | Runs the end to end tests: Moss in a window of a real Rumi. |
-| `pnpm key` | Makes the publisher key. |
-| `pnpm pack:app` | Builds the app and makes the signed installer. |
-| `pnpm vendor` | Packs `@rumi/app-sdk` and `@rumi/design` again from a Rumi checkout. |
+| `pnpm test` | Runs the unit tests of the screens with Vitest. |
+| `pnpm e2e` | Runs the browser tests: the screens in Chrome, on the dev server of Enigma. |
+| `cargo test --workspace` | Runs the tests of Enigma and of Moss.app. |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Checks the Rust code. |
 
-The dev server shows the page only. Moss gets its data only inside a window of Rumi.
+### Browser tests
 
-The Rumi packages come from `vendor/` as tarballs.
-To update them, run `pnpm vendor`.
-The script reads the Rumi checkout at `../Rumi`.
-Set `RUMI_DIR` to use another checkout.
+The browser tests run the built screens in Google Chrome against the real engine: `enigma-devserver`,
+Enigma with test hooks, over a WebSocket on 127.0.0.1. Each test file starts its own dev server with
+a new data folder and a new home folder, so no setting of yours is read. The assistants are
+stand-ins (`fake-claude`, and `fake-acp` for an assistant of your own), never the real programs. Native dialogs are answered by the
+dev server, and each test ends with a check that no Content Security Policy violation and no
+console error happened.
 
-The Rumi packages ship TypeScript.
-Node does not strip types under `node_modules`.
-`scripts/strip-types.ts` strips the types of the Rumi packages for the tools.
-
-### End to end tests
-
-The end to end tests run Moss in a window of a real Rumi, in Google Chrome.
-They need these things:
-
-- A checkout of Rumi at `../Rumi`. Set `RUMI_DIR` to use another checkout.
-- The packages of that checkout (`pnpm install` in it).
-- Google Chrome in `/Applications`.
-
-`pnpm e2e` builds Moss and signs an installer with a new key for the run.
-Each test file starts a Rumi kernel in its own temporary home.
-Then it installs Moss and opens the desktop of the checkout.
-The tests use the mock driver of Rumi, not your own account.
+`pnpm e2e` builds the screens and the dev server first. You need Google Chrome in `/Applications`.
 
 | Variable | What it does |
 | --- | --- |
-| `RUMI_DIR` | The checkout of Rumi to use. |
-| `MOSS_E2E_BUILD=0` | Uses the build in `dist/` as it is. |
+| `MOSS_E2E_BUILD=0` | Uses `dist/` and the dev server as they are. |
 | `MOSS_E2E_SHOTS` | A folder for the screenshots of the tests. |
 | `MOSS_E2E_LOOK` | Runs the tests in other settings: a list of `pastel`, `reduce-motion`, `reduce-transparency` and `w<width>`, for example `pastel,reduce-motion,w900`. |
 | `MOSS_E2E_AUDIT=1` | With `MOSS_E2E_SHOTS`, each screenshot also writes `<name>.json`: text with low contrast, text that is cut, text out of the window, a sideways scroll, glass, and each motion. |
+| `MOSS_E2E_TRACE=1` | Prints each call that Enigma refused, with its code. |
+| `MOSS_E2E_DOCKER=1` | Also runs the test of the local cloud in real Docker. |
+| `MOSS_REAL_EXTENSIONS`, `MOSS_REAL_PROJECT` | Run `e2e/real.e2e.test.ts` with real extensions (`.vsix` files) in a real project. |
 
 For example, to check the Pulse room in the pastel theme at 640 px:
 
@@ -709,36 +680,37 @@ MOSS_E2E_LOOK=pastel,reduce-motion,reduce-transparency,w640 MOSS_E2E_AUDIT=1 \
 
 ### Layout
 
-- `src/moss/` holds the IDEs. It is the Moss app of the Rumi shell.
-- `src/moss/pulse/` holds Pulse, the runner of web requests (its files, its runs, its page, sheet and room).
-- `src/moss/languages/` holds the Languages sheet. `src/moss/layout/` holds the panes you resize.
-- `src/moss/git/` holds the Git sheet: its data, its actions, its graph, the merge card and the conflicts view.
-- `src/moss/files/` holds the file actions, the drop from Finder and the selection. `src/moss/blueprint/` holds the outline of each kind of file.
-- `src/ui/`, `src/kernel/`, `src/terminal/` and `src/viewers/` hold the parts of the shell that Moss uses.
-- `src/styles/` holds the stylesheets.
-- `src/main.tsx` starts the link to Rumi. `src/App.tsx` shows the IDEs or a calm state.
-- `rumi.app.json` is the manifest. The packer adds the files and the key.
-- `test/` holds the unit tests. `e2e/` holds the end to end tests and their harness.
+- `src/moss/` holds the IDEs and their parts: `pulse/` (web requests), `ai/` (the assistant panels),
+  `extensions/` (the store and the code of extensions), `notebook/`, `git/`, `files/`,
+  `blueprint/`, `languages/` and `layout/` (the panes).
+- `src/engine/` is the client of Enigma. `src/ui/`, `src/terminal/` and `src/viewers/` hold the
+  shared parts of the screens, and `src/styles/` the stylesheets.
+- `enigma/crates/` holds Enigma, one crate for each part: `enigma-core`, `-fs`, `-git`, `-term`,
+  `-lsp`, `-debug`, `-jupyter`, `-net` (Pulse), `-run`, `-dev`, `-assist`, `-ext`, then `enigma`,
+  which puts them together, and `enigma-devserver` for the browser tests.
+- `app/` is Moss.app: the Tauri shell, the menus, and the tamper lock (`app/src/seal/`,
+  `app/scripts/seal.mjs`).
+- `vite/` holds the plugins of the build, with the notices. `test/` holds the unit tests, and `e2e/`
+  the browser tests and their harness.
 
 ## Security model
 
-- **Own origin.** Rumi serves Moss at `http://moss.localhost:<port>`. No other app can read its storage.
-- **Strict CSP.** Scripts and styles come only from the origin of Moss. Moss has no inline script and no inline style.
-- **Trusted Types.** Only the policies `app` and `dompurify` exist. DOMPurify cleans all outside HTML.
-- **Ticket.** The desktop gets a ticket from the kernel. It gives the ticket only to the origin of Moss.
-- **One use.** A ticket works one time, for 60 seconds. Moss asks for a new ticket after a drop.
-- **Capabilities.** Moss asks for the groups `read`, `write`, `run`, `code`, `consent`, `projects` and `net`. It gets nothing more.
-- **Web requests.** Pulse sends a request only when you send it, or when you run a set after its plan. Rumi sends it, and only to a host that you allowed for the repo. Secrets stay in the vault of Rumi; the host gets their values. The answers stay on this computer for 30 days.
-- **Consents.** Each repo still asks you first. "Write" allows changes. "Shell" allows terminals, kernels, debug and test runs.
-- **Dialogs.** Rumi shows its own dialog for each consent. Moss cannot answer the dialog.
-- **Lock.** When Rumi locks, the kernel stops the calls of Moss, and the desktop removes its window. When Moss sees the lock first, it starts its page again. No file text, output or value stays in its memory.
-- **Drafts.** Moss keeps each unsaved change in the kernel of Rumi, encrypted, 2 seconds after the last key. After the unlock, Moss opens the files again with their changes. A save removes the draft.
-- **Messages.** Moss sends its messages only to the origin of the desktop. The desktop names Moss on its notes and tasks.
-- **Files.** Moss reads files only through the kernel. It has no `/files` address of the desktop. A file from the Finder goes in through `fs.upload` (50 MB at most, never a secret file name, never a path out of the repo).
-- **Language servers.** "Get it" needs a dialog of Rumi. Rumi downloads only from a fixed list of hosts and checks the size and the SHA-256 that come with Rumi before it unpacks the file. An npm server installs from its lock file with no script.
-- **Merge preview.** The merge card asks `git.merge.preview`, which changes no file, no index and no branch.
-- **Scripts of Pulse.** A script runs in a sealed worker of Rumi for each app and repo. It never gets a secret value or the network, and its stacks name no file of Rumi.
-- **Signatures.** Two publisher keys sign the manifest: ed25519, and ML-DSA-65, which is quantum-safe. Rumi installs Moss only with both. The manifest holds the SHA-256 of each file.
+[SECURITY.md](SECURITY.md) says what Moss protects, how, and what no app can protect. In short:
+
+- **One door.** The screens reach Enigma through one command, under a strict content security
+  policy with Trusted Types. Every call names its arguments exactly.
+- **Projects.** Each path stays in its project. A project starts read-only; "Allow changes" and
+  "Allow terminals" each ask in a dialog of your Mac, at most three dialogs in a minute.
+- **Secrets.** The vault and the key of the drafts are in your login Keychain. No call of the
+  screens gets a value back. Values are masked in web answers, debug and test runs, notebooks and
+  container logs.
+- **Network.** Enigma goes out only for language servers, the extension store, the security check,
+  the requests of Pulse to the hosts that you allowed, git, and the assistants' own programs. Its
+  connections use TLS 1.3 and offer X25519MLKEM768 first.
+- **Programs.** Assistants never decide: each tool call comes to Enigma. Extensions run behind a
+  sandbox of macOS. A program of `launch.json` starts only after a dialog shows it.
+- **The app.** A tamper lock checks every file of Moss.app at each start against a list signed with
+  Ed25519 and ML-DSA-65.
 
 ## License
 

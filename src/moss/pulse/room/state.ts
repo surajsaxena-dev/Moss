@@ -8,6 +8,7 @@
  * (its shot number), a new view (the key of its panel), a new card.
  */
 import { create } from 'zustand';
+import type { AssistNeed } from '../assist.ts';
 import type { ChartKind } from '../shape.ts';
 import type { LineDraft } from './edits.ts';
 
@@ -52,8 +53,10 @@ export interface AssistCard {
   items: unknown[];
   /** A new card: its words appear one by one (once). */
   n: number;
-  /** The run stopped because Claude may not read the repo yet: the card offers the consent. */
-  consent?: boolean;
+  /** Your own words, for another try. */
+  prompt?: string | undefined;
+  /** What the run needs first (your OK, a sign-in, Claude Code): the card offers it. */
+  need?: AssistNeed | null;
 }
 
 export interface ReqUi {
@@ -204,10 +207,11 @@ export function togglePart(
 }
 
 /** Close each card of the page: the part, the lens, the tries, Copy as code. */
-export function closeCards(repoId: string, path: string): void {
+export function closeCards(repoId: string, path: string): boolean {
   const now = pageOf(repoId, path);
-  if (now.pop || now.lens || now.tries || now.copy)
-    patchPage(repoId, path, { pop: null, lens: null, tries: false, copy: false });
+  if (!now.pop && !now.lens && !now.tries && !now.copy) return false;
+  patchPage(repoId, path, { pop: null, lens: null, tries: false, copy: false });
+  return true;
 }
 
 let studioN = 0;

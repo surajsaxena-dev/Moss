@@ -294,6 +294,29 @@ describe('the assistant panel', () => {
     await context.close();
   });
 
+  it('asks you to sign in, keeps your question, and sends it when you are signed in', async () => {
+    env.claude.play([], false);
+    // Enigma keeps the state of an account for 30 seconds.
+    await env.engine.call('assist.providers', { refresh: true });
+    const { page, panel, context } = await openPanel();
+    await panel.getByTestId('ai-new').click();
+    const first = panel.getByTestId('ai-signin-first');
+    await first.waitFor({ timeout: 40_000 });
+    expect(await first.innerText()).toContain('Sign in to Claude');
+    await ask(panel, 'Which limit is the largest?');
+    await panel.getByTestId('ai-held').getByText('Which limit is the largest?').waitFor();
+    await shot(page, `ai-signed-out-${tag}`);
+    // The sign-in of the stand-in ends at once; from then on it says who you are.
+    env.claude.play([say('The max is the largest.')]);
+    await panel.getByTestId('ai-signin-go').click();
+    await expect
+      .poll(() => panel.getByTestId('ai-stream').innerText(), { timeout: 40_000 })
+      .toContain('The max is the largest.');
+    expect(await panel.getByTestId('ai-held').count()).toBe(0);
+    expect(await panel.getByTestId('ai-signin-first').count()).toBe(0);
+    await context.close();
+  });
+
   it('shows the views of the panel', async () => {
     env.claude.play([]);
     const { page, moss, panel, context } = await openPanel();

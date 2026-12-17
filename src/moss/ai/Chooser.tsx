@@ -23,9 +23,10 @@ import {
   thinkNote,
 } from './levels.ts';
 import {
+  modelsOf,
   modeOfSession,
+  nameOf,
   PROGRAM,
-  PROVIDER_NAME,
   programTitle,
   type SessionInfo,
   type Thread,
@@ -53,10 +54,18 @@ function NoModelsCard({
   name: string;
   program: string;
 }) {
+  // An assistant of your own has no install or sign-in of Moss: its form fixes both.
+  const own = s.provider === 'own';
   const words = {
-    missing: ['Not installed', `${programTitle(s.provider)} is not on this Mac.`],
-    'signed-out': ['Signed out', `Sign in to ${name} to see its models.`],
-    none: ['No models yet', `Moss could not read the list from ${program}.`],
+    missing: own
+      ? ['Not found', `Moss does not find the program of ${name}.`]
+      : ['Not installed', `${programTitle(s.provider)} is not on this Mac.`],
+    'signed-out': own
+      ? ['Needs a key', `${name} answers once it has its key.`]
+      : ['Signed out', `Sign in to ${name} to see its models.`],
+    none: own
+      ? ['No model list', `${name} picks its model itself.`]
+      : ['No models yet', `Moss could not read the list from ${program}.`],
   }[why];
   return (
     <div className="ai-nomodels" role="status" data-testid="ai-nomodels" data-why={why}>
@@ -64,7 +73,11 @@ function NoModelsCard({
         <strong>{words[0]}</strong>
         <small>{words[1]}</small>
       </div>
-      {why === 'missing' ? (
+      {own && why !== 'none' ? (
+        <Glint tone="p" size="sm" onClick={() => setView('accounts')}>
+          Change it
+        </Glint>
+      ) : own ? null : why === 'missing' ? (
         <Glint
           tone="p"
           size="sm"
@@ -147,9 +160,9 @@ export function Chooser({ thread, onClose }: { thread: Thread; onClose(): void }
     first.current?.focus();
   }, []);
 
-  const name = info?.name ?? PROVIDER_NAME[s.provider];
+  const name = useAi((st) => nameOf(st.providers, s.provider, s.profileId));
   const program = PROGRAM[s.provider];
-  const models: ModelInfo[] = info?.models ?? [];
+  const models: ModelInfo[] = modelsOf(info, s.profileId);
   const mode = over.mode ?? modeOfSession(s);
   const model = 'model' in over ? (over.model ?? null) : s.model;
   const effort = 'effort' in over ? (over.effort ?? null) : s.effort;
@@ -158,7 +171,9 @@ export function Chooser({ thread, onClose }: { thread: Thread; onClose(): void }
   const current = modelOf(models, model);
   const profile = info?.profiles.find((p) => p.id === s.profileId) ?? info?.profiles[0];
   const signedIn = profile ? profile.auth.signedIn || profile.hasKey : false;
-  const empty = info ? noModels(info.installed, signedIn, models) : null;
+  const empty = info
+    ? noModels(info.installed && profile?.installed !== false, signedIn, models)
+    : null;
   const list = splitModels(models, model, expanded);
   const uc = info?.ultracode;
   const ucShown = choices.length > 0 && uc != null && (uc.available || uc.reason !== null);

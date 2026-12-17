@@ -107,7 +107,7 @@ export function Own({ ext }: { ext: Installed }) {
 }
 
 function Does({ id, parts, have }: { id: string; parts: Parts; have: Installed | null }) {
-  const standing = parts.runsCode ? standingOf(id, parts) : null;
+  const standing = parts.runsCode ? standingOf(id) : null;
   const does = doesOf(parts);
   // What has no code (colors, icons, snippets) works in any case.
   const works = does.filter((d) => d.works && (standing?.is !== 'soon' || d.still));

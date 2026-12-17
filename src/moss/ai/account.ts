@@ -28,6 +28,22 @@ export function titleCase(word: string): string {
 
 export type AccountState = 'signed-in' | 'signed-out' | 'missing';
 
+/**
+ * Can an assistant answer with this profile: signed in (a key counts too), signed out, or is its
+ * program missing. null: Moss has not read the assistants yet.
+ */
+export function stateOfAccount(
+  info: ProviderInfo | undefined,
+  profileId: string | undefined,
+): AccountState | null {
+  if (!info) return null;
+  if (!info.installed) return 'missing';
+  const p = info.profiles.find((x) => x.id === profileId) ?? info.profiles[0];
+  // An assistant of your own: its program can be missing while the others are there.
+  if (p?.installed === false) return 'missing';
+  return p && (p.auth.signedIn || p.hasKey) ? 'signed-in' : 'signed-out';
+}
+
 export interface AccountRow {
   id: 'with' | 'email' | 'org' | 'plan' | 'account' | 'orgid' | 'program';
   label: string;
@@ -53,6 +69,7 @@ export const PROGRAM_LABEL: Record<ProviderId, string> = {
   claude: 'Claude Code',
   chatgpt: 'Codex',
   antigravity: 'Antigravity CLI',
+  own: 'Program',
 };
 
 /** "Claude Max account", "ChatGPT account", "Google account" or "API key". */

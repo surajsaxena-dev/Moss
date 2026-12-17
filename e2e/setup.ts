@@ -61,6 +61,11 @@ export default function setup(project: TestProject): void {
     throw new Error(`${devserver} is not there. Build it: cargo build -p enigma-devserver.`);
   if (!existsSync(fakeClaude))
     throw new Error(`${fakeClaude} is not there. Build it: cargo build -p enigma-assist --bins.`);
+  // A fake program of the Agent Client Protocol, for an assistant of your own (built with fake-claude).
+  const fakeAcp = process.env.MOSS_E2E_FAKE_ACP ?? join(TARGET, 'debug', 'fake-acp');
+  if (!existsSync(fakeAcp))
+    throw new Error(`${fakeAcp} is not there. Build it: cargo build -p enigma-assist --bins.`);
   project.provide('devserver', devserver);
   project.provide('fakeClaude', fakeClaude);
+  project.provide('fakeAcp', fakeAcp);
 }

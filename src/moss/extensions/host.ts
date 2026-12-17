@@ -11,6 +11,7 @@
 import type { Text } from '@codemirror/state';
 import { kernel, Turns } from '@engine';
 import { create } from 'zustand';
+import { isNotebook } from '../notebook/kinds.ts';
 
 /** What the extensions can do for a file now: "Hover", "Completion", "Format" and more. */
 export interface Can {
@@ -78,6 +79,18 @@ export interface Work {
   stop: boolean;
 }
 
+/** A kernel that an extension gives, for the notebooks of a type ("*": of each one). */
+export interface HostKernel {
+  id: string;
+  type: string;
+  label: string;
+  description?: string;
+  ext: string;
+  languages: string[];
+  /** The notebooks that the extension wants it for. */
+  first: Array<{ path: string | null }>;
+}
+
 export interface Home {
   state: 'off' | 'starting' | 'on' | 'failed';
   /** Why nothing runs: no extension with code, no consent for terminals, or no Node.js. */
@@ -88,6 +101,7 @@ export interface Home {
   commands: readonly ExtCommand[];
   views: readonly ExtView[];
   work: readonly Work[];
+  kernels: readonly HostKernel[];
   /** What the extensions can do, by the path of an open file. */
   can: Readonly<Record<string, Can>>;
 }
@@ -101,6 +115,7 @@ const OFF: Home = {
   commands: [],
   views: [],
   work: [],
+  kernels: [],
   can: {},
 };
 
@@ -161,6 +176,7 @@ const YOURS = new Set([
   'moss/accept',
   'moss/key',
   'moss/webview',
+  'moss/notebookRun',
 ]);
 const going = new Map<string, number>();
 const acted = new Map<string, number>();
@@ -261,7 +277,8 @@ export function textAt(repoId: string, path: string, version?: number): Text | n
 
 export function hostOpen(repoId: string, t: OpenText): void {
   const key = keyOf(repoId, t.path);
-  if (!running(repoId) || given.has(key)) return;
+  // The extensions know a notebook as its cells, not as a text (notebooks.ts).
+  if (!running(repoId) || given.has(key) || isNotebook(t.path)) return;
   given.set(key, { version: 1, had: [{ version: 1, doc: t.doc }] });
   const text = t.doc.toString();
   hostTell(repoId, 'textDocument/didOpen', {
@@ -497,6 +514,9 @@ function keep(repoId: string, method: string, p: Record<string, unknown>): void 
       return;
     case 'moss/status':
       patchHome(repoId, { status: (p.items as StatusItem[]) ?? [] });
+      return;
+    case 'moss/notebookKernels':
+      patchHome(repoId, { kernels: (p.kernels as HostKernel[]) ?? [] });
       return;
     case 'moss/progress': {
       const { done, ...rest } = p as unknown as Work & { done?: boolean };

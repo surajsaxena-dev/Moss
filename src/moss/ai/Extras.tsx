@@ -10,6 +10,8 @@ import { ChangeCard } from './ChangeCard.tsx';
 import * as k from './kernel.ts';
 import {
   BRIEF_FILES,
+  BUILT_IN,
+  type BuiltIn,
   briefStart,
   compareChanges,
   failuresOf,
@@ -26,6 +28,7 @@ import {
 import { Glint, Icon, ModelText } from './parts.tsx';
 import {
   ask,
+  assistantName,
   cancelProof,
   duetTurn,
   nextLeg,
@@ -39,8 +42,9 @@ import {
   writeAll,
 } from './store.ts';
 
+/** Relay and Duet take the assistants of Moss: an assistant of your own has no part in them yet. */
 const nextProvider = (p: ProviderId): ProviderId =>
-  PROVIDERS[(PROVIDERS.indexOf(p) + 1) % PROVIDERS.length] as ProviderId;
+  BUILT_IN[(BUILT_IN.indexOf(p as BuiltIn) + 1) % BUILT_IN.length] as ProviderId;
 
 // ---- Relay ----------------------------------------------------------------------------------------
 
@@ -349,6 +353,7 @@ export function DuetView({ repoId }: { repoId: string }) {
 
 export function OutboxView({ repoId }: { repoId: string }) {
   const provider = useAi((s) => s.provider);
+  const who = useAi(assistantName);
   const selection = useAi((s) => s.selection);
   const [sent, setSent] = useState<Array<{
     at: string;
@@ -371,7 +376,7 @@ export function OutboxView({ repoId }: { repoId: string }) {
   const latest = (sent ?? []).filter((r) => r.provider === provider).slice(-1)[0];
   return (
     <div className="ai-body-in">
-      <h2 className="ai-h2">What {PROVIDER_NAME[provider]} sees</h2>
+      <h2 className="ai-h2">What {who} sees</h2>
       <div>
         <div className="ai-ctxrow">
           <Icon name="list" />

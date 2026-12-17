@@ -38,7 +38,7 @@ import {
 import { useRequests } from '../sets.ts';
 import { rowsOf } from '../shape.ts';
 import { tryKey, useTries } from '../tries.ts';
-import { AssistToggle, askScript } from './Assist.tsx';
+import { AssistToggle, askScript, tellAssist } from './Assist.tsx';
 import { saveEdit, sendShown, sendTry, shownText } from './act.ts';
 import { Ico } from './icons.tsx';
 import { morphFrom } from './motion.tsx';
@@ -456,7 +456,7 @@ export function Studio() {
       editor.current?.setValue(next);
       setSay('');
     } catch (error) {
-      toast((error as Error).message, { tone: 'error' });
+      tellAssist(error);
     } finally {
       setWriting(false);
     }

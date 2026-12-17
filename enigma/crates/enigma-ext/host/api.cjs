@@ -31,7 +31,7 @@ const later = (what) => () => {
 };
 
 function createApi(host, ext) {
-  const { documents, features, settings, languages: langs, window: win, commands: table, debug: bugs } = host;
+  const { documents, features, settings, languages: langs, window: win, commands: table, debug: bugs, notebooks: books } = host;
   const log = (error, what) => host.failed(ext, error, what);
   /** A listener that fails writes into the log of its own extension. */
   const own = (event) => (fn, self, all) =>
@@ -102,11 +102,17 @@ function createApi(host, ext) {
       return win.theme;
     },
     onDidChangeActiveTextEditor: on.active, onDidChangeVisibleTextEditors: on.visible, onDidChangeTextEditorSelection: on.selection, onDidChangeTextEditorVisibleRanges: on.ranges, onDidChangeTextEditorOptions: on.options, onDidChangeTextEditorViewColumn: on.column,
-    visibleNotebookEditors: [], activeNotebookEditor: undefined, onDidChangeVisibleNotebookEditors: never, onDidChangeActiveNotebookEditor: never, onDidChangeNotebookEditorSelection: never, onDidChangeNotebookEditorVisibleRanges: never,
+    get visibleNotebookEditors() {
+      return books.editors();
+    },
+    get activeNotebookEditor() {
+      return books.active;
+    },
+    onDidChangeVisibleNotebookEditors: own(books.on.visible.event), onDidChangeActiveNotebookEditor: own(books.on.active.event), onDidChangeNotebookEditorSelection: own(books.on.selection.event), onDidChangeNotebookEditorVisibleRanges: never,
     onDidChangeActiveTerminal: on.terminalActive, onDidOpenTerminal: on.terminalOpen, onDidCloseTerminal: on.terminalClose, onDidChangeTerminalState: on.terminalState, onDidChangeTerminalShellIntegration: never, onDidStartTerminalShellExecution: never, onDidEndTerminalShellExecution: never,
     onDidChangeWindowState: on.state, onDidChangeActiveColorTheme: on.theme,
     showTextDocument: (target, a, b) => win.open(target, a, b),
-    showNotebookDocument: async () => later('notebooks of extensions')(),
+    showNotebookDocument: (x) => books.show(x),
     createTextEditorDecorationType: (o) => win.decorationType(o, ext),
     showInformationMessage: message('info'), showWarningMessage: message('warning'), showErrorMessage: message('error'),
     showQuickPick: (items, options, token) => win.pick(items, options, token, ext),
@@ -151,7 +157,10 @@ function createApi(host, ext) {
   };
   const workspace = {
     fs: host.fs,
-    rootPath: host.root, workspaceFolders: folder ? [folder] : undefined, name: folder?.name, workspaceFile: undefined, isTrusted: true, isAgentManaged: false, notebookDocuments: [],
+    rootPath: host.root, workspaceFolders: folder ? [folder] : undefined, name: folder?.name, workspaceFile: undefined, isTrusted: true, isAgentManaged: false,
+    get notebookDocuments() {
+      return books.list();
+    },
     onDidGrantWorkspaceTrust: never, onDidChangeWorkspaceFolders: never,
     getWorkspaceFolder: (uri) => (within(uri) ? folder : undefined),
     asRelativePath: (x, withName = false) => {
@@ -191,9 +200,9 @@ function createApi(host, ext) {
     },
     onDidOpenTextDocument: own(documents.onOpen.event), onDidCloseTextDocument: own(documents.onClose.event), onDidChangeTextDocument: own(documents.onChange.event), onDidSaveTextDocument: own(documents.onSave.event),
     onWillSaveTextDocument: (fn, self, all) => host.willSave.event(fn.bind(self), undefined, all),
-    openNotebookDocument: async () => later('notebooks of extensions')(),
-    registerNotebookSerializer: nothing,
-    onDidChangeNotebookDocument: never, onWillSaveNotebookDocument: never, onDidSaveNotebookDocument: never, onDidOpenNotebookDocument: never, onDidCloseNotebookDocument: never,
+    openNotebookDocument: (x, data) => books.document(x, data),
+    registerNotebookSerializer: (type, provider, options) => books.register(type, provider, options, ext),
+    onDidChangeNotebookDocument: own(books.on.change.event), onWillSaveNotebookDocument: never, onDidSaveNotebookDocument: own(books.on.save.event), onDidOpenNotebookDocument: own(books.on.open.event), onDidCloseNotebookDocument: own(books.on.close.event),
     onWillCreateFiles: never, onDidCreateFiles: own(host.filed.create.event), onWillDeleteFiles: never, onDidDeleteFiles: own(host.filed.delete.event), onWillRenameFiles: never, onDidRenameFiles: own(host.filed.rename.event),
     getConfiguration: (section, scope) => settings.view(section, languageOf(scope)),
     onDidChangeConfiguration: own(settings.onChange.event),
@@ -273,7 +282,7 @@ function createApi(host, ext) {
       createSourceControl: (id, label, rootUri) => ({ id, label, rootUri, inputBox: { value: '', placeholder: '', enabled: true, visible: true }, count: 0, createResourceGroup: (gid, name) => ({ id: gid, label: name, resourceStates: [], hideWhenEmpty: true, dispose() {} }), dispose() {} }),
     }),
     tests: quiet({ createTestController: (id, label) => ({ id, label, items: collection(), createRunProfile: () => ({ dispose() {}, onDidChangeDefault: never }), createTestRun: () => quiet({ token: base.NO_CANCEL, enqueued() {}, started() {}, skipped() {}, failed() {}, errored() {}, passed() {}, appendOutput() {}, end() {}, onDidDispose: never }), createTestItem: (tid, name, uri) => ({ id: tid, label: name, uri, children: collection(), tags: [], canResolveChildren: false, busy: false }), invalidateTestResults() {}, dispose() {} }) }),
-    notebooks: quiet({ createNotebookController: (id, type, label) => ({ id, notebookType: type, label, supportedLanguages: [], onDidChangeSelectedNotebooks: never, updateNotebookAffinity() {}, createNotebookCellExecution: later('notebooks of extensions'), dispose() {} }), createRendererMessaging: () => ({ onDidReceiveMessage: never, postMessage: async () => false }) }),
+    notebooks: quiet({ createNotebookController: (id, type, label, run) => books.controller(ext, id, type, label, run), createRendererMessaging: (id) => books.messaging(id) }),
     authentication: quiet({ getSession: async (provider, scopes, o) => (o?.createIfNone || o?.forceNewSession ? later('sign-in for extensions')() : undefined), getAccounts: async () => [] }),
     comments: quiet({ createCommentController: (id, label) => ({ id, label, createCommentThread: () => quiet({ dispose() {} }), dispose() {} }) }),
     chat: quiet({ createChatParticipant: () => quiet({ onDidReceiveFeedback: never, dispose() {} }) }),

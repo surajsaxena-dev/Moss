@@ -18,6 +18,7 @@ import {
   type MossPrefs,
   type PrefKey,
 } from './looks.ts';
+import { isNotebook } from './notebook/kinds.ts';
 import { setIde, showTab, useCode } from './store.ts';
 import {
   isThemeId,
@@ -665,7 +666,7 @@ export function switchTo(ide: IdeId): void {
   const front = s.active ? s.tabs.find((t) => t.id === s.active) : undefined;
   openRoom(ide);
   if (!front || front.binary || front.error) return;
-  const notebook = front.path.toLowerCase().endsWith('.ipynb');
+  const notebook = isNotebook(front.path);
   // A request of Pulse (.http) shows in each IDE, as its request page.
   const request = front.path.toLowerCase().endsWith('.http');
   if (request || notebook === (ideDef(ide).engine === 'notebook')) showTab(front.id);

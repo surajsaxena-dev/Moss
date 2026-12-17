@@ -36,6 +36,7 @@ import {
   withSecret,
   useVault as withVault,
 } from '../curl.ts';
+import { bodyFileOf } from '../format.ts';
 import { usePulseUi } from '../front.ts';
 import { valuesFor } from '../repo.ts';
 import { NO_PLACES, placeOf, runKey, sendRequest, usePulse } from '../run.ts';
@@ -43,10 +44,12 @@ import { useRequests } from '../sets.ts';
 import { AnswerPanel } from './AnswerPanel.tsx';
 import { AssistToggle } from './Assist.tsx';
 import { tidyUrl } from './edits.ts';
+import { chooseFile, FileRow, shortFiles } from './Files.tsx';
 import { BodyText, MaskedText } from './Floats.tsx';
 import { Ico } from './icons.tsx';
 import { canWrite, readFile, reload, say, writeFile } from './io.ts';
 import { AddressField, MethodPick } from './Line.tsx';
+import { tryFolder } from './manage.ts';
 import { fileOfTitle, titleFromPath } from './names.ts';
 import { useRoomUi } from './state.ts';
 
@@ -68,17 +71,19 @@ interface PlaceMatch {
   live: boolean;
 }
 
-/** The folders where a paste can go: each version of each collection, then the loose sets. */
+/** The folders where a paste can go: each version of each collection, the loose sets, and the requests to try. */
 function targetsOf(
   repo: ReturnType<typeof useRequests.getState>['repos'][string] | undefined,
 ): Array<{ dir: string; label: string }> {
-  if (!repo) return [{ dir: 'requests', label: 'requests' }];
+  const tries = { dir: tryFolder(repo), label: 'Untracked, to try' };
+  if (!repo) return [{ dir: 'requests', label: 'requests' }, tries];
   const out: Array<{ dir: string; label: string }> = [];
   for (const c of repo.collections)
     for (const v of c.versions) out.push({ dir: v.dir, label: `${c.name} ${v.name}` });
-  for (const s of repo.looseSets) out.push({ dir: s.dir, label: s.dir || 'the root' });
+  for (const s of repo.looseSets)
+    if (s.dir !== tries.dir) out.push({ dir: s.dir, label: s.dir || 'the root' });
   if (out.length === 0) out.push({ dir: 'requests', label: 'requests' });
-  return out;
+  return [...out, tries];
 }
 
 const NO_VALUES: ReadonlyMap<string, string> = new Map();
@@ -182,6 +187,9 @@ export function CurlSheet({ repoId }: { repoId: string }) {
     }
     setProblem(null);
     setParsed({ request: r.request, notes: r.notes });
+    void shortFiles(repoId, r.request).then((request) =>
+      setParsed((p) => (p?.request === r.request ? { ...p, request } : p)),
+    );
     const t = titleFromPath(r.request.method, r.request.url);
     setTitle(t);
     setNamed('path');
@@ -261,7 +269,7 @@ export function CurlSheet({ repoId }: { repoId: string }) {
     ? curlToHttp(
         // A header with no name is a row that you did not fill in yet.
         { ...vaulted, headers: vaulted.headers.filter(([n]) => n.trim() !== '') },
-        { title, url: tidyUrl(address) },
+        { title, path: variant?.path ?? path, url: tidyUrl(address) },
       )
     : '';
   const sendPath = variant ? variant.path : path;
@@ -305,6 +313,10 @@ export function CurlSheet({ repoId }: { repoId: string }) {
       ...r,
       headers: r.headers.map((h, k) => (k === i ? [name, meant(value)] : h)),
     }));
+
+  const changePart = (i: number, next: { file: string } | { value: string }) =>
+    change((r) => ({ ...r, parts: r.parts?.map((x, k) => (k === i ? { ...x, ...next } : x)) }));
+  const bodyFile = bodyFileOf(parsed?.request.body);
 
   /** Move the secrets to the vault (Rumi asks for each one). False when one did not go. */
   const toVault = async (): Promise<boolean> => {
@@ -595,40 +607,79 @@ export function CurlSheet({ repoId }: { repoId: string }) {
                 </button>
               </>
             ) : parsed.request.parts ? (
-              parsed.request.parts.map((p, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: the parts of a form keep their order
-                <div key={i} className="pr-row">
-                  <span className="pr-k" title={p.name}>
-                    {p.file !== undefined ? <Ico name="doc" size={11} /> : null} {p.name}
-                  </span>
-                  <input
-                    className="pr-in pr-v"
-                    value={p.file ?? p.value ?? ''}
-                    aria-label={p.file !== undefined ? `File of ${p.name}` : `Value of ${p.name}`}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      change((r) => ({
-                        ...r,
-                        parts: r.parts?.map((x, k) =>
-                          k !== i
-                            ? x
-                            : x.file !== undefined
-                              ? { ...x, file: v }
-                              : { ...x, value: v },
-                        ),
-                      }));
-                    }}
-                  />
-                </div>
-              ))
-            ) : (
-              <BodyText
-                body={parsed.request.body ?? ''}
-                json={
-                  parsed.request.bodyKind === 'json' || /^\s*[[{]/.test(parsed.request.body ?? '')
-                }
-                onChange={(body) => change((r) => withBody(r, body))}
+              <>
+                {parsed.request.parts.map((p, i) =>
+                  p.file !== undefined ? (
+                    <FileRow
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the parts of a form keep their order
+                      key={i}
+                      repoId={repoId}
+                      file={p.file}
+                      written={p.file}
+                      label={p.name}
+                      onChoose={(file) => changePart(i, { file })}
+                    />
+                  ) : (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the parts of a form keep their order
+                    <div key={i} className="pr-row">
+                      <span className="pr-k" title={p.name}>
+                        {p.name}
+                      </span>
+                      <input
+                        className="pr-in pr-v"
+                        value={p.value ?? ''}
+                        aria-label={`Value of ${p.name}`}
+                        onChange={(e) => changePart(i, { value: e.target.value })}
+                      />
+                    </div>
+                  ),
+                )}
+                <button
+                  type="button"
+                  className="pr-link is-add"
+                  onClick={() =>
+                    void chooseFile(repoId).then((file) => {
+                      if (file)
+                        change((r) => ({
+                          ...r,
+                          parts: [...(r.parts ?? []), { name: 'file', file }],
+                        }));
+                    })
+                  }
+                >
+                  + Add a file…
+                </button>
+              </>
+            ) : bodyFile !== null ? (
+              <FileRow
+                repoId={repoId}
+                file={bodyFile}
+                written={bodyFile}
+                onChoose={(file) => change((r) => withBody(r, `< ${file}`))}
+                onRemove={() => change((r) => withBody(r, ''))}
               />
+            ) : (
+              <>
+                <BodyText
+                  body={parsed.request.body ?? ''}
+                  json={
+                    parsed.request.bodyKind === 'json' || /^\s*[[{]/.test(parsed.request.body ?? '')
+                  }
+                  onChange={(body) => change((r) => withBody(r, body))}
+                />
+                <button
+                  type="button"
+                  className="pr-link is-add"
+                  onClick={() =>
+                    void chooseFile(repoId).then((file) => {
+                      if (file) change((r) => withBody(r, `< ${file}`));
+                    })
+                  }
+                  data-testid="pulse-curl-file"
+                >
+                  Send a file…
+                </button>
+              </>
             )}
           </div>
           <div className="pr-fill" data-testid="pulse-curl-fill">
@@ -784,6 +835,7 @@ const BODY_NAMES: Record<CurlRequest['bodyKind'], string> = {
   text: 'text',
   form: 'form',
   multipart: 'files and fields',
+  file: 'file',
 };
 
 /**

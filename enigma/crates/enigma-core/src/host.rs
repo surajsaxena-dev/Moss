@@ -20,8 +20,8 @@ pub trait Host: Send + Sync {
     fn confirm(&self, ask: Confirm) -> BoxFuture<bool>;
     /// The folder chooser of the system. None when you cancel.
     fn choose_folder(&self, message: String) -> BoxFuture<Option<PathBuf>>;
-    /// The file chooser of the system, for files with one ending ("vsix"). None when you cancel.
-    fn choose_file(&self, _message: String, _ending: &'static str) -> BoxFuture<Option<PathBuf>> {
+    /// The file chooser of the system, for any file, or for files with one ending ("vsix"). None when you cancel.
+    fn choose_file(&self, _message: String, _ending: Option<&'static str>) -> BoxFuture<Option<PathBuf>> {
         Box::pin(async { None })
     }
 }
@@ -50,7 +50,7 @@ impl Host for FixedHost {
         Box::pin(async move { folder })
     }
 
-    fn choose_file(&self, message: String, _ending: &'static str) -> BoxFuture<Option<PathBuf>> {
+    fn choose_file(&self, message: String, _ending: Option<&'static str>) -> BoxFuture<Option<PathBuf>> {
         self.choose_folder(message)
     }
 }

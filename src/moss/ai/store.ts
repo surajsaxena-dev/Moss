@@ -25,6 +25,7 @@ import { toast } from '../../ui/toast.ts';
 import { applySuggestion, save } from '../docs.ts';
 import { ensureWrite } from '../files/actions.ts';
 import { tabId } from '../store.ts';
+import { type AccountState, stateOfAccount } from './account.ts';
 import * as k from './kernel.ts';
 import {
   type AskKind,
@@ -36,7 +37,7 @@ import {
   keptEdits,
   mergeHunks,
   modeOfSession,
-  PROVIDER_NAME,
+  nameOf,
   type ProviderId,
   type Role,
   reduceEvent,
@@ -71,7 +72,8 @@ export type AiView =
   | 'relay'
   | 'outbox'
   | 'brief'
-  | 'proof';
+  | 'proof'
+  | 'own';
 
 export interface Selection {
   path: string;
@@ -111,18 +113,33 @@ export interface LooseChange extends Change {
   from: 'security';
 }
 
+/** A question that waits for its assistant: the words, and the assistant that they wait for. */
+interface Held {
+  text: string;
+  files: string[];
+  repoId: string;
+  provider: ProviderId;
+  /** Which assistant of your own (the provider "own" only). */
+  profileId?: string | undefined;
+}
+
 interface AiStore {
   open: boolean;
   view: AiView;
   provider: ProviderId;
   providers: k.ProviderInfo[] | null;
-  /** The session in front for each repo and provider ("repoId:provider" → session id). */
+  /**
+   * The session in front for each repo and provider ("repoId:provider" → session id). An assistant
+   * of your own is one for each profile ("repoId:own:profileId").
+   */
   current: Record<string, string>;
   threads: Record<string, Thread>;
   sessions: SessionInfo[];
   /** The hunks that you skipped, for each change id. */
   skipped: Record<string, number[]>;
   queue: Record<string, string[]>;
+  /** A question that waits for a sign-in (by `frontKey`): it goes when the assistant is ready. */
+  held: Record<string, Held>;
   attachments: Record<string, Array<{ id: string; name: string; size: number; masked: number }>>;
   selection: Selection | null;
   bloom: number;
@@ -135,7 +152,7 @@ interface AiStore {
   scan: k.ScanInfo | null;
   relay: RelayState | null;
   duet: DuetState | null;
-  /** The profile that new sessions of each provider use. */
+  /** The profile that new sessions of each provider use. For "own": the assistant of your own that is open. */
   profileOf: Partial<Record<ProviderId, string>>;
   /** The sign-ins and installs that run, each with its terminal ("kind:provider:profile"). */
   signins: Record<string, Signin>;
@@ -155,6 +172,7 @@ export const useAi = create<AiStore>(() => ({
   sessions: [],
   skipped: {},
   queue: {},
+  held: {},
   attachments: {},
   selection: null,
   bloom: 0,
@@ -172,9 +190,23 @@ export const useAi = create<AiStore>(() => ({
   reading: false,
 }));
 
-const keyOf = (repoId: string, provider: ProviderId) => `${repoId}:${provider}`;
 const set = useAi.setState;
 const get = useAi.getState;
+
+/**
+ * The key of an assistant in a repo. Each assistant of your own has its own (its profile), so two of
+ * them never share a conversation; with no profile, the one that is open.
+ */
+const keyOf = (repoId: string, provider: ProviderId, profileId = get().profileOf.own) =>
+  provider === 'own' ? `${repoId}:own:${profileId ?? ''}` : `${repoId}:${provider}`;
+
+/** The key of the assistant in front of a repo, in a state of the store. */
+export const frontKey = (s: AiStore, repoId: string, provider = s.provider): string =>
+  keyOf(repoId, provider, s.profileOf.own);
+
+/** The key under which a session can be in front. */
+export const sessionKey = (session: SessionInfo): string =>
+  keyOf(session.repoId, session.provider, session.profileId);
 
 function fail(error: unknown): void {
   const p = k.problemOf(error);
@@ -195,7 +227,7 @@ export function assistantWorking(s: AiStore, repoId: string | null): boolean {
 
 /** For the Assistant pill: the name of the open assistant, also before the list of them is read. */
 export function assistantName(s: AiStore): string {
-  return s.providers?.find((p) => p.id === s.provider)?.name ?? PROVIDER_NAME[s.provider];
+  return nameOf(s.providers, s.provider, s.profileOf.own);
 }
 
 export function closeAi(): void {
@@ -226,11 +258,86 @@ export async function loadProviders(deep = false, refresh = false): Promise<void
     const { providers } = await k.providers({ deep, refresh });
     if (mine < providersApplied) return;
     providersApplied = mine;
-    set((s) => ({ providers, deepAt: deep ? Date.now() : s.deepAt }));
+    set((s) => {
+      // An assistant of your own that you removed is no longer in front.
+      const own = providers.find((p) => p.id === 'own')?.profiles ?? [];
+      const gone = s.provider === 'own' && !own.some((p) => p.id === s.profileOf.own);
+      return {
+        providers,
+        deepAt: deep ? Date.now() : s.deepAt,
+        ...(gone ? { provider: 'claude' as const } : {}),
+      };
+    });
+    sendHeld();
   } catch (error) {
     // A deep look that fails keeps the list that is there.
     if (!deep) fail(error);
   }
+}
+
+/** The state of the account that the next question of a repo uses (null: not read yet). */
+export function accountFor(s: AiStore, repoId: string, provider = s.provider): AccountState | null {
+  const profileId = threadOf(s, repoId, provider)?.session.profileId ?? s.profileOf[provider];
+  return stateOfAccount(
+    s.providers?.find((p) => p.id === provider),
+    profileId,
+  );
+}
+
+/**
+ * Is the assistant ready to answer? A list that says "signed out" can be old (you signed in from a
+ * terminal), so Moss reads it again before it asks you to sign in.
+ */
+async function readyFor(repoId: string, provider: ProviderId): Promise<boolean> {
+  const ok = () => {
+    const state = accountFor(get(), repoId, provider);
+    return state === null || state === 'signed-in';
+  };
+  if (!get().providers) await loadProviders();
+  if (!ok()) await loadProviders(false, true);
+  return ok();
+}
+
+/** The assistants of Moss that could answer now in place of one that is signed out. */
+export function readyOthers(s: AiStore, repoId: string, provider = s.provider): ProviderId[] {
+  return (s.providers ?? [])
+    .map((p) => p.id)
+    .filter((id) => id !== provider && id !== 'own' && accountFor(s, repoId, id) === 'signed-in');
+}
+
+/** Send each question that waited for its sign-in, now that its assistant is ready. */
+function sendHeld(): void {
+  for (const q of Object.values(get().held)) {
+    const { repoId, provider } = q;
+    // A question for an assistant of your own waits while another one of yours is open.
+    if (provider === 'own' && q.profileId !== get().profileOf.own) continue;
+    if (accountFor(get(), repoId, provider) !== 'signed-in') continue;
+    dropHeld(repoId, provider);
+    if (get().provider === provider) set({ view: 'chat' });
+    void ask(repoId, q.text, q.files, provider);
+  }
+}
+
+export function dropHeld(repoId: string, provider = get().provider): void {
+  set((s) => {
+    const held = { ...s.held };
+    delete held[keyOf(repoId, provider)];
+    return { held };
+  });
+}
+
+/** Go on with another assistant: the question that waited for a sign-in goes to it. */
+export function goOnWith(provider: ProviderId, repoId: string): void {
+  const q = get().held[keyOf(repoId, get().provider)];
+  dropHeld(repoId);
+  chooseProvider(provider, repoId);
+  if (q) void ask(repoId, q.text, q.files, provider);
+}
+
+/** Show the sign-in of an assistant in the panel (the chat of a signed-out assistant asks for it). */
+export function askSignin(provider: ProviderId): void {
+  set({ open: true, view: 'chat', provider, problem: null });
+  void loadProviders();
 }
 
 /** How long a deep look stays good: the kernel keeps the models of Claude Code ten minutes. */
@@ -246,7 +353,7 @@ export function ensureModels(): void {
 
 /** The thread in front for a repo and the open provider. */
 export function threadOf(s: AiStore, repoId: string, provider = s.provider): Thread | null {
-  const id = s.current[keyOf(repoId, provider)];
+  const id = s.current[frontKey(s, repoId, provider)];
   return id ? (s.threads[id] ?? null) : null;
 }
 
@@ -263,13 +370,29 @@ function putThread(thread: Thread): void {
 
 function makeCurrent(session: SessionInfo): void {
   set((s) => ({
-    current: { ...s.current, [keyOf(session.repoId, session.provider)]: session.id },
+    current: { ...s.current, [sessionKey(session)]: session.id },
   }));
 }
 
-export function chooseProvider(provider: ProviderId, repoId: string | null): void {
-  set({ provider, view: 'chat', problem: null });
+/** Bring an assistant to the front. An assistant of your own names its profile. */
+export function chooseProvider(
+  provider: ProviderId,
+  repoId: string | null,
+  profileId?: string,
+): void {
+  set((s) => ({
+    provider,
+    view: 'chat',
+    problem: null,
+    ...(provider === 'own' && profileId ? { profileOf: { ...s.profileOf, own: profileId } } : {}),
+  }));
   if (repoId) void resume(repoId, provider);
+}
+
+/** Open the form that adds an assistant of your own. */
+export function addAssistant(): void {
+  set({ open: true, view: 'own', problem: null });
+  if (!get().providers) void loadProviders();
 }
 
 async function loadThread(sessionId: string): Promise<Thread> {
@@ -281,15 +404,18 @@ async function loadThread(sessionId: string): Promise<Thread> {
 
 /** Show the last session of a repo with a provider, with its turns. */
 export async function resume(repoId: string, provider: ProviderId): Promise<void> {
-  if (get().current[keyOf(repoId, provider)]) return;
+  const own = get().profileOf.own;
+  if (provider === 'own' && !own) return;
+  const key = keyOf(repoId, provider, own);
+  if (get().current[key]) return;
   try {
     const { sessions } = await k.listSessions(repoId);
     set({ sessions });
     const last = sessions
-      .filter((x) => x.provider === provider)
+      .filter((x) => x.provider === provider && (provider !== 'own' || x.profileId === own))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
     // A session that came to the front meanwhile (you asked, or opened a new one) stays in front.
-    if (!last || get().current[keyOf(repoId, provider)]) return;
+    if (!last || get().current[key]) return;
     makeCurrent(last);
     await loadThread(last.id);
   } catch (error) {
@@ -314,7 +440,13 @@ export async function loadSessions(repoId: string): Promise<void> {
 /** Open a session of the list: it comes to the front of its provider. */
 export async function openSession(session: SessionInfo): Promise<void> {
   makeCurrent(session);
-  set({ provider: session.provider, view: 'chat' });
+  set((s) => ({
+    provider: session.provider,
+    view: 'chat',
+    ...(session.provider === 'own'
+      ? { profileOf: { ...s.profileOf, own: session.profileId } }
+      : {}),
+  }));
   if (!get().threads[session.id]) await loadThread(session.id).catch(fail);
 }
 
@@ -621,7 +753,8 @@ export function setSelection(selection: Selection | null): void {
 
 /**
  * Ask in the session in front (a new one when there is none). While a turn
- * runs, the words wait in the queue. A repo without the consent of the
+ * runs, the words wait in the queue. An assistant that is signed out asks
+ * you to sign in first: the words wait. A repo without the consent of the
  * provider asks for it (Rumi's dialog) and asks again once.
  */
 export async function ask(
@@ -630,6 +763,17 @@ export async function ask(
   files: string[] = [],
   provider = get().provider,
 ): Promise<string | null> {
+  // Nobody is signed in: the question waits under the sign-in, and goes when the account is there.
+  if (!(await readyFor(repoId, provider))) {
+    const profileId = provider === 'own' ? get().profileOf.own : undefined;
+    set((s) => ({
+      held: {
+        ...s.held,
+        [keyOf(repoId, provider, profileId)]: { text, files, repoId, provider, profileId },
+      },
+    }));
+    return null;
+  }
   const thread = await sessionFor(repoId, provider);
   if (!thread) return null;
   const id = thread.session.id;
@@ -652,7 +796,7 @@ export async function ask(
     } catch (error) {
       const p = k.problemOf(error);
       if (!p.consent) throw p;
-      await k.consent(repoId, provider);
+      await k.consent(repoId, provider, thread.session.profileId);
       ({ turnId } = await k.send(id, text, context));
     }
     set({ selection: null });

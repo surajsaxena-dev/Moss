@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import { toast } from '../../ui/toast.ts';
 import { IDES } from '../ides.ts';
 import { forgetThemes, setTheme, themeChoiceOf, useMoss } from '../moss.ts';
+import { setKinds } from '../notebook/kinds.ts';
 import { type IdeThemeDef, setAddedThemes, type ThemeId } from '../themes.ts';
 import { keepThemes } from './cache.ts';
 import { loadIcons } from './fileicons.ts';
@@ -72,6 +73,7 @@ async function read(): Promise<void> {
   // In one step: the store never offers a theme that Moss does not know yet.
   putThemes(themes, list);
   loadGrammars(list);
+  setKinds(list);
   useExtensions.setState({ list, loaded: true });
 }
 

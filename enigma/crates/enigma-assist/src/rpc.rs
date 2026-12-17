@@ -1,5 +1,6 @@
 //! JSON-RPC over the stdio of a child process, one message per line. Codex (`codex app-server`)
-//! speaks it, and leaves out the `"jsonrpc": "2.0"` field.
+//! speaks it, and leaves out the `"jsonrpc": "2.0"` field. The agents of the Agent Client
+//! Protocol want the field: `spawn_jsonrpc` writes it.
 //!
 //! The child starts with no shell, a small environment and its own folder. A line longer than
 //! `MAX_LINE` stops the child: Moss never keeps an unbounded buffer. A request of the child (an
@@ -46,11 +47,30 @@ pub struct RpcChild {
     stderr: Arc<Mutex<String>>,
     exited: watch::Receiver<Option<i32>>,
     pid: u32,
+    /// Write `"jsonrpc": "2.0"` in each message.
+    jsonrpc: bool,
     _tracked: crate::util::Tracked,
 }
 
 impl RpcChild {
     pub fn spawn(command: &std::path::Path, args: &[String], env: &[(String, String)], cwd: PathBuf, on_notify: Notify, on_request: Request) -> Result<Arc<Self>> {
+        Self::start(command, args, env, cwd, on_notify, on_request, false)
+    }
+
+    /// The same, with `"jsonrpc": "2.0"` in each message (the Agent Client Protocol).
+    pub fn spawn_jsonrpc(command: &std::path::Path, args: &[String], env: &[(String, String)], cwd: PathBuf, on_notify: Notify, on_request: Request) -> Result<Arc<Self>> {
+        Self::start(command, args, env, cwd, on_notify, on_request, true)
+    }
+
+    fn start(
+        command: &std::path::Path,
+        args: &[String],
+        env: &[(String, String)],
+        cwd: PathBuf,
+        on_notify: Notify,
+        on_request: Request,
+        jsonrpc: bool,
+    ) -> Result<Arc<Self>> {
         let mut child = Command::new(command)
             .args(args)
             .env_clear()
@@ -98,6 +118,7 @@ impl RpcChild {
             stderr,
             exited,
             pid,
+            jsonrpc,
             _tracked: crate::util::track(pid),
         });
         let reader = rpc.clone();
@@ -183,7 +204,13 @@ impl RpcChild {
     }
 
     async fn write(&self, message: &Value) -> Result<()> {
-        let mut text = serde_json::to_string(message).map_err(|e| EngineError::internal(e.to_string()))?;
+        let mut message = message.clone();
+        if self.jsonrpc
+            && let Some(o) = message.as_object_mut()
+        {
+            o.insert("jsonrpc".to_owned(), json!("2.0"));
+        }
+        let mut text = serde_json::to_string(&message).map_err(|e| EngineError::internal(e.to_string()))?;
         text.push('\n');
         let mut guard = self.stdin.lock().await;
         let Some(stdin) = guard.as_mut() else { return Err(EngineError::unavailable("The program is not running.")) };

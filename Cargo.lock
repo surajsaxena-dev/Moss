@@ -1150,7 +1150,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "enigma"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "enigma-assist",
  "enigma-core",
@@ -1171,7 +1171,7 @@ dependencies = [
 
 [[package]]
 name = "enigma-assist"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "enigma-core",
@@ -1179,6 +1179,7 @@ dependencies = [
  "enigma-term",
  "libc",
  "regex",
+ "reqwest",
  "ring",
  "serde",
  "serde_json",
@@ -1190,7 +1191,7 @@ dependencies = [
 
 [[package]]
 name = "enigma-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "ring",
  "security-framework",
@@ -1203,7 +1204,7 @@ dependencies = [
 
 [[package]]
 name = "enigma-debug"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "enigma-core",
  "libc",
@@ -1216,7 +1217,7 @@ dependencies = [
 
 [[package]]
 name = "enigma-dev"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "enigma-core",
  "enigma-git",
@@ -1241,7 +1242,7 @@ dependencies = [
 
 [[package]]
 name = "enigma-devserver"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "axum",
  "enigma",
@@ -1264,7 +1265,7 @@ dependencies = [
 
 [[package]]
 name = "enigma-ext"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "enigma-core",
@@ -1282,7 +1283,7 @@ dependencies = [
 
 [[package]]
 name = "enigma-fs"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "enigma-core",
@@ -1303,7 +1304,7 @@ dependencies = [
 
 [[package]]
 name = "enigma-git"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "enigma-core",
  "regex",
@@ -1317,7 +1318,7 @@ dependencies = [
 
 [[package]]
 name = "enigma-jupyter"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "enigma-core",
  "libc",
@@ -1331,7 +1332,7 @@ dependencies = [
 
 [[package]]
 name = "enigma-lsp"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "enigma-core",
  "flate2",
@@ -1351,7 +1352,7 @@ dependencies = [
 
 [[package]]
 name = "enigma-net"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "aho-corasick",
  "async-compression",
@@ -1381,7 +1382,7 @@ dependencies = [
 
 [[package]]
 name = "enigma-run"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "enigma-core",
  "enigma-term",
@@ -1398,7 +1399,7 @@ dependencies = [
 
 [[package]]
 name = "enigma-term"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "enigma-core",
  "libc",
@@ -2771,10 +2772,11 @@ dependencies = [
 
 [[package]]
 name = "moss-app"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "aws-lc-rs",
  "enigma",
+ "enigma-lsp",
  "libc",
  "ring",
  "serde",

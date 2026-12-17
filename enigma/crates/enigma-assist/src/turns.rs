@@ -100,7 +100,7 @@ impl Assist {
     async fn begin_turn(self: &Arc<Self>, row: SessionRow, text: &str, ctx: SendContext) -> Result<Value> {
         let repo = self.core.repos.get(&row.repo_id)?;
         let name = row.provider.name();
-        if !self.has_consent(&repo.id, row.provider) {
+        if !self.has_consent(&repo.id, row.provider, &row.profile_id) {
             return Err(EngineError::denied(format!("Give consent first: {name} may read the code of \"{}\".", repo.name))
                 .with_details(json!({ "consent": "needed", "scope": consent_scope(row.provider), "repoId": repo.id })));
         }
@@ -354,6 +354,7 @@ impl Assist {
             ProviderId::Claude => claude::turn(&self.programs, req).await,
             ProviderId::Chatgpt => codex::turn(&self.programs, req).await,
             ProviderId::Antigravity => antigravity::turn(&self.programs, req).await,
+            ProviderId::Own => crate::own::turn(&self.programs, req).await,
         };
         for t in &timers {
             t.abort();

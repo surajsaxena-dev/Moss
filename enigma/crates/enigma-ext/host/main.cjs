@@ -22,6 +22,7 @@ const { Webs } = require('./web.cjs');
 const { holds } = require('./when.cjs');
 const { Wire } = require('./wire.cjs');
 const { Debug, quote } = require('./debug.cjs');
+const { Notebooks } = require('./notebooks.cjs');
 const T = require('./types.cjs');
 
 /** The version of the VS Code API that Moss offers. Extensions compare it. */
@@ -90,6 +91,7 @@ class Host {
     this.wire = wire;
     this.root = init.root || null;
     this.theme = init.theme;
+    this.colors = init.colors;
     this.storage = init.storage;
     this.home = path.join(init.storage, '.home');
     this.apiVersion = API;
@@ -116,6 +118,7 @@ class Host {
     this.window = new Window(this);
     this.webs = new Webs(this);
     this.debug = new Debug(this);
+    this.notebooks = new Notebooks(this);
     const saving = new Set();
     this.willSave = {
       all: saving,
@@ -220,6 +223,8 @@ class Host {
     for (const k of [].concat(c.commands ?? [])) events.add(`onCommand:${k.command}`);
     for (const l of [].concat(c.languages ?? [])) if (l?.id) events.add(`onLanguage:${l.id}`);
     for (const v of Object.values(c.views ?? {}).flat()) if (v?.id) events.add(`onView:${v.id}`);
+    for (const n of [].concat(c.notebooks ?? [])) if (n?.type) events.add(`onNotebook:${n.type}`);
+    for (const r of [].concat(c.notebookRenderer ?? [])) if (r?.id) events.add(`onRenderer:${r.id}`);
     x.events = events;
     this.languages.contribute(c.languages);
     this.settings.contribute(manifest);
@@ -278,6 +283,7 @@ class Host {
   /** A new page of Moss knows nothing yet: say everything once more. It opens its files again itself. */
   again() {
     for (const d of this.documents.list()) if (d._shown) this.documents.close(d.uri);
+    this.notebooks.again();
     this.tellColors();
     for (const x of this.extensions.values()) if (x.state !== 'data' && x.state !== 'waiting') this.tell(x);
     this.window.again();
@@ -373,26 +379,37 @@ class Host {
   value(key) {
     if (this.contexts.has(key)) return this.contexts.get(key);
     const doc = this.window.active?.document;
+    const book = this.notebooks.active?.notebook;
+    const uri = book?.uri ?? doc?.uri;
     if (key.startsWith('config.')) return this.settings.get(key.slice(7), doc?.languageId);
     switch (key) {
       case 'editorLangId':
       case 'resourceLangId':
         return doc?.languageId;
       case 'resourceExtname':
-        return doc && path.extname(doc.fileName);
+        return uri && path.extname(uri.path);
       case 'resourceFilename':
-        return doc && path.basename(doc.fileName);
+        return uri && path.basename(uri.path);
       case 'resourcePath':
-        return doc?.fileName;
+        return uri?.fsPath;
       case 'resourceScheme':
-        return doc?.uri.scheme;
+        return uri?.scheme;
+      case 'notebookType':
+        return book?.notebookType;
+      case 'activeEditor':
+        return book && 'workbench.editor.notebook';
+      case 'notebookEditorFocused':
+        return Boolean(book);
+      case 'notebookKernel':
+        return this.notebooks.controllers.get(book?._own.kernel)?.face.id;
       case 'editorIsOpen':
       case 'editorFocus':
       case 'editorTextFocus':
       case 'textInputFocus':
+        return Boolean(doc);
       case 'resourceSet':
       case 'isFileSystemResource':
-        return Boolean(doc);
+        return Boolean(uri);
       case 'editorHasSelection':
         return Boolean(doc) && !this.window.active.selection.isEmpty;
       case 'inDebugMode':
@@ -635,6 +652,8 @@ class Host {
   // ---- Changes to texts ----
 
   async applyEdit(w) {
+    const books = (w?._all ?? []).filter((e) => e.kind === 'notebook');
+    if (books.length && !(await this.notebooks.edit(books))) return false;
     const full = workspaceEdit(w);
     const own = [];
     full.documentChanges = full.documentChanges.filter((c) => {
@@ -725,6 +744,16 @@ class Host {
         await this.wake(`onCustomEditor:${p.type}`);
         return this.webs.custom(p.type, await this.documents.load(Uri.parse(p.uri)));
       }
+      case 'moss/notebookRead':
+        return this.notebooks.read(p);
+      case 'moss/notebookWrite':
+        return this.notebooks.write(p);
+      case 'moss/notebookRun':
+        return this.notebooks.run(p);
+      case 'moss/notebookStop':
+        return this.notebooks.stop(p);
+      case 'moss/notebookDraw':
+        return this.notebooks.draw(p);
       case 'moss/runBranch': {
         const one = this.window.trees.get(p.view);
         const i = one?.items.get(p.key);
@@ -789,6 +818,12 @@ class Host {
         return this.debug.tell(p.session, p.message);
       case 'moss/debugClose':
         return this.debug.ended(p.session);
+      case 'moss/notebook':
+        return this.notebooks.take(p);
+      case 'moss/notebookClose':
+        return this.notebooks.close(p);
+      case 'moss/notebookFront':
+        return this.notebooks.front(p);
       case 'moss/webEvent':
         return this.webs.heard(p);
       case 'moss/theme':

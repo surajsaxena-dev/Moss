@@ -93,6 +93,9 @@ beforeEach(() => {
     deepAt: null,
     reading: false,
     problem: null,
+    provider: 'claude',
+    profileOf: {},
+    held: {},
   });
   answers.set('repo.access', () => ({
     access: [{ repoId: REPO, agent: true, write: false, shell: false }],
@@ -534,5 +537,92 @@ describe('the list of assistants', () => {
     store.useAi.setState({ provider: 'chatgpt' });
     expect(store.assistantName(store.useAi.getState())).toBe('ChatGPT');
     store.useAi.setState({ provider: 'claude' });
+  });
+});
+
+describe('assistants of your own', () => {
+  type ProviderInfo = import('../src/moss/ai/model.ts').ProviderInfo;
+  const mine = (id: string, profileId: string) => session({ id, provider: 'own', profileId });
+  const ownInfo = (ids: string[]): ProviderInfo => ({
+    id: 'own',
+    name: 'Your own',
+    installed: ids.length > 0,
+    version: null,
+    install: null,
+    models: [],
+    problem: null,
+    consentScope: '',
+    canFork: false,
+    profiles: ids.map((id) => ({
+      id,
+      name: id === 'p_a' ? 'Gemini' : 'Local',
+      createdAt: '2026-12-01T10:00:00Z',
+      hasKey: false,
+      auth: { signedIn: true, method: null, plan: null, account: null },
+      problem: null,
+      budget: { dailyUsd: null, dailyTokens: null },
+      own: { kind: 'agent', command: 'gemini', args: [] },
+      installed: true,
+    })),
+  });
+
+  it('keeps a conversation for each one, apart from the others', async () => {
+    answers.set('assist.sessions', () => ({
+      sessions: [session(), mine('as_own1', 'p_a'), mine('as_own2', 'p_b')],
+    }));
+    answers.set('assist.session.get', (a) => ({
+      session: mine(a.sessionId as string, a.sessionId === 'as_own1' ? 'p_a' : 'p_b'),
+      turns: [],
+    }));
+    store.chooseProvider('own', REPO, 'p_a');
+    await vi.waitFor(() =>
+      expect(store.threadOf(store.useAi.getState(), REPO)?.session.id).toBe('as_own1'),
+    );
+    store.chooseProvider('own', REPO, 'p_b');
+    await vi.waitFor(() =>
+      expect(store.threadOf(store.useAi.getState(), REPO)?.session.id).toBe('as_own2'),
+    );
+    const s = store.useAi.getState();
+    expect(s.current[`${REPO}:own:p_a`]).toBe('as_own1');
+    expect(store.threadOf(s, REPO, 'claude')?.session.id).toBe('as_abc123');
+    expect(store.sessionKey(mine('as_own1', 'p_a'))).toBe(`${REPO}:own:p_a`);
+  });
+
+  it('opens a session of the list with its own assistant in front', async () => {
+    answers.set('assist.session.get', () => ({ session: mine('as_own2', 'p_b'), turns: [] }));
+    await store.openSession(mine('as_own2', 'p_b'));
+    expect(store.useAi.getState().provider).toBe('own');
+    expect(store.useAi.getState().profileOf.own).toBe('p_b');
+  });
+
+  it('asks for the consent of the one that answers, and names it', async () => {
+    store.useAi.setState({
+      provider: 'own',
+      profileOf: { own: 'p_a' },
+      providers: [ownInfo(['p_a', 'p_b'])],
+      threads: { as_own1: { session: mine('as_own1', 'p_a'), turns: [] } },
+      current: { [`${REPO}:own:p_a`]: 'as_own1' },
+    });
+    expect(store.assistantName(store.useAi.getState())).toBe('Gemini');
+    let first = true;
+    answers.set('assist.send', async () => {
+      if (!first) return { turnId: 'at_1' };
+      first = false;
+      // The error class of the client itself: the store reads the consent from it.
+      const { KernelCallError: ClientError } = await import('@engine');
+      throw new ClientError('E_DENIED', 'Allow it first.', { consent: 'needed' });
+    });
+    answers.set('assist.consent', () => ({ granted: true }));
+    expect(await store.ask(REPO, 'hi')).toBe('at_1');
+    expect(called('assist.consent')).toEqual([
+      ['assist.consent', { repoId: REPO, provider: 'own', profileId: 'p_a' }],
+    ]);
+  });
+
+  it('goes back to Claude when the one in front is removed', async () => {
+    store.useAi.setState({ provider: 'own', profileOf: { own: 'p_a' } });
+    answers.set('assist.providers', () => ({ providers: [ownInfo(['p_b'])] }));
+    await store.loadProviders();
+    expect(store.useAi.getState().provider).toBe('claude');
   });
 });

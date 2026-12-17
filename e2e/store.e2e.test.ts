@@ -150,6 +150,14 @@ const stepper: Extension = {
   more: { main: './main.js', activationEvents: ['onNotebook:stepper'] },
   files: { 'main.js': 'exports.activate = () => {};' },
 };
+const jupyter: Extension = {
+  ...stepper,
+  id: 'ms-toolsai.jupyter',
+  name: 'Jupyter',
+  description: 'Jupyter notebooks.',
+  contributes: { notebooks: [{ type: 'jupyter-notebook', displayName: 'Jupyter' }] },
+  more: { main: './main.js', activationEvents: ['onNotebook:jupyter-notebook'] },
+};
 const spoiled: Extension = {
   ...harbor,
   id: 'acme.spoiled',
@@ -174,7 +182,8 @@ beforeAll(async () => {
     claude: true,
     hooks: ({ base }) => {
       const g = new PretendGallery(base);
-      for (const e of [harbor, ember, pebble, shorthand, tables, tidy, stepper]) g.publish(e);
+      for (const e of [harbor, ember, pebble, shorthand, tables, tidy, stepper, jupyter])
+        g.publish(e);
       g.publish(spoiled, true);
       looseFile = g.vsix(loose);
       const most = { sort: 'downloadCount' } as const;
@@ -183,7 +192,7 @@ beforeAll(async () => {
       g.answer({ ...themes, query: 'icon theme' }, [pebble.id, harbor.id]);
       g.answer({ ...most, category: 'Snippets', query: 'snippets' }, [shorthand.id]);
       g.answer({ ...most, category: 'Formatters' }, [tidy.id]);
-      g.answer({ ...most, category: 'Notebooks' }, [stepper.id]);
+      g.answer({ ...most, category: 'Notebooks' }, [stepper.id, jupyter.id]);
       g.answer(most, [tidy.id, harbor.id, pebble.id]);
       g.answer({ query: 'harbor' }, [harbor.id]);
       g.answer({ query: 'spoiled' }, [spoiled.id]);
@@ -376,24 +385,26 @@ describe('The extension store', () => {
     await context.close();
   });
 
-  it('says that the support of notebooks is coming, and does not install it', async () => {
+  it('says which extensions do not do their work yet, and does not install them', async () => {
     const { context, page, problems, moss } = await open();
     await openStore(moss);
     await moss.getByTestId('store-go-notebooks').click();
+    // A notebook of an extension works.
+    expect(await moss.getByTestId(`ext-get-${stepper.id}`).textContent()).toBe('Get');
     // The list does not promise an install: its button opens the page.
-    expect(await moss.getByTestId(`ext-get-${stepper.id}`).count()).toBe(0);
-    const see = moss.getByTestId(`ext-see-${stepper.id}`);
+    expect(await moss.getByTestId(`ext-get-${jupyter.id}`).count()).toBe(0);
+    const see = moss.getByTestId(`ext-see-${jupyter.id}`);
     expect(await see.textContent()).toBe('Coming soon');
     await see.click();
     const detail = moss.getByTestId('ext-page');
-    await detail.getByText('Coming soon: 1 kind of notebook.').waitFor();
-    expect(await moss.getByTestId(`ext-no-${stepper.id}`).textContent()).toBe('Coming soon');
+    await detail.getByText('Moss runs Jupyter notebooks itself').waitFor();
+    expect(await moss.getByTestId(`ext-no-${jupyter.id}`).textContent()).toBe('Coming soon');
     await shot(page, `store-soon-${tag}`);
     expect(await have()).toEqual([]);
     // Esc goes one step back, to the list.
     await page.keyboard.press('Escape');
-    await card(moss, stepper).waitFor();
-    expect(await moss.getByTestId(`ext-no-${stepper.id}`).count()).toBe(1);
+    await card(moss, jupyter).waitFor();
+    expect(await moss.getByTestId(`ext-no-${jupyter.id}`).count()).toBe(1);
     await noProblems(page, problems);
     await context.close();
   });

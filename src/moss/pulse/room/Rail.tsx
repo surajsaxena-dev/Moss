@@ -4,15 +4,17 @@
  * "Paste a cURL". A click on a collection opens its current version; a
  * click on a pill opens that version; "+" makes a new version (NewVersion).
  * The "+" of the head makes a new collection (NewCollection), also from a
- * loose set.
+ * loose set. The requests that git does not track yet are under Untracked.
  */
 import { useState } from 'react';
 import type { Collection, Version } from '../collections.ts';
 import { usePulseUi } from '../front.ts';
 import type { RepoRequests } from '../sets.ts';
 import { Ico } from './icons.tsx';
+import { inTryFolder } from './manage.ts';
 import { NewCollection } from './NewCollection.tsx';
 import { NewVersion } from './NewVersion.tsx';
+import { Untracked } from './Untracked.tsx';
 
 /** Open a set (a version or a loose set) in the room. */
 export function openSet(dir: string): void {
@@ -38,12 +40,27 @@ export function currentOf(c: Collection): Version | null {
   );
 }
 
-export function Rail({ repoId, repo }: { repoId: string; repo: RepoRequests }) {
+export function Rail({
+  repoId,
+  repo,
+  git,
+  fresh,
+}: {
+  repoId: string;
+  repo: RepoRequests;
+  /** The project has a git repository. */
+  git: boolean;
+  /** Git does not track this request yet. */
+  fresh(path: string): boolean;
+}) {
   const setDir = usePulseUi((s) => s.roomSet);
   const [adding, setAdding] = useState<{ dir: string; at: DOMRect } | null>(null);
   const [making, setMaking] = useState<DOMRect | null>(null);
   const { collection: here } = versionAt(repo, setDir);
-  const loose = repo.looseSets.find((s) => s.dir === setDir && s.dir !== '') ?? null;
+  const untracked = repo.requests.filter((r) => fresh(r.path));
+  // The folder of the requests to try shows its requests under Untracked, not as a set.
+  const looseSets = repo.looseSets.filter((s) => !s.files.every((f) => inTryFolder(f) && fresh(f)));
+  const loose = looseSets.find((s) => s.dir === setDir && s.dir !== '') ?? null;
   return (
     <aside className="pr-rail" aria-label="Collections" data-testid="pulse-rail">
       <div className="pr-rail-h">
@@ -129,12 +146,12 @@ export function Rail({ repoId, repo }: { repoId: string; repo: RepoRequests }) {
           </div>
         );
       })}
-      {repo.looseSets.length > 0 ? (
+      {looseSets.length > 0 ? (
         <>
           <div className="pr-cap pr-rail-sub">
             <b>Loose sets</b>
           </div>
-          {repo.looseSets.map((s) => (
+          {looseSets.map((s) => (
             <div key={s.dir} className={`pr-coll ${setDir === s.dir ? 'is-on' : ''}`}>
               <button
                 type="button"
@@ -151,6 +168,7 @@ export function Rail({ repoId, repo }: { repoId: string; repo: RepoRequests }) {
           ))}
         </>
       ) : null}
+      <Untracked repoId={repoId} requests={untracked} git={git} />
       <div className="pr-rail-foot">
         <button
           type="button"

@@ -52,6 +52,8 @@ declare module 'vitest' {
     devserver: string;
     /** The stand-in for Claude Code (`fake-claude` of enigma-assist): a test never runs a real assistant. */
     fakeClaude: string;
+    /** A fake program of the Agent Client Protocol (`fake-acp`), for an assistant of your own. */
+    fakeAcp: string;
   }
 }
 
@@ -98,8 +100,8 @@ export type ClaudeStep = Record<string, unknown>;
  * through them, and the stand-in reports what ran. It has no account and no network.
  */
 export interface FakeClaude {
-  /** Play these steps in the next turn (the models and the account stay those of the stand-in). */
-  play(steps: ClaudeStep[]): void;
+  /** Play these steps in the next turn. The account of the stand-in is signed in, unless you say no. */
+  play(steps: ClaudeStep[], signedIn?: boolean): void;
   /** What the stand-in logged (its arguments, its environment, what ran), oldest first. */
   log(): Array<Record<string, unknown>>;
 }
@@ -383,20 +385,22 @@ const CLAUDE_MODELS = [
 /** The stand-in for Claude Code reads its script from `.fake-claude` in the HOME of the test. */
 function fakeClaude(user: string): FakeClaude {
   const folder = join(user, '.fake-claude');
-  const play = (steps: ClaudeStep[]) => {
+  const play = (steps: ClaudeStep[], signedIn = true) => {
     mkdirSync(folder, { recursive: true });
     writeFileSync(
       join(folder, 'script.json'),
       JSON.stringify({
         model: 'claude-fake-1',
-        auth: {
-          loggedIn: true,
-          authMethod: 'claude.ai',
-          apiProvider: 'firstParty',
-          email: 'sam@example.com',
-          orgName: 'Acme',
-          subscriptionType: 'max',
-        },
+        auth: signedIn
+          ? {
+              loggedIn: true,
+              authMethod: 'claude.ai',
+              apiProvider: 'firstParty',
+              email: 'sam@example.com',
+              orgName: 'Acme',
+              subscriptionType: 'max',
+            }
+          : { loggedIn: false, authMethod: 'none' },
         account: { email: 'sam@example.com' },
         models: CLAUDE_MODELS,
         steps,

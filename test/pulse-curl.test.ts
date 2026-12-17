@@ -9,6 +9,7 @@ import {
   type CurlRequest,
   type CurlResult,
   curlToHttp,
+  fromRoot,
   movesAfter,
   type PlainRequest,
   parseCurl,
@@ -240,7 +241,7 @@ describe('a pasted curl command', () => {
     expect(u.notes).toEqual([
       {
         flag: '--data-urlencode',
-        text: 'Pulse cannot read a file from the paste. Paste its text in the body.',
+        text: 'Pulse sends a file as the whole body or as a part of a form. Write its text here.',
       },
     ]);
     const j = read(`curl --json '{"a":1}' https://a.dev/`).request;
@@ -260,18 +261,66 @@ describe('a pasted curl command', () => {
     ]);
   });
 
-  it('notes a file that the paste names: Pulse cannot read it', () => {
-    const r = read('curl https://a.dev/ -d @body.json -H @headers.txt -b cookies.txt');
-    expect(r.request.method).toBe('POST');
-    expect(r.request.body).toBe('');
+  it('keeps the path of a file that is the body, and notes the files that it cannot send', () => {
+    const r = read('curl https://a.dev/ -d @./body.json -H @headers.txt -b cookies.txt');
+    expect(r.request).toMatchObject({
+      method: 'POST',
+      body: '< body.json',
+      bodyKind: 'file',
+      headers: [['Content-Type', 'application/json']],
+    });
     expect(r.notes).toEqual([
-      { flag: '-d', text: 'Pulse cannot read a file from the paste. Paste its text in the body.' },
       { flag: '-H', text: 'Pulse cannot read a file of headers. Write each header with -H.' },
       {
         flag: '-b',
         text: 'Pulse cannot read a cookie file. Write the cookies in a Cookie header.',
       },
     ]);
+    const bin = read('curl https://a.dev/ --data-binary "@$HOME/My Files/a.bin"').request;
+    expect(bin.body).toBe('< ~/My Files/a.bin');
+    expect(bin.headers).toEqual([['Content-Type', 'application/x-www-form-urlencoded']]);
+    expect(read('curl --json @/tmp/a.json https://a.dev/').request).toMatchObject({
+      body: '< /tmp/a.json',
+      headers: [
+        ['Content-Type', 'application/json'],
+        ['Accept', 'application/json'],
+      ],
+    });
+    // -T sends a PUT, and a folder gets the name of the file.
+    const put = read('curl -T "out/a b.zip" https://a.dev/files/?x=1').request;
+    expect(put).toMatchObject({ method: 'PUT', body: '< out/a b.zip', headers: [] });
+    expect(put.url).toBe('https://a.dev/files/a%20b.zip?x=1');
+    // A file next to a text is no body that Pulse can send: it says so.
+    const two = read('curl https://a.dev/ -d a=1 -d @more.txt');
+    expect(two.request.body).toBe('a=1');
+    expect(two.notes).toEqual([
+      {
+        flag: '-d',
+        text: 'Pulse sends a file as the whole body or as a part of a form. Write its text here.',
+      },
+    ]);
+    expect(read('curl https://a.dev/ -d @-').request.body).toBe('');
+  });
+
+  it('writes the file of a body from the folder of the request, and back from the root', () => {
+    const r = read('curl https://a.dev/ --data-binary @data/a.json').request;
+    const text = curlToHttp(r, { title: 'File', path: 'requests/shop/file.http' });
+    expect(text).toBe(
+      '# File\nPOST https://a.dev/\nContent-Type: application/json\n\n< ../../data/a.json\n',
+    );
+    const doc = parseRequest(text);
+    expect(doc.problems).toEqual([]);
+    const plain = { method: 'POST', url: 'https://a.dev/', headers: [], body: doc.body };
+    expect(toCurl(fromRoot('requests/shop/file.http', plain))).toBe(
+      "curl 'https://a.dev/' \\\n  --data-binary '@data/a.json'",
+    );
+    const home = { ...plain, body: '< ~/a "b".json' };
+    expect(toCurl(home)).toBe(
+      'curl \'https://a.dev/\' \\\n  --data-binary "@$HOME/a \\"b\\".json"',
+    );
+    expect(read(toCurl(home)).request.body).toBe(home.body);
+    expect(toFetch(home)).toContain('await openAsBlob(process.env.HOME + "/a \\"b\\".json")');
+    expect(toPython(home)).toContain('open(os.path.expanduser("~/a \\"b\\".json"), "rb")');
   });
 
   it('reads -u as a Basic Authorization, and its password as a secret', () => {
@@ -309,7 +358,7 @@ describe('a pasted curl command', () => {
       bodyKind: 'multipart',
       parts: [
         { name: 'title', value: 'Spring sale' },
-        { name: 'logo', file: './images/logo.png', type: 'image/png' },
+        { name: 'logo', file: 'images/logo.png', type: 'image/png' },
         { name: 'doc', file: 'my;file.pdf' },
         { name: 'note', value: 'hi', type: 'text/plain' },
         { name: 'raw', value: '@not-a-file' },
@@ -318,7 +367,10 @@ describe('a pasted curl command', () => {
       settings: {},
     });
     expect(r.notes).toEqual([
-      { flag: '-F', text: 'Pulse cannot read a file from the paste. Paste its text in the body.' },
+      {
+        flag: '-F',
+        text: 'Pulse sends a file as the whole body or as a part of a form. Write its text here.',
+      },
     ]);
   });
 

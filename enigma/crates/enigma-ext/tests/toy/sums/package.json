@@ -1,0 +1,21 @@
+{
+  "publisher": "acme",
+  "name": "sums",
+  "version": "1.0.0",
+  "displayName": "Sums",
+  "description": "Notebooks of sums, for the tests of Moss.",
+  "categories": ["Notebooks"],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [{ "id": "sums" }],
+    "commands": [
+      { "command": "sums.new", "title": "New notebook", "category": "Sums" },
+      { "command": "sums.total", "title": "Add a cell with the total", "category": "Sums", "enablement": "notebookType == 'sums-book'" }
+    ],
+    "notebooks": [
+      { "type": "sums-book", "displayName": "Sums", "selector": [{ "filenamePattern": "*.sums" }] },
+      { "type": "sums-text", "displayName": "Sums in a text", "selector": [{ "filenamePattern": "*.txt" }] }
+    ],
+    "notebookRenderer": [{ "id": "sums-bars", "displayName": "Bars", "entrypoint": "./renderer.js", "mimeTypes": ["application/vnd.sums.bars+json"], "requiresMessaging": "optional" }]
+  }
+}

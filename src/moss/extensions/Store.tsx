@@ -141,11 +141,7 @@ function Rail({ place }: { place: Place }) {
       {row({ at: 'installed' }, 'Installed', 'installed', have ? String(have) : undefined)}
       <i className="mx-rail-line" aria-hidden />
       <div className="mx-rail-kinds">
-        {KINDS.filter((k) => !k.soon).map((k) => row({ at: 'kind', kind: k.id }, k.name, k.glyph))}
-        <p className="mx-rail-cap" title="Moss has no place for these yet">
-          Coming soon
-        </p>
-        {KINDS.filter((k) => k.soon).map((k) => row({ at: 'kind', kind: k.id }, k.name, k.glyph))}
+        {KINDS.map((k) => row({ at: 'kind', kind: k.id }, k.name, k.glyph))}
       </div>
       <button
         type="button"
@@ -373,7 +369,7 @@ function List() {
       ) : (
         <div className="mx-grid" data-testid="store-list">
           {cards.map((c) => (
-            <ExtensionCard key={c.id} card={c} kind={kind} />
+            <ExtensionCard key={c.id} card={c} />
           ))}
           {!found || found.state === 'loading' ? <Ghosts n={cards.length ? 3 : 9} /> : null}
         </div>

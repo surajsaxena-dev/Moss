@@ -6,13 +6,28 @@
  * to write". Assist never writes a file and never sends a request by itself.
  */
 
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Orb } from '../../../ui/fx/index.ts';
-// Assistant panels: ask from anywhere.
+import { toast } from '../../../ui/toast.ts';
+// Assistant panels: ask from anywhere, and sign in.
 import { askAbout } from '../../ai/index.tsx';
+import { PROVIDER_NAME } from '../../ai/model.ts';
+import { SigninCard } from '../../ai/SignIn.tsx';
+import { signinKey } from '../../ai/signin.ts';
+import {
+  accountFor,
+  askSignin,
+  chooseProvider,
+  loadProviders,
+  readyOthers,
+  startTask,
+  useAi,
+} from '../../ai/store.ts';
+import { openRoom } from '../../moss.ts';
+import { useCode } from '../../store.ts';
 import {
   AssistProblem,
-  allowClaude,
   askAssist,
   type CheckProposal,
   contextOf,
@@ -72,6 +87,23 @@ export function Words({ text, start = 0 }: { text: string; start?: number }) {
   );
 }
 
+/** Say why Assist did not answer. Signed out, or no Claude Code: the toast leads to the panel, where the sign-in runs. */
+export function tellAssist(error: unknown): void {
+  const text = error instanceof Error ? error.message : 'Assist did not answer.';
+  if (error instanceof AssistProblem && (error.need === 'signed-out' || error.need === 'missing'))
+    toast(text, {
+      tone: 'error',
+      action: {
+        label: error.need === 'missing' ? 'Get Claude Code' : 'Sign in',
+        run: () => {
+          openRoom(useCode.getState().ide);
+          askSignin('claude');
+        },
+      },
+    });
+  else toast(text, { tone: 'error' });
+}
+
 function patchCard(repoId: string, path: string, n: number, patch: Partial<AssistCard>): void {
   const card = pageOf(repoId, path).card;
   if (!card || card.n !== n) return;
@@ -117,7 +149,7 @@ export async function askFor(
   const n = ++cardN;
   useRoomUi.setState({ assist: true });
   patchPage(repoId, path, {
-    card: { task, runId: null, state: 'thinking', text: null, items: [], n },
+    card: { task, runId: null, state: 'thinking', text: null, items: [], n, prompt },
     pop: null,
     lens: null,
     tries: false,
@@ -137,7 +169,7 @@ export async function askFor(
     });
   } catch (error) {
     const p = error instanceof AssistProblem ? error : new AssistProblem((error as Error).message);
-    patchCard(repoId, path, n, { state: 'failed', text: p.message, consent: p.consent });
+    patchCard(repoId, path, n, { state: 'failed', text: p.message, need: p.need });
   }
 }
 
@@ -418,6 +450,81 @@ function CardBody({ repoId, info, card }: { repoId: string; info: RequestInfo; c
   );
 }
 
+/** A run that did not start: your OK, the sign-in or Claude Code, then the same question again. */
+function CardNeeds({
+  repoId,
+  info,
+  card,
+}: {
+  repoId: string;
+  info: RequestInfo;
+  card: AssistCard;
+}) {
+  const state = useAi((s) => accountFor(s, repoId, 'claude'));
+  const others = useAi(useShallow((s) => readyOthers(s, repoId, 'claude')));
+  const again = () => void askFor(repoId, info, card.task, card.prompt);
+  const wait = card.need === 'signed-out' || card.need === 'missing';
+  useEffect(() => {
+    if (wait && !useAi.getState().providers) void loadProviders();
+  }, [wait]);
+  // You signed in: the question goes on by itself.
+  const was = useRef(state);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the sign-in starts the question again
+  useEffect(() => {
+    if (wait && was.current !== 'signed-in' && state === 'signed-in') again();
+    was.current = state;
+  }, [state]);
+  const profileId = useAi((s) => s.profileOf.claude ?? 'default');
+  const kind = card.need === 'missing' ? 'install' : 'login';
+  return (
+    <>
+      <div className="pr-abtns">
+        {wait ? (
+          <button
+            type="button"
+            className="pr-btn is-pri is-sm"
+            // The sign-in runs in its card right here: its terminal takes the code from the browser.
+            onClick={() => void startTask(kind, 'claude', profileId, repoId)}
+            data-testid="pulse-assist-signin"
+          >
+            {card.need === 'missing' ? 'Get Claude Code' : 'Sign in to Claude'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="pr-btn is-pri is-sm"
+            onClick={again}
+            data-testid="pulse-assist-again"
+          >
+            {card.need === 'consent' ? 'Allow Claude to read this repo' : 'Try again'}
+          </button>
+        )}
+        {wait
+          ? others.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className="pr-btn is-sm"
+                onClick={() => {
+                  chooseProvider(p, repoId);
+                  void askAbout(
+                    repoId,
+                    'pulse',
+                    info.path,
+                    card.prompt?.trim() || `${HEADS[card.task][0]}: the request ${info.path}.`,
+                  );
+                }}
+              >
+                Ask {PROVIDER_NAME[p]} in the panel
+              </button>
+            ))
+          : null}
+      </div>
+      {wait ? <SigninCard taskKey={signinKey(kind, 'claude', profileId)} /> : null}
+    </>
+  );
+}
+
 /** The card of Assist: it thinks, then shows its proposals, or why it stopped. */
 function Card({ repoId, info, card }: { repoId: string; info: RequestInfo; card: AssistCard }) {
   const bad = card.state === 'failed' || (card.task === 'fix' && card.state === 'ready');
@@ -438,21 +545,7 @@ function Card({ repoId, info, card }: { repoId: string; info: RequestInfo; card:
     >
       <CardHead repoId={repoId} path={info.path} task={card.task} />
       {card.text ? <Words text={card.text} /> : null}
-      {card.state === 'failed' && card.consent ? (
-        <div className="pr-abtns">
-          <button
-            type="button"
-            className="pr-btn is-pri is-sm"
-            onClick={() =>
-              void allowClaude(repoId).then((yes) => {
-                if (yes) void askFor(repoId, info, card.task);
-              })
-            }
-          >
-            Allow Claude to read this repo
-          </button>
-        </div>
-      ) : null}
+      {card.state === 'failed' ? <CardNeeds repoId={repoId} info={info} card={card} /> : null}
       {card.state === 'ready' ? <CardBody repoId={repoId} info={info} card={card} /> : null}
     </div>
   );

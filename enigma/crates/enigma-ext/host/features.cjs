@@ -9,8 +9,13 @@ const T = require('./types.cjs');
 function score(selector, doc, root) {
   if (Array.isArray(selector)) return Math.max(0, ...selector.map((s) => score(s, doc, root)));
   if (typeof selector === 'string') return selector === '*' ? 5 : selector === doc.languageId ? 10 : 0;
-  if (!selector || selector.notebookType) return 0;
+  if (!selector) return 0;
   let best = 0;
+  if (selector.notebookType) {
+    if (selector.notebookType === doc.notebook?.notebookType) best = 10;
+    else if (selector.notebookType === '*' && doc.notebook) best = 5;
+    else return 0;
+  }
   if (selector.scheme) {
     if (selector.scheme === doc.uri.scheme) best = 10;
     else if (selector.scheme === '*') best = 5;
@@ -56,6 +61,7 @@ function places(result) {
 function workspaceEdit(w) {
   const changes = [];
   for (const e of w?._all ?? []) {
+    if (e.kind === 'notebook') continue;
     if (e.kind === 'text') {
       const uri = address(e.uri);
       const last = changes.at(-1);

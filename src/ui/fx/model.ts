@@ -7,8 +7,8 @@
  * - gooey: the pill that slides from one place to the next.
  * - liquid metal: the one big action of a screen.
  *
- * Each effect rests when something ends. "Reduce motion" gives a still frame, and "reduce
- * transparency" takes the soft glow away (see `fxChoice`).
+ * Each effect rests when something ends. "Reduce motion" stills all but the orb (a loader always
+ * turns), and "reduce transparency" takes the soft glow away (see `fxChoice`).
  */
 import type { OrbState } from 'thinking-orbs';
 import { IDE_THEMES, type ThreadHue } from '../../moss/themes.ts';
@@ -196,9 +196,7 @@ export interface FxEnv {
 }
 
 export interface FxChoice {
-  /** The orb moves, or it shows one still frame. */
-  orb: 'live' | 'still';
-  /** The beam rides the border, or a calm ring in the hue stays. */
+  /** The beam rides the border, or a calm ring in the hue breathes. */
   beam: 'live' | 'still';
   /** The soft glow outside the beam and the metal. */
   glow: boolean;
@@ -211,7 +209,6 @@ export interface FxChoice {
 /** What each effect does for this person (board 43: they move only while something happens). */
 export function fxChoice(env: FxEnv): FxChoice {
   return {
-    orb: env.reduceMotion ? 'still' : 'live',
     beam: env.reduceMotion || !env.sheets ? 'still' : 'live',
     glow: !env.reduceTransparency,
     goo: !env.reduceMotion,

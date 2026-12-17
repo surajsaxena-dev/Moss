@@ -42,7 +42,8 @@ const PARTS: Parts = {
   languages: [],
   settings: 0,
   debuggers: [],
-  notebooks: 0,
+  notebooks: [],
+  renderers: [],
   views: 0,
   runsCode: false,
   vimKeys: false,
@@ -207,21 +208,20 @@ describe('the words of the store', () => {
     expect(worksIn(PARTS)).toBe(false);
     // Moss has the keys of Vim itself: they work, and its code does not run.
     expect(doesOf({ ...PARTS, vimKeys: true })).toMatchObject([{ works: true, still: true }]);
+    const sums = { type: 'sums-book', label: 'Sums', files: ['*.sums'], option: false };
+    const books = { ...PARTS, runsCode: true, notebooks: [sums] };
+    expect(doesOf(books)).toMatchObject([{ text: 'Notebooks: Sums', works: true }]);
+    const draws = { ...PARTS, runsCode: true, renderers: [{ id: 'r', kinds: ['x/y'] }] };
+    expect(doesOf(draws)).toMatchObject([{ text: 'Draws results of notebooks', works: true }]);
     const both = { ...code, snippets: [{ language: 'go', path: 'a' }] };
     expect(doesOf(both)[0]).toMatchObject({ text: 'Snippets for go', works: true });
   });
 
-  it('know the extensions that we tried, and the kinds that Moss has no place for', () => {
+  it('know the extensions that we tried, and the ones that do not work yet', () => {
     expect(standingOf('Esbenp.Prettier-VSCode').is).toBe('works');
     expect(standingOf('vscodevim.vim').is).toBe('works');
     expect(standingOf('vue.volar').is).toBe('soon');
     expect(standingOf('a.b').is).toBe('new');
-    const notebooks = { ...PARTS, runsCode: true, notebooks: 1 };
-    expect(standingOf('a.b', notebooks).is).toBe('soon');
-    expect(standingOf('a.b', { ...notebooks, languages: ['go'] }).is).toBe('new');
-    expect(worksIn(notebooks)).toBe(false);
-    expect(standingOf('a.b', null, 'debug').is).toBe('new');
-    expect(standingOf('a.b', null, 'notebooks').is).toBe('soon');
     const cards = ['vue.volar', 'a.b', 'esbenp.prettier-vscode'].map((id) => ({ id }) as Card);
     expect(triedFirst(cards).map((c) => c.id)).toEqual([
       'esbenp.prettier-vscode',

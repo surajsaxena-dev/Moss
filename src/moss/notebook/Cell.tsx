@@ -13,7 +13,9 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { bracketMatching, indentOnInput } from '@codemirror/language';
 import { Compartment, EditorState, type Extension, Prec } from '@codemirror/state';
 import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view';
-import { lazy, memo, Suspense, useEffect, useMemo, useRef } from 'react';
+import { Fragment, lazy, memo, Suspense, useEffect, useMemo, useRef } from 'react';
+import { grammarOfLanguage } from '../extensions/grammars.ts';
+import { useExtensions } from '../extensions/installed.ts';
 import type { CellOutput } from '../jupyter.ts';
 import { languageOf } from '../languages.ts';
 import { OutputRepo, OutputView } from '../Outputs.tsx';
@@ -30,6 +32,7 @@ import {
   useNotebooks,
 } from './docs.ts';
 import { attachmentUrls, type NbCell, type NbOutput, streamView } from './model.ts';
+import { Drawn, drawerOf } from './parts.tsx';
 
 const MarkdownView = lazy(() => import('../../viewers/markdown/MarkdownView.tsx'));
 
@@ -70,14 +73,27 @@ export const CellOutputs = memo(function CellOutputs({
   outputs: NbOutput[];
   repoId?: string | null;
 }) {
+  const list = useExtensions((s) => s.list);
   if (outputs.length === 0) return null;
   return (
     <OutputRepo value={repoId}>
       <div className="rumi-zc-outputs">
-        {outputs.map((o, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the outputs of a cell keep their order
-          <OutputView key={i} out={toCellOutput(o)} />
-        ))}
+        {outputs.map((o, i) => {
+          const view = <OutputView out={toCellOutput(o)} />;
+          const by = repoId && 'data' in o ? drawerOf(list, o.data) : null;
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the outputs of a cell keep their order
+            <Fragment key={i}>
+              {repoId && by && 'data' in o ? (
+                <Drawn repoId={repoId} by={by} data={o.data} metadata={o.metadata}>
+                  {view}
+                </Drawn>
+              ) : (
+                view
+              )}
+            </Fragment>
+          );
+        })}
       </div>
     </OutputRepo>
   );
@@ -134,12 +150,38 @@ const LANG_FILE: Record<string, string> = {
   go: 'cell.go',
   rust: 'cell.rs',
   java: 'cell.java',
+  kotlin: 'cell.kt',
+  swift: 'cell.swift',
+  c: 'cell.c',
+  cpp: 'cell.cpp',
+  csharp: 'cell.cs',
+  fsharp: 'cell.fs',
+  php: 'cell.php',
+  ruby: 'cell.rb',
+  lua: 'cell.lua',
+  perl: 'cell.pl',
+  haskell: 'cell.hs',
+  elixir: 'cell.ex',
+  bash: 'cell.sh',
+  shellscript: 'cell.sh',
+  sh: 'cell.sh',
+  powershell: 'cell.ps1',
+  json: 'cell.json',
+  yaml: 'cell.yaml',
+  toml: 'cell.toml',
+  xml: 'cell.xml',
+  html: 'cell.html',
+  css: 'cell.css',
+  markdown: 'cell.md',
 };
 
+/** The syntax of a cell: the one of Moss, or the grammar of an extension for its language. */
 export function cellLanguage(type: NbCell['type'], language: string): Promise<Extension | null> {
   if (type === 'markdown') return languageOf('cell.md');
   if (type === 'raw') return Promise.resolve(null);
-  return languageOf(LANG_FILE[language] ?? 'cell.py');
+  // "ipython", "sagemath": the kernels of Python have many names.
+  const file = LANG_FILE[language] ?? (/py|sage/.test(language) ? 'cell.py' : null);
+  return file ? languageOf(file) : grammarOfLanguage(language);
 }
 
 /**
@@ -260,16 +302,22 @@ export const CellEditor = memo(function CellEditor({
       }),
     });
     view.current = v;
-    let live = true;
-    void cellLanguage(cell.type, language).then((ext) => {
-      if (live && ext) v.dispatch({ effects: langC.current.reconfigure(ext) });
-    });
     return () => {
-      live = false;
       v.destroy();
       view.current = null;
     };
   }, [docKey, id]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new view needs its syntax too
+  useEffect(() => {
+    let live = true;
+    void cellLanguage(cell.type, language).then((ext) => {
+      if (live) view.current?.dispatch({ effects: langC.current.reconfigure(ext ?? []) });
+    });
+    return () => {
+      live = false;
+    };
+  }, [docKey, id, cell.type, language]);
 
   // A change of the notebook that the editor did not make (a merge, an undo, a paste).
   useEffect(() => {

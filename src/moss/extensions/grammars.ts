@@ -112,18 +112,34 @@ export async function syntaxOf(name: string, scope: string, from: Grammar): Prom
   return StreamLanguage.define(parser);
 }
 
+interface Found {
+  ext: string;
+  part: GrammarPart;
+  key: string;
+}
+
 /** The grammar of each file name (".csv", "go.mod"), in small letters. */
-let files = new Map<string, { ext: string; part: GrammarPart; key: string }>();
+let files = new Map<string, Found>();
+/** The grammar of each language, by the name that VS Code has for it. */
+let languages = new Map<string, Found>();
 const loaded = new Map<string, Promise<Extension | null>>();
 
 /** Take the grammars of the extensions that are on. Their files come when a file needs them. */
 export function loadGrammars(list: readonly Installed[]): void {
   files = new Map();
+  languages = new Map();
   for (const e of list.filter((x) => x.enabled))
-    for (const part of e.parts.grammars)
-      for (const f of part.files)
-        if (!files.has(f))
-          files.set(f, { ext: e.id, part, key: `${e.id}@${e.version}/${part.path}` });
+    for (const part of e.parts.grammars) {
+      const found = { ext: e.id, part, key: `${e.id}@${e.version}/${part.path}` };
+      if (!languages.has(part.language)) languages.set(part.language, found);
+      for (const f of part.files) if (!files.has(f)) files.set(f, found);
+    }
+}
+
+/** The syntax that an extension brings for a language, or null. */
+export function grammarOfLanguage(language: string): Promise<Extension | null> {
+  const hit = languages.get(language);
+  return hit ? syntaxFrom(hit) : Promise.resolve(null);
 }
 
 /** The syntax that an extension brings for a file, or null. */
@@ -132,8 +148,10 @@ export function grammarOf(path: string): Promise<Extension | null> {
   let hit = files.get(name);
   for (let dot = name.indexOf('.'); !hit && dot >= 0; dot = name.indexOf('.', dot + 1))
     hit = files.get(name.slice(dot));
-  if (!hit) return Promise.resolve(null);
-  const { ext, part, key } = hit;
+  return hit ? syntaxFrom(hit) : Promise.resolve(null);
+}
+
+function syntaxFrom({ ext, part, key }: Found): Promise<Extension | null> {
   let syntax = loaded.get(key);
   if (!syntax) {
     syntax = kernel

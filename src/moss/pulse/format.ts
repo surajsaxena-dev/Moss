@@ -217,6 +217,32 @@ export function pathFrom(requestPath: string, rel: string): string | null {
   return out.join('/');
 }
 
+/** The file of a body that is one line "< ./data.json": its path as written, or null for a text. */
+export function bodyFileOf(body: string | null | undefined): string | null {
+  return /^\s*<[ \t]+(\S[^\r\n]*?)\s*$/.exec(body ?? '')?.[1] ?? null;
+}
+
+/** True for a file outside the repo, by its full path or from your home folder. */
+export const isOutside = (path: string) => path.startsWith('/') || path.startsWith('~/');
+
+/**
+ * The file that a request sends: "~/…" and a full path as they are, else
+ * from the folder of the request. Null when a path with ".." leaves the repo.
+ */
+export function sentFile(requestPath: string, file: string): string | null {
+  return isOutside(file) ? file : pathFrom(requestPath, file);
+}
+
+/** How a request file names a file of the repo: "api/data.json" for "api/a.http" is "./data.json". */
+export function fileFrom(requestPath: string, file: string): string {
+  if (isOutside(file)) return file;
+  const from = dirOf(requestPath).split('/').filter(Boolean);
+  const to = file.split('/').filter((p) => p !== '' && p !== '.');
+  let same = 0;
+  while (same < from.length && same < to.length - 1 && from[same] === to[same]) same++;
+  return `${'../'.repeat(from.length - same) || './'}${to.slice(same).join('/')}`;
+}
+
 /** Read a token setting: "./login.http body.access_token". `self` is the path of the request, when known. */
 function readToken(
   raw: string,

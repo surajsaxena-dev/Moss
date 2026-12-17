@@ -484,6 +484,13 @@
   background: var(--moss-surface);
 }
 
+/* In an output of a notebook: the page says how high it is. */
+.mh-frame.is-within {
+  display: block;
+  flex: none;
+  background: transparent;
+}
+
 .mh-pane .rumi-codebox.mh-text {
   min-height: 0;
   flex: 1;

@@ -30,6 +30,14 @@ export interface GrammarPart {
   files: string[];
 }
 
+/** A kind of notebook: its files ("*.restbook"). With `option` they open with it only when you say so. */
+export interface NotebookPart {
+  type: string;
+  label: string;
+  files: string[];
+  option: boolean;
+}
+
 /** What an extension gives (enigma-ext, package.rs). */
 export interface Parts {
   themes: Array<{ label: string; dark: boolean; path: string }>;
@@ -40,7 +48,8 @@ export interface Parts {
   languages: string[];
   settings: number;
   debuggers: Array<{ type: string; label: string; languages: string[] }>;
-  notebooks: number;
+  notebooks: NotebookPart[];
+  renderers: Array<{ id: string; kinds: string[] }>;
   views: number;
   runsCode: boolean;
   /** It gives the keys of Vim. Moss has them itself (vim.ts), so its code does not run. */
@@ -120,8 +129,6 @@ export interface Kind {
   /** The gallery sorts by its numbers, not by the words: a card of this kind has this word. */
   has?: RegExp;
   hasNot?: RegExp;
-  /** Moss has no place for what it gives yet. */
-  soon?: boolean;
 }
 
 /** The kinds of the rail. Open VSX has no category for file icons: they are themes with that word. */
@@ -165,7 +172,7 @@ export const KINDS: readonly Kind[] = [
   },
   { id: 'keys', name: 'Key sets', glyph: 'keys', category: 'Keymaps' },
   { id: 'debug', name: 'Debuggers', glyph: 'debug', category: 'Debuggers' },
-  { id: 'notebooks', name: 'Notebooks', glyph: 'notebooks', category: 'Notebooks', soon: true },
+  { id: 'notebooks', name: 'Notebooks', glyph: 'notebooks', category: 'Notebooks' },
 ];
 
 export const kindOf = (id: string): Kind | undefined => KINDS.find((k) => k.id === id);
@@ -293,13 +300,14 @@ export function doesOf(p: Parts): Does[] {
       const text = `${names.length === 1 ? 'Debugger' : 'Debuggers'}: ${listOf(names, 3)}`;
       out.push({ glyph: 'debug', works: true, text });
     }
-    if (p.notebooks)
-      out.push({
-        glyph: 'notebooks',
-        works: false,
-        text: some(p.notebooks, 'kind of notebook', 'kinds of notebooks'),
-      });
-    const rest = p.commands.length + p.debuggers.length + p.notebooks + p.views;
+    if (p.notebooks.length) {
+      const names = listOf([...new Set(p.notebooks.map((n) => n.label))], 3);
+      out.push({ glyph: 'notebooks', works: true, text: `Notebooks: ${names}` });
+    }
+    if (p.renderers.length)
+      out.push({ glyph: 'notebooks', works: true, text: 'Draws results of notebooks' });
+    const rest =
+      p.commands.length + p.debuggers.length + p.notebooks.length + p.renderers.length + p.views;
     if (!p.languages.length && !rest)
       out.push({ glyph: 'format', works: true, text: 'Help while you type' });
   }

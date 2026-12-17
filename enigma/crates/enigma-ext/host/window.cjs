@@ -273,6 +273,8 @@ class Window {
     group.tabs = [...this.host.documents.all.values()]
       .filter((d) => d._shown)
       .map((d) => ({ label: d.fileName.split('/').pop(), group, input: new T.TabInputText(d.uri), isActive: this.active?.document === d, isDirty: d.isDirty, isPinned: false, isPreview: false }));
+    for (const n of this.host.notebooks.list())
+      if (n._own.shown) group.tabs.push({ label: n.uri.path.split('/').pop(), group, input: new T.TabInputNotebook(n.uri, n.notebookType), isActive: this.host.notebooks.active?.notebook === n, isDirty: n.isDirty, isPinned: false, isPreview: false });
     group.activeTab = group.tabs.find((t) => t.isActive);
     return group;
   }

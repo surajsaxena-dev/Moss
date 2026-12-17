@@ -50,6 +50,8 @@ const PATHS = {
   lock: 'M5 11h14v9H5zM8 11V8a4 4 0 018 0v3',
   open: 'M7 17L17 7M9 7h8v8',
   search: 'M20 20l-4.5-4.5M11 17a6 6 0 100-12 6 6 0 000 12z',
+  prompt: 'M4 6l5 5-5 5M12 17h8',
+  cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

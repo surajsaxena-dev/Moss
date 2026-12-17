@@ -34,6 +34,22 @@ import { ideDef, isIde } from '../ides.ts';
 import { launchTarget, loadLaunch } from '../launchjson.ts';
 import { getServer, onServersChanged, useLsp } from '../lsp.ts';
 import { themeOf, useMoss } from '../moss.ts';
+import {
+  addCell,
+  clearAll,
+  interruptKernel,
+  runAll,
+  runFocus,
+  saveNotebook,
+  useNotebooks,
+} from '../notebook/docs.ts';
+import {
+  editNotebook,
+  followNotebooks,
+  saveFor,
+  showNotebook,
+  syncNotebooks,
+} from '../notebook/follow.ts';
 import { showSide } from '../pins/store.ts';
 import { getTab, showTab, tabId, useCode } from '../store.ts';
 import { themeDef } from '../themes.ts';
@@ -71,6 +87,7 @@ import { useExtensions } from './installed.ts';
 import { keyOf } from './keys.ts';
 import type { DecorKind } from './look.ts';
 import { type DecorItem, drawn, type How, keepKind, onMoved, wipe, wipeAll } from './marks.ts';
+import type { HostEdit } from './notebooks.ts';
 import { templateOf } from './snippet.ts';
 import { openStore, showDetail } from './store.ts';
 import { treeChanged } from './trees.ts';
@@ -387,6 +404,15 @@ const front =
     const id = useCode.getState().active;
     return id ? fn(id) : undefined;
   };
+/** The notebook in front, when you see one. */
+const withFront = (repoId: string, fn: (key: string) => unknown): unknown => {
+  const key = useNotebooks.getState().active[repoId];
+  return key && ideDef(useCode.getState().ide).engine === 'notebook' ? fn(key) : undefined;
+};
+const saveNotebooks = async (repoId: string): Promise<void> => {
+  for (const d of Object.values(useNotebooks.getState().docs))
+    if (d.repoId === repoId && d.dirty) await saveNotebook(d.key);
+};
 const panel =
   (panelTab: 'terminal' | 'problems' | 'output'): Run =>
   () =>
@@ -426,11 +452,27 @@ const DO: Record<string, Run> = {
     if (v && typeof text === 'string')
       v.dispatch({ ...v.state.replaceSelection(text), userEvent: 'input.type' });
   },
-  'workbench.action.files.save': front((id) => save(id)),
-  'workbench.action.files.saveAll': async () => {
+  'workbench.action.files.save': (_v, _args, repoId) => {
+    const id = useCode.getState().active;
+    return withFront(repoId, (key) => saveNotebook(key)) ?? (id ? save(id) : undefined);
+  },
+  'workbench.action.files.saveAll': async (_v, _args, repoId) => {
     for (const t of useCode.getState().tabs) if (t.dirty) await save(t.id);
+    await saveNotebooks(repoId);
   },
   'workbench.action.closeActiveEditor': front((id) => closeTab(id)),
+  // The commands of notebooks: for the one in front.
+  'notebook.save': (_v, _args, repoId) => withFront(repoId, (key) => saveNotebook(key)),
+  'notebook.execute': (_v, _args, repoId) => withFront(repoId, (key) => runAll(key)),
+  'notebook.cancelExecution': (_v, _args, repoId) =>
+    withFront(repoId, (key) => interruptKernel(key)),
+  'notebook.clearAllCellsOutputs': (_v, _args, repoId) => withFront(repoId, (key) => clearAll(key)),
+  'notebook.cell.execute': (_v, _args, repoId) =>
+    withFront(repoId, (key) => void runFocus(key, 'stay')),
+  'notebook.cell.insertCodeCellBelow': (_v, _args, repoId) =>
+    withFront(repoId, (key) => addCell(key, 'below', 'code')),
+  'notebook.cell.insertMarkdownCellBelow': (_v, _args, repoId) =>
+    withFront(repoId, (key) => addCell(key, 'below', 'markdown')),
   'workbench.action.quickOpen': () => useCode.setState({ palette: 'files' }),
   'workbench.action.showCommands': () => useCode.setState({ palette: 'commands' }),
   'workbench.action.selectTheme': () => useCode.setState({ palette: 'themes' }),
@@ -644,6 +686,18 @@ const ANSWERS: Record<string, Answer> = {
     const target = { ...launchTarget(config), ...(key ? { wanted: { key, debugger: type } } : {}) };
     return startProgram(repoId, 'debug', ideDef(useCode.getState().ide), target);
   },
+  notebook: (repoId, p) => {
+    const path = str(p.path);
+    return path ? showNotebook(repoId, path, str(p.type)) : false;
+  },
+  notebookEdit: (repoId, p) => {
+    const path = str(p.path);
+    return path ? editNotebook(repoId, path, (p.edits as HostEdit[]) ?? []) : false;
+  },
+  notebookSave: (repoId, p) => {
+    const path = str(p.path);
+    return path ? saveFor(repoId, path) : false;
+  },
   view: (repoId, p) => {
     const view = str(p.view) ?? homeViews(repoId, str(p.container));
     if (view && fromYou(repoId)) showSide(`ext:${view}`);
@@ -821,6 +875,7 @@ onHost((repoId, method, p) => {
 async function begin(repoId: string, method: string, params: Params): Promise<void> {
   window.clearTimeout(editorsTimer);
   tellEditors(repoId);
+  syncNotebooks(repoId);
   try {
     await hostAsk(repoId, method, params, 900_000);
   } catch (error) {
@@ -913,7 +968,10 @@ function follow(): void {
   }
   startedWith.set(repoId, sign);
   paintRoot(repoId);
+  const look = JSON.stringify(lookFor(repoId));
   void startHost(repoId, () => lookFor(repoId)).then(() => {
+    // Another IDE came to the front while it started: its theme may be another one.
+    if (JSON.stringify(lookFor(repoId)) !== look) themeOrSettings();
     if (homeOf(repoId).why === 'node') offerNode(repoId);
     eager = false;
   });
@@ -1016,6 +1074,7 @@ let running = false;
 export function startHosts(): void {
   if (running) return;
   running = true;
+  followNotebooks();
   useExtensions.subscribe(followList);
   useAccess.subscribe(follow);
   useWorld.subscribe(follow);

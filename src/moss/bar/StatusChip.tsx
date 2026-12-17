@@ -13,10 +13,13 @@ import { Orb, Wait } from '../../ui/fx/index.ts';
 import { Glyph } from '../../ui/icons.tsx';
 import { format, indentOf, stateOf } from '../docs.ts';
 import { LspChip, useCaret } from '../Editor.tsx';
+import { type HostKernel, useHomes } from '../extensions/host.ts';
+import { kernelOf, kernelsFor } from '../extensions/notebooks.ts';
 import { ExtStatus } from '../extensions/Status.tsx';
 import type { IdeDef } from '../ides.ts';
 import { interrupt, restart, useJupyter } from '../jupyter.ts';
-import { interruptKernel, type NbDoc, restartKernel } from '../notebook/docs.ts';
+import { chooseKernel, interruptKernel, type NbDoc, restartKernel } from '../notebook/docs.ts';
+import { JUPYTER } from '../notebook/kinds.ts';
 import { isRequestPath } from '../pulse/format.ts';
 import { RequestStatus } from '../pulse/Status.tsx';
 import { languageName, useFrontTab } from '../soul.tsx';
@@ -250,6 +253,8 @@ export function StatusChip({
   );
 }
 
+const NONE: readonly HostKernel[] = [];
+
 /** The kernel of Atman or of Zeal, as a status item of the bottom bar: its name, its state, Interrupt and Restart. */
 export function KernelItem({ def, repoId }: { def: IdeDef; repoId: string }) {
   const doc = useFrontDoc(repoId);
@@ -258,17 +263,35 @@ export function KernelItem({ def, repoId }: { def: IdeDef; repoId: string }) {
     const id = s.active[repoId];
     return id ? s.sessions[id] : undefined;
   });
+  // Zeal: a kernel of an extension can run the notebook.
+  const kernels = useHomes((s) => s.homes[repoId]?.kernels ?? NONE);
+  const ext = doc && def.engine === 'notebook' ? kernelOf(doc, kernels) : null;
+  const others = doc && def.engine === 'notebook' ? kernelsFor(doc.type, kernels) : NONE;
+  const jupyter = !doc || doc.type === JUPYTER;
+  const runs = Object.values(doc?.runs ?? {});
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement | null>(null);
   const close = useCallback(() => setOpen(false), []);
-  const tone =
-    !session || session.state === 'dead' ? 'off' : session.state === 'idle' ? 'idle' : 'busy';
-  const name = session ? kernelLabel(session.displayName, session.banner) : 'No kernel';
-  const word = !session
-    ? 'starts at the first run'
-    : session.state === 'dead'
-      ? 'stopped'
-      : session.state;
+  const tone = ext
+    ? runs.some((r) => r.status === 'queued' || r.status === 'running')
+      ? 'busy'
+      : 'idle'
+    : !session || session.state === 'dead'
+      ? 'off'
+      : session.state === 'idle'
+        ? 'idle'
+        : 'busy';
+  const name =
+    ext?.label ?? (session ? kernelLabel(session.displayName, session.banner) : 'No kernel');
+  const word = ext
+    ? tone
+    : !jupyter || doc?.kernel
+      ? 'its extension has none now'
+      : !session
+        ? 'starts at the first run'
+        : session.state === 'dead'
+          ? 'stopped'
+          : session.state;
   const testId = def.engine === 'notebook' ? 'zeal-kernel' : 'atman-kernel';
   if (def.engine === 'workbench') return null;
   const interruptNow = () => {
@@ -296,12 +319,12 @@ export function KernelItem({ def, repoId }: { def: IdeDef; repoId: string }) {
         data-testid={testId}
       >
         {tone === 'busy' ? (
-          <Orb activity={session?.state === 'busy' ? 'running' : 'opening'} size={20} />
+          <Orb activity={ext || session?.state === 'busy' ? 'running' : 'opening'} size={20} />
         ) : (
           <i aria-hidden />
         )}
         <span className="moss-kernel-name">{name}</span>
-        {session ? <small>{session.state === 'idle' ? 'idle' : word}</small> : null}
+        {session || ext ? <small>{word}</small> : null}
       </button>
       {/* A cell that runs long: Stop is one click away, not in the menu. */}
       {tone === 'busy' ? (
@@ -337,17 +360,44 @@ export function KernelItem({ def, repoId }: { def: IdeDef; repoId: string }) {
           <Glyph name="stop" size={12} />
           <span>Interrupt the kernel</span>
         </button>
-        <button
-          type="button"
-          role="menuitem"
-          className="moss-menu-item"
-          disabled={tone === 'off'}
-          onClick={restartNow}
-        >
-          <Glyph name="refresh" size={12} />
-          <span>Restart the kernel</span>
-          <small>its values go away</small>
-        </button>
+        {ext ? null : (
+          <button
+            type="button"
+            role="menuitem"
+            className="moss-menu-item"
+            disabled={tone === 'off'}
+            onClick={restartNow}
+          >
+            <Glyph name="refresh" size={12} />
+            <span>Restart the kernel</span>
+            <small>its values go away</small>
+          </button>
+        )}
+        {doc && others.length > (jupyter ? 0 : 1) ? (
+          <>
+            <hr className="moss-pop-sep" />
+            {[...(jupyter ? [null] : []), ...others].map((k) => (
+              <button
+                key={k?.id ?? 'moss'}
+                type="button"
+                role="menuitemradio"
+                aria-checked={(k?.id ?? null) === (ext?.id ?? null)}
+                className="moss-menu-item"
+                onClick={() => {
+                  setOpen(false);
+                  chooseKernel(doc.key, k);
+                }}
+                data-testid={`zeal-kernel-${k?.id ?? 'moss'}`}
+              >
+                <i className="moss-menu-check" aria-hidden>
+                  {(k?.id ?? null) === (ext?.id ?? null) ? <Glyph name="check" size={11} /> : null}
+                </i>
+                <span>{k?.label ?? 'Jupyter'}</span>
+                <small>{k?.ext ?? 'Moss'}</small>
+              </button>
+            ))}
+          </>
+        ) : null}
       </Pop>
     </span>
   );

@@ -25,6 +25,7 @@ import { EnvSheet } from './EnvDoctor.tsx';
 import { type RepoFit, repoFit } from './fit.ts';
 import { IDES, type IdeId } from './ides.ts';
 import { homeLayoutOf, openRoom, setHomeLayout, useMoss } from './moss.ts';
+import { isNotebook } from './notebook/kinds.ts';
 import { showSide } from './pins/store.ts';
 import { openSwitcher } from './Switcher.tsx';
 import { useBranch } from './soul.tsx';
@@ -76,11 +77,8 @@ function openRow(repoId: string, row: Row, ide: IdeId, paths: readonly string[] 
     const prefix = row.path === '' ? '' : `${row.path}/`;
     const first =
       paths?.find(
-        (p) =>
-          p.startsWith(prefix) &&
-          p.toLowerCase().endsWith('.ipynb') &&
-          !p.slice(prefix.length).includes('/'),
-      ) ?? paths?.find((p) => p.startsWith(prefix) && p.toLowerCase().endsWith('.ipynb'));
+        (p) => p.startsWith(prefix) && isNotebook(p) && !p.slice(prefix.length).includes('/'),
+      ) ?? paths?.find((p) => p.startsWith(prefix) && isNotebook(p));
     openRoom('zeal');
     if (first) void openFile(repoId, first);
     return;

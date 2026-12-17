@@ -180,7 +180,8 @@ class Documents {
   list() {
     return [...this.all.values()];
   }
-  open(uri, text, languageId, shown = true) {
+  /** `notebook`: the text is a cell of it. */
+  open(uri, text, languageId, shown = true, notebook = undefined) {
     const key = uri.toString();
     const before = this.all.get(key);
     if (before) {
@@ -190,6 +191,7 @@ class Documents {
     }
     const doc = new TextDocument(this, uri, languageId ?? this.languages.of(uri.fsPath, this.associations()), 1, text);
     doc._shown = shown;
+    if (notebook) doc.notebook = notebook;
     this.all.set(key, doc);
     this.onOpen.fire(doc);
     return doc;

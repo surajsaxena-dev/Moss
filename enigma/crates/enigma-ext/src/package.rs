@@ -89,6 +89,26 @@ pub struct DebuggerPart {
     pub languages: Vec<String>,
 }
 
+/// A kind of notebook, and the names of its files: "*.restbook".
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NotebookPart {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub label: String,
+    pub files: Vec<String>,
+    /// It opens its files only when you choose it.
+    pub option: bool,
+}
+
+/// A renderer draws outputs of notebooks: the kinds (MIME types) that it knows.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RendererPart {
+    pub id: String,
+    pub kinds: Vec<String>,
+}
+
 /// The extension with the keys of Vim.
 const VIM: &str = "vscodevim.vim";
 
@@ -105,7 +125,8 @@ pub struct Parts {
     pub languages: Vec<String>,
     pub settings: usize,
     pub debuggers: Vec<DebuggerPart>,
-    pub notebooks: usize,
+    pub notebooks: Vec<NotebookPart>,
+    pub renderers: Vec<RendererPart>,
     pub views: usize,
     /// It has code that runs in Node.js.
     pub runs_code: bool,
@@ -132,6 +153,11 @@ pub struct Package {
 
 fn text(v: &Value) -> String {
     v.as_str().unwrap_or("").chars().take(400).collect()
+}
+
+/// A name that Moss uses as it is: one that is empty or very long counts as none.
+fn short_name(v: &Value) -> Option<&str> {
+    v.as_str().filter(|s| !s.is_empty() && s.len() <= 200)
 }
 
 /// A text of the manifest. "%key%" is a key of package.nls.json.
@@ -216,7 +242,22 @@ pub fn read(manifest: &Value, nls: &Value) -> Result<Package> {
                 Some(DebuggerPart { kind: kind.to_owned(), label, languages })
             })
             .collect(),
-        notebooks: all(&c["notebooks"]).count(),
+        notebooks: all(&c["notebooks"])
+            .filter_map(|n| {
+                let kind = short_name(&n["type"])?;
+                let files = all(&n["selector"]).filter_map(|s| short_name(&s["filenamePattern"])).map(str::to_owned).collect();
+                let label = Some(said(&n["displayName"], nls)).filter(|l| !l.is_empty()).unwrap_or_else(|| kind.to_owned());
+                Some(NotebookPart { kind: kind.to_owned(), label, files, option: n["priority"] == "option" })
+            })
+            .collect(),
+        // One that only adds to a renderer of VS Code has an object here, and draws nothing itself.
+        renderers: all(&c["notebookRenderer"])
+            .filter(|r| r["entrypoint"].is_string())
+            .filter_map(|r| {
+                let kinds = r["mimeTypes"].as_array()?.iter().filter_map(short_name).map(str::to_owned).collect();
+                Some(RendererPart { id: short_name(&r["id"])?.to_owned(), kinds })
+            })
+            .collect(),
         views: c["views"].as_object().map_or(0, |v| v.values().map(|l| l.as_array().map_or(0, Vec::len)).sum()),
         runs_code: main.is_some() && !vim_keys,
         vim_keys,
@@ -314,7 +355,12 @@ mod tests {
                 "configuration": { "properties": { "a": {}, "b": {} } },
                 "views": { "explorer": [{ "id": "x" }] },
                 "debuggers": [{ "type": "log", "label": "%name%", "languages": ["log"] }, { "label": "no type" }],
-                "breakpoints": [{ "language": "vue" }, { "language": "log" }]
+                "breakpoints": [{ "language": "vue" }, { "language": "log" }],
+                "notebooks": [{ "type": "log-book", "displayName": "%name%", "selector": [{ "filenamePattern": "*.logbook" }] }, { "type": "md", "priority": "option" }, { "displayName": "no type" }],
+                "notebookRenderer": [
+                    { "id": "draw", "entrypoint": "./d.js", "mimeTypes": ["x/log"] },
+                    { "id": "more", "entrypoint": { "extends": "vscode.markdown-it-renderer", "path": "./m.js" }, "mimeTypes": ["text/x"] }
+                ]
             }
         });
         let p = read(&manifest, &json!({ "name": "Tint", "go": { "message": "Go" } })).unwrap();
@@ -328,6 +374,14 @@ mod tests {
         );
         assert_eq!((p.parts.snippets.len(), p.parts.settings, p.parts.views), (1, 2, 1));
         assert_eq!(p.parts.debuggers, [DebuggerPart { kind: "log".into(), label: "Tint".into(), languages: vec!["log".into(), "vue".into()] }]);
+        assert_eq!(
+            p.parts.notebooks,
+            [
+                NotebookPart { kind: "log-book".into(), label: "Tint".into(), files: vec!["*.logbook".into()], option: false },
+                NotebookPart { kind: "md".into(), label: "md".into(), files: vec![], option: true },
+            ]
+        );
+        assert_eq!(p.parts.renderers, [RendererPart { id: "draw".into(), kinds: vec!["x/log".into()] }]);
         assert!(p.parts.runs_code && !p.parts.vim_keys);
         let vim = json!({ "publisher": "vscodevim", "name": "vim", "version": "1.0.0", "main": "./main.js" });
         let parts = read(&vim, &Value::Null).unwrap().parts;

@@ -29,13 +29,12 @@ import {
   type CSSProperties,
   type ReactNode,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { Orb, Wait } from '../../ui/fx/index.ts';
+import { Orb } from '../../ui/fx/index.ts';
 import { Glyph } from '../../ui/icons.tsx';
 import { type LayoutProps, SideView, useSidePane } from '../chrome.tsx';
 import type { IdeId } from '../ides.ts';
@@ -57,16 +56,15 @@ import {
   focusCell,
   moveSelection,
   type NbDoc,
-  openNotebook,
   reloadNotebook,
   runCells,
   saveNotebook,
 } from '../notebook/docs.ts';
-import { type NbCell, nbLanguage } from '../notebook/model.ts';
+import type { NbCell } from '../notebook/model.ts';
+import { cellsToFollow, NotebookWait, useFrontNotebook } from '../notebook/parts.tsx';
 import { type Threads, threadsOf } from '../notebook/threads.ts';
 // Pulse: a request in front shows its request page in Zeal too.
 import { useZealRequest, ZealRequestPage } from '../pulse/index.ts';
-import { useCode } from '../store.ts';
 import {
   CellShell,
   KeysSheet,
@@ -85,22 +83,22 @@ import { TwFrame } from './Window.tsx';
 function useNbThreads(doc: NbDoc | null): Threads | null {
   const nb = doc?.nb ?? null;
   const runs = doc?.runs;
+  const kernel = doc?.kernel;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these are all that the threads read
   return useMemo(() => {
     if (!nb) return null;
     return threadsOf(
-      nb.cells
-        .filter((c) => c.type === 'code')
-        .map((c) => {
-          const run = runs?.[c.id];
-          return {
-            id: c.id,
-            code: c.source,
-            ranAt: run?.endedAt ?? null,
-            edited: run ? run.source !== c.source : false,
-          };
-        }),
+      cellsToFollow(doc).map((c) => {
+        const run = runs?.[c.id];
+        return {
+          id: c.id,
+          code: c.source,
+          ranAt: run?.endedAt ?? null,
+          edited: run ? run.source !== c.source : false,
+        };
+      }),
     );
-  }, [nb, runs]);
+  }, [nb, runs, kernel]);
 }
 
 /** The run number of a code cell in a round marker: "*" while it runs, a ring before its first run. */
@@ -354,7 +352,6 @@ function Page({
   }, [ids]);
 
   if (!nb) return null;
-  const language = nbLanguage(nb);
   return (
     <div className="tw-nb-sheet" ref={sheet}>
       {nb.cells.map((cell, i) => {
@@ -366,7 +363,6 @@ function Page({
             cell={cell}
             index={i}
             theme={theme}
-            language={language}
             readOnly={readOnly}
             frame={({ body, outputs, focused }) =>
               cell.type === 'code' ? (
@@ -425,19 +421,13 @@ export function ThreadworkNotebook({ def, repoId, access, islands }: LayoutProps
   const root = useRef<HTMLDivElement | null>(null);
   const doc = useFrontDoc(repoId);
   const theme = useMoss((s) => themeOf(def.id, s));
-  const front = useCode(
-    (s) => s.tabs.find((t) => t.id === s.active && t.repoId === repoId)?.path ?? null,
-  );
   const [help, setHelp] = useState(false);
   const onHelp = useCallback(() => setHelp(true), []);
   const readOnly = access?.write !== true;
   useCommandKeys(root, doc, onHelp);
   useCellFocus(root, doc);
 
-  // A notebook that came to the front (Go to File, or from another IDE) opens here.
-  useEffect(() => {
-    if (front?.toLowerCase().endsWith('.ipynb')) void openNotebook(repoId, front);
-  }, [front, repoId]);
+  useFrontNotebook(repoId);
 
   const threads = useNbThreads(doc);
   const code = useMemo(
@@ -463,14 +453,8 @@ export function ThreadworkNotebook({ def, repoId, access, islands }: LayoutProps
   let page: ReactNode;
   if (request) page = <ZealRequestPage tab={request} />;
   else if (!doc) page = <NoNotebook repoId={repoId} />;
-  else if (doc.loading)
-    page = (
-      <p className="tw-empty">
-        <Wait activity="opening">Opening {doc.path}…</Wait>
-      </p>
-    );
-  else if (doc.error || !doc.nb)
-    page = <p className="tw-empty is-error">{doc.error ?? 'This notebook did not open.'}</p>;
+  else if (doc.loading || doc.error || !doc.nb)
+    page = <NotebookWait doc={doc} className="tw-empty is-block" />;
   else page = <Page doc={doc} theme={theme} readOnly={readOnly} threads={threads} arcs={arcs} />;
 
   // The contents of the notebook are a row of the side view. The loom shows with its icon.

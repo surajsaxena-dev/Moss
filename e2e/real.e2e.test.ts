@@ -9,9 +9,11 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import type { Locator, Page } from 'playwright-core';
+import type { FrameLocator, Locator, Page } from 'playwright-core';
 import { describe, expect, it } from 'vitest';
 import { PretendGallery } from './gallery.ts';
 import { openMoss, openPage, PANES, shot, startEnv } from './harness.ts';
@@ -32,6 +34,16 @@ class Screen {
 
   get text(): Locator {
     return this.moss.getByTestId('code-editor').locator('.cm-content');
+  }
+
+  get cells(): Locator {
+    return this.moss.getByTestId('zeal-cell');
+  }
+
+  /** What the extension draws in the outputs of a cell. */
+  drawn(cell: number): FrameLocator {
+    const frame = this.cells.nth(cell).getByTestId('ext-frame');
+    return frame.contentFrame().frameLocator('iframe');
   }
 
   async command(title: string): Promise<void> {
@@ -134,8 +146,38 @@ interface Try {
   also?: string[];
   /** Files of the project that it needs. */
   files?: Record<string, string>;
+  /** The file is a notebook: it opens in Zeal. */
+  notebook?: boolean;
   see(s: Screen): Promise<void>;
 }
+
+/** A notebook with one chart of Plotly, as Jupyter keeps it. */
+const PLOTLY = JSON.stringify({
+  nbformat: 4,
+  nbformat_minor: 5,
+  metadata: {},
+  cells: [
+    {
+      id: 'chart',
+      cell_type: 'code',
+      execution_count: 1,
+      metadata: {},
+      source: 'fig.show()',
+      outputs: [
+        {
+          output_type: 'display_data',
+          metadata: {},
+          data: {
+            'application/vnd.plotly.v1+json': {
+              data: [{ type: 'bar', x: ['Mon', 'Tue', 'Wed'], y: [4, 7, 5] }],
+              layout: { title: { text: 'Orders' }, height: 320 },
+            },
+          },
+        },
+      ],
+    },
+  ],
+});
 
 const LAUNCH_PYTHON = `{
   "configurations": [
@@ -478,56 +520,98 @@ const TRIES: Try[] = [
     file: 'call.http',
     see: (s) => s.draws(/Send Request/, '.cm-ext-lens'),
   },
+  {
+    id: 'tanhakabir.rest-book',
+    file: 'calls.restbook',
+    files: {
+      'calls.restbook': JSON.stringify([
+        { kind: 1, language: 'markdown', value: '# Calls', outputs: [] },
+        { kind: 2, language: 'rest-book', value: '', outputs: [] },
+      ]),
+    },
+    notebook: true,
+    see: async (s) => {
+      const server = createServer((_, answer) => {
+        answer.setHeader('Content-Type', 'application/json').end('{"greeting":"hello moss"}');
+      });
+      await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+      try {
+        const { port } = server.address() as AddressInfo;
+        await s.cells.nth(1).locator('.cm-content').click();
+        await s.page.keyboard.type(`GET http://127.0.0.1:${port}/hello`);
+        await s.moss.getByTestId('zeal-kernel').getByText('REST Book').waitFor(LONG);
+        await s.page.keyboard.press('Meta+Enter');
+        await s.drawn(1).getByText('hello moss').first().waitFor(LONG);
+      } finally {
+        server.close();
+      }
+    },
+  },
+  {
+    id: 'ms-toolsai.jupyter-renderers',
+    file: 'chart.ipynb',
+    files: { 'chart.ipynb': PLOTLY },
+    notebook: true,
+    see: async (s) => {
+      const chart = s.drawn(0).locator('.main-svg').first();
+      await chart.waitFor(LONG);
+      expect((await chart.boundingBox())?.height).toBeGreaterThan(200);
+    },
+  },
 ];
 
 const picked = TRIES.filter((t) => !ONLY.length || ONLY.some((w) => t.id.includes(w)));
 
 describe.skipIf(!FILES || !PROJECT)('A real extension', () => {
-  it.each(picked)('$id', { timeout: 120_000 }, async ({ id, file, also = [], files = {}, see }) => {
-    const env = await startEnv({
-      name: 'real',
-      // The home of a test is empty; rustup keeps its Rust in the real one.
-      env: { RUSTUP_HOME: process.env.RUSTUP_HOME ?? join(homedir(), '.rustup') },
-      hooks: ({ base }) => {
-        const g = new PretendGallery(base);
-        for (const x of [id, ...also]) g.publishFile(x, join(FILES, `${x}.vsix`));
-        return { ext: g.hooks() };
-      },
-    });
-    try {
-      const root = join(env.base, 'sample');
-      execFileSync('/bin/cp', ['-cR', PROJECT, root]);
-      for (const [path, text] of Object.entries(files)) {
-        mkdirSync(dirname(join(root, path)), { recursive: true });
-        writeFileSync(join(root, path), text);
-      }
-      expect(existsSync(join(root, file))).toBe(true);
-      const { repo } = await env.engine.mount(root);
-      await env.engine.grant(repo.id, 'write');
-      await env.engine.grant(repo.id, 'shell');
-      for (const x of [id, ...also]) await env.engine.call('ext.install', { id: x });
-      const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
-      const page = await context.newPage();
-      await openPage(env, page, 'midnight', { [PANES]: '{}' });
-      const moss = await openMoss(page, 'soul');
-      const s = new Screen(page, moss);
-      await moss.getByTestId('moss-app').press('Meta+p');
-      await moss.getByTestId('code-palette-input').fill(file);
-      await moss.getByTestId('code-palette').getByText(file, { exact: true }).first().waitFor();
-      await page.keyboard.press('Enter');
-      await s.text.waitFor();
+  it.each(picked)(
+    '$id',
+    { timeout: 120_000 },
+    async ({ id, file, also = [], files = {}, notebook, see }) => {
+      const env = await startEnv({
+        name: 'real',
+        // The home of a test is empty; rustup keeps its Rust in the real one.
+        env: { RUSTUP_HOME: process.env.RUSTUP_HOME ?? join(homedir(), '.rustup') },
+        hooks: ({ base }) => {
+          const g = new PretendGallery(base);
+          for (const x of [id, ...also]) g.publishFile(x, join(FILES, `${x}.vsix`));
+          return { ext: g.hooks() };
+        },
+      });
       try {
-        await see(s);
-      } catch (error) {
-        const said = await env.engine.call('ext.host.log', { repoId: repo.id, id });
-        const all = await env.engine.call('ext.host.log', { repoId: repo.id, id: 'moss' });
-        console.log(`${id}: ${JSON.stringify([said, all], null, 1).replaceAll('\\n', '\n')}`);
-        throw error;
+        const root = join(env.base, 'sample');
+        execFileSync('/bin/cp', ['-cR', PROJECT, root]);
+        for (const [path, text] of Object.entries(files)) {
+          mkdirSync(dirname(join(root, path)), { recursive: true });
+          writeFileSync(join(root, path), text);
+        }
+        expect(existsSync(join(root, file))).toBe(true);
+        const { repo } = await env.engine.mount(root);
+        await env.engine.grant(repo.id, 'write');
+        await env.engine.grant(repo.id, 'shell');
+        for (const x of [id, ...also]) await env.engine.call('ext.install', { id: x });
+        const context = await env.browser.newContext({ viewport: { width: 1440, height: 900 } });
+        const page = await context.newPage();
+        await openPage(env, page, 'midnight', { [PANES]: '{}' });
+        const moss = await openMoss(page, 'soul');
+        const s = new Screen(page, moss);
+        await moss.getByTestId('moss-app').press('Meta+p');
+        await moss.getByTestId('code-palette-input').fill(file);
+        await moss.getByTestId('code-palette').getByText(file, { exact: true }).first().waitFor();
+        await page.keyboard.press('Enter');
+        await (notebook ? s.cells : s.text).first().waitFor(LONG);
+        try {
+          await see(s);
+        } catch (error) {
+          const said = await env.engine.call('ext.host.log', { repoId: repo.id, id });
+          const all = await env.engine.call('ext.host.log', { repoId: repo.id, id: 'moss' });
+          console.log(`${id}: ${JSON.stringify([said, all], null, 1).replaceAll('\\n', '\n')}`);
+          throw error;
+        } finally {
+          await shot(page, `real-${id}`);
+        }
       } finally {
-        await shot(page, `real-${id}`);
+        await env.stop();
       }
-    } finally {
-      await env.stop();
-    }
-  });
+    },
+  );
 });

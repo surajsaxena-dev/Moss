@@ -98,25 +98,15 @@ export function Works({ id }: { id: string }) {
   );
 }
 
-/** Get, the progress of the install, or what you have. `kind`: the kind of the list that it stands in. */
-export function Get({
-  id,
-  version,
-  name,
-  kind = null,
-}: {
-  id: string;
-  version: string;
-  name: string;
-  kind?: string | null;
-}) {
+/** Get, the progress of the install, or what you have. */
+export function Get({ id, version, name }: { id: string; version: string; name: string }) {
   const have = useExtensions((s) => installedOf(s.list, id));
   const p = useExtensions((s) => s.installs[id.toLowerCase()]);
   const details = useStore((s) => s.details[id.toLowerCase()]);
   // The page of the extension told what it has: one with nothing for Moss has no Get.
   const known = details && !('error' in details) ? details : null;
   const parts = known?.parts ?? null;
-  const soon = (!parts || parts.runsCode) && standingOf(id, parts, kind).is === 'soon';
+  const soon = (!parts || parts.runsCode) && standingOf(id).is === 'soon';
   const no = !known
     ? null
     : !known.forThisMac
@@ -195,16 +185,8 @@ export function Get({
   );
 }
 
-/** An extension in a list. `why`: the reason of your assistant. `kind`: see Get. */
-export function ExtensionCard({
-  card,
-  why,
-  kind,
-}: {
-  card: Card;
-  why?: string;
-  kind?: string | null;
-}) {
+/** An extension in a list. `why`: the reason of your assistant. */
+export function ExtensionCard({ card, why }: { card: Card; why?: string }) {
   const failed = useExtensions((s) => {
     const p = s.installs[card.id.toLowerCase()];
     return p?.phase === 'failed' ? p.message : null;
@@ -233,7 +215,7 @@ export function ExtensionCard({
           <p>{card.description}</p>
         )}
       </div>
-      <Get id={card.id} version={card.version} name={card.name} kind={kind} />
+      <Get id={card.id} version={card.version} name={card.name} />
     </article>
   );
 }

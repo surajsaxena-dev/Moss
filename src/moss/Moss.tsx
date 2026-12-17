@@ -31,6 +31,7 @@ import { AiPanes, aiCommands, PresenceLayer } from './ai/index.tsx';
 // The bars: the top bar, the bottom bar and the question sheet (bar/).
 import { AskSheet, MossBar, MossTop, startBarKeys } from './bar/index.ts';
 import { ConstellationScience, ConstellationWorkbench } from './Constellation.tsx';
+import { codeIdeFor } from './CrashText.tsx';
 import { CallsLayer, openCalls } from './calls.tsx';
 import type { LayoutProps } from './chrome.tsx';
 import { attachRuns } from './debug.ts';
@@ -52,7 +53,7 @@ import { EnvSheet } from './EnvDoctor.tsx';
 import { runCommand, startHosts } from './extensions/answers.ts';
 import { HostLayer } from './extensions/HostLayer.tsx';
 import { useHomes } from './extensions/host.ts';
-import { startExtensions } from './extensions/installed.ts';
+import { startExtensions, useExtensions } from './extensions/installed.ts';
 import { shownKey } from './extensions/keys.ts';
 import { HostPages } from './extensions/Pages.tsx';
 import { ExtensionStore } from './extensions/Store.tsx';
@@ -104,6 +105,9 @@ import {
   useMoss,
 } from './moss.ts';
 import { goTo, PickLayer } from './navigate.tsx';
+import { saveNotebook, useNotebooks } from './notebook/docs.ts';
+import { showNotebook } from './notebook/follow.ts';
+import { isNotebook, openAs, otherKinds } from './notebook/kinds.ts';
 import { type Command, doubleShift, filesOf, openEverywhere, Palette } from './Palette.tsx';
 import { showSide, toggleSide } from './pins/store.ts';
 import { PulseRoom, PulseSheet, pulseCommands, usePulseApp } from './pulse/index.ts';
@@ -268,11 +272,20 @@ function useFitFiles(): void {
 /** The commands of the palette for the IDE in front. */
 function useCommands(def: IdeDef | null, repoId: string | null, write: boolean): Command[] {
   const activeId = useCode((s) => s.active);
+  // The notebook in front, or the file: the list of Zeal opens a notebook with no tab.
+  const book = useNotebooks((s) =>
+    repoId && def?.engine === 'notebook' ? s.active[repoId] : undefined,
+  );
+  const bookPath = useNotebooks((s) => (book ? s.docs[book]?.path : undefined));
+  const tabPath = useCode((s) => s.tabs.find((t) => t.id === s.active)?.path);
+  const front = bookPath ?? tabPath;
   const fit = useMoss((s) => s.fit);
   // Pulse: the words of "Show on the rail / Hide from the rail" follow the choice.
   const pulseRail = useMoss((s) => s.pulseOnRail);
   // The commands of your extensions.
   const added = useHomes((s) => (repoId ? s.homes[repoId]?.commands : undefined));
+  const exts = useExtensions((s) => s.list);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the kinds of notebooks come with "exts"
   return useMemo<Command[]>(() => {
     if (!def) return [];
     const list: Command[] = [
@@ -282,7 +295,15 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
         keys: '⌘P',
         run: () => useCode.setState({ palette: 'files' }),
       },
-      { id: 'save', title: 'File: Save', keys: '⌘S', run: () => activeId && void save(activeId) },
+      {
+        id: 'save',
+        title: 'File: Save',
+        keys: '⌘S',
+        run: () => {
+          if (book) void saveNotebook(book);
+          else if (activeId) void save(activeId);
+        },
+      },
       { id: 'close', title: 'View: Close the Editor', run: () => activeId && closeTab(activeId) },
       {
         id: 'reload',
@@ -557,8 +578,30 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
           keys: shownKey(c.key),
           run: () => void runCommand(repoId, c.id),
         });
+    // A file that an extension can read as a notebook.
+    if (repoId && front) {
+      const name = front.split('/').pop();
+      for (const k of otherKinds(front))
+        list.push({
+          id: `open-as:${k.type}`,
+          title: `File: Open ${name} as a Notebook: ${k.label}`,
+          run: () => void showNotebook(repoId, front, k.type),
+        });
+      if (isNotebook(front))
+        list.push({
+          id: 'open-as-text',
+          title: `File: Open ${name} as Text`,
+          run: () => {
+            openAs(front, null);
+            stayed.add(front);
+            const ide = codeIdeFor(front);
+            if (ide) switchTo(ide);
+            void openFile(repoId, front);
+          },
+        });
+    }
     return def.id === 'gusto' ? forGusto(list) : list;
-  }, [def, activeId, repoId, write, fit, pulseRail, added]);
+  }, [def, activeId, book, front, repoId, write, fit, pulseRail, added, exts]);
 }
 
 /** Go back to the file before (Control-Tab): the second file of the tray. */
@@ -611,6 +654,8 @@ function useIdeKeys(root: React.RefObject<HTMLDivElement | null>): void {
       if (e.ctrlKey && !e.metaKey && e.key === 'Tab') previousFile();
       else if (mod && !e.shiftKey && !e.altKey && k === 'p' && def.keymap !== 'intellij')
         useCode.setState({ palette: 'files' });
+      else if (mod && e.shiftKey && !e.altKey && k === 'p' && def.keymap !== 'intellij')
+        useCode.setState({ palette: 'commands' });
       else if (def.engine !== 'workbench') handled = false;
       else if (def.keymap === 'intellij')
         handled = intellijKey(e, () => {
@@ -624,8 +669,7 @@ function useIdeKeys(root: React.RefObject<HTMLDivElement | null>): void {
       else if (mod && k === 't' && Date.now() - chord < 1500) {
         chord = 0;
         useCode.setState({ palette: 'themes' });
-      } else if (mod && e.shiftKey && k === 'p') useCode.setState({ palette: 'commands' });
-      else if (mod && k === 'b') useCode.setState((s) => ({ sidebar: !s.sidebar }));
+      } else if (mod && k === 'b') useCode.setState((s) => ({ sidebar: !s.sidebar }));
       else if (mod && k === 'j') useCode.setState((s) => ({ panel: !s.panel }));
       else if (e.ctrlKey && e.key === '`') useCode.setState({ panel: true, panelTab: 'terminal' });
       else if (mod && e.key === '\\') {
@@ -948,7 +992,11 @@ export function MossApp({ params }: { params: Record<string, string> }) {
                         c.id.startsWith('tests-') ||
                         c.id.startsWith('gauge-'))) ||
                     (def !== null &&
-                      (c.id === 'goto' || c.id === 'theme' || c.id.startsWith('ext:'))),
+                      (c.id === 'goto' ||
+                        c.id === 'theme' ||
+                        c.id === 'save' ||
+                        c.id.startsWith('open-as') ||
+                        c.id.startsWith('ext:'))),
                 )
           }
           root={root}

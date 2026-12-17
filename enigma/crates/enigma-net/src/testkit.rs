@@ -17,11 +17,13 @@ use tokio::sync::broadcast;
 pub struct RecHost {
     pub allow: AtomicBool,
     pub asked: Mutex<Vec<Confirm>>,
+    /// The file that the next file chooser gives.
+    pub chosen: Mutex<Option<PathBuf>>,
 }
 
 impl RecHost {
     pub fn new(allow: bool) -> Arc<Self> {
-        Arc::new(Self { allow: AtomicBool::new(allow), asked: Mutex::new(Vec::new()) })
+        Arc::new(Self { allow: AtomicBool::new(allow), asked: Mutex::new(Vec::new()), chosen: Mutex::new(None) })
     }
 
     pub fn dialogs(&self) -> Vec<Confirm> {
@@ -38,6 +40,11 @@ impl Host for RecHost {
 
     fn choose_folder(&self, _message: String) -> BoxFuture<Option<PathBuf>> {
         Box::pin(async { None })
+    }
+
+    fn choose_file(&self, _message: String, _ending: Option<&'static str>) -> BoxFuture<Option<PathBuf>> {
+        let chosen = self.chosen.lock().unwrap().take();
+        Box::pin(async move { chosen })
     }
 }
 

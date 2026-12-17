@@ -3,13 +3,23 @@
  * consents in the top bar: a globe and their number. A click shows them,
  * each with its End (Rumi asks first). The chip shows only when the repo has
  * a host. A consent is for one repo: the hosts of another repo are not here.
+ * Under them, the files outside the repo that its requests may send.
  */
 
 import { useEffect, useRef, useState } from 'react';
 import { useWorld } from '../../kernel/world.ts';
 import { Wait } from '../../ui/fx/index.ts';
 import { useCode } from '../store.ts';
-import { endHost, endingKey, sinceText, useHosts, useHostsOf, WORDS } from './net.ts';
+import {
+  endHost,
+  endingKey,
+  fileForget,
+  filesAllowed,
+  sinceText,
+  useHosts,
+  useHostsOf,
+  WORDS,
+} from './net.ts';
 import { hostName, PIcon } from './parts.tsx';
 
 export function HostsChip() {
@@ -19,6 +29,10 @@ export function HostsChip() {
   const island = useWorld((s) => s.islands.find((i) => i.repoId === repoId)?.name);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement | null>(null);
+  const [files, setFiles] = useState<Array<{ path: string; allowedAt: string }>>([]);
+  useEffect(() => {
+    if (open && repoId) void filesAllowed(repoId).then(setFiles, () => setFiles([]));
+  }, [open, repoId]);
 
   useEffect(() => {
     if (!open) return;
@@ -92,6 +106,30 @@ export function HostsChip() {
                 ) : (
                   'End'
                 )}
+              </button>
+            </div>
+          ))}
+          {files.length > 0 ? (
+            <p className="pl-hs-title pl-hs-files">Files outside the project that it may send</p>
+          ) : null}
+          {files.map((f) => (
+            <div key={f.path} className="pl-hs-row">
+              <span className="pl-hname" title={f.path}>
+                <PIcon name="lock" size={12} />
+                {f.path}
+              </span>
+              <span className="pl-since">since {sinceText(f.allowedAt)}</span>
+              <button
+                type="button"
+                className="pl-end"
+                onClick={() =>
+                  void fileForget(repoId, f.path).then(() =>
+                    setFiles((all) => all.filter((x) => x.path !== f.path)),
+                  )
+                }
+                title={`Ask again before a request sends ${f.path}`}
+              >
+                End
               </button>
             </div>
           ))}

@@ -2,7 +2,7 @@
  * A view of an extension in the side view: a tree, read one branch at a time, or a page in a frame. You
  * open it with "Views", and its pin keeps it on the left as any other view.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type Ref, useCallback, useEffect, useRef, useState } from 'react';
 import { Wait } from '../../ui/fx/index.ts';
 import { Glyph } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.ts';
@@ -156,13 +156,30 @@ function Twig({
   );
 }
 
-/** The frame of a page of an extension. It has its own origin: nothing of Moss is in its reach. */
-export function WebFrame({ url, title }: { url: string; title: string }) {
+/**
+ * The frame of a page of an extension. It has its own origin: nothing of Moss is in its reach.
+ * `height`: the frame stands in a text, such as an output of a notebook, and loads when you come to it.
+ */
+export function WebFrame({
+  url,
+  title,
+  height,
+  ref,
+}: {
+  url: string;
+  title: string;
+  height?: number;
+  ref?: Ref<HTMLIFrameElement>;
+}) {
+  const within = height !== undefined;
   return (
     <iframe
+      ref={ref}
       title={title}
       src={url}
-      className="mh-frame"
+      className={`mh-frame ${within ? 'is-within' : ''}`}
+      style={within ? { height: Math.max(1, height) } : undefined}
+      loading={within ? 'lazy' : 'eager'}
       sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
       data-testid="ext-frame"
     />

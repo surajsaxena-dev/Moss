@@ -145,12 +145,6 @@
   overflow: auto;
 }
 
-.mx-rail-cap {
-  margin: 10px 8px 4px;
-  color: var(--moss-ink3);
-  font-size: 10.5px;
-}
-
 /* ---- The field ----------------------------------------------------------------------------------- */
 
 .mx-main {

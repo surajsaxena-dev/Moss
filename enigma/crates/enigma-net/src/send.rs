@@ -14,6 +14,8 @@
 //!   secret of a signature needs the consent of the host too, but only the
 //!   signature goes out. A script of Pulse asks for one with `pulse.sign`; it
 //!   never gets the key.
+//! - A body can be made of pieces (`pieces`): texts, with their secrets, and files. Enigma reads the files
+//!   itself, and only files of the project or files that you allowed (`files.rs`).
 //! - The addresses of a host pass the checks of `origin.rs`: a name of the
 //!   network never points to this computer, and no request goes to a server of
 //!   Enigma. No redirect, no cookie, no proxy (`http.rs`).
@@ -22,6 +24,7 @@
 //!   the size and the time. Never a header, a body or a secret.
 
 use crate::consent::{dialog_text, secrets_may_go};
+use crate::files::{self, Found};
 use crate::http::{HttpRequest, Timings, send_request};
 use crate::mask::{MIN_SECRET_LENGTH, Masker, decode_uri_component, encode_uri_component};
 use crate::origin::{host_label, origin_of_url};
@@ -47,6 +50,8 @@ pub const PARALLEL: usize = 6;
 pub const PER_MINUTE: usize = 120;
 /// The most secret names in one request (each place counts).
 pub const MAX_PLACEHOLDERS: usize = 50;
+/// The most pieces of a body: a form with files has two or three for each part.
+const MAX_PIECES: usize = 400;
 /// The most signatures of one request.
 pub const MAX_SIGNS: usize = 8;
 
@@ -434,9 +439,19 @@ struct SendArgs {
     #[serde(default)]
     body_base64: Option<String>,
     #[serde(default)]
+    pieces: Option<Vec<Piece>>,
+    #[serde(default)]
     timeout_ms: Option<u64>,
     #[serde(default)]
     signs: Option<Vec<SignSpec>>,
+}
+
+/// One piece of a body: a text (with the secrets that it names), or the path of a file.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Piece {
+    Text(String),
+    File(String),
 }
 
 #[derive(Serialize)]
@@ -487,6 +502,13 @@ impl SendArgs {
         }
         if self.body.as_ref().is_some_and(|b| b.len() > MAX_BODY_BYTES && too_long(b, MAX_BODY_BYTES)) {
             return Err(EngineError::invalid("The body of a request can have 5 MB at most."));
+        }
+        let pieces = self.pieces.as_deref().unwrap_or(&[]);
+        if pieces.len() > MAX_PIECES {
+            return Err(EngineError::limit(format!("A body can have {MAX_PIECES} pieces at most.")));
+        }
+        if pieces.iter().map(|p| if let Piece::Text(t) = p { t.len() } else { 0 }).sum::<usize>() > MAX_BODY_BYTES {
+            return Err(EngineError::invalid("The text of a request can have 5 MB at most."));
         }
         if let Some(b) = &self.body_base64 {
             if b.len() > MAX_BODY_BYTES.div_ceil(3) * 4 {
@@ -550,6 +572,29 @@ fn sign_text(g: &SignSpec, key: &[u8], text: &str) -> String {
     }
 }
 
+/// A part of a body that goes out: its bytes, or a file to read.
+enum Part {
+    Bytes(Vec<u8>),
+    File(Found, String),
+}
+
+/// The bytes of a body that has files: each file is read now, as it is on the disk.
+fn joined(parts: Vec<Part>) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut room = files::MAX_FILE_BYTES;
+    for p in parts {
+        match p {
+            Part::Bytes(b) => out.extend_from_slice(&b),
+            Part::File(f, name) => {
+                let data = files::read(&f, &name, room)?;
+                room -= data.len() as u64;
+                out.extend_from_slice(&data);
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Load the values of the secrets of a request from the vault.
 async fn secret_values(net: &Arc<Net>, names: &[String]) -> Result<Values> {
     let vault = net.vault.clone();
@@ -583,9 +628,11 @@ async fn send(net: &Arc<Net>, ctx: &Ctx, args: SendArgs) -> Result<serde_json::V
     if method == "CONNECT" {
         return Err(EngineError::invalid("Use a method such as GET, POST, PUT, PATCH or DELETE."));
     }
-    if args.body.is_some() && args.body_base64.is_some() {
-        return Err(EngineError::invalid("Give body or bodyBase64, not both."));
+    if [args.body.is_some(), args.body_base64.is_some(), args.pieces.is_some()].into_iter().filter(|x| *x).count() > 1 {
+        return Err(EngineError::invalid("Give one of body, bodyBase64 and pieces."));
     }
+    let pieces = args.pieces.clone().unwrap_or_default();
+    let piece_texts: Vec<&str> = pieces.iter().filter_map(|p| if let Piece::Text(t) = p { Some(t.as_str()) } else { None }).collect();
     let headers_in = args.headers.clone().unwrap_or_default();
     for (name, value) in &headers_in {
         if KERNEL_HEADERS.contains(&name.to_ascii_lowercase().as_str()) {
@@ -609,12 +656,14 @@ async fn send(net: &Arc<Net>, ctx: &Ctx, args: SendArgs) -> Result<serde_json::V
         let mut texts: Vec<&str> = vec![args.url.as_str()];
         texts.extend(headers_in.iter().map(|(_, v)| v.as_str()));
         texts.push(args.body.as_deref().unwrap_or(""));
+        texts.extend(&piece_texts);
         check_signs(&texts, &signs)?;
     }
     let mut names = {
         let mut texts: Vec<&str> = vec![args.url.as_str()];
         texts.extend(headers_in.iter().map(|(_, v)| v.as_str()));
         texts.push(args.body.as_deref().unwrap_or(""));
+        texts.extend(&piece_texts);
         texts.extend(signs.iter().map(|g| g.data.as_str()));
         secret_names_in(&texts)?
     };
@@ -641,6 +690,18 @@ async fn send(net: &Arc<Net>, ctx: &Ctx, args: SendArgs) -> Result<serde_json::V
     }
     if !names.is_empty() && !secrets_may_go(&origin) {
         return Err(EngineError::denied("Moss sends a secret only over https, or to this computer."));
+    }
+
+    // A file outside the project needs your OK. The path in the request can come from a cloned project.
+    let mut found: Vec<Found> = Vec::new();
+    for p in &pieces {
+        if let Piece::File(raw) = p {
+            let f = files::find(net, &repo, raw)?;
+            if !f.allowed {
+                return Err(files::needed(net, &repo, &f));
+            }
+            found.push(f);
+        }
     }
 
     // 3. A place in the limits. A revoke of the host stops the request.
@@ -697,6 +758,21 @@ async fn send(net: &Arc<Net>, ctx: &Ctx, args: SendArgs) -> Result<serde_json::V
         if body.as_ref().is_some_and(|b| b.len() > MAX_BODY_BYTES) {
             return Err(EngineError::limit("The body of a request can have 5 MB at most."));
         }
+        let sends_files = !found.is_empty();
+        let body = if pieces.is_empty() {
+            body
+        } else {
+            let mut files = std::mem::take(&mut found).into_iter();
+            let parts: Vec<Part> = pieces
+                .iter()
+                .filter_map(|p| match p {
+                    Piece::Text(t) => Some(Part::Bytes(signed(&fill(t, &values, &plain), &sigs, &plain).into_bytes())),
+                    Piece::File(raw) => files.next().map(|f| Part::File(f, raw.clone())),
+                })
+                .collect();
+            let read = tokio::task::spawn_blocking(move || joined(parts)).await;
+            Some(read.map_err(|_| EngineError::internal("The files stopped."))??)
+        };
         let has = |n: &str, h: &[(String, String)]| h.iter().any(|(k, _)| k.eq_ignore_ascii_case(n));
         if let Some(a) = &auth
             && !has("authorization", &headers)
@@ -720,7 +796,8 @@ async fn send(net: &Arc<Net>, ctx: &Ctx, args: SendArgs) -> Result<serde_json::V
                 url,
                 headers,
                 body,
-                timeout: Duration::from_millis(args.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS)),
+                // A file takes its time on a slow line.
+                timeout: Duration::from_millis(args.timeout_ms.unwrap_or(if sends_files { MAX_TIMEOUT_MS } else { DEFAULT_TIMEOUT_MS })),
                 own_ports: net.own_ports(),
                 cancel: slot.token.clone(),
             },

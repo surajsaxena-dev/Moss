@@ -186,7 +186,7 @@ impl Kit {
     }
 
     pub fn allow_claude(&self) {
-        self.svc.grant_consent(&self.repo_id, enigma_assist::types::ProviderId::Claude).unwrap();
+        self.svc.grant_consent(&self.repo_id, enigma_assist::types::ProviderId::Claude, "default").unwrap();
     }
 
     pub async fn session(&self, extra: Value) -> String {

@@ -212,6 +212,22 @@
   background: var(--moss-hover);
 }
 
+/* In the place of a notebook that is not here: why, and what you can do. */
+.rumi-zeal-wait {
+  display: flex;
+  max-width: 420px;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.rumi-zeal-new {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
 /* ---- A cell in any look ---------------------------------------------------------------- */
 
 .rumi-zc-cell {
@@ -221,6 +237,33 @@
 
 .rumi-zc-editor {
   min-height: 22px;
+}
+
+.rumi-zc-code {
+  position: relative;
+  min-width: 0;
+}
+
+/* The language of the cell in front, when its kernel has more than one. */
+.rumi-zc-language {
+  position: absolute;
+  z-index: 2;
+  right: 6px;
+  bottom: 4px;
+  max-width: 140px;
+  height: 18px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--moss-ink3);
+  font-size: 10.5px;
+}
+
+.rumi-zc-language:hover,
+.rumi-zc-language:focus-visible {
+  background: var(--moss-hover);
+  color: var(--moss-ink);
 }
 
 .rumi-zc-outputs {

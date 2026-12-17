@@ -8,23 +8,28 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// The assistants of Moss. "chatgpt" is Codex.
+/// The assistants of Moss. "chatgpt" is Codex. "own" holds the assistants that you add: each one
+/// is a profile of it, with its own consent for each project (see `OwnSpec`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ProviderId {
     Claude,
     Chatgpt,
     Antigravity,
+    Own,
 }
 
 impl ProviderId {
-    pub const ALL: [ProviderId; 3] = [ProviderId::Claude, ProviderId::Chatgpt, ProviderId::Antigravity];
+    pub const ALL: [ProviderId; 4] = [ProviderId::Claude, ProviderId::Chatgpt, ProviderId::Antigravity, ProviderId::Own];
+    /// The assistants that Moss knows by their program, with a sign-in of their own.
+    pub const BUILT_IN: [ProviderId; 3] = [ProviderId::Claude, ProviderId::Chatgpt, ProviderId::Antigravity];
 
     pub fn as_str(self) -> &'static str {
         match self {
             ProviderId::Claude => "claude",
             ProviderId::Chatgpt => "chatgpt",
             ProviderId::Antigravity => "antigravity",
+            ProviderId::Own => "own",
         }
     }
 
@@ -34,6 +39,7 @@ impl ProviderId {
             ProviderId::Claude => "Claude",
             ProviderId::Chatgpt => "ChatGPT",
             ProviderId::Antigravity => "Antigravity",
+            ProviderId::Own => "Your own",
         }
     }
 
@@ -43,6 +49,7 @@ impl ProviderId {
             ProviderId::Claude => "Claude Code",
             ProviderId::Chatgpt => "Codex",
             ProviderId::Antigravity => "the Antigravity CLI",
+            ProviderId::Own => "your own assistant",
         }
     }
 
@@ -51,10 +58,26 @@ impl ProviderId {
         self == ProviderId::Claude
     }
 
-    /// True for the providers that take an API key. Antigravity signs in with Google only.
+    /// True for the providers that take an API key. Antigravity signs in with Google only. An
+    /// assistant of your own keeps the key of its address (a model), or none (a program).
     pub fn takes_key(self) -> bool {
         self != ProviderId::Antigravity
     }
+}
+
+/// An assistant that you add. Moss never lets it decide: its reads, its changes and its commands
+/// go through the same checks as those of the other assistants.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum OwnSpec {
+    /// A program of your Mac that speaks the Agent Client Protocol on its stdin and stdout. It
+    /// runs as you, with its own sign-in.
+    #[serde(rename_all = "camelCase")]
+    Agent { command: String, args: Vec<String> },
+    /// A model behind an address that speaks the chat API of OpenAI (`/chat/completions`). Moss
+    /// runs the loop of the tools itself. Its key, if it needs one, is in the vault.
+    #[serde(rename_all = "camelCase")]
+    Model { base_url: String, model: String },
 }
 
 /// The four modes of a session. Enigma enforces each one; the assistant never decides.
@@ -209,6 +232,8 @@ pub struct ProfileEnv {
     pub home: Option<PathBuf>,
     /// The API key from the vault, or None for the sign-in of the program.
     pub api_key: Option<String>,
+    /// What an assistant of your own is, or None for the others.
+    pub own: Option<OwnSpec>,
 }
 
 /// The skills and the MCP servers that a turn has on. All others stay off.

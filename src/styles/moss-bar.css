@@ -7,7 +7,7 @@
  * properties (--bar-*), and the IDE gives them its hue (--moss-hue-fill).
  *
  * Motion uses transforms and opacity only. "Reduce transparency" gives solid colors; "reduce motion"
- * gives fades, and the orb of a working icon shows one still frame.
+ * gives fades; the orb of a working icon still turns.
  */
 
 .rumi-moss {
@@ -382,8 +382,7 @@
 
 /*
  * Working: an orb takes the place of the glyph (src/ui/fx); the Run icon keeps its glyph and gets a
- * beam on its border instead. With "reduce motion" the orb shows one still frame, and the beam
- * becomes a calm ring.
+ * beam on its border instead. With "reduce motion" the beam becomes a calm ring that fades in and out.
  */
 @media (prefers-reduced-motion: reduce) {
   .moss-bar-btn,
@@ -826,6 +825,14 @@
 
 .moss-pop-item[aria-disabled="true"] {
   color: var(--moss-ink3);
+}
+
+/* The place of the mark of the one that you chose. */
+.moss-menu-check {
+  display: grid;
+  width: 12px;
+  flex: none;
+  place-items: center;
 }
 
 .moss-menu-item:disabled {

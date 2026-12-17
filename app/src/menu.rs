@@ -7,7 +7,7 @@
 use crate::recent;
 use crate::shell::{Shell, shell};
 use std::sync::Arc;
-use tauri::menu::{AboutMetadataBuilder, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{AboutMetadataBuilder, CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
@@ -62,6 +62,15 @@ fn build(app: &AppHandle, shell: &Arc<Shell>) -> tauri::Result<Menu<tauri::Wry>>
         true,
         &[
             &PredefinedMenuItem::about(app, Some("About Moss"), Some(about))?,
+            &MenuItem::with_id(app, "update-check", "Check for Updates\u{2026}", true, None::<&str>)?,
+            &CheckMenuItem::with_id(
+                app,
+                "update-auto",
+                "Check for Updates Automatically",
+                true,
+                crate::update::automatic(app),
+                None::<&str>,
+            )?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "settings", "Settings\u{2026}", true, Some("CmdOrCtrl+,"))?,
             &PredefinedMenuItem::separator(app)?,
@@ -150,6 +159,8 @@ pub fn on_event(app: &AppHandle, id: &str) {
                 let _ = w.reload();
             }
         }
+        "update-check" => crate::update::check_now(&app),
+        "update-auto" => crate::update::toggle_automatic(&app),
         "show-logs" => reveal(&app, shell(&app).log_dir.clone()),
         "show-data" => reveal(&app, shell(&app).data_dir.clone()),
         other => {

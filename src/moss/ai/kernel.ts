@@ -4,7 +4,15 @@
  * kernel checks every argument again.
  */
 import { KernelCallError, kernel } from '@engine';
-import type { Effort, Extras, Mode, ProviderId, ProviderInfo, SessionInfo } from './model.ts';
+import type {
+  Effort,
+  Extras,
+  Mode,
+  OwnSpec,
+  ProviderId,
+  ProviderInfo,
+  SessionInfo,
+} from './model.ts';
 
 export type { ProfileInfo, ProviderInfo } from './model.ts';
 
@@ -78,13 +86,25 @@ export const providers = (opts: { deep?: boolean; refresh?: boolean } = {}) =>
     120_000,
   );
 
-/** The consent of a provider for a repo: Rumi shows its own dialog. */
-export const consent = (repoId: string, provider: ProviderId) =>
-  call('assist.consent', { repoId, provider }, 180_000);
+/**
+ * The consent of a provider for a repo: the kernel shows its own dialog. Each assistant of your own
+ * has its own consent, so "own" names the profile too.
+ */
+export const consent = (repoId: string, provider: ProviderId, profileId?: string) =>
+  call(
+    'assist.consent',
+    { repoId, provider, ...(provider === 'own' && profileId ? { profileId } : {}) },
+    180_000,
+  );
 
 /** Take back the consent of a provider for a repo: no dialog; its turns in the repo stop. */
-export const revokeConsent = (repoId: string, provider: ProviderId) =>
-  call<{ granted: boolean }>('assist.consent', { repoId, provider, allow: false });
+export const revokeConsent = (repoId: string, provider: ProviderId, profileId?: string) =>
+  call<{ granted: boolean }>('assist.consent', {
+    repoId,
+    provider,
+    ...(provider === 'own' && profileId ? { profileId } : {}),
+    allow: false,
+  });
 
 export const setKey = (provider: ProviderId, profileId: string, value: string | null) =>
   call<{ hasKey: boolean }>('assist.auth.key', { provider, profileId, value }, 180_000);
@@ -108,6 +128,25 @@ export const addProfile = (provider: ProviderId, name: string) =>
 
 export const removeProfile = (provider: ProviderId, profileId: string) =>
   call('assist.profile.remove', { provider, profileId }, 180_000);
+
+/**
+ * Add an assistant of your own. A program asks first, in a dialog that shows what will run; a key
+ * asks too, and goes to the vault.
+ */
+export const addOwn = (name: string, spec: OwnSpec, apiKey?: string) =>
+  call<{ profile: { id: string; name: string; own: OwnSpec } }>(
+    'assist.own.add',
+    { name, spec, ...(apiKey ? { apiKey } : {}) },
+    180_000,
+  );
+
+/** Change one: another program or address asks again, and ends its consents in each repo. */
+export const updateOwn = (profileId: string, name: string, spec: OwnSpec) =>
+  call<{ profile: { id: string; name: string; own: OwnSpec }; consentsEnded: boolean }>(
+    'assist.own.update',
+    { profileId, name, spec },
+    180_000,
+  );
 
 export const setBudget = (
   provider: ProviderId,

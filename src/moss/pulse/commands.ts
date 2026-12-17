@@ -12,7 +12,7 @@ import { openRoom, pulseOnRailOf, setPulseOnRail, useMoss } from '../moss.ts';
 import { filesOf } from '../Palette.tsx';
 import { useCode } from '../store.ts';
 import { forgetAnswers } from './answers.ts';
-import { toCurl } from './curl.ts';
+import { fromRoot, toCurl } from './curl.ts';
 import { dirOf, freeName, isRequestPath, newRequestText } from './format.ts';
 import { frontRequest, openSheet, usePulseUi } from './front.ts';
 import { runSetFrom, sendFrom } from './Page.tsx';
@@ -79,13 +79,15 @@ export async function copyAsCurl(repoId: string, path: string): Promise<void> {
     return;
   }
   const r = p.request;
-  const text = toCurl({
-    method: r.method,
-    url: r.url,
-    headers: r.headers,
-    body: r.body,
-    ...(r.parts ? { parts: r.parts } : {}),
-  });
+  const text = toCurl(
+    fromRoot(path, {
+      method: r.method,
+      url: r.url,
+      headers: r.headers,
+      body: r.body,
+      ...(r.parts ? { parts: r.parts } : {}),
+    }),
+  );
   try {
     await navigator.clipboard.writeText(text);
     toast('Copied as cURL. Each secret stays a name: Pulse never copies its value.');

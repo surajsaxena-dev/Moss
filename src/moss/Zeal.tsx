@@ -1,6 +1,7 @@
 /**
  * Zeal: the notebook IDE of Moss, in the Jupyter way of work. It opens
  * notebook files (.ipynb) of the repo, and each notebook has its own kernel.
+ * The notebooks of your extensions open here too (notebook/kinds.ts).
  *
  * Three looks show the same notebook:
  *
@@ -26,6 +27,7 @@ import { Glyph } from '../ui/icons.tsx';
 import { NeedsConsent } from './bar/Needs.tsx';
 import { type LayoutProps, SideView, useSidePane } from './chrome.tsx';
 import { PathParts } from './Editor.tsx';
+import { useExtensions } from './extensions/installed.ts';
 import { useJupyter, watchVariables } from './jupyter.ts';
 import {
   Berth,
@@ -72,13 +74,20 @@ import {
   useNotebooks,
 } from './notebook/docs.ts';
 import { commandKey, KEY_HELP } from './notebook/keys.ts';
-import { type NbCell, nbLanguage } from './notebook/model.ts';
-import { cellIo, threadsOf } from './notebook/threads.ts';
+import { isNotebook, type NotebookKind, notebookKinds } from './notebook/kinds.ts';
+import { languageIn, type NbCell } from './notebook/model.ts';
+import {
+  CellLanguage,
+  cellsToFollow,
+  NotebookWait,
+  useExtKernel,
+  useFrontNotebook,
+} from './notebook/parts.tsx';
+import { threadsOf } from './notebook/threads.ts';
 import { filesOf } from './Palette.tsx';
 import type { OwnView } from './pins/Stack.tsx';
 // Pulse: a request in front shows its request page in Zeal too.
 import { useZealRequest, ZealRequestPage } from './pulse/index.ts';
-import { useCode } from './store.ts';
 import { themeDef } from './themes.ts';
 
 /** The doc of the notebook in front of a repo. */
@@ -180,18 +189,28 @@ function ZealToolbar({ doc }: { doc: NbDoc }) {
 
 export function NoNotebook({ repoId }: { repoId: string }) {
   const [paths, setPaths] = useState<string[] | null>(null);
+  const exts = useExtensions((s) => s.list);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new extension can read more files
   useEffect(() => {
     let live = true;
     filesOf(repoId).then(
-      (p) => live && setPaths(p.filter((x) => x.toLowerCase().endsWith('.ipynb')).slice(0, 40)),
+      (p) => live && setPaths(p.filter(isNotebook).slice(0, 40)),
       () => live && setPaths([]),
     );
     return () => {
       live = false;
     };
-  }, [repoId]);
+  }, [repoId, exts]);
   const write = useAccess((s) => s.repos[repoId]?.write === true);
   const specs = useJupyter((s) => s.specs[repoId]);
+  const make = async (kind: NotebookKind | null) => {
+    // A new notebook is a new file: without the consent for changes, Moss asks first.
+    if (!write && !(await allowAccess(repoId, 'write', 'A new notebook is a new file.'))) return;
+    await createNotebook(repoId, '', specs?.find((s) => s.language === 'python') ?? null, kind);
+  };
+  const title = write
+    ? 'Make a new notebook at the root of the repo'
+    : 'Making a notebook needs the consent for changes: Moss asks first';
   return (
     <div className="rumi-zeal-empty" data-testid="zeal-empty">
       <span className="rumi-watermark-mark" aria-hidden />
@@ -216,26 +235,31 @@ export function NoNotebook({ repoId }: { repoId: string }) {
       ) : paths ? (
         <p className="rumi-moss-note">This repo has no notebook yet.</p>
       ) : null}
-      <button
-        type="button"
-        className="rumi-moss-button is-primary"
-        title={
-          write
-            ? 'Make a new notebook at the root of the repo'
-            : 'Making a notebook needs the consent for changes: Moss asks first'
-        }
-        onClick={() =>
-          void (async () => {
-            // A new notebook is a new file: without the consent for changes, Moss asks first.
-            if (!write && !(await allowAccess(repoId, 'write', 'A new notebook is a new file.')))
-              return;
-            await createNotebook(repoId, '', specs?.find((s) => s.language === 'python') ?? null);
-          })()
-        }
-        data-testid="zeal-new"
-      >
-        <Glyph name="plus" size={13} /> New notebook
-      </button>
+      <div className="rumi-zeal-new">
+        <button
+          type="button"
+          className="rumi-moss-button is-primary"
+          title={title}
+          onClick={() => void make(null)}
+          data-testid="zeal-new"
+        >
+          <Glyph name="plus" size={13} /> New notebook
+        </button>
+        {notebookKinds()
+          .filter((k) => k.takes && k.ending)
+          .map((k) => (
+            <button
+              key={k.type}
+              type="button"
+              className="rumi-moss-button"
+              title={title}
+              onClick={() => void make(k)}
+              data-testid={`zeal-new-${k.type}`}
+            >
+              <Glyph name="plus" size={13} /> {k.label}
+            </button>
+          ))}
+      </div>
     </div>
   );
 }
@@ -449,7 +473,6 @@ interface CellProps {
   cell: NbCell;
   index: number;
   theme: string;
-  language: string;
   readOnly: boolean;
   /** The frame of the look around the body. */
   frame: (p: {
@@ -460,7 +483,7 @@ interface CellProps {
   }) => ReactNode;
 }
 
-function CellBody({ doc, cell, theme, language, readOnly }: Omit<CellProps, 'frame' | 'index'>) {
+function CellBody({ doc, cell, theme, readOnly }: Omit<CellProps, 'frame' | 'index'>) {
   const focused = doc.focus === cell.id;
   if (cell.type === 'markdown') {
     return (
@@ -477,16 +500,19 @@ function CellBody({ doc, cell, theme, language, readOnly }: Omit<CellProps, 'fra
     );
   }
   return (
-    <CellEditor
-      docKey={doc.key}
-      cell={cell}
-      focused={focused}
-      mode={doc.mode}
-      language={cell.type === 'raw' ? 'raw' : language}
-      theme={theme}
-      numbers={doc.lineNumbers}
-      readOnly={readOnly}
-    />
+    <div className="rumi-zc-code">
+      <CellEditor
+        docKey={doc.key}
+        cell={cell}
+        focused={focused}
+        mode={doc.mode}
+        language={cell.type === 'raw' || !doc.nb ? 'raw' : languageIn(doc.nb, cell)}
+        theme={theme}
+        numbers={doc.lineNumbers}
+        readOnly={readOnly}
+      />
+      {focused && cell.type === 'code' && !readOnly ? <CellLanguage doc={doc} cell={cell} /> : null}
+    </div>
   );
 }
 
@@ -621,6 +647,16 @@ function NotebookVariables({ doc }: { doc: NbDoc }) {
 function KernelCard({ doc }: { doc: NbDoc }) {
   const session = useJupyter((s) => (doc.session ? s.sessions[doc.session] : undefined));
   const live = session && session.state !== 'dead';
+  const ext = useExtKernel(doc);
+  if (ext)
+    return (
+      <section className="rumi-folio-card" aria-label="The kernel">
+        <p>
+          <b>{ext.label}</b>
+        </p>
+        <p className="rumi-moss-note">{ext.description ?? ext.ext}</p>
+      </section>
+    );
   return (
     <section className="rumi-folio-card" aria-label="The kernel">
       <p>
@@ -657,6 +693,7 @@ function KernelCard({ doc }: { doc: NbDoc }) {
  */
 function FolioMargin({ doc }: { doc: NbDoc }) {
   const heads = headingsOf(doc.nb?.cells ?? []);
+  const ext = useExtKernel(doc);
   return (
     <aside className="rumi-folio-margin" aria-label="Contents, values and kernel">
       <section className="rumi-folio-toc">
@@ -676,10 +713,12 @@ function FolioMargin({ doc }: { doc: NbDoc }) {
           ))}
         </ul>
       </section>
-      <section className="rumi-folio-card">
-        <p className="rumi-folio-kicker">Variables</p>
-        <NotebookVariables doc={doc} />
-      </section>
+      {ext ? null : (
+        <section className="rumi-folio-card">
+          <p className="rumi-folio-kicker">Variables</p>
+          <NotebookVariables doc={doc} />
+        </section>
+      )}
       <KernelCard doc={doc} />
     </aside>
   );
@@ -688,7 +727,6 @@ function FolioMargin({ doc }: { doc: NbDoc }) {
 function Folio({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: boolean }) {
   const nb = doc.nb;
   if (!nb) return null;
-  const language = nbLanguage(nb);
   return (
     <div className="rumi-folio">
       <div className="rumi-folio-page" data-moss-fill>
@@ -699,7 +737,6 @@ function Folio({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: 
             cell={cell}
             index={i}
             theme={theme}
-            language={language}
             readOnly={readOnly}
             frame={({ body, outputs, focused }) => (
               <>
@@ -745,21 +782,23 @@ function Folio({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: 
 // Loom.
 
 function useThreads(doc: NbDoc) {
-  const nb = doc.nb;
-  return useMemo(() => {
-    const code = (nb?.cells ?? []).filter((c) => c.type === 'code');
-    return threadsOf(
-      code.map((c) => {
-        const run = doc.runs[c.id];
-        return {
-          id: c.id,
-          code: c.source,
-          ranAt: run?.endedAt ?? null,
-          edited: run ? run.source !== c.source : false,
-        };
-      }),
-    );
-  }, [nb, doc.runs]);
+  const { nb, runs, kernel } = doc;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these are all that the threads read
+  return useMemo(
+    () =>
+      threadsOf(
+        cellsToFollow(doc).map((c) => {
+          const run = runs[c.id];
+          return {
+            id: c.id,
+            code: c.source,
+            ranAt: run?.endedAt ?? null,
+            edited: run ? run.source !== c.source : false,
+          };
+        }),
+      ),
+    [nb, runs, kernel],
+  );
 }
 
 /** The threads of a notebook, with a color for each value (the lane and the legend share them). */
@@ -823,7 +862,6 @@ function Loom({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: b
   }, [nb?.cells.length, nb]);
 
   if (!nb) return null;
-  const language = nbLanguage(nb);
   const stale = [...threads.stale.entries()];
   const edited = nb.cells.find((c) => {
     const r = doc.runs[c.id];
@@ -912,8 +950,7 @@ function Loom({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: b
             </div>
           ) : null}
           {nb.cells.map((cell, i) => {
-            const io =
-              threads.io.get(cell.id) ?? (cell.type === 'code' ? cellIo(cell.source) : null);
+            const io = threads.io.get(cell.id);
             const run = doc.runs[cell.id];
             const old = threads.stale.get(cell.id);
             const changed = run && run.source !== cell.source;
@@ -924,7 +961,6 @@ function Loom({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: b
                 cell={cell}
                 index={i}
                 theme={theme}
-                language={language}
                 readOnly={readOnly}
                 frame={({ body, outputs }) =>
                   cell.type === 'code' ? (
@@ -972,7 +1008,6 @@ function Lens({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: b
   const nb = doc.nb;
   const threads = useThreads(doc);
   if (!nb) return null;
-  const language = nbLanguage(nb);
   return (
     <div className="rumi-lens">
       <div className="rumi-lens-page" data-moss-fill>
@@ -987,7 +1022,6 @@ function Lens({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: b
                 cell={cell}
                 index={i}
                 theme={theme}
-                language={language}
                 readOnly={readOnly}
                 frame={({ body }) => <div className="rumi-lens-text">{body}</div>}
               />
@@ -1045,7 +1079,6 @@ function Lens({ doc, theme, readOnly }: { doc: NbDoc; theme: string; readOnly: b
               cell={cell}
               index={i}
               theme={theme}
-              language={language}
               readOnly={readOnly}
               frame={({ body, outputs }) => (
                 <div className="rumi-lens-glass">
@@ -1179,18 +1212,12 @@ export function ZealLayout({ def, repoId, access, islands, look }: LayoutProps &
   const root = useRef<HTMLDivElement | null>(null);
   const doc = useFrontDoc(repoId);
   const theme = useMoss((s) => themeOf(def.id, s));
-  const front = useCode(
-    (s) => s.tabs.find((t) => t.id === s.active && t.repoId === repoId)?.path ?? null,
-  );
   const [help, setHelp] = useState(false);
   const readOnly = access?.write !== true;
   useCommandKeys(root, doc, () => setHelp(true));
   useCellFocus(root, doc);
 
-  // A notebook that came to the front (Go to File, or from another IDE) opens here.
-  useEffect(() => {
-    if (front?.toLowerCase().endsWith('.ipynb')) void openNotebook(repoId, front);
-  }, [front, repoId]);
+  useFrontNotebook(repoId);
 
   // The kernel of the notebook needs the consent for terminals; the save needs the consent for changes.
   const shell = access?.shell === true;
@@ -1214,14 +1241,8 @@ export function ZealLayout({ def, repoId, access, islands, look }: LayoutProps &
   let body: ReactNode;
   if (request) body = <ZealRequestPage tab={request} />;
   else if (!doc) body = <NoNotebook repoId={repoId} />;
-  else if (doc.loading)
-    body = (
-      <p className="rumi-group-note">
-        <Wait activity="opening">Opening {doc.path}…</Wait>
-      </p>
-    );
-  else if (doc.error || !doc.nb)
-    body = <p className="rumi-group-note is-error">{doc.error ?? 'This notebook did not open.'}</p>;
+  else if (doc.loading || doc.error || !doc.nb)
+    body = <NotebookWait doc={doc} className="rumi-group-note" />;
   else if (look === 'loom') body = <Loom doc={doc} theme={theme} readOnly={readOnly} />;
   else if (look === 'lens') body = <Lens doc={doc} theme={theme} readOnly={readOnly} />;
   else body = <Folio doc={doc} theme={theme} readOnly={readOnly} />;

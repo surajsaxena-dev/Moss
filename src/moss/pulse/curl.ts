@@ -13,9 +13,21 @@
  * - The writers keep {{name}} and {{secret:name}} as they are: they never
  *   fill in a value.
  *
+ * - A file (-d @file, --data-binary @file, --json @file, -T file, -F
+ *   name=@file) keeps its path: the body is the line "< path", as in a
+ *   request file, and Enigma reads the file when the request goes. A path
+ *   with no "/" or "~/" in front is from the root of the repo.
+ *
  * All functions here are pure.
  */
-import { type RequestSettings, scriptLines, settingsLines } from './format.ts';
+import {
+  bodyFileOf,
+  fileFrom,
+  type RequestSettings,
+  scriptLines,
+  sentFile,
+  settingsLines,
+} from './format.ts';
 import { parseJson } from './json.ts';
 
 /** A part of a multipart form: a value, or a file (its path). */
@@ -26,7 +38,7 @@ export interface CurlPart {
   type?: string;
 }
 
-export type BodyKind = 'none' | 'json' | 'text' | 'form' | 'multipart';
+export type BodyKind = 'none' | 'json' | 'text' | 'form' | 'multipart' | 'file';
 
 export interface CurlRequest {
   method: string;
@@ -75,7 +87,15 @@ export interface PlainRequest {
 
 /** The name of a secret of the vault. */
 const SECRET_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-const FILE_NOTE = 'Pulse cannot read a file from the paste. Paste its text in the body.';
+const FILE_NOTE =
+  'Pulse sends a file as the whole body or as a part of a form. Write its text here.';
+
+/** The path of a file in a paste: "$HOME/x" is "~/x", and "./x" is "x". */
+const fileOf = (path: string) =>
+  path
+    .trim()
+    .replace(/^\$(?:HOME|\{HOME\})\//, '~/')
+    .replace(/^(?:\.\/)+/, '');
 
 // ---- The words of a command line ----------------------------------------------------------------
 
@@ -598,6 +618,9 @@ export function parseCurl(text: string): CurlResult {
   };
   const headers: Array<[string, string]> = [];
   const data: Array<{ text: string; join: string }> = [];
+  /** The files of -d @file and -T, each with its flag. */
+  const files: Array<{ path: string; flag: string }> = [];
+  let upload: string | null = null;
   const parts: CurlPart[] = [];
   const settings: CurlRequest['settings'] = {};
   let method: string | null = null;
@@ -616,9 +639,10 @@ export function parseCurl(text: string): CurlResult {
     if (url === null) url = u;
     else note('--url', `Pulse keeps the first address. It left out ${u}.`);
   };
-  const addData = (value: string, flag: string, files: boolean, join = '&') => {
+  const addData = (value: string, flag: string, named: boolean, join = '&') => {
     hasData = true;
-    if (files && value.startsWith('@')) note(flag, FILE_NOTE);
+    if (named && value === '@-') note(flag, 'A paste has no input to read. Write the body here.');
+    else if (named && value.startsWith('@')) files.push({ path: fileOf(value.slice(1)), flag });
     else data.push({ text: value, join });
   };
   const apply = (name: string, flag: string, value: string) => {
@@ -726,7 +750,8 @@ export function parseCurl(text: string): CurlResult {
         if (name === 'form-string') parts.push({ name: n, value: content });
         else if (content.startsWith('@')) {
           const f = formValue(content.slice(1));
-          parts.push(f.type ? { name: n, file: f.main, type: f.type } : { name: n, file: f.main });
+          const file = fileOf(f.main);
+          parts.push(f.type ? { name: n, file, type: f.type } : { name: n, file });
         } else if (content.startsWith('<')) {
           note(flag, FILE_NOTE);
           parts.push({ name: n, value: '' });
@@ -738,6 +763,14 @@ export function parseCurl(text: string): CurlResult {
         }
         return;
       }
+      case 'upload-file':
+        if (value === '-' || value === '.')
+          note(flag, 'A paste has no input to read. Choose a file.');
+        else {
+          upload = fileOf(value);
+          files.push({ path: upload, flag });
+        }
+        return;
       case 'insecure':
         note(
           flag,
@@ -801,9 +834,18 @@ export function parseCurl(text: string): CurlResult {
   if (!/^[a-z][\w+.-]*:\/\//i.test(address) && !address.startsWith('{{'))
     address = `http://${address}`;
 
-  let body: string | null = hasData
-    ? data.reduce((acc, d, i) => (i === 0 ? d.text : `${acc}${d.join}${d.text}`), '')
-    : null;
+  // -T to a folder: curl adds the name of the file to the address.
+  if (upload !== null && /\/$/.test(address.split(/[?#]/)[0] ?? ''))
+    address = address.replace(/(?=[?#]|$)/, encodeURIComponent(fileName(upload)));
+
+  let body: string | null =
+    data.length > 0 || (hasData && files.length === 0)
+      ? data.reduce((acc, d, i) => (i === 0 ? d.text : `${acc}${d.join}${d.text}`), '')
+      : null;
+  // One file is the body. A file next to a text, in an address or in a form stays out, with a note.
+  const only = files.length === 1 && body === null && !get && !hasForm ? files[0] : undefined;
+  if (only) body = `< ${only.path}`;
+  else for (const f of files) note(f.flag, FILE_NOTE);
   if (get && body !== null) {
     address = addQuery(address, body);
     body = null;
@@ -825,6 +867,12 @@ export function parseCurl(text: string): CurlResult {
   if (bearer !== null && headerOf(headers, 'authorization') === undefined)
     headers.push(['Authorization', `Bearer ${bearer}`]);
   const absent = (n: string) => headerOf(headers, n) === undefined && !removed.has(n);
+  // curl sends the file of -d as a form when no header says else. A .json file says JSON, as a JSON text does.
+  if (only && upload === null && !json && absent('content-type'))
+    headers.push([
+      'Content-Type',
+      /\.json$/i.test(only.path) ? 'application/json' : 'application/x-www-form-urlencoded',
+    ]);
   if (json && body !== null) {
     if (absent('content-type')) headers.push(['Content-Type', 'application/json']);
     if (absent('accept')) headers.push(['Accept', 'application/json']);
@@ -848,7 +896,16 @@ export function parseCurl(text: string): CurlResult {
   }
 
   const finalMethod =
-    method ?? (headOnly ? 'HEAD' : get ? 'GET' : hasData || hasForm ? 'POST' : 'GET');
+    method ??
+    (headOnly
+      ? 'HEAD'
+      : get
+        ? 'GET'
+        : upload !== null
+          ? 'PUT'
+          : hasData || hasForm
+            ? 'POST'
+            : 'GET');
   const request: CurlRequest = {
     method: finalMethod,
     url: address,
@@ -870,6 +927,7 @@ function kindOf(
 ): BodyKind {
   if (form) return 'multipart';
   if (body === null) return 'none';
+  if (bodyFileOf(body) !== null) return 'file';
   const t = (type ?? '').toLowerCase();
   if (/\bjson\b|\+json/.test(t)) return 'json';
   const trimmed = body.trim();
@@ -1225,6 +1283,26 @@ function fileName(path: string): string {
   return path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1) || path;
 }
 
+/** A request of the file `path` with its files named from the root of the repo, where you run the command. */
+export function fromRoot(path: string, req: PlainRequest): PlainRequest {
+  const root = (file: string) => sentFile(path, file) ?? file;
+  const named = bodyFileOf(req.body);
+  return {
+    ...req,
+    ...(named !== null ? { body: `< ${root(named)}` } : {}),
+    ...(req.parts
+      ? { parts: req.parts.map((p) => (p.file ? { ...p, file: root(p.file) } : p)) }
+      : {}),
+  };
+}
+
+/** A file after "@" as a word for bash. "~" works in no quoted word: $HOME takes its place. */
+function fileWord(before: string, path: string, after = ''): string {
+  if (!path.startsWith('~/')) return sq(`${before}@${path}${after}`);
+  const esc = (s: string) => s.replace(/[\\"$`]/g, (c) => `\\${c}`);
+  return `"${esc(before)}@$HOME/${esc(path.slice(2))}${esc(after)}"`;
+}
+
 /** Write a request as a curl command for bash, one flag per line. */
 export function toCurl(req: PlainRequest): string {
   const method = req.method.toUpperCase();
@@ -1240,7 +1318,7 @@ export function toCurl(req: PlainRequest): string {
   if (parts)
     for (const p of parts) {
       if (p.file !== undefined)
-        lines.push(`-F ${sq(`${p.name}=@${p.file}${p.type ? `;type=${p.type}` : ''}`)}`);
+        lines.push(`-F ${fileWord(`${p.name}=`, p.file, p.type ? `;type=${p.type}` : '')}`);
       else {
         const v = p.value ?? '';
         // A value that starts with @ or < is text here: --form-string keeps it.
@@ -1248,12 +1326,22 @@ export function toCurl(req: PlainRequest): string {
         else lines.push(`-F ${sq(`${p.name}=${v}`)}`);
       }
     }
-  else if (req.body !== null) lines.push(`--data-raw ${sq(req.body)}`);
+  else if (req.body !== null) {
+    const file = bodyFileOf(req.body);
+    lines.push(
+      file !== null ? `--data-binary ${fileWord('', file)}` : `--data-raw ${sq(req.body)}`,
+    );
+  }
   return lines.join(' \\\n  ');
 }
 
 /** A string for JavaScript and Python: JSON writes one that both read. */
 const lit = (s: string) => JSON.stringify(s);
+
+/** A path for JavaScript and for Python: both read no "~". */
+const jsFile = (p: string) =>
+  p.startsWith('~/') ? `process.env.HOME + ${lit(p.slice(1))}` : lit(p);
+const pyFile = (p: string) => (p.startsWith('~/') ? `os.path.expanduser(${lit(p)})` : lit(p));
 
 /** Write a request as a call of fetch (JavaScript). */
 export function toFetch(req: PlainRequest): string {
@@ -1284,13 +1372,19 @@ export function toFetch(req: PlainRequest): string {
       parts
         .map((p) =>
           p.file !== undefined
-            ? `form.append(${lit(p.name)}, await openAsBlob(${lit(p.file)}${p.type ? `, { type: ${lit(p.type)} }` : ''}), ${lit(fileName(p.file))});`
+            ? `form.append(${lit(p.name)}, await openAsBlob(${jsFile(p.file)}${p.type ? `, { type: ${lit(p.type)} }` : ''}), ${lit(fileName(p.file))});`
             : `form.append(${lit(p.name)}, ${lit(p.value ?? '')});`,
         )
         .join('\n') +
       '\n\n';
     opts.push('  body: form,');
-  } else if (req.body !== null) opts.push(`  body: ${lit(req.body)},`);
+  } else if (req.body !== null) {
+    const file = bodyFileOf(req.body);
+    if (file !== null) {
+      before = "import { openAsBlob } from 'node:fs';\n\n";
+      opts.push(`  body: await openAsBlob(${jsFile(file)}),`);
+    } else opts.push(`  body: ${lit(req.body)},`);
+  }
   const call =
     opts.length > 0 ? `fetch(${lit(req.url)}, {\n${opts.join('\n')}\n})` : `fetch(${lit(req.url)})`;
   return `${before}const response = await ${call};`;
@@ -1323,11 +1417,13 @@ export function toPython(req: PlainRequest): string {
           files.map((p) => {
             const file = p.file as string;
             const type = p.type ? `, ${lit(p.type)}` : '';
-            return `${lit(p.name)}: (${lit(fileName(file))}, open(${lit(file)}, "rb")${type})`;
+            return `${lit(p.name)}: (${lit(fileName(file))}, open(${pyFile(file)}, "rb")${type})`;
           }),
         )}`,
       );
-  } else if (req.body !== null)
+  } else if (bodyFileOf(req.body) !== null)
+    args.push(`data=open(${pyFile(bodyFileOf(req.body) as string)}, "rb")`);
+  else if (req.body !== null)
     // requests sends a str as Latin-1: a body with other characters goes as UTF-8 bytes.
     args.push(`data=${lit(req.body)}${beyondLatin1(req.body) ? '.encode()' : ''}`);
   const fn = PY_METHODS.has(method) ? `requests.${method.toLowerCase()}` : 'requests.request';
@@ -1335,12 +1431,14 @@ export function toPython(req: PlainRequest): string {
     args.length === 1
       ? `${fn}(${args[0]})`
       : `${fn}(\n${args.map((a) => `    ${a},`).join('\n')}\n)`;
-  return `import requests\n\nresponse = ${call}`;
+  return `${call.includes('os.path.') ? 'import os\n' : ''}import requests\n\nresponse = ${call}`;
 }
 
 /** The options of a new request file from a paste. */
 export interface HttpFileOptions {
   title: string;
+  /** The path of the new file: a file of the repo that the request sends is written from its folder. */
+  path?: string;
   /** The address to write, for example from withPlace; the address of the paste by default. */
   url?: string;
   /** The code of the script before the request; none when blank. */
@@ -1355,8 +1453,8 @@ export interface HttpFileOptions {
 const MAX_TIMEOUT_MS = 120_000;
 
 /** The line of a part of a multipart body: "name = value" or "name < ./file; type=…". */
-function partLine(p: CurlPart): string {
-  if (p.file !== undefined) return `${p.name} < ${p.file}${p.type ? `; type=${p.type}` : ''}`;
+function partLine(p: CurlPart, from: (file: string) => string): string {
+  if (p.file !== undefined) return `${p.name} < ${from(p.file)}${p.type ? `; type=${p.type}` : ''}`;
   return `${p.name} = ${(p.value ?? '').replace(/\r?\n/g, ' ')}`;
 }
 
@@ -1386,12 +1484,16 @@ export function curlToHttp(parsed: CurlRequest, opts: HttpFileOptions): string {
     else if (parsed.bodyKind === 'multipart') headers.push(['Content-Type', 'multipart/form-data']);
   }
   for (const [n, v] of headers) out.push(`${n}: ${v}`);
+  const from = (file: string) => (file === '' ? '' : fileFrom(opts.path ?? '', file));
+  const named = bodyFileOf(parsed.body);
   const body =
     parsed.bodyKind === 'multipart'
-      ? (parsed.parts ?? []).map(partLine)
-      : parsed.body !== null && parsed.body.trim() !== ''
-        ? parsed.body.split(/\r?\n/)
-        : [];
+      ? (parsed.parts ?? []).map((p) => partLine(p, from))
+      : named !== null
+        ? [`< ${from(named)}`]
+        : parsed.body !== null && parsed.body.trim() !== ''
+          ? parsed.body.split(/\r?\n/)
+          : [];
   if (body.length > 0) out.push('', ...body);
   if (opts.post && opts.post.trim() !== '') out.push('', ...scriptLines('post', opts.post));
   return `${out.join('\n')}\n`;

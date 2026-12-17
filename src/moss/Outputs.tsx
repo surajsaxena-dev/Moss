@@ -99,7 +99,9 @@ export function MimeView({ data }: { data: Mime }) {
   if (data['application/json'] !== undefined) {
     return <pre className="rumi-ansi">{JSON.stringify(data['application/json'], null, 2)}</pre>;
   }
-  const text = data['text/plain'];
+  // Plain text, or another kind that is a text: "text/x-json", "text/csv".
+  const texts = Object.keys(data).filter((k) => k.startsWith('text/'));
+  const text = data['text/plain'] ?? data[texts[0] ?? ''];
   if (typeof text === 'string') return <Ansi text={text} />;
   return (
     <p className="text-[12px] text-[color:var(--r-ink-muted)]">

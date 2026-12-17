@@ -15,10 +15,20 @@ import { createPortal } from 'react-dom';
 import { toast } from '../../../ui/toast.ts';
 import { useMoss } from '../../moss.ts';
 import { parseCheck, parsePath } from '../checks.ts';
-import { toCurl, toFetch, toPython } from '../curl.ts';
-import { addChecks, dirOf, type RequestDoc, setSetting } from '../format.ts';
+import { fromRoot, toCurl, toFetch, toPython } from '../curl.ts';
+import {
+  addChecks,
+  bodyFileOf,
+  dirOf,
+  fileFrom,
+  parseRequest,
+  type RequestDoc,
+  sentFile,
+  setSetting,
+} from '../format.ts';
 import { type JsonNode, nodeAt, parseJson } from '../json.ts';
 import { usePending } from '../pending.ts';
+import { fileType } from '../pipeline.ts';
 import { type RequestInfo, textOf } from '../repo.ts';
 import { runKey, usePulse } from '../run.ts';
 import { runValuesOf, setRunValues } from '../scripts.ts';
@@ -43,6 +53,7 @@ import {
   type SentRequest,
   shownLine,
 } from './edits.ts';
+import { chooseFile, FileRow } from './Files.tsx';
 import { Ico } from './icons.tsx';
 import { SlideBar } from './motion.tsx';
 import { closeCards, type PartId, patchPage, usePage, useRoomUi } from './state.ts';
@@ -627,50 +638,128 @@ export function BodyText({
   );
 }
 
+const FORM = 'multipart/form-data';
+
 function BodyCard({ repoId, info }: CardProps) {
   const start = info.doc.body ?? '';
+  const saved = info.doc.headers.find((h) => h.name.toLowerCase() === 'content-type')?.value ?? '';
   const [body, setBody] = useState(start);
-  useEffect(() => setBody(start), [start]);
-  const ct =
-    info.doc.headers.find((h) => h.name.toLowerCase() === 'content-type')?.value.toLowerCase() ??
-    '';
-  const isJson = ct.includes('json') || (!ct && /^\s*[[{]/.test(start));
-  const parts = info.doc.parts;
-  const ops: Op[] = [{ kind: 'body', value: body }];
+  /** The Content-Type that a file of the card brings, or null: the header stays as it is. */
+  const [type, setType] = useState<string | null>(null);
+  useEffect(() => {
+    setBody(start);
+    setType(null);
+  }, [start]);
+  const ct = (type ?? saved).toLowerCase();
+  const isForm = ct.includes('multipart');
+  const isJson = ct.includes('json') || (!ct && /^\s*[[{]/.test(body));
+  const file = isForm ? null : bodyFileOf(body);
+  const parts = useMemo(
+    () => (isForm ? (parseRequest(`POST x\nContent-Type: ${FORM}\n\n${body}`).parts ?? []) : []),
+    [isForm, body],
+  );
+  const ops: Op[] = [
+    ...(type !== null && type !== saved
+      ? [{ kind: 'header' as const, name: 'Content-Type', value: type || null }]
+      : []),
+    { kind: 'body', value: body },
+  ];
+  /** The whole body is this file. */
+  const useFile = (f: string) => {
+    setBody(`< ${fileFrom(info.path, f)}`);
+    if (!saved || isForm) setType(fileType(f));
+  };
+  /** One more file of a form, or another file for the part `at`. */
+  const setPart = (f: string, at: (typeof parts)[number] | null) => {
+    const path = fileFrom(info.path, f);
+    setBody((b) => {
+      // The lines of the parts are 4 lines further down in the request that was read above.
+      if (at)
+        return b
+          .split('\n')
+          .map((l, i) => (i === at.line - 4 ? `${at.name} < ${path}` : l))
+          .join('\n');
+      return `${b.trim() ? `${b.replace(/\s+$/, '')}\n` : ''}file < ${path}`;
+    });
+    if (!isForm) setType(FORM);
+  };
+  const choose = (then: (f: string) => void) =>
+    void chooseFile(repoId).then((f) => {
+      if (f) then(f);
+    });
   return (
     <>
       <div className="pr-fh">
         Body
         <span className="pr-cap">
-          {parts ? 'files and fields' : isJson ? 'JSON' : ct.includes('form') ? 'form' : 'text'}
+          {isForm
+            ? 'files and fields'
+            : file !== null
+              ? 'file'
+              : isJson
+                ? 'JSON'
+                : ct.includes('form')
+                  ? 'form'
+                  : 'text'}
         </span>
       </div>
-      {parts ? (
-        <div className="pr-parts">
-          {parts.map((p) => (
-            <div key={`${p.name}:${p.line}`} className="pr-row">
-              <span className="pr-k">{p.name}</span>
-              <span className="pr-v">
-                {p.file !== undefined ? (
-                  <>
-                    <Ico name="doc" size={11} /> {p.file}
-                    {p.type ? <span className="pr-src">{p.type}</span> : null}
-                  </>
-                ) : (
-                  p.value
-                )}
-              </span>
-            </div>
-          ))}
+      {file !== null ? (
+        <FileRow
+          repoId={repoId}
+          file={sentFile(info.path, file)}
+          written={file}
+          onChoose={useFile}
+          onRemove={() => setBody('')}
+        />
+      ) : (
+        <>
+          {parts.map((p) =>
+            p.file !== undefined ? (
+              <FileRow
+                key={`${p.name}:${p.line}`}
+                repoId={repoId}
+                file={sentFile(info.path, p.file)}
+                written={p.file}
+                label={p.name}
+                onChoose={(f) => setPart(f, p)}
+              />
+            ) : null,
+          )}
+          <BodyText body={body} json={isJson} onChange={setBody} />
+        </>
+      )}
+      {file === null ? (
+        <div className="pr-filebar">
+          {!isForm ? (
+            <button
+              type="button"
+              className="pr-link"
+              onClick={() => choose(useFile)}
+              data-testid="pulse-body-file"
+            >
+              Send a file…
+            </button>
+          ) : null}
+          {isForm || body.trim() === '' ? (
+            <button
+              type="button"
+              className="pr-link"
+              onClick={() => choose((f) => setPart(f, null))}
+              data-testid="pulse-form-file"
+            >
+              {isForm ? '+ Add a file…' : 'Upload as a form…'}
+            </button>
+          ) : null}
         </div>
       ) : null}
-      <BodyText body={body} json={isJson} onChange={setBody} />
       <Foot
-        dirty={body !== start}
+        dirty={body !== start || (type !== null && type !== saved)}
         note={
-          parts
-            ? 'A file part reads its file when the request goes: "logo < ./images/logo.png".'
-            : null
+          isForm
+            ? 'One part on each line: "title = Spring" or "logo < ./images/logo.png".'
+            : file !== null
+              ? 'The file goes as it is when you send. The request keeps its path, not its text.'
+              : null
         }
         onTry={() => void sendTry(repoId, info.path, ops)}
         onSave={() => void saveEdit(repoId, info.path, (t) => applyOps(t, ops))}
@@ -1279,7 +1368,7 @@ function CopyCard({ repoId, path }: { repoId: string; path: string }) {
     };
   }, [repoId, path, info?.doc, page.line]);
   const plain = req
-    ? {
+    ? fromRoot(path, {
         method: req.method,
         url: req.url,
         headers: req.headers,
@@ -1294,7 +1383,7 @@ function CopyCard({ repoId, path }: { repoId: string; path: string }) {
               })),
             }
           : {}),
-      }
+      })
     : null;
   const code = plain
     ? page.copyLang === 'fetch'
