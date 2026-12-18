@@ -354,5 +354,57 @@ describe('the words of the assistant', () => {
     expect(ctx.files).toEqual(['src/RefundService.java']);
     expect(prompts.explainPrompt(ctx)).toContain('Do not change any file and do not run anything.');
     expect(prompts.askPrompt(ctx, '  why negative?  ')).toContain('why negative?');
+
+    // The check of the resources carries the list of Moss, how sure it is and where each one is.
+    const found = [
+      {
+        provider: 'aws' as const,
+        service: 'SQS',
+        kind: 'queue',
+        name: 'refunds',
+        from: 'env',
+        file: 'src/main/resources/application.yml',
+        line: 7,
+        sure: 'guess' as const,
+        places: 1,
+        env: 'REFUNDS_QUEUE_URL',
+        make: true,
+      },
+      {
+        provider: 'aws' as const,
+        service: 'S3',
+        kind: 'bucket',
+        name: null,
+        from: 'sdk',
+        file: 'pom.xml',
+        line: null,
+        sure: 'guess' as const,
+        places: 1,
+        env: null,
+        make: false,
+      },
+    ];
+    const script = {
+      path: 'scripts/local-cloud-init.sh',
+      text: 'create \'SQS queue refunds\' GET "$aws/?Action=CreateQueue&QueueName=refunds"',
+      why: 'Makes the resources',
+    };
+    const check = prompts.resourcesPrompt(ctx, found, 'AWS', 4566, script);
+    expect(check).toContain(
+      '- SQS queue refunds: a guess, from env at src/main/resources/application.yml:7, setting REFUNDS_QUEUE_URL',
+    );
+    expect(check).toContain('- S3 bucket (no name found): a guess, from sdk at pom.xml');
+    expect(check).toContain('File: scripts/local-cloud-init.sh');
+    expect(check).toContain('bash scripts/local-cloud-init.sh');
+    expect(check).toContain('Each change waits for my review');
+    expect(prompts.resourcesPrompt(ctx, [], 'Azure', 4577, null)).toContain(
+      'Moss found no resource for Azure',
+    );
+    const auto = prompts.autoSetupPrompt(ctx, [], 'AWS', 4566, [], true, found);
+    expect(auto).toContain('Check the resources that Moss found');
+    expect(auto).toContain('- SQS queue refunds: a guess');
+    expect(prompts.autoSetupPrompt(ctx, [], 'AWS', 4566, [], true)).toContain(
+      '2. Find the resources that the code expects',
+    );
   });
 });

@@ -137,6 +137,7 @@ import { StartScreen } from './start/Start.tsx';
 import { useStart } from './start/store.ts';
 import { focusGroup, moveTab, recentTabs, showTab, unsplit, useCode } from './store.ts';
 import { SWITCHER_STYLES } from './switcher/model.ts';
+import { warmSymbols } from './symbols.ts';
 import { TideScience, TideWorkbench } from './Tide.tsx';
 import { testCommands, testKey } from './testcommands.ts';
 import { chromeVars, homeChrome, IDE_THEMES, themeDef } from './themes.ts';
@@ -294,6 +295,21 @@ function useCommands(def: IdeDef | null, repoId: string | null, write: boolean):
         title: 'Go to File…',
         keys: '⌘P',
         run: () => useCode.setState({ palette: 'files' }),
+      },
+      {
+        id: 'goto-symbol',
+        title: 'Go to Symbol in Workspace…',
+        keys: def.keymap === 'intellij' ? '⌥⌘O' : '⌘T',
+        run: () =>
+          def.keymap === 'intellij'
+            ? openEverywhere('symbols')
+            : useCode.setState({ palette: 'symbols' }),
+      },
+      {
+        id: 'goto-symbol-file',
+        title: 'Go to Symbol in Editor…',
+        keys: def.keymap === 'intellij' ? '⌘F12' : '⇧⌘O',
+        run: () => useCode.setState({ palette: 'outline' }),
       },
       {
         id: 'save',
@@ -669,7 +685,11 @@ function useIdeKeys(root: React.RefObject<HTMLDivElement | null>): void {
       else if (mod && k === 't' && Date.now() - chord < 1500) {
         chord = 0;
         useCode.setState({ palette: 'themes' });
-      } else if (mod && k === 'b') useCode.setState((s) => ({ sidebar: !s.sidebar }));
+      } else if (mod && !e.shiftKey && !e.altKey && k === 't')
+        useCode.setState({ palette: 'symbols' });
+      else if (mod && e.shiftKey && !e.altKey && k === 'o')
+        useCode.setState({ palette: 'outline' });
+      else if (mod && k === 'b') useCode.setState((s) => ({ sidebar: !s.sidebar }));
       else if (mod && k === 'j') useCode.setState((s) => ({ panel: !s.panel }));
       else if (e.ctrlKey && e.key === '`') useCode.setState({ panel: true, panelTab: 'terminal' });
       else if (mod && e.key === '\\') {
@@ -708,7 +728,7 @@ function useIdeKeys(root: React.RefObject<HTMLDivElement | null>): void {
  * ⌃D, ⌃⇧R, ⌘4) come before these (debugkeys.ts, testcommands.ts).
  *
  * - Shift, Shift: Find Anything; ⌘O classes, ⇧⌘O files, ⌥⌘O symbols,
- *   ⇧⌘A actions (a tab of Find Anything each).
+ *   ⇧⌘A actions (a tab of Find Anything each); ⌘F12 the symbols of the file.
  * - ⌘B goes to the definition, ⌥↩ shows the quick fixes, ⌘7 Blueprint.
  * - ⇧⌘F10 runs the tests of the test file in front.
  */
@@ -745,6 +765,8 @@ function intellijKey(e: KeyboardEvent, _shiftTwice: () => boolean): boolean {
   else if (cmd && e.key === '1') toggleSide('files');
   else if (cmd && (e.key === '9' || e.key === '0')) showSide('scm');
   else if (cmd && e.key === '6') useCode.setState({ panel: true, panelTab: 'problems' });
+  else if (cmd && !e.shiftKey && !e.altKey && e.key === 'F12')
+    useCode.setState({ palette: 'outline' });
   else if (e.altKey && e.key === 'F12')
     useCode.setState((s) => ({ panel: !s.panel, panelTab: 'terminal' }));
   else if (cmd && e.altKey && code === 'KeyL') {
@@ -782,6 +804,13 @@ export function MossApp({ params }: { params: Record<string, string> }) {
   useFitFiles();
   useFitSuggestions();
   useIdeKeys(root);
+  // In an IDE the index of the symbols builds ahead, so the first "#" or Find Anything answers at once.
+  const inIde = def !== null;
+  useEffect(() => {
+    if (!repoId || !inIde) return;
+    const t = window.setTimeout(() => warmSymbols(repoId), 1500);
+    return () => window.clearTimeout(t);
+  }, [repoId, inIde]);
 
   // Moss starts with its start screen, unless the shell opened it for a project, a file or a room,
   // or you chose "At start: Open the last project". With no project at all, the start screen is the

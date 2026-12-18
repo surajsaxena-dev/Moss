@@ -3,8 +3,9 @@
  * calls, running on this Mac in Docker.
  *
  * - AWS on port 4566, Azure on 4577, Google Cloud on 4588 and Oracle Cloud on 4599.
- * - What the code calls comes from `cloud.detect`; the files that Moss would
- *   write from `cloud.files`; the state of each emulator from `cloud.status`.
+ * - What the code calls, and the resources that it needs (buckets, queues, tables ...), come from
+ *   `cloud.detect`; the files that Moss would write from `cloud.files`; the state of each
+ *   emulator from `cloud.status`. `cloud.make` makes the resources in a running emulator.
  * - Start and Stop run `docker compose` on `compose.local.yml`
  *   (`containers.compose.run`) as a task terminal of the repo.
  * - Services that run their own containers (Lambda, RDS, Kubernetes ...) need
@@ -19,15 +20,19 @@ import { toast } from '../../ui/toast.ts';
 import {
   CLOUD_IDS,
   type CloudId,
+  type CloudResource,
   type CloudStatus,
   type ComposeInfo,
   type EngineInfo,
+  type MadeReport,
   type ProposedFile,
   readCompose,
   readEngine,
   readFiles,
   readGitignore,
+  readMade,
   readPs,
+  readResources,
   readSdks,
   readStarted,
   readStatus,
@@ -48,6 +53,8 @@ export function sampleCompose(def: ProviderDef, status: CloudStatus | undefined)
 
 /** The compose file of the local cloud, in the root of the repo. */
 export const COMPOSE_PATH = 'compose.local.yml';
+/** The script that makes the resources that the code needs (`cloud.files`). */
+export const INIT_PATH = 'scripts/local-cloud-init.sh';
 
 export interface ProviderDef {
   id: CloudId;
@@ -213,6 +220,12 @@ export function heavyWords(on: boolean): string {
 export interface CloudEntry {
   /** What the code calls; null before the first answer. */
   detect: Sdk[] | null;
+  /** The resources that the code needs, for every cloud; null before the first answer. */
+  resources: CloudResource[] | null;
+  /** What the last `cloud.make` of each cloud did. */
+  made: Partial<Record<CloudId, MadeReport>>;
+  /** The cloud whose resources Moss makes now. */
+  making: CloudId | null;
   /** The files that Moss would write for the clouds in front; null before the first answer. */
   files: ProposedFile[] | null;
   filesKey: string;
@@ -233,6 +246,9 @@ export interface CloudEntry {
 
 const EMPTY: CloudEntry = {
   detect: null,
+  resources: null,
+  made: {},
+  making: null,
   files: null,
   filesKey: '',
   status: {},
@@ -271,6 +287,8 @@ function isOld(error: unknown): boolean {
   return error instanceof KernelCallError && /is not in this build/i.test(error.message);
 }
 
+const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+
 const say = (error: unknown): string =>
   error instanceof Error ? error.message : 'The local cloud did not answer.';
 
@@ -294,8 +312,8 @@ export async function loadCloud(repoId: string): Promise<void> {
   const failed = [detect, status].find((r) => r.status === 'rejected' && !isOld(r.reason));
   put(repoId, {
     ...(detect.status === 'fulfilled'
-      ? { detect: readSdks(detect.value) }
-      : { detect: entry(repoId).detect ?? [] }),
+      ? { detect: readSdks(detect.value), resources: readResources(detect.value) }
+      : { detect: entry(repoId).detect ?? [], resources: entry(repoId).resources ?? [] }),
     ...(compose.status === 'fulfilled' ? { compose: readCompose(compose.value) } : {}),
     ...(status.status === 'fulfilled'
       ? { status: readStatus(status.value), engine: readEngine(status.value) }
@@ -343,6 +361,54 @@ export function statusOf(e: CloudEntry | undefined, id: CloudId): CloudStatus | 
         image: null,
       }
     : undefined;
+}
+
+/** The resources that the code needs in one cloud. */
+export function resourcesOf(e: CloudEntry | undefined, id: CloudId): CloudResource[] {
+  return (e?.resources ?? []).filter((r) => r.provider === id);
+}
+
+/** The resources of one cloud that Moss can make in its emulator. */
+export function toMake(e: CloudEntry | undefined, id: CloudId): CloudResource[] {
+  return resourcesOf(e, id).filter((r) => r.make);
+}
+
+/**
+ * Make the resources of a cloud in its running emulator (`cloud.make`). Enigma reads them again
+ * from the files of the repo: nothing on the screen chooses what it makes. `tries` waits for an
+ * emulator that has just started and does not answer yet. Null when it could not: `problem` says why.
+ */
+export async function makeResources(
+  repoId: string,
+  id: CloudId,
+  tries = 1,
+): Promise<MadeReport | null> {
+  if (entry(repoId).making) return null;
+  put(repoId, { making: id, problem: null });
+  try {
+    for (let i = 1; ; i++) {
+      try {
+        const raw = await kernel.call<unknown>('cloud.make', { repoId, provider: id }, 120_000);
+        const report = readMade(raw);
+        put(repoId, { made: { ...entry(repoId).made, [id]: report } });
+        return report;
+      } catch (error) {
+        const waiting = error instanceof KernelCallError && error.code === 'E_UNAVAILABLE';
+        if (waiting && i < tries) {
+          await sleep(1500);
+          continue;
+        }
+        put(repoId, {
+          problem: isOld(error)
+            ? 'This version of Moss cannot make resources yet. Update Moss.'
+            : say(error),
+        });
+        return null;
+      }
+    }
+  } finally {
+    put(repoId, { making: null });
+  }
 }
 
 /** What Docker runs for the compose file now (`containers.compose.ps`), as a state for each emulator. */
@@ -452,7 +518,9 @@ export async function confirmDocker(repoId: string): Promise<boolean> {
 async function composeAction(repoId: string, id: CloudId, action: 'up' | 'down'): Promise<boolean> {
   if (!(await ensureShell(repoId, action))) return false;
   const busy = action === 'up' ? 'starting' : 'stopping';
-  put(repoId, { busy: { ...entry(repoId).busy, [id]: busy }, problem: null, log: '' });
+  // A copy that starts or stops loses what it held: what the last make did no longer holds.
+  const { [id]: _gone, ...made } = entry(repoId).made;
+  put(repoId, { busy: { ...entry(repoId).busy, [id]: busy }, problem: null, log: '', made });
   const watch = watchTerms();
   try {
     const raw = await kernel.call<unknown>(
@@ -496,7 +564,7 @@ export function openConsole(repoId: string, id: CloudId): boolean {
 
 // ---- deploy: one press from the code to a running local cloud ------------------------------------
 
-export type DeployStep = 'read' | 'files' | 'docker' | 'start' | 'ready';
+export type DeployStep = 'read' | 'files' | 'docker' | 'start' | 'ready' | 'make';
 export type StepMark = 'todo' | 'doing' | 'done' | 'wait' | 'fail';
 
 export const DEPLOY_STEPS: ReadonlyArray<{ id: DeployStep; name: string; does: string }> = [
@@ -509,6 +577,11 @@ export const DEPLOY_STEPS: ReadonlyArray<{ id: DeployStep; name: string; does: s
   { id: 'docker', name: 'Check Docker', does: 'Docker runs on this Mac' },
   { id: 'start', name: 'Start', does: 'The local copy starts in Docker' },
   { id: 'ready', name: 'Ready', does: 'It answers on its port' },
+  {
+    id: 'make',
+    name: 'Make the resources',
+    does: 'The buckets, queues and tables that your code needs',
+  },
 ];
 
 export interface DeployRun {
@@ -545,6 +618,7 @@ export function marksOf(e: CloudEntry | undefined, id: CloudId): Record<DeploySt
     docker,
     start: running ? 'done' : 'todo',
     ready: running ? 'done' : 'todo',
+    make: running && (toMake(e, id).length === 0 || e?.made[id]?.failed === 0) ? 'done' : 'todo',
   };
 }
 
@@ -570,12 +644,10 @@ function reviewAndWait(repoId: string, files: readonly ProposedFile[]): Promise<
   });
 }
 
-const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
-
 /**
  * Deploy the local cloud of a repo in one press: read the code, write the files (you review and
- * save them: nothing is written before Save), check Docker, start the local copy, and wait until
- * it answers. A step that cannot go on stops the deploy with a note that says what to do; press
+ * save them: nothing is written before Save), check Docker, start the local copy, wait until
+ * it answers, and make the resources that the code needs in it. A step that cannot go on stops the deploy with a note that says what to do; press
  * Deploy again and it goes on from there.
  */
 export async function deployLocal(
@@ -589,6 +661,7 @@ export async function deployLocal(
     ...marksOf(entry(repoId), id),
     start: 'todo',
     ready: 'todo',
+    make: 'todo',
   };
   const mark = (step: DeployStep, m: StepMark, note: string | null = null, busy = true) => {
     marks[step] = m;
@@ -645,19 +718,35 @@ export async function deployLocal(
   mark('start', 'done');
 
   mark('ready', 'doing');
-  for (let i = 0; i < 30; i++) {
+  let ready = false;
+  for (let i = 0; i < 30 && !ready; i++) {
     await refreshStatus(repoId);
-    if (statusOf(entry(repoId), id)?.state === 'running') {
-      mark('ready', 'done', null, false);
-      return true;
-    }
-    await sleep(1000);
+    ready = statusOf(entry(repoId), id)?.state === 'running';
+    if (!ready) await sleep(1000);
   }
-  return stopAt(
-    'ready',
-    'fail',
-    'It started, but it does not answer on its port yet. Look at the log of Docker.',
-  );
+  if (!ready)
+    return stopAt(
+      'ready',
+      'fail',
+      'It started, but it does not answer on its port yet. Look at the log of Docker.',
+    );
+  mark('ready', 'done');
+
+  mark('make', 'doing');
+  if (toMake(entry(repoId), id).length > 0) {
+    // A copy that has just started can take some seconds to answer.
+    const report = await makeResources(repoId, id, 20);
+    if (!report)
+      return stopAt('make', 'fail', entry(repoId).problem ?? 'Moss could not make the resources.');
+    if (report.failed > 0)
+      return stopAt(
+        'make',
+        'fail',
+        `${report.failed} of ${report.results.length} resources were not made. The list says why.`,
+      );
+  }
+  mark('make', 'done', null, false);
+  return true;
 }
 
 /** Forget the marks of the last deploy (they show what Moss knows now again). */

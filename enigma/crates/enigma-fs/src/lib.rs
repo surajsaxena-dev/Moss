@@ -12,6 +12,7 @@ mod guard;
 mod read;
 mod scan;
 mod search;
+mod symbols;
 mod upload;
 mod walk;
 mod watch;
@@ -57,6 +58,7 @@ pub(crate) struct Fs {
     pub jobs: scan::Jobs,
     pub drafts: drafts::Drafts,
     pub graphs: Mutex<HashMap<String, (Instant, Arc<graph::Graph>)>>,
+    pub symbols: symbols::Symbols,
 }
 
 impl Fs {
@@ -70,6 +72,7 @@ impl Fs {
             jobs: scan::Jobs::default(),
             drafts: drafts::Drafts::default(),
             graphs: Mutex::new(HashMap::new()),
+            symbols: symbols::Symbols::default(),
         })
     }
 
@@ -104,8 +107,10 @@ impl Fs {
     }
 
     /// Tell the screens that files changed. A file that came, went or moved
-    /// changes the links of the files, so the graph is made again.
+    /// changes the links of the files, so the graph is made again. The index of
+    /// the symbols reads the changed files again at its next call.
     pub fn changed(&self, core: &Core, repo_id: &str, paths: &[String], kind: &str) {
+        self.symbols.changed(repo_id, paths);
         if kind != "write" {
             self.graphs.lock().unwrap_or_else(|e| e.into_inner()).remove(repo_id);
         }
@@ -127,6 +132,7 @@ impl Fs {
                     self.drafts.drop_repo(&core, repo_id);
                 }
                 self.graphs.lock().unwrap_or_else(|e| e.into_inner()).remove(repo_id);
+                self.symbols.drop_repo(repo_id);
                 self.locks.lock().unwrap_or_else(|e| e.into_inner()).remove(repo_id);
             }
         }
@@ -151,6 +157,7 @@ pub(crate) fn register_with(r: &mut Registry, core: &Arc<Core>, options: Options
     drafts::register(r, &fs);
     scan::register(r, &fs);
     graph::register(r, &fs);
+    symbols::register(r, &fs);
 }
 
 // ---------------------------------------------------------------------------
@@ -295,7 +302,7 @@ mod tests {
         let names = r.names();
         for name in [
             "fs.read", "fs.write", "fs.list", "fs.stat", "fs.files", "fs.search", "fs.mkdir", "fs.rename", "fs.remove", "fs.restore",
-            "fs.copy", "fs.upload.begin", "fs.upload.chunk", "fs.upload.end", "fs.upload.abort", "fs.graph", "fs.mentions",
+            "fs.copy", "fs.upload.begin", "fs.upload.chunk", "fs.upload.end", "fs.upload.abort", "fs.graph", "fs.mentions", "fs.symbols",
             "drafts.put", "drafts.get", "drafts.list", "drafts.drop", "job.submit", "job.get", "world.get",
         ] {
             assert!(names.contains(&name), "{name} is not registered");

@@ -475,6 +475,8 @@ const DO: Record<string, Run> = {
     withFront(repoId, (key) => addCell(key, 'below', 'markdown')),
   'workbench.action.quickOpen': () => useCode.setState({ palette: 'files' }),
   'workbench.action.showCommands': () => useCode.setState({ palette: 'commands' }),
+  'workbench.action.showAllSymbols': () => useCode.setState({ palette: 'symbols' }),
+  'workbench.action.gotoSymbol': () => useCode.setState({ palette: 'outline' }),
   'workbench.action.selectTheme': () => useCode.setState({ palette: 'themes' }),
   'workbench.action.terminal.focus': panel('terminal'),
   'workbench.action.terminal.toggleTerminal': panel('terminal'),

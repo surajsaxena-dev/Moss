@@ -9,8 +9,12 @@
 //! - `containers.compose.ps {repoId}`: the containers of the compose folders of that repo.
 //! - `launch.plan {repoId}`: the six steps of the launch path (Read, Prepare, Build, Test, Run
 //!   locally, Ship), each with its command, its facts and whether it can run.
-//! - `cloud.detect {repoId}`: the cloud SDKs that the code uses, and the services.
-//! - `cloud.files {repoId, providers, heavy}`: the files for the local cloud. It writes nothing.
+//! - `cloud.detect {repoId}`: the cloud SDKs that the code uses, the services, and the resources
+//!   that the project needs (buckets, queues, tables…), each with where Moss found it.
+//! - `cloud.files {repoId, providers, heavy}`: the files for the local cloud, with the script that
+//!   makes the resources. It writes nothing.
+//! - `cloud.make {repoId, provider}`: makes the resources that Moss can make in a local cloud that
+//!   runs. It calls 127.0.0.1 only.
 //! - `cloud.status {repoId}`: which local clouds run, and their console addresses.
 //! - `ship.files {repoId}`: the deploy script and a Dockerfile. It writes nothing.
 //!
@@ -29,6 +33,7 @@ mod plan;
 mod ports;
 mod probe;
 mod proc;
+mod resources;
 mod sdks;
 mod ship;
 mod stack;

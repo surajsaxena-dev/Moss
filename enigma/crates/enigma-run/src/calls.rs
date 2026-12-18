@@ -11,7 +11,7 @@ use crate::stack::{self, Role};
 use crate::tasks::{self, RunTask};
 use crate::tree::Tree;
 use crate::util::{check_repo_id, login_shell, search_path, shell_word};
-use crate::{probe, sdks};
+use crate::{probe, resources, sdks};
 use enigma_core::host::{BoxFuture, Confirm};
 use enigma_core::{Core, Ctx, EngineError, Registry, Repo, Result, Scope, paths};
 use enigma_term::{TaskSpec, Terms};
@@ -259,6 +259,13 @@ struct CloudFilesArgs {
     providers: Vec<String>,
     #[serde(default)]
     heavy: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CloudMakeArgs {
+    repo_id: String,
+    provider: String,
 }
 
 // ---- Containers and repos -------------------------------------------------------------------------------
@@ -632,7 +639,15 @@ pub fn register(r: &mut Registry, core: &Arc<Core>, terms: Arc<Terms>, options: 
         let run = st.clone();
         async move {
             let repo = run.repo(&ctx.core, &a.repo_id)?;
-            let found = blocking(move || sdks::detect_clouds(&Tree::new(&repo.root))).await?;
+            let (found, needed) = blocking(move || {
+                let tree = Tree::new(&repo.root);
+                let mut found = sdks::detect_clouds(&tree);
+                let needed = resources::predict(&tree, &found);
+                // A cloud that only the infrastructure code or the settings show is a cloud of the project too.
+                resources::add_providers(&mut found, &needed);
+                (found, needed)
+            })
+            .await?;
             let providers: Vec<Value> = found
                 .iter()
                 .map(|p| {
@@ -643,7 +658,7 @@ pub fn register(r: &mut Registry, core: &Arc<Core>, terms: Arc<Terms>, options: 
                     v
                 })
                 .collect();
-            Ok(json!({ "providers": providers }))
+            Ok(json!({ "providers": providers, "resources": needed }))
         }
     });
 
@@ -673,7 +688,8 @@ pub fn register(r: &mut Registry, core: &Arc<Core>, terms: Arc<Terms>, options: 
                 let tree = Tree::new(&root);
                 let stacks = stack::detect(&tree);
                 let run_line = stack::primary(&stacks).and_then(|s| s.step(Role::Run).map(|r| RunLine { folder: s.folder.clone(), command: r.command.clone() }));
-                let out = files::cloud_files(&chosen, heavy, engine, run_line.as_ref());
+                let needed = resources::predict(&tree, &sdks::detect_clouds(&tree));
+                let out = files::cloud_files(&chosen, heavy, engine, run_line.as_ref(), &needed);
                 let ignored = is_ignored(&root, ".env.local");
                 json!({
                     "files": proposed_json(&tree, out),
@@ -688,6 +704,32 @@ pub fn register(r: &mut Registry, core: &Arc<Core>, terms: Arc<Terms>, options: 
                 })
             })
             .await
+        }
+    });
+
+    // The resources come from the files of the repo again, never from the screens: the names that
+    // a request carries are the ones that `resources::predict` checked.
+    let st = run.clone();
+    r.add("cloud.make", move |ctx: Ctx, a: CloudMakeArgs| {
+        let run = st.clone();
+        async move {
+            let repo = run.repo(&ctx.core, &a.repo_id)?;
+            let Some(e) = emulators::find(&a.provider) else {
+                return Err(EngineError::invalid("A cloud is aws, azure, gcp or oci."));
+            };
+            let root = repo.root.clone();
+            let (needed, project) = blocking(move || {
+                let tree = Tree::new(&root);
+                (resources::predict(&tree, &sdks::detect_clouds(&tree)), resources::project_of(&tree))
+            })
+            .await?;
+            let todo: Vec<resources::Resource> = needed.into_iter().filter(|r| r.provider == e.provider && r.make).collect();
+            let made = if todo.is_empty() { Vec::new() } else { resources::make_all(e, &todo, &project).await? };
+            let count = |state: &str| made.iter().filter(|m| m.state == state).count();
+            Ok(json!({
+                "provider": e.provider, "project": project, "results": made,
+                "made": count("made"), "there": count("there"), "failed": count("failed"),
+            }))
         }
     });
 

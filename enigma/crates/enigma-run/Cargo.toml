@@ -23,6 +23,9 @@ toml = { version = "1.2", default-features = false, features = ["std", "parse", 
 serde_yaml_ng = "0.10"
 # The walk over the sources that looks for the imports of the cloud SDKs: it follows .gitignore, as the search does.
 ignore = "0.4.35"
+# The requests that make the resources of a local cloud, on 127.0.0.1 (plain HTTP, no proxy). The other
+# crates of Enigma use this version already.
+reqwest = { version = "0.13.5", default-features = false }
 
 [dev-dependencies]
 tempfile.workspace = true

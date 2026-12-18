@@ -4,9 +4,11 @@
  *
  * One panel deploys it: the cloud (AWS, Azure, Google Cloud, Oracle Cloud), the path of a request
  * as a picture (your app, the port on this Mac, the local copy and its services, lit while it
- * runs), the five steps of a deploy with their state, and one button: Deploy locally. A deploy
+ * runs), the six steps of a deploy with their state, and one button: Deploy locally. A deploy
  * reads the code, shows the files for review (nothing is written before Save), checks Docker,
- * starts the local copy and waits until it answers. The files, each line in plain words and the
+ * starts the local copy, waits until it answers and makes the resources that the code needs.
+ * Those resources (buckets, queues, tables ...) are listed with how sure Moss is of each one and
+ * the file that names it; the assistant can check them. The files, each line in plain words and the
  * services that run their own containers fold below. The assistant's actions sit in the panel:
  * each one opens the assistant pane with the local cloud attached, and the assistant can do the
  * whole setup there, with a review of each change and each command.
@@ -35,12 +37,14 @@ import {
   learnOf,
   loadCloud,
   loadFiles,
+  makeResources,
   marksOf,
   openConsole,
   PROVIDERS,
   type ProviderDef,
   providerDef,
   refreshStatus,
+  resourcesOf,
   type StepMark,
   sampleCompose,
   setFront,
@@ -49,9 +53,9 @@ import {
   stopCloud,
   useCloud,
 } from './cloud.ts';
-import type { ProposedFile } from './contract.ts';
+import type { Certainty, CloudId, CloudResource, MadeReport, ProposedFile } from './contract.ts';
 import { Scroll } from './Scroll.tsx';
-import { useGustoView } from './view.ts';
+import { openInCode, useGustoView } from './view.ts';
 
 /** How often the state of the local copies is read: faster while one starts or stops. */
 const POLL_MS = 3000;
@@ -163,7 +167,7 @@ const MARK_WORDS: Record<StepMark, string> = {
   fail: 'Stopped here',
 };
 
-/** The five steps of a deploy, each with its state in a word and a mark. */
+/** The six steps of a deploy, each with its state in a word and a mark. */
 function Pipeline({ marks }: { marks: Record<DeployStep, StepMark> }) {
   return (
     <ol className="lp-pipe" aria-label="The steps of a deploy" data-testid="cloud-steps">
@@ -303,6 +307,227 @@ function Endpoint({ text }: { text: string }) {
   );
 }
 
+// ---- what the code needs --------------------------------------------------------------------------
+
+/** Where Moss found a resource, in a word. */
+const FROM_WORDS: Record<string, string> = {
+  terraform: 'Terraform',
+  cloudformation: 'CloudFormation',
+  serverless: 'serverless.yml',
+  cdk: 'AWS CDK',
+  call: 'SDK call',
+  settings: 'Settings',
+  env: 'Setting the code reads',
+  sdk: 'SDK in use',
+};
+
+const SURE_WORDS: Record<Certainty, string> = { sure: 'Sure', likely: 'Likely', guess: 'Guess' };
+
+/** At most this many rows: the assistant sees the whole list. */
+const MAX_NEEDS = 60;
+
+type NeedTone = 'ok' | 'bad' | 'dim' | 'todo';
+
+/** What a resource is now, in a word, and why. */
+function needState(
+  r: CloudResource,
+  report: MadeReport | undefined,
+): { word: string; tone: NeedTone; why: string | null } {
+  if (!r.name)
+    return {
+      word: 'No name yet',
+      tone: 'dim',
+      why: `Your code uses ${r.service}, but no file names the ${r.kind}. The assistant can find it.`,
+    };
+  if (!r.make)
+    return r.kind === 'function'
+      ? {
+          word: 'Deploy its code',
+          tone: 'dim',
+          why: 'A function runs your code: Moss does not make one from a name.',
+        }
+      : {
+          word: "Moss can't make it",
+          tone: 'dim',
+          why: `Moss cannot make a ${r.service} ${r.kind} in the local cloud yet, or the name does not follow the rules of ${r.service}.`,
+        };
+  const m = report?.results.find(
+    (x) => x.service === r.service && x.kind === r.kind && x.name === r.name,
+  );
+  if (m?.state === 'made') return { word: 'Ready', tone: 'ok', why: null };
+  if (m?.state === 'there') return { word: 'Already there', tone: 'ok', why: null };
+  if (m?.state === 'failed')
+    return { word: 'Not made', tone: 'bad', why: m.message || 'The local cloud said no.' };
+  return { word: 'To make', tone: 'todo', why: null };
+}
+
+function baseName(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1);
+}
+
+/**
+ * The resources that the code needs in the cloud in front, by service: the kind, the name, how
+ * sure Moss is, where it found it (a press opens that line) and what the local cloud has now.
+ */
+function Needs({
+  repoId,
+  cloudName,
+  list,
+  others,
+  report,
+  running,
+  making,
+  checking,
+  onMake,
+  onCheck,
+  onSwitch,
+}: {
+  repoId: string;
+  cloudName: string;
+  list: CloudResource[];
+  /** The other clouds that the code needs resources in, with how many. */
+  others: Array<{ id: CloudId; name: string; count: number }>;
+  report: MadeReport | undefined;
+  running: boolean;
+  making: boolean;
+  /** The assistant checks them now. */
+  checking: boolean | 'busy';
+  onMake: () => void;
+  onCheck: (from: Element) => void;
+  onSwitch: (id: CloudId) => void;
+}) {
+  const shown = list.slice(0, MAX_NEEDS);
+  const groups = new Map<string, CloudResource[]>();
+  for (const r of shown) groups.set(r.service, [...(groups.get(r.service) ?? []), r]);
+  const makeable = list.filter((r) => r.make).length;
+  const done = report
+    ? [
+        report.made ? `${report.made} made` : '',
+        report.there ? `${report.there} already there` : '',
+        report.failed ? `${report.failed} not made` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ') || 'Nothing to make'
+    : null;
+  const why = !running
+    ? 'Deploy it first: Moss makes them in the running local cloud.'
+    : makeable === 0
+      ? 'Nothing here has a name that Moss can make.'
+      : undefined;
+  return (
+    <section className="lp-needs" aria-labelledby="lp-needs-title" data-testid="cloud-needs">
+      <header className="lp-needs-head">
+        <h2 id="lp-needs-title" className="lp-needs-title">
+          What your code needs
+        </h2>
+        <p className="lp-needs-sub">
+          {list.length === 0
+            ? `Moss found no resource for ${cloudName} in the code.`
+            : `${list.length} resource${list.length === 1 ? '' : 's'} in ${cloudName}, read from the infrastructure code, the SDK calls and the settings.`}
+        </p>
+        <p className="lp-needs-key">
+          <span className="lp-need-sure is-sure">Sure</span> named in infrastructure code or a call
+          <span className="lp-need-sure is-likely">Likely</span> a setting or a default
+          <span className="lp-need-sure is-guess">Guess</span> made from a sign: check it
+        </p>
+      </header>
+      {[...groups].map(([service, rows]) => (
+        <div key={service} className="lp-needs-group">
+          <h3 className="lp-needs-svc">{service}</h3>
+          <ul className="lp-needs-list">
+            {rows.map((r) => {
+              const st = needState(r, report);
+              const at = r.line ? `:${r.line}` : '';
+              return (
+                <li
+                  key={`${r.kind}:${r.name ?? ''}:${r.file}`}
+                  className="lp-need"
+                  data-testid="cloud-need"
+                  data-sure={r.sure}
+                >
+                  <span className="lp-need-kind">{r.kind}</span>
+                  {r.name ? (
+                    <code className="lp-need-name" title={r.env ? `Setting ${r.env}` : undefined}>
+                      {r.name}
+                    </code>
+                  ) : (
+                    <span className="lp-need-name is-none">no name found</span>
+                  )}
+                  <span className={`lp-need-sure is-${r.sure}`}>{SURE_WORDS[r.sure]}</span>
+                  {r.file ? (
+                    <button
+                      type="button"
+                      className="lp-need-from"
+                      title={`Open ${r.file}${at}`}
+                      onClick={() => openInCode(repoId, r.file, r.line)}
+                    >
+                      {FROM_WORDS[r.from] ?? r.from} · {baseName(r.file)}
+                      {at}
+                    </button>
+                  ) : (
+                    <span className="lp-need-from">{FROM_WORDS[r.from] ?? r.from}</span>
+                  )}
+                  <span className={`lp-need-state is-${st.tone}`} title={st.why ?? undefined}>
+                    {st.word}
+                  </span>
+                  {st.tone === 'bad' && st.why ? (
+                    <small className="lp-need-why">{st.why}</small>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+      {list.length > shown.length ? (
+        <p className="lp-ai-fine">
+          {list.length - shown.length} more: the assistant sees the whole list.
+        </p>
+      ) : null}
+      {others.map((o) => (
+        <p key={o.id} className="lp-ai-note lp-needs-other">
+          Your code also needs {o.count} resource{o.count === 1 ? '' : 's'} in {o.name}.{' '}
+          <button type="button" className="lp-link" onClick={() => onSwitch(o.id)}>
+            Show {o.name}
+          </button>
+        </p>
+      ))}
+      <div className="lp-needs-acts">
+        <button
+          type="button"
+          className="lp-btn is-soft"
+          disabled={!running || makeable === 0 || making}
+          title={why}
+          onClick={onMake}
+          data-testid="cloud-make"
+        >
+          {making ? <Orb activity="running" size={20} /> : <Glyph name="play" size={14} />}
+          {making ? 'Making…' : 'Make them'}
+        </button>
+        <button
+          type="button"
+          className="lp-btn"
+          disabled={checking !== false}
+          onClick={(e) => onCheck(e.currentTarget)}
+          data-testid="cloud-act-resources"
+        >
+          {checking === 'busy' ? (
+            <Orb activity="thinking" size={20} />
+          ) : (
+            <Glyph name="sparkle" size={14} />
+          )}
+          Check with the assistant
+        </button>
+        {done ? (
+          <span className="lp-needs-done" role="status" data-testid="cloud-made">
+            {done}
+          </span>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 export function CloudRoom({
   repoId,
   stepNumber,
@@ -354,13 +579,19 @@ export function CloudRoom({
   const noConsole = `${def.name} has no web console yet.`;
   const services = [...new Set(myCalls.map((c) => c.svc))];
   const callers = [...new Set(myCalls.map((c) => c.from))];
+  const needs = resourcesOf(entry, front);
+  const otherNeeds = PROVIDERS.filter((p) => p.id !== front)
+    .map((p) => ({ id: p.id, name: p.name, count: resourcesOf(entry, p.id).length }))
+    .filter((o) => o.count > 0);
+  // With nothing that the code calls or needs, the list would only say so: it is left out.
+  const showNeeds =
+    entry?.resources != null && (needs.length > 0 || otherNeeds.length > 0 || myCalls.length > 0);
 
   const [busy, setBusy] = useState<string | null>(null);
+  // The resources have their own check, in the list of what the code needs.
   const actions: Array<{ id: string; name: string; primary: boolean }> = [
     { id: 'auto', name: 'Set it up for me', primary: true },
-    myCalls.length > 0
-      ? { id: 'setup', name: 'Create the resources', primary: false }
-      : { id: 'example', name: def.teach.action, primary: false },
+    ...(myCalls.length > 0 ? [] : [{ id: 'example', name: def.teach.action, primary: false }]),
     { id: 'teach', name: `Teach me ${def.name}`, primary: false },
   ];
   const act = (id: string, from: Element) => {
@@ -553,6 +784,28 @@ export function CloudRoom({
           ) : null}
 
           {running ? <Endpoint text={env} /> : null}
+
+          {showNeeds ? (
+            <Needs
+              repoId={repoId}
+              cloudName={def.name}
+              list={needs}
+              others={otherNeeds}
+              report={running ? entry?.made[front] : undefined}
+              running={running}
+              making={entry?.making != null}
+              checking={busy === 'resources' ? 'busy' : busy !== null}
+              onMake={() =>
+                void makeResources(repoId, front).then((r) => {
+                  // All made after a deploy that stopped at this step: its marks are old now.
+                  if (r?.failed === 0 && !useCloud.getState().deploy[repoId]?.busy)
+                    clearDeploy(repoId);
+                })
+              }
+              onCheck={(from) => act('resources', from)}
+              onSwitch={(id) => setFront(repoId, id)}
+            />
+          ) : null}
 
           <section className="lp-assist is-cloud" aria-label="The assistant for the local cloud">
             <span className="lp-assist-mark" aria-hidden>
