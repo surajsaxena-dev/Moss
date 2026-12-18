@@ -1024,7 +1024,8 @@ export interface EverywhereSection {
 /**
  * The sections of Find Anything for a tab: one section in a tab, and
  * the best few of each section in the tab All. Classes and symbols come
- * from the language server; with no query, there are none.
+ * from the index of the engine (`fs.symbols`); with no query, there are
+ * none. "Order.save" ranks by "save": the engine kept only the symbols of Order.
  */
 export function everywhereSections(
   tab: EverywhereTab,
@@ -1037,13 +1038,16 @@ export function everywhereSections(
   limits: { all: number; one: number } = { all: 5, one: 60 },
 ): EverywhereSection[] {
   const q = query.trim();
+  const parts = q.split(/::|#|\./);
+  const last = parts[parts.length - 1];
+  const nameQ = parts.length > 1 && parts[0] && last ? last : q;
   const want = (id: Exclude<EverywhereTab, 'all'>) => tab === 'all' || tab === id;
   const limit = tab === 'all' ? limits.all : limits.one;
   const out: EverywhereSection[] = [];
   const cut = <T>(list: T[]) => ({ items: list.slice(0, limit), more: list.length > limit });
   if (want('classes') && q) {
     const list = rankBy(
-      q,
+      nameQ,
       input.symbols.filter((s) => CLASS_KINDS.has(s.kind)),
       (s) => s.name,
       limit + 1,
@@ -1083,7 +1087,7 @@ export function everywhereSections(
   }
   if (want('symbols') && q) {
     const list = rankBy(
-      q,
+      nameQ,
       input.symbols.filter((s) => !CLASS_KINDS.has(s.kind) || tab === 'symbols'),
       (s) => s.name,
       limit + 1,

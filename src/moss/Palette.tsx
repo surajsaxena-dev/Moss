@@ -1,7 +1,8 @@
 /**
  * The list of commands (Command-Shift-P), Go to File (Command-P), the list
- * of color themes of Moss, and Find Anything of Gusto. A typed ">" in
- * Go to File changes to the commands, as in VS Code.
+ * of color themes of Moss, and Find Anything of Gusto. As in VS Code, a typed
+ * ">" in Go to File changes to the commands, "#" to the symbols of the repo
+ * (Command-T) and "@" to the symbols of the file in front (Shift-Command-O).
  *
  * The palette opens in one of three places:
  * - in the middle of Moss, as Spotlight does;
@@ -15,8 +16,8 @@
  * Find Anything (Shift Shift in Gusto) finds classes, files, symbols and
  * actions in one field, with a tab for each (Command-O, Shift-Command-O,
  * Option-Command-O, Shift-Command-A). The classes and the symbols come from
- * the language server of a file that is open ("workspace/symbol"); an empty
- * field sends no request. Tab goes to the next tab.
+ * the index of the engine (`fs.symbols`, symbols.ts): no language server is
+ * needed, and an answer takes a few milliseconds. Tab goes to the next tab.
  */
 
 import { kernel } from '@engine';
@@ -35,17 +36,17 @@ import { Glyph } from '../ui/icons.tsx';
 import { openFile, viewOf } from './docs.ts';
 import { fuzzyFilter } from './fuzzy.ts';
 import {
+  CLASS_KINDS,
   EVERYWHERE_TABS,
   type EverywhereItem,
   type EverywhereTab,
   everywhereSections,
   type WorkspaceSymbolItem,
-  workspaceSymbols,
 } from './gustomodel.ts';
-import { isOpenInServer, lspRequest, useLsp } from './lsp.ts';
 import { restoreTheme, setTheme, themeChoiceOf, useMoss } from './moss.ts';
 import { Paper } from './Paper.tsx';
 import { useCode } from './store.ts';
+import { findSymbols, mergeSymbols, warmSymbols } from './symbols.ts';
 import { type ThemeId, themeDef, themesFor, threadTheme } from './themes.ts';
 
 export interface Command {
@@ -134,11 +135,16 @@ export function Palette(props: PaletteProps) {
   return mode === 'everywhere' ? <Everywhere {...props} /> : <ClassicPalette {...props} />;
 }
 
-/** The list of commands, Go to File and the color themes. */
+/** The text that a mode of the palette starts with, as in VS Code. */
+function startOf(mode: string | null): string {
+  return mode === 'commands' ? '>' : mode === 'symbols' ? '#' : mode === 'outline' ? '@' : '';
+}
+
+/** The list of commands, Go to File, the symbols ("#" and "@") and the color themes. */
 function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: PaletteProps) {
   const mode = useCode((s) => s.palette);
   const scope = useCode((s) => s.paletteScope);
-  const [query, setQuery] = useState(mode === 'commands' ? '>' : '');
+  const [query, setQuery] = useState(startOf(mode));
   const [paths, setPaths] = useState<string[] | null>(null);
   const [index, setIndex] = useState(0);
   const [place, setPlace] = useState<Place>({ kind: 'center' });
@@ -146,6 +152,17 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
   const waiting = useRef(false);
   const isThemes = mode === 'themes';
   const isCommands = !isThemes && query.startsWith('>');
+  const isSymbols = !isThemes && !isCommands && query.startsWith('#');
+  const isOutline = !isThemes && !isCommands && query.startsWith('@');
+  const isFiles = !isThemes && !isCommands && !isSymbols && !isOutline;
+  const [symbols, setSymbols] = useState<WorkspaceSymbolItem[] | null>(null);
+  const [symbolNote, setSymbolNote] = useState<string | null>(null);
+  const seq = useRef(0);
+  /** The file of "@": the file in front, when it is in this repo. */
+  const outlinePath = useCode((s) => {
+    const t = s.tabs.find((x) => x.id === s.active);
+    return t && t.repoId === repoId ? t.path : null;
+  });
   const desktop = useMoss((s) => s.desktop);
   /** The theme list of the IDE: Auto, its Dark and Pastel, then the named themes. */
   const themes = useMemo(
@@ -170,7 +187,7 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
   }, [mode, root, atCaret]);
 
   useEffect(() => {
-    setQuery(mode === 'commands' ? '>' : '');
+    setQuery(startOf(mode));
     // The list of themes starts at the theme of now, as in VS Code.
     setIndex(
       mode === 'themes' ? Math.max(0, ['auto', ...themesFor(ide)].indexOf(themeChoiceOf(ide))) : 0,
@@ -179,9 +196,56 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
   }, [mode, ide]);
 
   useEffect(() => {
-    if (!mode || isThemes || isCommands || paths) return;
+    if (!mode || !isFiles || paths) return;
     filesOf(repoId).then(setPaths, () => setPaths([]));
-  }, [mode, isThemes, isCommands, paths, repoId]);
+  }, [mode, isFiles, paths, repoId]);
+
+  // The index of the symbols builds while you type the first letters.
+  useEffect(() => {
+    if (mode && !isThemes) warmSymbols(repoId);
+  }, [mode, isThemes, repoId]);
+
+  // "#" and "@": one question to the engine a moment after the last key.
+  const symbolQuery = isSymbols || isOutline ? query.slice(1) : null;
+  useEffect(() => {
+    const id = ++seq.current;
+    if (symbolQuery === null) {
+      setSymbols(null);
+      setSymbolNote(null);
+      return;
+    }
+    if (isOutline && !outlinePath) {
+      setSymbols([]);
+      setSymbolNote('Open a file first: "@" lists the symbols of the file in front.');
+      return;
+    }
+    if (isSymbols && !symbolQuery.trim()) {
+      setSymbols([]);
+      setSymbolNote(
+        'Type a name: a class, a function or a method. "Order.save" finds save in Order.',
+      );
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      findSymbols(
+        repoId,
+        symbolQuery,
+        isOutline && outlinePath ? { path: outlinePath, max: 1000 } : { max: 80 },
+      ).then(
+        (r) => {
+          if (id !== seq.current) return;
+          setSymbols(r.symbols);
+          setSymbolNote(null);
+        },
+        (e: unknown) => {
+          if (id !== seq.current) return;
+          setSymbols([]);
+          setSymbolNote(`Moss could not read the symbols: ${(e as Error).message}`);
+        },
+      );
+    }, 25);
+    return () => window.clearTimeout(timer);
+  }, [symbolQuery, isSymbols, isOutline, outlinePath, repoId]);
 
   const items = useMemo(() => {
     if (isThemes) {
@@ -191,6 +255,7 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
         path: null as string | null,
         theme: t.id as string | null,
         swatch: t.swatch as ThemeId | null,
+        symbol: null as WorkspaceSymbolItem | null,
         label: `${t.label} · ${t.mode}`,
         note: t.idea,
       }));
@@ -202,7 +267,24 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
         path: null as string | null,
         theme: null as string | null,
         swatch: null as ThemeId | null,
+        symbol: null as WorkspaceSymbolItem | null,
         label: c.title,
+        note: '',
+      }));
+    }
+    if (isSymbols || isOutline) {
+      // A folder of the capsule of Tide keeps the symbols of the repo in that folder.
+      const list = (symbols ?? []).filter(
+        (s) => isOutline || !scope || s.path.startsWith(`${scope}/`),
+      );
+      return list.map((s) => ({
+        key: `${s.path}:${s.line}:${s.column}:${s.name}`,
+        command: null as Command | null,
+        path: null as string | null,
+        theme: null as string | null,
+        swatch: null as ThemeId | null,
+        symbol: s as WorkspaceSymbolItem | null,
+        label: s.name,
         note: '',
       }));
     }
@@ -214,10 +296,11 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
       path: p,
       theme: null as string | null,
       swatch: null as ThemeId | null,
+      symbol: null as WorkspaceSymbolItem | null,
       label: p,
       note: '',
     }));
-  }, [isThemes, themes, isCommands, query, commands, paths, scope]);
+  }, [isThemes, themes, isCommands, isSymbols, isOutline, symbols, query, commands, paths, scope]);
 
   // The theme under the cursor shows at once; Escape takes it back.
   useEffect(() => {
@@ -252,6 +335,8 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
       chose.current = true;
       setTheme(ide, item.theme, true);
     } else if (item.command) item.command.run();
+    else if (item.symbol)
+      void openFile(repoId, item.symbol.path, item.symbol.line, item.symbol.column).then(onClosed);
     else if (item.path) void openFile(repoId, item.path).then(onClosed);
   };
 
@@ -289,9 +374,12 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
       >
         <div className="rumi-palette-field">
           <span className="rumi-palette-icon" aria-hidden>
-            <Glyph name={isThemes ? 'sun' : isCommands ? 'command' : 'seek'} size={16} />
+            <Glyph
+              name={isThemes ? 'sun' : isCommands ? 'command' : isFiles ? 'seek' : 'code'}
+              size={16}
+            />
           </span>
-          {scope && !isThemes && !isCommands ? (
+          {scope && (isFiles || isSymbols) ? (
             <span className="rumi-palette-scope" title="Backspace searches the whole repo">
               <Glyph name="folder" size={12} /> {scope.split('/').pop()}
             </span>
@@ -305,9 +393,13 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
                 ? 'A theme (Up and Down show it)'
                 : isCommands
                   ? 'Type a command'
-                  : commands.length > 0
-                    ? 'Type a file name (">" for commands)'
-                    : 'Type a file name'
+                  : isSymbols
+                    ? 'A class, a function or a method'
+                    : isOutline
+                      ? 'A symbol of this file'
+                      : commands.length > 0
+                        ? 'Type a file name (">" commands, "#" symbols, "@" this file)'
+                        : 'Type a file name ("#" symbols, "@" this file)'
             }
             onChange={(e) => {
               setQuery(e.target.value);
@@ -326,25 +418,47 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
               } else if (e.key === 'Enter') {
                 e.preventDefault();
                 // Enter before the files came: open the best match when they come.
-                if (!isThemes && !isCommands && paths === null) waiting.current = true;
+                if (isFiles && paths === null) waiting.current = true;
                 else choose(index);
               }
             }}
-            aria-label={isThemes ? 'Color theme' : isCommands ? 'Command' : 'Go to file'}
+            aria-label={
+              isThemes
+                ? 'Color theme'
+                : isCommands
+                  ? 'Command'
+                  : isSymbols
+                    ? 'Go to symbol'
+                    : isOutline
+                      ? 'Go to symbol in the file'
+                      : 'Go to file'
+            }
             data-testid="code-palette-input"
           />
           <kbd className="rumi-moss-kbd">esc</kbd>
         </div>
         <ul
           className="rumi-palette-list"
-          aria-label={isThemes ? 'Color themes' : isCommands ? 'Commands' : 'Files'}
+          aria-label={
+            isThemes ? 'Color themes' : isCommands ? 'Commands' : isFiles ? 'Files' : 'Symbols'
+          }
         >
-          {!isThemes && !isCommands && paths === null ? (
+          {isFiles && paths === null ? (
             <li className="rumi-palette-note">
               <Wait activity="reading">Reading the files of the repo…</Wait>
             </li>
           ) : null}
-          {items.length === 0 && (isThemes || isCommands || paths !== null) ? (
+          {!isFiles && !isThemes && !isCommands && symbols === null ? (
+            <li className="rumi-palette-note">
+              <Wait activity="reading">Reading the symbols of the repo…</Wait>
+            </li>
+          ) : null}
+          {symbolNote && !isFiles ? <li className="rumi-palette-note">{symbolNote}</li> : null}
+          {items.length === 0 &&
+          (isThemes ||
+            isCommands ||
+            (isFiles && paths !== null) ||
+            (!isFiles && symbols !== null && !symbolNote)) ? (
             <li className="rumi-palette-note">No match.</li>
           ) : null}
           {items.map((item, i) => (
@@ -383,6 +497,8 @@ function ClassicPalette({ repoId, ide, commands, onClosed, root, atCaret }: Pale
                       <kbd className="rumi-moss-kbd">{item.command.keys}</kbd>
                     ) : null}
                   </>
+                ) : item.symbol ? (
+                  <SymbolRow symbol={item.symbol} withFile={isSymbols} />
                 ) : (
                   <>
                     <Paper name={item.path ?? ''} />
@@ -442,18 +558,10 @@ const PLACEHOLDER: Record<EverywhereTab, string> = {
   actions: 'An action',
 };
 
-/** The file whose language server answers "workspace/symbol": the file in front, else an open Java file, else any open file. */
-function symbolPath(repoId: string): string | null {
-  const s = useCode.getState();
-  const front = s.tabs.find((t) => t.id === s.active && t.repoId === repoId);
-  if (front && isOpenInServer(repoId, front.path)) return front.path;
-  const open = Object.keys(useLsp.getState().open)
-    .filter((k) => k.startsWith(`${repoId}:`))
-    .map((k) => k.slice(repoId.length + 1));
-  return open.find((p) => p.endsWith('.java')) ?? open[0] ?? null;
-}
-
+/** The marks of the kinds of symbols (the numbers of the Language Server Protocol). */
 const KIND_MARK: Record<number, string> = {
+  2: 'M',
+  3: 'N',
   5: 'C',
   10: 'E',
   11: 'I',
@@ -483,6 +591,9 @@ function Everywhere({ repoId, commands, onClosed }: PaletteProps) {
   const [files, setFiles] = useState<string[] | null>(null);
   const [symbols, setSymbols] = useState<WorkspaceSymbolItem[]>([]);
   const [symbolNote, setSymbolNote] = useState<string | null>(null);
+  /** A question to the engine is on its way. */
+  const [pending, setPending] = useState(false);
+  /** ...and takes long enough to show that it searches. */
   const [asking, setAsking] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
   const list = useRef<HTMLDivElement | null>(null);
@@ -494,48 +605,52 @@ function Everywhere({ repoId, commands, onClosed }: PaletteProps) {
 
   useEffect(() => {
     filesOf(repoId).then(setFiles, () => setFiles([]));
+    warmSymbols(repoId);
   }, [repoId]);
 
-  // The classes and the symbols: one request a moment after the last key. An empty field asks nothing.
+  // The classes and the symbols: one question to the index of the engine a
+  // moment after the last key, the classes apart so many methods never hide
+  // them. An empty field asks nothing.
   const wantSymbols = tab !== 'files' && tab !== 'actions';
   useEffect(() => {
     const q = query.trim();
     const id = ++seq.current;
+    setAsking(false);
     if (!q || !wantSymbols) {
       setSymbols([]);
       setSymbolNote(null);
-      setAsking(false);
+      setPending(false);
       return;
     }
-    setAsking(true);
+    setPending(true);
+    let slow = 0;
     const timer = window.setTimeout(async () => {
-      const path = symbolPath(repoId);
-      if (!path) {
-        if (id !== seq.current) return;
-        setSymbols([]);
-        setAsking(false);
-        setSymbolNote(
-          'Open a Java file first: the language server of an open file finds the classes and the symbols.',
-        );
-        return;
-      }
+      slow = window.setTimeout(() => id === seq.current && setAsking(true), 150);
       try {
-        const r = await lspRequest<unknown>(repoId, path, 'workspace/symbol', {
-          query: q.slice(0, 200),
-        });
+        const [classes, all] = await Promise.all([
+          tab === 'symbols' ? null : findSymbols(repoId, q, { kinds: [...CLASS_KINDS], max: 60 }),
+          tab === 'classes' ? null : findSymbols(repoId, q, { max: 120 }),
+        ]);
         if (id !== seq.current) return;
-        setSymbols(workspaceSymbols(r));
+        setSymbols(mergeSymbols(classes?.symbols ?? [], all?.symbols ?? []));
         setSymbolNote(null);
       } catch (e) {
         if (id !== seq.current) return;
         setSymbols([]);
-        setSymbolNote(`The language server did not answer: ${(e as Error).message}`);
+        setSymbolNote(`Moss could not read the symbols: ${(e as Error).message}`);
       } finally {
-        if (id === seq.current) setAsking(false);
+        window.clearTimeout(slow);
+        if (id === seq.current) {
+          setPending(false);
+          setAsking(false);
+        }
       }
-    }, 160);
-    return () => window.clearTimeout(timer);
-  }, [query, wantSymbols, repoId]);
+    }, 30);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(slow);
+    };
+  }, [query, wantSymbols, tab, repoId]);
 
   // The open files of the repo come first.
   const ordered = useMemo(() => {
@@ -704,11 +819,13 @@ function Everywhere({ repoId, commands, onClosed }: PaletteProps) {
                   {(sec.id === 'classes' || sec.id === 'symbols') && symbolNote ? (
                     symbolNote
                   ) : (sec.id === 'classes' || sec.id === 'symbols') && !query.trim() ? (
-                    'Type a name: an empty field asks the language server nothing.'
+                    'Type a name: a class, a function or a method. "Order.save" finds save in Order.'
                   ) : sec.id === 'files' && files === null ? (
                     <Wait activity="reading">Reading the files of the repo…</Wait>
                   ) : asking && sec.id !== 'files' && sec.id !== 'actions' ? (
                     <Wait activity="reading">Searching…</Wait>
+                  ) : pending && sec.id !== 'files' && sec.id !== 'actions' ? (
+                    '\u00a0'
                   ) : (
                     SECTION_EMPTY[sec.id]
                   )}
@@ -737,7 +854,7 @@ function Everywhere({ repoId, commands, onClosed }: PaletteProps) {
               })}
             </Fragment>
           ))}
-          {tab === 'all' && query.trim() && flat.length === 0 && !asking ? (
+          {tab === 'all' && query.trim() && flat.length === 0 && !pending ? (
             <p className="rumi-palette-note">{symbolNote ?? 'No match.'}</p>
           ) : null}
         </div>
@@ -778,7 +895,11 @@ function EverywhereRow({ item }: { item: EverywhereItem }) {
         {item.keys ? <kbd className="rumi-moss-kbd">{item.keys}</kbd> : null}
       </>
     );
-  const s = item.symbol;
+  return <SymbolRow symbol={item.symbol} withFile />;
+}
+
+/** A symbol in a list: its kind, its name, its container and its file and line. */
+function SymbolRow({ symbol: s, withFile }: { symbol: WorkspaceSymbolItem; withFile: boolean }) {
   return (
     <>
       <span className={`gusto-ew-mark is-k${s.kind}`} aria-hidden>
@@ -787,7 +908,7 @@ function EverywhereRow({ item }: { item: EverywhereItem }) {
       <span className="truncate">{s.name}</span>
       <span className="rumi-palette-path truncate" title={`${s.path}:${s.line}`}>
         {s.container ? `${s.container} · ` : ''}
-        {s.path.slice(s.path.lastIndexOf('/') + 1)}:{s.line}
+        {withFile ? `${s.path.slice(s.path.lastIndexOf('/') + 1)}:${s.line}` : `line ${s.line}`}
       </span>
     </>
   );

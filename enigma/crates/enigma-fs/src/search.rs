@@ -81,7 +81,7 @@ async fn files(fs: Arc<Fs>, ctx: Ctx, a: FilesArgs) -> Result<Value> {
 }
 
 /// Run `f` on each item on a few threads. The answers come back in the order of the items.
-fn parallel_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+pub(crate) fn parallel_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).min(8).min(items.len().max(1));
     if threads <= 1 {
         return items.iter().map(f).collect();

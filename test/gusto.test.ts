@@ -621,6 +621,15 @@ describe('Find Anything', () => {
     );
     expect(many.find((s) => s.id === 'files')?.items).toHaveLength(3);
     expect(many.find((s) => s.id === 'files')?.more).toBe(true);
+    // "Order.save": the engine kept the symbols of Order, the name ranks by "save".
+    const scoped = everywhereSections('symbols', 'OrderService.save', {
+      ...input,
+      symbols: [sym('save', 6), sym('saveAll', 6)],
+    });
+    expect(scoped[0]?.items.map((i) => (i.kind === 'symbol' ? i.symbol.name : ''))).toEqual([
+      'save',
+      'saveAll',
+    ]);
   });
 });
 

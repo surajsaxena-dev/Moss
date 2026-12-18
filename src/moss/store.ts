@@ -92,11 +92,12 @@ interface CodeStore extends IdeView {
   panel: boolean;
   panelTab: PanelTab;
   /**
-   * The list of commands ("commands"), Go to File ("files"), the color themes
-   * ("themes"), or Find Anything of Gusto ("everywhere": classes, files,
-   * symbols and actions in one field).
+   * The list of commands ("commands"), Go to File ("files"), the symbols of
+   * the repo and of the file in front ("symbols" and "outline": Go to File
+   * with "#" and "@"), the color themes ("themes"), or Find Anything of Gusto
+   * ("everywhere": classes, files, symbols and actions in one field).
    */
-  palette: 'commands' | 'files' | 'themes' | 'everywhere' | null;
+  palette: 'commands' | 'files' | 'symbols' | 'outline' | 'themes' | 'everywhere' | null;
   /** Go to File looks only in this folder (a part of the path in the capsule of Tide), or null. */
   paletteScope: string | null;
   /** The palette opens from the capsule of Tide (a click on it), not from a key. */
