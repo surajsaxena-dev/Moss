@@ -27,6 +27,8 @@ const T = require('./types.cjs');
 
 /** The version of the VS Code API that Moss offers. Extensions compare it. */
 const API = '1.150.0';
+/** The ids that one room gives: the ids of rooms never meet. */
+const ROOM_IDS = 1e9;
 
 const toRange = (r) => new Range(r.start.line, r.start.character, r.end.line, r.end.character);
 
@@ -96,7 +98,8 @@ class Host {
     this.home = path.join(init.storage, '.home');
     this.apiVersion = API;
     this.session = crypto.randomUUID();
-    this.nextId = 1;
+    // A project can have more than one room (one process each): the ids of each room are its own.
+    this.nextId = 1 + (Number.isInteger(init.room) && init.room > 0 ? init.room : 0) * ROOM_IDS;
     this.asked = new Map();
     this.stoppable = new Map();
     this.logs = new Map();

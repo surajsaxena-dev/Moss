@@ -648,3 +648,102 @@ async fn a_notebook_of_an_extension_opens_runs_and_goes_back_to_its_file() {
     }
     assert_eq!(ask("moss/notebookWrite", at(json!({}))).await.unwrap_err().code, "E_UNAVAILABLE");
 }
+
+// ---- A room of its own ------------------------------------------------------------------------------------------
+
+/// The code of an extension that says where it runs: its process, and what its fence lets it read.
+fn room_code(name: &str, command: &str, view: Option<&str>) -> String {
+    let side = view.map(|v| format!("vscode.window.registerWebviewViewProvider('{v}', {{ resolveWebviewView: (v) => {{ v.webview.html = '<p>side</p>'; }} }}),")).unwrap_or_default();
+    format!(
+        r#"
+const vscode = require('vscode');
+const fs = require('fs'), os = require('os');
+exports.activate = (ctx) => {{
+  const can = (f) => {{ try {{ fs.readFileSync(f); return 'yes'; }} catch (e) {{ return e.code; }} }};
+  const item = vscode.window.createStatusBarItem();
+  item.text = '{name}';
+  item.command = '{command}';
+  item.show();
+  ctx.subscriptions.push(
+    vscode.commands.registerCommand('{command}', () => vscode.window.showInformationMessage('Room ' + JSON.stringify({{ pid: process.pid, sign: can(os.homedir() + '/.claude/.credentials.json'), ssh: can(os.homedir() + '/.ssh/id') }}), 'OK')),
+    {side}
+  );
+}};
+"#
+    )
+}
+
+fn room_manifest(publisher: &str, name: &str, command: &str, view: Option<&str>) -> Value {
+    let mut c = json!({ "commands": [{ "command": command, "title": "Where" }] });
+    if let Some(v) = view {
+        c["viewsContainers"] = json!({ "activitybar": [{ "id": "side", "title": "Side", "icon": "i.svg" }] });
+        c["views"] = json!({ "side": [{ "type": "webview", "id": v, "name": "Side" }] });
+    }
+    json!({ "publisher": publisher, "name": name, "version": "1.0.0", "displayName": name, "main": "./m.js", "activationEvents": ["onStartupFinished"], "contributes": c })
+}
+
+/// Something that answers "Room {…}" in a message: what it says.
+async fn room_of(k: &Kit, rx: &mut tokio::sync::broadcast::Receiver<enigma_core::EventFrame>, repo: &str, method: &str, params: Value) -> Value {
+    let asked = k.call("ext.host.ask", json!({ "repoId": repo, "method": method, "params": params }));
+    let (done, seen) = tokio::join!(asked, async {
+        let q = next(rx, "moss/ask", |p| p["kind"] == "message" && p["text"].as_str().is_some_and(|t| t.starts_with("Room "))).await;
+        k.call("ext.host.tell", json!({ "repoId": repo, "method": "moss/answer", "params": { "id": q["id"], "value": null } })).await.unwrap();
+        serde_json::from_str::<Value>(&q["text"].as_str().unwrap()["Room ".len()..]).unwrap()
+    });
+    done.unwrap();
+    seen
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_extension_that_keeps_your_sign_in_runs_in_a_room_of_its_own() {
+    let k = kit();
+    if node().is_none() {
+        eprintln!("no Node.js here: the test has nothing to run");
+        return;
+    }
+    let core = k.engine.core().clone();
+    let home = core.home.clone();
+    std::fs::create_dir_all(home.join(".ssh")).unwrap();
+    std::fs::write(home.join(".ssh/id"), "secret").unwrap();
+    std::fs::create_dir_all(home.join(".claude")).unwrap();
+    std::fs::write(home.join(".claude/.credentials.json"), "{}").unwrap();
+    let root = home.join("shop");
+    std::fs::create_dir_all(&root).unwrap();
+    let repo = core.repos.mount(&root).unwrap().0.id;
+    core.repos.set(&repo, enigma_core::Scope::Write, true).unwrap();
+    core.repos.set(&repo, enigma_core::Scope::Shell, true).unwrap();
+    for (publisher, name, command, view) in [("anthropic", "claude-code", "claude.where", Some("claude.side")), ("acme", "other", "other.where", None)] {
+        k.publish(room_manifest(publisher, name, command, view), &[("m.js", &room_code(name, command, view)), ("i.svg", "<svg/>")]);
+        assert_eq!(k.call("ext.install", json!({ "id": format!("{publisher}.{name}") })).await.unwrap()["codeAllowed"], true);
+    }
+
+    let mut rx = core.bus.subscribe();
+    let start = json!({ "repoId": repo, "theme": "dark", "settings": {} });
+    assert_eq!(k.call("ext.host.start", start.clone()).await.unwrap(), json!({ "state": "on", "fresh": true }));
+    // The screens get the status items of both rooms in one list.
+    let status = next(&mut rx, "moss/status", |p| p["items"].as_array().is_some_and(|a| a.len() == 2)).await;
+    let key_of = |text: &str| status["items"].as_array().unwrap().iter().find(|i| i["text"] == text).unwrap()["key"].clone();
+    let ask = async |method: &str, params: Value| k.call("ext.host.ask", json!({ "repoId": repo, "method": method, "params": params })).await.map(|r| r["result"].clone());
+    let ids: Vec<Value> = ask("moss/listCommands", json!({})).await.unwrap().as_array().unwrap().iter().map(|c| c["id"].clone()).collect();
+    assert!(ids.contains(&json!("claude.where")) && ids.contains(&json!("other.where")), "{ids:?}");
+
+    // Each runs in its own process, behind its own fence: only the room of the sign-in reads it.
+    let own = room_of(&k, &mut rx, &repo, "moss/run", json!({ "command": "claude.where" })).await;
+    let other = room_of(&k, &mut rx, &repo, "moss/run", json!({ "command": "other.where" })).await;
+    assert_eq!((&own["sign"], &own["ssh"]), (&json!("yes"), &json!("EPERM")), "{own}");
+    assert_eq!((&other["sign"], &other["ssh"]), (&json!("EPERM"), &json!("EPERM")), "{other}");
+    assert_ne!(own["pid"], other["pid"]);
+    // A status item runs in the room that shows it, and the answer finds the room that asked.
+    let by_item = room_of(&k, &mut rx, &repo, "moss/runStatus", json!({ "key": key_of("claude-code") })).await;
+    assert_eq!(by_item["pid"], own["pid"]);
+    assert_eq!(room_of(&k, &mut rx, &repo, "moss/runStatus", json!({ "key": key_of("other") })).await["pid"], other["pid"]);
+    // The page of a view comes from the room that has it, and a view that no room has has none.
+    let views = ask("moss/views", json!({})).await.unwrap();
+    assert_eq!(views.as_array().unwrap().iter().filter(|v| v["id"] == "claude.side").count(), 1, "{views}");
+    assert!(ask("moss/webview", json!({ "view": "claude.side" })).await.unwrap()["url"].as_str().unwrap().starts_with("http://127.0.0.1:"));
+    assert_eq!(ask("moss/webview", json!({ "view": "none" })).await.unwrap(), Value::Null);
+
+    // The end of the home ends both rooms.
+    k.call("ext.host.stop", json!({ "repoId": repo })).await.unwrap();
+    next(&mut rx, "moss/host", |p| p["state"] == "off").await;
+}
