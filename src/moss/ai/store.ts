@@ -60,6 +60,7 @@ import {
   startSignin,
   type TaskKind,
 } from './signin.ts';
+import { type ThriftReport, thrift } from './thrift.ts';
 
 export type AiView =
   | 'chat'
@@ -121,6 +122,28 @@ interface Held {
   provider: ProviderId;
   /** Which assistant of your own (the provider "own" only). */
   profileId?: string | undefined;
+  origin?: string | undefined;
+}
+
+/**
+ * Words that wait in the queue of a session while a turn runs. `origin` names the place that
+ * asked (a step of Gusto, the local cloud), so that place finds its turn when the words go.
+ */
+export interface Queued {
+  text: string;
+  files: string[];
+  origin?: string | undefined;
+  /** The words that the stream shows for this question, when they are not the words sent. */
+  shown?: string | undefined;
+}
+
+/**
+ * What a part of Moss attaches to a session in the pane: its place ("Step 4 · Test"), and the
+ * context that it adds to your own words (the command of the step, its output, its files).
+ */
+export interface Focus {
+  label: string;
+  wrap: ((text: string) => { text: string; files: string[] }) | null;
 }
 
 interface AiStore {
@@ -137,7 +160,17 @@ interface AiStore {
   sessions: SessionInfo[];
   /** The hunks that you skipped, for each change id. */
   skipped: Record<string, number[]>;
-  queue: Record<string, string[]>;
+  queue: Record<string, Queued[]>;
+  /** Where each question with an origin went, once it was sent: origin → its session and turn. */
+  sent: Record<string, { sessionId: string; turnId: string }>;
+  /** What `thrift` took out of each question, by turn id. */
+  thrift: Record<string, ThriftReport>;
+  /** The sessions that a part of Moss keeps for itself, with the name of their group ("Gusto · Launch"). */
+  side: Record<string, string>;
+  /** The place that each session in the pane is about now, by session id. */
+  focus: Record<string, Focus>;
+  /** The words that the stream shows for a turn whose prompt holds more (a question of a step), by turn id. */
+  shown: Record<string, string>;
   /** A question that waits for a sign-in (by `frontKey`): it goes when the assistant is ready. */
   held: Record<string, Held>;
   attachments: Record<string, Array<{ id: string; name: string; size: number; masked: number }>>;
@@ -162,6 +195,48 @@ interface AiStore {
   reading: boolean;
 }
 
+const SIDE_KEY = 'moss.ai.side.v1';
+const SHOWN_KEY = 'moss.ai.shown.v1';
+/** The shown words of this many turns stay on this Mac; older turns show their whole prompt. */
+const SHOWN_MAX = 300;
+
+function readShown(): Record<string, string> {
+  try {
+    const raw = globalThis.localStorage?.getItem(SHOWN_KEY);
+    const v = raw ? (JSON.parse(raw) as unknown) : null;
+    return v && typeof v === 'object' ? (v as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeShown(shown: Record<string, string>): void {
+  try {
+    const keep = Object.entries(shown).slice(-SHOWN_MAX);
+    globalThis.localStorage?.setItem(SHOWN_KEY, JSON.stringify(Object.fromEntries(keep)));
+  } catch {
+    // A full storage only shows the whole prompt of a turn.
+  }
+}
+
+function readSide(): Record<string, string> {
+  try {
+    const raw = globalThis.localStorage?.getItem(SIDE_KEY);
+    const v = raw ? (JSON.parse(raw) as unknown) : null;
+    return v && typeof v === 'object' ? (v as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSide(side: Record<string, string>): void {
+  try {
+    globalThis.localStorage?.setItem(SIDE_KEY, JSON.stringify(side));
+  } catch {
+    // A full storage only loses the group names.
+  }
+}
+
 export const useAi = create<AiStore>(() => ({
   open: false,
   view: 'chat',
@@ -172,6 +247,11 @@ export const useAi = create<AiStore>(() => ({
   sessions: [],
   skipped: {},
   queue: {},
+  sent: {},
+  thrift: {},
+  side: readSide(),
+  focus: {},
+  shown: readShown(),
   held: {},
   attachments: {},
   selection: null,
@@ -314,7 +394,7 @@ function sendHeld(): void {
     if (accountFor(get(), repoId, provider) !== 'signed-in') continue;
     dropHeld(repoId, provider);
     if (get().provider === provider) set({ view: 'chat' });
-    void ask(repoId, q.text, q.files, provider);
+    void ask(repoId, q.text, q.files, provider, q.origin);
   }
 }
 
@@ -475,6 +555,44 @@ export async function newSession(
   }
 }
 
+/**
+ * Start a session that does not come to the front of the panel. Gusto's launch path keeps one of
+ * its own for each repo, so the questions of its steps never land in the middle of your chat.
+ */
+export async function startSide(
+  repoId: string,
+  provider: ProviderId,
+  group: string,
+  profileId?: string,
+): Promise<Thread | null> {
+  try {
+    const { session } = await k.startSession({
+      provider,
+      repoId,
+      ...(profileId ? { profileId } : {}),
+    });
+    const thread: Thread = { session, turns: [] };
+    putThread(thread);
+    set((s) => ({ side: { ...s.side, [session.id]: group } }));
+    writeSide(get().side);
+    return thread;
+  } catch (error) {
+    fail(error);
+    return null;
+  }
+}
+
+/** A session with its turns, read from the kernel when the page does not have it. Null when it is gone. */
+export async function fetchThread(sessionId: string): Promise<Thread | null> {
+  const known = get().threads[sessionId];
+  if (known) return known;
+  try {
+    return await loadThread(sessionId);
+  } catch {
+    return null;
+  }
+}
+
 async function sessionFor(repoId: string, provider: ProviderId): Promise<Thread | null> {
   const s = get();
   const thread = threadOf(s, repoId, provider);
@@ -492,8 +610,19 @@ export async function closeSession(sessionId: string): Promise<void> {
       const current = Object.fromEntries(
         Object.entries(s.current).filter(([, id]) => id !== sessionId),
       );
-      return { threads, current, sessions: s.sessions.filter((x) => x.id !== sessionId) };
+      const side = { ...s.side };
+      delete side[sessionId];
+      const focus = { ...s.focus };
+      delete focus[sessionId];
+      return {
+        threads,
+        current,
+        side,
+        focus,
+        sessions: s.sessions.filter((x) => x.id !== sessionId),
+      };
     });
+    writeSide(get().side);
   } catch (error) {
     fail(error);
   }
@@ -742,7 +871,11 @@ async function recheckTasks(): Promise<void> {
   }
 }
 kernel.onState((state) => {
-  if (state === 'online') void recheckTasks();
+  if (state !== 'online') return;
+  void recheckTasks();
+  // Events of the time away are lost: a turn that ended meanwhile takes its record.
+  for (const t of Object.values(get().threads))
+    if (runningTurn(t)) void settle(t.session.id, false);
 });
 
 // ---- asking ---------------------------------------------------------------------------------------
@@ -755,36 +888,101 @@ export function setSelection(selection: Selection | null): void {
  * Ask in the session in front (a new one when there is none). While a turn
  * runs, the words wait in the queue. An assistant that is signed out asks
  * you to sign in first: the words wait. A repo without the consent of the
- * provider asks for it (Rumi's dialog) and asks again once.
+ * provider asks for it (Rumi's dialog) and asks again once. `origin` names
+ * the place that asked: `sent` tells it the turn when the words go.
  */
 export async function ask(
   repoId: string,
   text: string,
   files: string[] = [],
   provider = get().provider,
+  origin?: string,
 ): Promise<string | null> {
+  listen();
   // Nobody is signed in: the question waits under the sign-in, and goes when the account is there.
   if (!(await readyFor(repoId, provider))) {
     const profileId = provider === 'own' ? get().profileOf.own : undefined;
     set((s) => ({
       held: {
         ...s.held,
-        [keyOf(repoId, provider, profileId)]: { text, files, repoId, provider, profileId },
+        [keyOf(repoId, provider, profileId)]: { text, files, repoId, provider, profileId, origin },
       },
     }));
     return null;
   }
   const thread = await sessionFor(repoId, provider);
   if (!thread) return null;
-  const id = thread.session.id;
-  if (runningTurn(get().threads[id] ?? thread)) {
-    set((s) => ({ queue: { ...s.queue, [id]: [...(s.queue[id] ?? []), text] } }));
+  // The place that the session is about adds its context to your words; the stream shows yours.
+  const wrap = get().focus[thread.session.id]?.wrap;
+  if (wrap) {
+    const w = wrap(text);
+    return sendIn(thread.session.id, w.text, [...files, ...w.files], origin, true, text);
+  }
+  return sendIn(thread.session.id, text, files, origin, true);
+}
+
+/** Attach a place to a session in the pane, or take it away (null). */
+export function setFocus(sessionId: string, focus: Focus | null): void {
+  set((s) => {
+    const next = { ...s.focus };
+    if (focus) next[sessionId] = focus;
+    else delete next[sessionId];
+    return { focus: next };
+  });
+}
+
+/**
+ * Ask in one session, whatever is in front of the panel (the launch path keeps a session of its
+ * own). A signed-out assistant says so in `problem`; the words do not wait for a sign-in here.
+ */
+export async function askIn(
+  sessionId: string,
+  text: string,
+  files: string[] = [],
+  origin?: string,
+  shown?: string,
+): Promise<string | null> {
+  listen();
+  const thread = get().threads[sessionId];
+  if (!thread) {
+    set({ problem: { message: 'This session is not open.', code: null } });
     return null;
   }
-  const selection = get().selection;
+  const { repoId, provider, profileId } = thread.session;
+  if (!(await readyFor(repoId, provider))) {
+    const who = nameOf(get().providers, provider, profileId);
+    set({ problem: { message: `${who} is not signed in on this Mac.`, code: 'E_AUTH' } });
+    return null;
+  }
+  return sendIn(sessionId, text, files, origin, false, shown);
+}
+
+/**
+ * Send words to a session, or put them in its queue while a turn runs. The words go through
+ * `thrift` first: what it took out is kept for the receipt of the turn.
+ */
+async function sendIn(
+  id: string,
+  text: string,
+  files: string[],
+  origin: string | undefined,
+  withSelection: boolean,
+  shown?: string,
+): Promise<string | null> {
+  const thread = get().threads[id];
+  if (!thread) return null;
+  if (runningTurn(thread)) {
+    set((s) => ({
+      queue: { ...s.queue, [id]: [...(s.queue[id] ?? []), { text, files, origin, shown }] },
+    }));
+    return null;
+  }
+  const { repoId, provider, profileId } = thread.session;
+  const lean = thrift(text, files);
+  const selection = withSelection ? get().selection : null;
   const attachments = (get().attachments[id] ?? []).map((a) => a.id);
   const context: k.SendContext = {
-    ...(files.length ? { files } : {}),
+    ...(lean.files.length ? { files: lean.files } : {}),
     ...(selection ? { selection } : {}),
     ...(attachments.length ? { attachments } : {}),
   };
@@ -792,14 +990,20 @@ export async function ask(
   try {
     let turnId: string;
     try {
-      ({ turnId } = await k.send(id, text, context));
+      ({ turnId } = await k.send(id, lean.text, context));
     } catch (error) {
       const p = k.problemOf(error);
       if (!p.consent) throw p;
-      await k.consent(repoId, provider, thread.session.profileId);
-      ({ turnId } = await k.send(id, text, context));
+      await k.consent(repoId, provider, profileId);
+      ({ turnId } = await k.send(id, lean.text, context));
     }
-    set({ selection: null });
+    set((s) => ({
+      ...(withSelection ? { selection: null } : {}),
+      thrift: { ...s.thrift, [turnId]: lean.report },
+      ...(origin ? { sent: { ...s.sent, [origin]: { sessionId: id, turnId } } } : {}),
+      ...(shown ? { shown: { ...s.shown, [turnId]: shown } } : {}),
+    }));
+    if (shown) writeShown(get().shown);
     return turnId;
   } catch (error) {
     fail(error);
@@ -815,11 +1019,66 @@ export function dropQueued(sessionId: string, index: number): void {
   }));
 }
 
+/** Send words of the queue now, when nothing runs (after a Stop, the queue waits for you). */
+export async function sendQueued(sessionId: string, index: number): Promise<void> {
+  const thread = get().threads[sessionId];
+  const item = get().queue[sessionId]?.[index];
+  if (!thread || !item || runningTurn(thread)) return;
+  dropQueued(sessionId, index);
+  await askIn(sessionId, item.text, item.files, item.origin, item.shown);
+}
+
+/**
+ * A session as the kernel keeps it, for a turn that the page still shows as running: the page
+ * missed its end (the link to the kernel was away, or nothing listened). A turn that ended in the
+ * kernel takes its record; with `force`, a turn that the kernel no longer runs ends as stopped.
+ */
+async function settle(sessionId: string, force: boolean): Promise<void> {
+  const local = get().threads[sessionId];
+  const live = runningTurn(local ?? null);
+  if (!local || !live) return;
+  let record: Thread | null = null;
+  try {
+    const { session, turns } = await k.getSession(sessionId);
+    record = { session, turns: turns.map(turnOfRecord) };
+  } catch {
+    // The session is gone from the kernel: only `force` ends the turn here.
+  }
+  const ended = record?.turns.find((t) => t.id === live.id && t.state !== 'running');
+  const turns = local.turns.map((t) => {
+    if (t.id !== live.id) return t;
+    // A late event of this turn changes nothing now.
+    if (ended) return { ...ended, seq: Number.MAX_SAFE_INTEGER };
+    if (!force) return t;
+    return {
+      ...t,
+      state: 'cancelled' as const,
+      waiting: null,
+      error: { code: 'cancelled' as const, message: 'You stopped the reply.' },
+      finishedAt: new Date().toISOString(),
+      seq: Number.MAX_SAFE_INTEGER,
+    };
+  });
+  if (!ended && !force) return;
+  const session = { ...(record?.session ?? local.session), state: 'idle' as const };
+  set((s) => ({
+    threads: { ...s.threads, [sessionId]: { session, turns } },
+    sessions: s.sessions.map((x) => (x.id === sessionId ? session : x)),
+  }));
+}
+
+/**
+ * Stop the turn that runs. The kernel answers whether it had a turn to stop: when it had none, the
+ * page was behind, so the turn ends here as the kernel keeps it. Words in the queue stay, and wait
+ * for you (they do not start by themselves after a Stop).
+ */
 export async function stop(sessionId: string): Promise<void> {
   try {
-    await k.cancel(sessionId);
+    const r = await k.cancel(sessionId);
+    if (r?.cancelled === false) await settle(sessionId, true);
   } catch (error) {
     fail(error);
+    await settle(sessionId, true);
   }
 }
 
@@ -1255,11 +1514,14 @@ function onAssist(data: unknown): void {
   }));
   if (data.kind !== 'done' && data.kind !== 'error') return;
   relayTurnEnded(data.sessionId, data.turnId);
+  // After a Stop the queue waits for you; after any other end, its first words go.
+  const ended = next.turns.find((t) => t.id === data.turnId);
+  if (ended?.state === 'cancelled') return;
   const queued = get().queue[data.sessionId] ?? [];
   const [first, ...rest] = queued;
   if (first !== undefined) {
     set((s) => ({ queue: { ...s.queue, [data.sessionId]: rest } }));
-    void ask(next.session.repoId, first, [], next.session.provider);
+    void askIn(data.sessionId, first.text, first.files, first.origin, first.shown);
   }
 }
 

@@ -1,7 +1,8 @@
 /**
- * What the buttons of the assistant card do, for a step and for the local
- * cloud. Each action that writes ends in the preview sheet: nothing is
- * written until you press Save.
+ * What the assistant buttons do, for a step and for the local cloud: each one
+ * opens the assistant pane on the launch session, with the place attached. Nothing is written until you accept it: a change of the assistant
+ * waits in its card (Keep or Skip, then Write), and a proposal of Enigma waits
+ * in the preview sheet (Save). A command of the assistant asks before it runs.
  *
  * - Explain and Fix ask the assistant, with the command, the tail of the
  *   output and the files that the step names.
@@ -9,6 +10,9 @@
  *   that Enigma proposes (`cloud.files`, `ship.files`). With an assistant,
  *   it tailors them to the repo; with none, the proposal shows in the preview
  *   as it is. A script for a real cloud is only written, never run.
+ * - Set it up for me (the local cloud) lets the assistant write the files,
+ *   start the local cloud and make the resources that the code expects, with
+ *   a review of each change and each command.
  */
 import { kernel } from '@engine';
 import { toast } from '../../ui/toast.ts';
@@ -22,12 +26,13 @@ import {
   readSdks,
   type Sdk,
 } from './contract.ts';
-import { askedKey, askHelper } from './helper.ts';
+import { askAbout, askedKey, askHelper, type Place } from './helper.ts';
 import type { StepView } from './model.ts';
 import { loadPlan } from './plan.ts';
 import { openPreview, type Who } from './preview.ts';
 import {
   askPrompt,
+  autoSetupPrompt,
   contextOf,
   deployPrompt,
   envPrompt,
@@ -40,7 +45,7 @@ import {
 } from './prompts.ts';
 import { useGustoView } from './view.ts';
 
-/** The place of the question of a step in the store of the card. */
+/** The place of the questions of a step in the list of questions (helper.ts). */
 export const whereOfStep = (v: StepView) => `step-${v.step.id}`;
 
 /** What the code calls, or nothing when Enigma cannot say. */
@@ -106,20 +111,37 @@ function contextFor(a: StepAsk) {
   return v ? contextOf(a.repoName, a.views, a.n, namedFiles(v, a.files)) : null;
 }
 
-/** An action of the card of a step. */
-export async function actOnStep(a: StepAsk, act: ActId): Promise<void> {
+/** The place of a step on the pane ("Step 4 · Test"), with its context around your own words. */
+function placeOfStep(a: StepAsk): Place | null {
   const v = a.views[a.n - 1];
   const ctx = contextFor(a);
-  if (!v || !ctx) return;
+  if (!v || !ctx) return null;
+  return {
+    label: `Step ${v.n} · ${v.step.name}`,
+    wrap: (q) => ({ text: askPrompt(ctx, q), files: ctx.files }),
+  };
+}
+
+/** An action of a step. The pane opens on the launch session with the step attached. */
+export async function actOnStep(
+  a: StepAsk,
+  act: ActId,
+  from: Element | null = null,
+): Promise<void> {
+  const v = a.views[a.n - 1];
+  const ctx = contextFor(a);
+  const place = placeOfStep(a);
+  if (!v || !ctx || !place) return;
   const key = askedKey(a.repoId, whereOfStep(v));
   const attach = ctx.files;
+  const opts = { place, from };
   switch (act) {
     case 'explain':
-      return askHelper(a.repoId, key, 'explain', 'Explain', explainPrompt(ctx), attach);
+      return askHelper(a.repoId, key, 'explain', 'Explain', explainPrompt(ctx), attach, opts);
     case 'fix':
-      return askHelper(a.repoId, key, 'fix', 'Fix', fixPrompt(ctx), attach);
+      return askHelper(a.repoId, key, 'fix', 'Fix', fixPrompt(ctx), attach, opts);
     case 'env':
-      return askHelper(a.repoId, key, 'write', 'Write .env.local', envPrompt(ctx), attach);
+      return askHelper(a.repoId, key, 'write', 'Write .env.local', envPrompt(ctx), attach, opts);
     case 'cloud':
       useGustoView.getState().openCloud();
       return;
@@ -141,6 +163,7 @@ export async function actOnStep(a: StepAsk, act: ActId): Promise<void> {
         'Write the launch files',
         launchFilesPrompt(ctx, sdks, files),
         attach,
+        opts,
       );
     }
     case 'deploy': {
@@ -154,24 +177,16 @@ export async function actOnStep(a: StepAsk, act: ActId): Promise<void> {
         'Write the deploy script',
         deployPrompt(ctx, files),
         attach,
+        opts,
       );
     }
   }
 }
 
-/** A question of your own about the step in front. */
-export async function askStep(a: StepAsk, question: string): Promise<void> {
-  const v = a.views[a.n - 1];
-  const ctx = contextFor(a);
-  if (!v || !ctx) return;
-  await askHelper(
-    a.repoId,
-    askedKey(a.repoId, whereOfStep(v)),
-    'explain',
-    'Your question',
-    askPrompt(ctx, question),
-    ctx.files,
-  );
+/** Ask about a step in your own words: the pane opens with the step attached. */
+export function askAboutStep(a: StepAsk, from: Element | null): void {
+  const place = placeOfStep(a);
+  if (place) void askAbout(a.repoId, place, from);
 }
 
 /** Write a script for a real cloud: Moss writes it, you run it with your own sign-in. */
@@ -182,21 +197,75 @@ export async function writeShipScript(repoId: string): Promise<void> {
 
 export const CLOUD_WHERE = 'cloud';
 
-/** An action of the card of the local cloud. */
-export async function actOnCloud(a: StepAsk, id: string, cloud: CloudId): Promise<void> {
+/** The files that Enigma proposes for one cloud, or none when it cannot say. */
+async function cloudProposal(repoId: string, cloud: CloudId): Promise<ProposedFile[]> {
+  try {
+    const raw = await kernel.call(
+      'cloud.files',
+      { repoId, providers: [cloud], heavy: false },
+      30_000,
+    );
+    return readFiles(raw);
+  } catch {
+    return [];
+  }
+}
+
+/** The local cloud on the pane, with the context of the path around your own words. */
+function placeOfCloud(a: StepAsk, cloud: CloudId): Place | null {
   const ctx = contextFor(a);
-  if (!ctx) return;
+  if (!ctx) return null;
+  const def = providerDef(cloud);
+  return {
+    label: `Local cloud · ${def.name}`,
+    wrap: (q) => ({
+      text: askPrompt(ctx, q, `the local cloud of my repo (${def.name}, port ${def.port})`),
+      files: ctx.files,
+    }),
+  };
+}
+
+/** An action of the local cloud. The pane opens on the launch session with the local cloud attached. */
+export async function actOnCloud(
+  a: StepAsk,
+  id: string,
+  cloud: CloudId,
+  from: Element | null = null,
+): Promise<void> {
+  const ctx = contextFor(a);
+  const place = placeOfCloud(a, cloud);
+  if (!ctx || !place) return;
   const def = providerDef(cloud);
   const key = askedKey(a.repoId, CLOUD_WHERE);
+  if (id === 'auto') {
+    const [sdks, files] = await Promise.all([detectSdks(a.repoId), cloudProposal(a.repoId, cloud)]);
+    return askHelper(
+      a.repoId,
+      key,
+      'write',
+      'Set it up for me',
+      autoSetupPrompt(
+        ctx,
+        sdks.filter((s) => s.provider === cloud),
+        def.name,
+        def.port,
+        files,
+        true,
+      ),
+      ctx.files,
+      { commands: true, place, from },
+    );
+  }
   if (id === 'setup') {
     const sdks = (await detectSdks(a.repoId)).filter((s) => s.provider === cloud);
     return askHelper(
       a.repoId,
       key,
       'write',
-      'Write the setup script',
+      'Create the resources',
       setupScriptPrompt(ctx, sdks, def.name),
       ctx.files,
+      { commands: true, place, from },
     );
   }
   if (id === 'example')
@@ -206,6 +275,8 @@ export async function actOnCloud(a: StepAsk, id: string, cloud: CloudId): Promis
       'explain',
       'Show an example',
       examplePrompt(def.name, a.repoName),
+      [],
+      { place, from },
     );
   return askHelper(
     a.repoId,
@@ -213,19 +284,13 @@ export async function actOnCloud(a: StepAsk, id: string, cloud: CloudId): Promis
     'explain',
     `Teach me ${def.name}`,
     teachPrompt(def.name, a.repoName),
+    [],
+    { place, from },
   );
 }
 
-/** A question of your own about the local cloud. */
-export async function askCloud(a: StepAsk, question: string): Promise<void> {
-  const ctx = contextFor(a);
-  if (!ctx) return;
-  await askHelper(
-    a.repoId,
-    askedKey(a.repoId, CLOUD_WHERE),
-    'explain',
-    'Your question',
-    askPrompt(ctx, question),
-    ctx.files,
-  );
+/** Ask about the local cloud in your own words: the pane opens with it attached. */
+export function askAboutCloud(a: StepAsk, cloud: CloudId, from: Element | null): void {
+  const place = placeOfCloud(a, cloud);
+  if (place) void askAbout(a.repoId, place, from);
 }

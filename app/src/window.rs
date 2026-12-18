@@ -4,8 +4,8 @@
 
 use crate::bounds::{self, Placed, Rect};
 use crate::shell::{self, Shell, WINDOW};
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::window::Color;
@@ -27,6 +27,9 @@ const LIGHTS_LEFT: f64 = 17.0;
 const SHOW_AFTER: Duration = Duration::from_millis(1500);
 /// A move or a resize is saved when it has been still for this long.
 const SAVE_AFTER: Duration = Duration::from_millis(300);
+
+/// The address of the app, from its first load: where the window goes back to.
+static APP_URL: OnceLock<tauri::Url> = OnceLock::new();
 
 fn background(theme: Theme) -> Color {
     match theme {
@@ -109,14 +112,24 @@ pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         // No developer tools in a release build: `tauri` has no `devtools` feature here.
         .devtools(cfg!(debug_assertions))
         // The window shows the app and nothing else: a link that is not the app never loads here.
-        .on_navigation(shell::is_app_url)
+        // The frames of the app (the pages of extensions, Launch, code-server) ask here too.
+        .on_navigation(shell::may_load)
         // A new window never opens. A web link that tried to open one goes to your browser.
         .on_new_window(move |url, _features| {
             crate::links::open_in_browser(&opener, url.as_str());
             NewWindowResponse::Deny
         })
         .on_page_load(|window, payload| match payload.event() {
+            // Only the window itself loads pages here, never a frame. A local page that a frame may
+            // show is not for the window: the window goes back to the app.
+            PageLoadEvent::Started if !shell::is_app_url(payload.url()) => {
+                tracing::warn!("the window left the app: it goes back");
+                if let Some(app) = APP_URL.get() {
+                    let _ = window.navigate(app.clone());
+                }
+            }
             PageLoadEvent::Started => {
+                let _ = APP_URL.set(payload.url().clone());
                 // A page that loads (the first one, or a reload) is a new connection.
                 shell::shell(window.app_handle()).new_conn();
             }

@@ -24,6 +24,7 @@ import {
 } from './model.ts';
 import { PlanCard } from './PlanCard.tsx';
 import { Glint, Icon, ModelText } from './parts.tsx';
+import { Saved } from './Saved.tsx';
 import { SignInFirst } from './SignIn.tsx';
 import {
   accountFor,
@@ -145,8 +146,52 @@ function Receipt({ turn, plan }: { turn: Turn; plan: boolean }) {
   );
 }
 
+/** A command that the assistant wants to run, in the place of the question (the launch path shows it in its card). */
+export function ApprovalCard({
+  sessionId,
+  w,
+  who,
+}: {
+  sessionId: string;
+  w: Extract<Waiting, { kind: 'approval' }>;
+  who: string;
+}) {
+  return (
+    <section
+      className="ai-ask"
+      aria-label={`${who} wants to run a command`}
+      data-testid="ai-approval-inline"
+    >
+      <header>
+        <Icon name="prompt" />
+        {who} wants to run a command
+      </header>
+      <div className="ai-cmd">{w.command}</div>
+      {w.description ? <p className="ai-note">{w.description}</p> : null}
+      <div className="ai-row2">
+        <Glint onClick={() => void answer(sessionId, w.requestId, 'deny')}>Deny</Glint>
+        <Glint
+          tone="p"
+          data-testid="ai-run-once"
+          onClick={() => void answer(sessionId, w.requestId, 'allow')}
+        >
+          Run once
+        </Glint>
+      </div>
+      <button
+        type="button"
+        className="ai-lnk"
+        onClick={() => void answer(sessionId, w.requestId, 'allow-session')}
+      >
+        Allow this command for this chat
+      </button>
+      <p className="ai-note">It runs in your shell, in {w.cwd.split('/').pop() || 'the repo'}.</p>
+    </section>
+  );
+}
+
 /** A skill or a tool of an MCP server that the user turned on asks before each use. */
-function ToolCard({
+export function ToolCard({
   sessionId,
   w,
   who,
@@ -186,7 +231,7 @@ function ToolCard({
   );
 }
 
-function QuestionCard({
+export function QuestionCard({
   sessionId,
   requestId,
   questions,
@@ -387,6 +432,24 @@ function Thought({ text, following }: { text: string; following: boolean }) {
   );
 }
 
+/**
+ * Your words in a turn. A question of a step was sent with the context of the step (its command,
+ * its output, its files): the plate shows your words, and the fold shows everything that was sent.
+ */
+function Plate({ turnId, prompt }: { turnId: string; prompt: string }) {
+  const shown = useAi((s) => s.shown[turnId]);
+  if (!shown || shown === prompt) return <div className="ai-plate">{prompt}</div>;
+  return (
+    <div className="ai-plate is-ctx" data-testid="ai-plate">
+      <span>{shown}</span>
+      <details className="ai-sent">
+        <summary>What was sent</summary>
+        <pre>{prompt}</pre>
+      </details>
+    </div>
+  );
+}
+
 function TurnView({
   turn,
   thread,
@@ -409,9 +472,15 @@ function TurnView({
   const thinking = live && !turn.text && turn.steps.every((s) => s.state !== 'running');
   // The orb on the rail follows what the assistant does; it rests while the turn waits for you.
   const doing = turnActivity(turn);
+  const shown = useAi((s) => s.shown[turn.id]);
   return (
-    <article className="ai-turn" aria-label={`Turn: ${turn.prompt.slice(0, 60)}`}>
-      {turn.prompt ? <div className="ai-plate">{turn.prompt}</div> : null}
+    <article
+      className="ai-turn"
+      aria-label={`Turn: ${(shown ?? turn.prompt).slice(0, 60)}`}
+      data-testid="ai-turn"
+      data-state={turn.state}
+    >
+      {turn.prompt ? <Plate turnId={turn.id} prompt={turn.prompt} /> : null}
       <div className="ai-row">
         <div className={`ai-rail${live ? (waiting ? ' is-wait' : ' is-busy') : ''}`} aria-hidden>
           <i />
@@ -458,6 +527,14 @@ function TurnView({
             <ErrorCard turn={turn} thread={thread} repoId={repoId} />
           ) : null}
           {!live ? <Receipt turn={turn} plan={plan} /> : null}
+          {!live ? (
+            <Saved
+              turnId={turn.id}
+              usage={turn.usage}
+              provider={thread.session.provider}
+              model={thread.session.model}
+            />
+          ) : null}
           {!live && last && turn.state === 'done' ? (
             <div className="ai-next">
               {turn.changes.length ? (

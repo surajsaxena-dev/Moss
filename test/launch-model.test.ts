@@ -20,9 +20,11 @@ import {
   resolvePath,
   runLabel,
   sourcePlaces,
+  stateWords,
   stripOf,
   when,
   whereOf,
+  wireOf,
 } from '../src/moss/launch/model.ts';
 import { clean, PhaseTracker, phaseOf, redact, secs, tailOf } from '../src/moss/launch/phases.ts';
 
@@ -237,6 +239,25 @@ describe('the thread and the run strip', () => {
     expect(l[2]).toEqual({ left: 'solid', right: 'solid' });
     expect(l[3]).toEqual({ left: 'solid', right: 'dashed' });
     expect(l[5]).toEqual({ left: 'dashed', right: 'none' });
+  });
+
+  it('draws the wires of the canvas by state: light into a step that runs, red after a failure', () => {
+    const v = deriveSteps(PLAN, [run('build')], ok);
+    const [read, prepare, build, test] = v as [
+      (typeof v)[0],
+      (typeof v)[0],
+      (typeof v)[0],
+      (typeof v)[0],
+    ];
+    expect(wireOf(prepare, build)).toBe('pass');
+    expect(wireOf(build, test)).toBe('pass');
+    expect(wireOf(read, { ...prepare, state: 'running' })).toBe('run');
+    expect(wireOf({ ...build, state: 'fail' }, test)).toBe('fail');
+    expect(wireOf({ ...build, state: 'wait' }, test)).toBe('wait');
+    // A color never says a state alone: each one has its words.
+    expect(['pass', 'fail', 'needs', 'wait', 'running'].map((s) => stateWords(s as never))).toEqual(
+      ['passed', 'failed', 'needs you', 'waiting', 'running'],
+    );
   });
 
   it('tells where the last launch run stopped', () => {

@@ -301,14 +301,6 @@ describe('the words of the assistant', () => {
     );
   });
 
-  it('splits words into paragraphs and code, to show as text', () => {
-    expect(prompts.blocksOf('One.\ntwo.\n\n```js\nlet a = 1;\n```\nThree.')).toEqual([
-      { kind: 'p', text: 'One. two.' },
-      { kind: 'code', text: 'let a = 1;' },
-      { kind: 'p', text: 'Three.' },
-    ]);
-  });
-
   it('tells the assistant the command, the end of the output and the files of the step', () => {
     const steps = [
       {
@@ -356,7 +348,9 @@ describe('the words of the assistant', () => {
     expect(fix).toContain('Exit code: 1');
     expect(fix).toContain('but was: -25.00');
     expect(fix).toContain('RefundService.java:42');
-    expect(fix).toContain('Do not change any file yourself');
+    // The change is made with the tools of the assistant and waits for review: nothing is saved before.
+    expect(fix).toContain('Each change waits for my review');
+    expect(fix).not.toContain('Do not change any file yourself');
     expect(ctx.files).toEqual(['src/RefundService.java']);
     expect(prompts.explainPrompt(ctx)).toContain('Do not change any file and do not run anything.');
     expect(prompts.askPrompt(ctx, '  why negative?  ')).toContain('why negative?');

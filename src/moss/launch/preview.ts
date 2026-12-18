@@ -22,6 +22,8 @@ export interface PreviewRequest {
   files: readonly ProposedFile[];
   /** Called with the paths that were written, after a save. */
   onSaved?: (paths: string[]) => void;
+  /** Called when the sheet closes with nothing written (Cancel). */
+  onCancel?: () => void;
 }
 
 interface PreviewState {
@@ -115,14 +117,18 @@ export async function openPreview(request: PreviewRequest): Promise<boolean> {
     }
   }
   if (items.length === 0 && skipped.length === 0) return false;
+  const replaced = usePreview.getState().request;
   usePreview.setState({ request, items, saved: [], busy: false, error: null, skipped });
+  if (replaced && replaced !== request) replaced.onCancel?.();
   return true;
 }
 
 /** Cancel: the sheet closes and the repo stays as it was. */
 export function cancelPreview(): void {
-  if (usePreview.getState().busy) return;
+  const st = usePreview.getState();
+  if (st.busy) return;
   usePreview.setState(CLOSED);
+  st.request?.onCancel?.();
 }
 
 async function writeOne(repoId: string, f: PreviewFile): Promise<void> {

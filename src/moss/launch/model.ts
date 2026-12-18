@@ -226,6 +226,31 @@ export function links(views: readonly StepView[]): Link[] {
   });
 }
 
+const STATE_WORDS: Record<StepState, string> = {
+  pass: 'passed',
+  fail: 'failed',
+  needs: 'needs you',
+  wait: 'waiting',
+  running: 'running',
+};
+
+/** The state of a step in words: a color on the screen never says it alone. */
+export function stateWords(state: StepState): string {
+  return STATE_WORDS[state];
+}
+
+/**
+ * The line between two steps: it carries light into a step that runs, turns red
+ * after a step that failed, is solid after a step that passed, and dashed while it waits.
+ */
+export type Wire = 'pass' | 'run' | 'fail' | 'wait';
+
+export function wireOf(from: StepView, to: StepView): Wire {
+  if (to.state === 'running') return 'run';
+  if (from.state === 'fail') return 'fail';
+  return from.state === 'pass' ? 'pass' : 'wait';
+}
+
 /** The run strip at the foot: the last launch run in a few words, and a segment for each step. */
 export interface Strip {
   n: number;

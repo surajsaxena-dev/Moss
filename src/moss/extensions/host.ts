@@ -1,7 +1,9 @@
 /**
  * The code of your extensions, on the page side: the link to their home.
  *
- * Enigma runs one Node.js process for each project (enigma-ext, host/). This module starts it for the
+ * Enigma runs the extensions of each project in Node.js (enigma-ext, host/): one process for all of
+ * them, and one of its own for an extension that keeps your sign-in. The screens see one home, and
+ * Enigma gives each question to the process that owns its answer. This module starts it for the
  * project in front, gives it the open texts in the order of your changes, and keeps what it says: which
  * extensions run, their commands, their status items and their problems.
  *

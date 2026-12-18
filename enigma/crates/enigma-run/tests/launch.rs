@@ -476,7 +476,7 @@ async fn cloud_status_from_the_containers_of_the_repo() {
     assert_eq!((p[0]["running"].clone(), p[0]["state"].clone(), p[0]["container"]["name"].clone()), (json!(true), json!("running"), json!("orders-aws-1")));
     assert_eq!(p[0]["console"], "http://localhost:4566/_floci/ui");
     assert_eq!(p[0]["health"], "http://localhost:4566/_floci/health");
-    assert_eq!((p[0]["image"].clone(), p[0]["port"].clone(), p[0]["name"].clone()), (json!("floci/floci:2.7.0"), json!(4566), json!("Floci")));
+    assert_eq!((p[0]["image"].clone(), p[0]["port"].clone(), p[0]["name"].clone()), (json!("floci/floci:2.7.0"), json!(4566), json!("Local AWS")));
     assert_eq!((p[1]["running"].clone(), p[1]["state"].clone()), (json!(false), json!("exited")));
     assert_eq!(p[1]["console"], "http://localhost:4577/_floci/ui");
     assert_eq!((p[2]["running"].clone(), p[2]["container"].clone()), (json!(false), Value::Null));

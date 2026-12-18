@@ -2,8 +2,10 @@
  * Gusto: the room of its launch path.
  *
  * Gusto opens to six steps from a fresh clone to a running app: Read, Prepare,
- * Build, Test, Run locally and Ship. Each step shows its state and runs on its
- * own; the assistant stands beside it. The code view of Gusto (Blueprint,
+ * Build, Test, Run locally and Ship, as cards in a row (Steps.tsx), with a
+ * console under them (StepPanel.tsx) and a status bar at the foot (Status.tsx).
+ * Each step shows its state and runs on its own; the assistant answers in its
+ * pane, with the step attached. The code view of Gusto (Blueprint,
  * Reach, the run configurations, the test lanes, the debugger, Find Anything)
  * is the other view of the same room: `useGustoView`.
  */
@@ -20,31 +22,12 @@ import { filesOf } from '../Palette.tsx';
 import { CodeGrid } from '../thread/Code.tsx';
 import { SideFrame } from '../thread/parts.tsx';
 import { TwFrame } from '../thread/Window.tsx';
-import {
-  actOnCloud,
-  actOnStep,
-  askCloud,
-  askStep,
-  review,
-  type StepAsk,
-  whereOfStep,
-  writeShipScript,
-} from './actions.ts';
-import { type ActId, actsFor, introFor } from './acts.ts';
+import { review, type StepAsk, writeShipScript } from './actions.ts';
 import { CloudRoom } from './Cloud.tsx';
+import { deployLocal, frontOf, loadCloud, refreshStatus } from './cloud.ts';
 import { useCodeFollow } from './follow.ts';
-import { HelperCard } from './Helper.tsx';
 import { useHelper } from './helper.ts';
-import {
-  ago,
-  deriveSteps,
-  firstOpen,
-  lastRunAt,
-  links,
-  passed,
-  runLabel,
-  stripOf,
-} from './model.ts';
+import { ago, deriveSteps, firstOpen, lastRunAt, passed, runLabel } from './model.ts';
 import { PreviewSheet } from './Preview.tsx';
 import { loadPlan, planFollowsFiles, usePlan } from './plan.ts';
 import {
@@ -59,9 +42,10 @@ import {
   useLaunchUi,
   useRuns,
 } from './runs.ts';
-import { StepPanel, useNow } from './StepPanel.tsx';
+import { LaunchStatus } from './Status.tsx';
+import { StepConsole, useNow } from './StepPanel.tsx';
+import { LaunchSteps } from './Steps.tsx';
 import { ViewSwitch } from './Switch.tsx';
-import { StepThread } from './Thread.tsx';
 import { useGustoView } from './view.ts';
 
 const NONE: never[] = [];
@@ -183,6 +167,15 @@ function Skeleton({
   );
 }
 
+/** The local cloud, for the row under the steps: read once, then looked at now and then. */
+function useCloudGlance(repoId: string): void {
+  useEffect(() => {
+    void loadCloud(repoId);
+    const t = window.setInterval(() => void refreshStatus(repoId, true), 15_000);
+    return () => window.clearInterval(t);
+  }, [repoId]);
+}
+
 function PathRoom({ repoId, repoName }: { repoId: string; repoName: string }) {
   const entry = usePlan((s) => s.byRepo[repoId]);
   const runs = useRuns((s) => s.runs[repoId]) ?? NONE;
@@ -194,7 +187,7 @@ function PathRoom({ repoId, repoName }: { repoId: string; repoName: string }) {
   const files = useRepoFiles(repoId);
   const helper = useHelper();
   const [over, setOver] = useState(false);
-  const [thinking, setThinking] = useState<string | null>(null);
+  useCloudGlance(repoId);
   const plan = entry?.plan ?? null;
   const views = useMemo(
     () => (plan ? deriveSteps(plan.steps, runs, { shell, write }) : []),
@@ -206,7 +199,6 @@ function PathRoom({ repoId, repoName }: { repoId: string; repoName: string }) {
   const sel = Math.min(views.length, Math.max(1, picked ?? open?.n ?? 1));
   const cur = views[sel - 1];
   const label = runLabel(views);
-  const strip = stripOf(views, runs);
   const last = lastRunAt(runs);
   const ask: StepAsk = {
     repoId,
@@ -220,162 +212,136 @@ function PathRoom({ repoId, repoName }: { repoId: string; repoName: string }) {
     () => runs.filter((r) => r.stepId === cur?.step.id),
     [runs, cur?.step.id],
   );
-
-  const act = async (id: ActId) => {
-    setThinking(id);
-    try {
-      await actOnStep(ask, id);
-    } finally {
-      setThinking(null);
-    }
-  };
+  const previewPort =
+    views.find((v) => v.up && (v.run?.ports.length ?? 0) > 0)?.run?.ports[0] ?? null;
+  const openCloud = () => useGustoView.getState().openCloud();
+  // A press on a step keeps the tab of the console (Plan, Output, Logs), else shows Plan.
+  const pickStep = (n: number) =>
+    focusStep(repoId, n, tab === 'plan' || tab === 'run' || tab === 'logs' ? undefined : 'plan');
 
   return (
     <div className="lp-path" data-testid="launch-path">
-      <div className="lp-scroll">
-        <div className="lp-head">
-          <div className="lp-head-text">
-            <h1 className="lp-h1" data-testid="launch-title">
-              Launch {repoName}
-            </h1>
-            <p className="lp-lead">
-              Six steps from a fresh clone to a running app. Each step says what it does and runs on
-              its own. The assistant stands next to every step.
-            </p>
-          </div>
-          <div className="lp-counts">
-            <span className="lp-count" data-testid="launch-count-pass">
-              <span>Steps that pass</span>
+      <header className="lp-head">
+        <div className="lp-head-text">
+          <h1 className="lp-h1" data-testid="launch-title">
+            Launch {repoName}
+          </h1>
+          <p className="lp-counts">
+            <span data-testid="launch-count-pass">
               <b>
                 {passed(views)} of {views.length || 6}
-              </b>
+              </b>{' '}
+              steps pass
             </span>
-            <span className="lp-count" data-testid="launch-count-last">
-              <span>Last run</span>
-              <b>{last === null ? 'None yet' : ago(now, last)}</b>
+            <span aria-hidden>·</span>
+            <span data-testid="launch-count-last">
+              Last run <b>{last === null ? 'None yet' : ago(now, last)}</b>
             </span>
-          </div>
-          <div className="lp-head-acts">
-            <ViewSwitch />
+          </p>
+        </div>
+        <div className="lp-head-acts">
+          <ViewSwitch />
+          <button
+            type="button"
+            className="lp-btn"
+            onClick={openCloud}
+            data-testid="launch-local-cloud"
+          >
+            <Glyph name="container" size={14} />
+            Local cloud
+          </button>
+          <button
+            type="button"
+            className="lp-btn"
+            disabled={!plan}
+            onClick={() => setOver(true)}
+            data-testid="launch-start-over"
+          >
+            Start over
+          </button>
+          {seq ? (
             <button
               type="button"
-              className="lp-btn"
-              onClick={() => useGustoView.getState().openCloud()}
-              data-testid="launch-local-cloud"
+              className="lp-btn is-primary"
+              onClick={() => stopRuns(repoId)}
+              data-testid="launch-stop-all"
             >
-              <Glyph name="container" size={14} />
-              Local cloud
+              <Glyph name="stop" size={14} />
+              Stop
             </button>
-            <button
-              type="button"
-              className="lp-btn"
-              disabled={!plan}
-              onClick={() => setOver(true)}
-              data-testid="launch-start-over"
-            >
-              Start over
-            </button>
-            {seq ? (
+          ) : (
+            <Metal surface="var(--hue-fill)" ink="var(--hue-ink)">
               <button
                 type="button"
                 className="lp-btn is-primary"
-                onClick={() => stopRuns(repoId)}
-                data-testid="launch-stop-all"
+                disabled={!plan}
+                onClick={() => void runFrom(repoId, label.from)}
+                data-testid="launch-run-from"
               >
-                <Glyph name="stop" size={14} />
-                Stop
+                {label.label}
               </button>
-            ) : (
-              <Metal surface="var(--hue-fill)" ink="var(--hue-ink)">
-                <button
-                  type="button"
-                  className="lp-btn is-primary"
-                  disabled={!plan}
-                  onClick={() => void runFrom(repoId, label.from)}
-                  data-testid="launch-run-from"
-                >
-                  {label.label}
-                </button>
-              </Metal>
-            )}
-          </div>
+            </Metal>
+          )}
         </div>
+      </header>
 
-        {!plan ? (
+      {!plan ? (
+        <div className="lp-scroll">
           <Skeleton
             error={entry?.phase === 'error' ? entry.error : null}
             old={entry?.old === true}
             onRetry={() => void loadPlan(repoId)}
           />
-        ) : (
-          <>
-            <StepThread
-              views={views}
-              links={links(views)}
-              sel={sel}
-              onPick={(n) => focusStep(repoId, n, 'plan')}
+        </div>
+      ) : (
+        <div className="lp-stage">
+          <LaunchSteps
+            views={views}
+            sel={sel}
+            now={now}
+            ask={ask}
+            seqBusy={seq !== null}
+            onPick={pickStep}
+            onRun={(n) => {
+              focusStep(repoId, n, 'run');
+              void runOne(repoId, n);
+            }}
+            onStop={(stepId) => stopRuns(repoId, stepId)}
+            onOpenCloud={openCloud}
+            onDeployCloud={() => {
+              openCloud();
+              void deployLocal(repoId, frontOf(repoId));
+            }}
+          />
+          {cur ? (
+            <StepConsole
+              v={cur}
+              tab={tab}
+              onTab={(t) => showTab(repoId, t)}
+              runs={stepRuns}
+              files={files}
+              now={now}
+              seqBusy={seq !== null}
+              ask={ask}
+              previewPort={previewPort}
+              onRun={() => void runOne(repoId, sel)}
+              onStop={() => stopRuns(repoId, cur.step.id)}
+              onOpenFile={(p, l) => openInCode(repoId, p, l)}
+              onOpenCloud={openCloud}
+              onWriteShip={() => void writeShipScript(repoId)}
             />
-            {cur ? (
-              <div className="lp-work">
-                <StepPanel
-                  v={cur}
-                  tab={tab}
-                  onTab={(t) => showTab(repoId, t)}
-                  runs={stepRuns}
-                  files={files}
-                  now={now}
-                  seqBusy={seq !== null}
-                  onRun={() => void runOne(repoId, sel)}
-                  onStop={() => stopRuns(repoId, cur.step.id)}
-                  onOpenFile={(p, l) => openInCode(repoId, p, l)}
-                  onOpenCloud={() => useGustoView.getState().openCloud()}
-                  onWriteShip={() => void writeShipScript(repoId)}
-                />
-                <HelperCard
-                  repoId={repoId}
-                  where={whereOfStep(cur)}
-                  title={`Assistant · step ${cur.n}`}
-                  intro={introFor(cur)}
-                  actions={actsFor(cur)}
-                  busy={thinking}
-                  onAct={(a) => void act(a.id as ActId)}
-                  onAsk={(q) => void askStep(ask, q)}
-                  onReview={(f) => review(repoId, 'assistant', f)}
-                />
-              </div>
-            ) : null}
-          </>
-        )}
-      </div>
+          ) : null}
+        </div>
+      )}
 
-      <section className="lp-strip" aria-label="The last run" data-testid="launch-strip">
-        {strip ? (
-          <>
-            <b className="lp-strip-n">Run {strip.n}</b>
-            <span className="lp-strip-text" data-testid="launch-strip-text">
-              {strip.text}
-            </span>
-            <span className="lp-strip-bar" aria-hidden>
-              {strip.segments.map((s, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: one segment for each step
-                <i key={i} className={`is-${s}`} />
-              ))}
-            </span>
-            <button
-              type="button"
-              className="lp-btn"
-              onClick={() => focusStep(repoId, strip.open, 'logs')}
-              data-testid="launch-open-log"
-            >
-              Open the log
-            </button>
-          </>
-        ) : (
-          <span className="lp-strip-text" data-testid="launch-strip-text">
-            No run yet. Run all steps to see the whole path here.
-          </span>
-        )}
-      </section>
+      <LaunchStatus
+        repoId={repoId}
+        views={views}
+        runs={runs}
+        now={now}
+        onOpenLog={(n) => focusStep(repoId, n, 'logs')}
+        onOpenCloud={openCloud}
+      />
       {over ? (
         <StartOverSheet
           onNo={() => setOver(false)}
@@ -406,7 +372,6 @@ function LaunchBody({ repoId, repoName }: { repoId: string; repoName: string }) 
   const runs = useRuns((s) => s.runs[repoId]) ?? NONE;
   const shell = useAccess((s) => s.repos[repoId]?.shell === true);
   const write = useAccess((s) => s.repos[repoId]?.write === true);
-  const [thinking, setThinking] = useState<string | null>(null);
 
   useEffect(() => {
     loadRuns(repoId);
@@ -445,12 +410,7 @@ function LaunchBody({ repoId, repoName }: { repoId: string; repoName: string }) 
             repoId={repoId}
             stepNumber={where.n}
             stepName={where.name}
-            busy={thinking}
-            onAct={(id, c) => {
-              setThinking(id);
-              void actOnCloud(ask, id, c).finally(() => setThinking(null));
-            }}
-            onAsk={(q) => void askCloud(ask, q)}
+            ask={ask}
             onReview={(f) => review(repoId, 'cloud', f)}
             onOpenStep={() => {
               focusStep(repoId, where.n, 'plan');

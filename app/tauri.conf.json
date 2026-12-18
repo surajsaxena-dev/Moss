@@ -39,7 +39,7 @@
       ],
       "dangerousDisableAssetCspModification": false,
       "freezePrototype": false,
-      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src ipc: http://ipc.localhost; worker-src 'self' blob:; frame-src http://127.0.0.1:7340 http://127.0.0.1:7341 http://127.0.0.1:7342 http://127.0.0.1:7343 http://127.0.0.1:7344 http://127.0.0.1:7345 http://127.0.0.1:7346 http://127.0.0.1:7347 http://127.0.0.1:7348 http://127.0.0.1:7349; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types app dompurify"
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src ipc: http://ipc.localhost; worker-src 'self' blob:; frame-src http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types app dompurify"
     }
   },
   "bundle": {
