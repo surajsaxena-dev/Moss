@@ -1,0 +1,40 @@
+name: Feature request
+description: An idea that would make Moss better for you.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you tried to do, and where Moss stood in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What Moss could do instead. A sketch or a screenshot helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where in Moss
+      options:
+        - Soul
+        - Atman
+        - Zeal
+        - Gusto
+        - Moss Home or the window
+        - Pulse
+        - Git
+        - Extensions
+        - Assistants
+        - Something new
+    validations:
+      required: true
+  - type: textarea
+    id: other
+    attributes:
+      label: What you do today instead
+      description: Another tool, a script, a workaround.

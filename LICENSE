@@ -1,76 +1,144 @@
-Moss — Proprietary License
+Moss Source-Available License
+Version 2.0
 
 Copyright (c) 2026 Suraj Saxena. All rights reserved.
 
-Moss, with its code, its files, its design and its documentation (the
-"Software"), belongs to Suraj Saxena (the "Owner"). The Software is
-licensed, not sold.
+Moss, with its source code, its compiled code, its files, its design, its
+artwork, its name, its mark and its documentation (the "Software"), belongs to
+Suraj Saxena (the "Owner"). The Software is licensed, not sold.
 
-1. Permission
+The source code of the Software is public so that you can read it, check its
+security and help to make it better. Public is not open source: you get only
+the rights that this license gives you in words. Every other right stays with
+the Owner.
 
-   The Owner gives you a personal, non-exclusive, non-transferable and
-   revocable permission to install the Software, from a release that the
-   Owner made available, on Mac computers that you own or control, and to
-   use it for your own work.
+1. What you may do
 
-   Updates. The Software can look for updates and install one when you
-   agree. Each update is part of the Software, and this license covers it.
+   a. Read. You may view the source code in the Owner's repository, to learn
+      how the Software works, to check its security and to report problems.
 
-2. Restrictions
+   b. Use the releases. You may install the Software from a release that the
+      Owner published, on Mac computers that you own or control, and use it
+      for your own work.
 
-   You must not, and you must not let another person:
+   c. Build to check or to contribute. You may build and run the Software from
+      its source code on Mac computers that you own or control, only to check
+      its security, to reproduce a problem, or to prepare a contribution to
+      the Owner. You must not give such a build to another person, or use it
+      in place of a release.
 
-   a. copy, change, adapt, translate or make other works from the Software,
-      in whole or in part;
-   b. reverse engineer, decompile or disassemble the Software, or try in any
-      other way to get its source code, its structure or its methods, except
-      to the extent that the applicable law permits this and a license
-      cannot take that right away;
-   c. remove or change a notice of ownership, copyright or license in the
-      Software;
-   d. sell, rent, lend, sublicense, publish, share or give the Software to
-      another person, or make it available on a network for another person;
-   e. use the Software to make a product or a service that competes with it;
-   f. get around, disable or change a technical protection of the Software,
-      for example its signatures.
+   d. Contribute. You may change a copy of the source code in a fork, only to
+      offer that change to the Owner in a pull request to the Owner's
+      repository. Section 3 covers what you send.
 
-3. Ownership
+   e. Forks on GitHub. The terms of service of GitHub let its users view and
+      fork a public repository on GitHub. A fork gets no right beyond those
+      terms and this license, and everything in section 2 applies to it.
+
+   f. Updates. The Software can look for updates and install one when you
+      agree. Each update is part of the Software, and this license covers it.
+
+2. What you must not do
+
+   Except where section 1 allows it in words, you must not, and you must not
+   let or help another person:
+
+   a. Copy. Copy the Software, or any part of its source code, design, text or
+      artwork, into another program, product, repository, package, document or
+      service.
+
+   b. Change. Change, adapt, translate or make other works from the Software,
+      in whole or in part.
+
+   c. Share. Sell, rent, lend, sublicense, publish, distribute, host or give
+      the Software, a build of it or a changed version of it to another
+      person, or make it available on a network or as a service.
+
+   d. Tamper. Remove, disable, get around or change a technical protection of
+      the Software, for example its tamper lock, its signatures, its seal, its
+      license checks or its checks of updates, or make or share a build that
+      does.
+
+   e. Claim. Remove or change a notice of copyright, ownership or license;
+      present the Software, or any part of it, as your own work or as the
+      work of another person; or say or suggest that the Owner made, approved
+      or supports a product, a fork or a build that is not the Owner's.
+
+   f. Use the brand. Use the name "Moss", its mark (the block of glass with
+      two leaves) or its other brand features, except to name the Software
+      truthfully.
+
+   g. Compete. Use the Software, its source code or its design to make a
+      product or a service that competes with it.
+
+   h. Train models. Use the source code, the documentation or the artwork of
+      the Software to train, fine-tune or evaluate a machine-learning model,
+      or to make a dataset for that.
+
+   i. Reverse engineer. Decompile or disassemble a release of the Software,
+      except to the extent that the applicable law permits this and a
+      license cannot take that right away.
+
+3. Contributions
+
+   A contribution is anything that you send to the Owner for the Software:
+   code, text, artwork, a pull request, or an idea in an issue. When you send
+   one:
+
+   a. you confirm that it is your own work, or that you have the right to send
+      it under these terms;
+
+   b. you give the Owner a perpetual, worldwide, non-exclusive, royalty-free
+      and irrevocable license to use, copy, change, sublicense and distribute
+      it, as part of the Software or otherwise, under any terms; and
+
+   c. you keep your own copyright in it. The Owner may decline a contribution,
+      and need not use it.
+
+4. Ownership
 
    The Owner keeps all rights, title and interest in the Software, which
-   includes all intellectual property rights. The Owner keeps each right
-   that this license does not give to you.
+   includes all intellectual property rights, such as copyright, trademarks
+   and trade secrets. The Owner keeps each right that this license does not
+   give to you in words.
 
-4. Open-source parts
+5. Open-source parts, your work and other services
 
    The Software includes open-source packages. Each of them keeps its own
    license, and this license does not change those licenses. The file
    THIRD-PARTY-NOTICES.txt in the Software lists them with their licenses.
 
-   Your work and other services. The Owner claims no right in the files,
-   projects and data that you make or open with the Software. A program,
-   model or service that you connect to the Software (an assistant, a
-   language server, an extension, a host that you send a request to) keeps
-   its own terms, and the Owner is not responsible for it.
+   The Owner claims no right in the files, projects and data that you make or
+   open with the Software. A program, model or service that you connect to the
+   Software (an assistant, a language server, an extension, a host that you
+   send a request to) keeps its own terms, and the Owner is not responsible
+   for it.
 
-5. End of this license
+6. End of this license
 
-   This license ends at once, with no notice, if you break one of its
-   terms. Then you must stop the use of the Software and delete all its
-   copies. Sections 2, 3, 6 and 7 stay in force after the end.
+   This license ends at once, with no notice, if you break one of its terms.
+   Then you must stop the use of the Software and delete all its copies and
+   builds that you have. Sections 2, 3, 4, 6, 7 and 8 stay in force after the
+   end. The Owner may use every remedy that the law gives, including to stop
+   a copy, a build or a fork that breaks this license and to have it taken
+   down.
 
-6. No warranty
+7. No warranty
 
-   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
-   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
 
-7. Limitation of liability
+8. Limitation of liability
 
-   TO THE EXTENT THAT THE APPLICABLE LAW PERMITS, IN NO EVENT SHALL THE
-   OWNER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
-   ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-   CONNECTION WITH THE SOFTWARE OR THE USE OF OR OTHER DEALINGS IN THE
-   SOFTWARE.
+   TO THE EXTENT THAT THE APPLICABLE LAW PERMITS, IN NO EVENT SHALL THE OWNER
+   BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+   OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH
+   THE SOFTWARE OR THE USE OF OR OTHER DEALINGS IN THE SOFTWARE.
 
-For permission outside this license, contact the Owner:
-https://github.com/surajsaxena123
+9. Other permissions
+
+   For any permission that this license does not give, for example to quote a
+   large part of the source code, to package the Software or to use its mark,
+   ask the Owner first and get the answer in writing. To ask, open an issue in
+   the Owner's repository of the Software.

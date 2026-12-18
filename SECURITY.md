@@ -104,4 +104,4 @@ Enigma talks to the network only for these, each with its own rules:
 
 ## Report a problem
 
-Do not open a public issue for a security problem. Send an email to the maintainer, with the steps that show the problem, the version and your macOS version. You will get an answer within 7 days.
+Do not open a public issue for a security problem. Report it privately: in the Security tab of this repository, choose [Report a vulnerability](../../security/advisories/new). Give the steps that show the problem, the version of Moss and your macOS version. Only the maintainer sees the report, and you will get an answer within 7 days.

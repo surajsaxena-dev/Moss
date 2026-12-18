@@ -1,0 +1,41 @@
+name: Extension report
+description: An extension from Open VSX that doesn't work in Moss, or one that should get the "Works in Moss" mark.
+labels: ["extension"]
+body:
+  - type: input
+    id: extension
+    attributes:
+      label: Extension id and version
+      description: As on its page in the store (publisher.name).
+      placeholder: "esbenp.prettier-vscode 11.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Report
+      options:
+        - It doesn't work in Moss
+        - It works in Moss and should get the mark
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Moss version
+      placeholder: "1.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What you did, and what happened
+      description: The project (its language and tools), the commands that you ran, and what the extension showed.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: The log of the extension
+      description: Its page in the store has its log. Take secrets out first.
+      render: text
