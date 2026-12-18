@@ -139,6 +139,23 @@ pub fn is_app_url(url: &Url) -> bool {
     bundled || dev
 }
 
+/// A page of this Mac that the app shows in a frame of its own: the page of an extension, your app
+/// in Launch, code-server. Plain http on 127.0.0.1 or localhost, with no user or password: what
+/// `frame-src` of the CSP in tauri.conf.json allows.
+pub fn is_local_page(url: &Url) -> bool {
+    url.scheme() == "http"
+        && matches!(url.host_str(), Some("127.0.0.1" | "localhost"))
+        && url.username().is_empty()
+        && url.password().is_none()
+}
+
+/// What may load in the window. WebKit asks the same question for the frames inside the page, and
+/// does not say which frame asks, so the local pages of the frames pass here too. The window itself
+/// stays on the app: `on_page_load` in window.rs takes it back from any other page.
+pub fn may_load(url: &Url) -> bool {
+    is_app_url(url) || is_local_page(url)
+}
+
 /// The one command of the page. It resolves with the result of the call, or fails with
 /// `{ code, message, details? }`.
 #[tauri::command]
@@ -220,6 +237,31 @@ mod tests {
         // The Vite server is the app in a debug build only.
         assert_eq!(yes("http://127.0.0.1:7378/"), cfg!(debug_assertions));
         assert!(!yes("http://localhost:7378/"));
+    }
+
+    #[test]
+    fn the_frames_of_the_app_load_and_nothing_else() {
+        let may = |s: &str| may_load(&Url::parse(s).unwrap());
+        assert!(may("tauri://localhost/index.html"));
+        // The page of an extension, your app in Launch, code-server.
+        assert!(may("http://127.0.0.1:7348/4c9e1d0ca9d5/view/ed816560c9de"));
+        assert!(may("http://localhost:5173/"));
+        assert!(may("http://127.0.0.1:7340/?folder=/x"));
+        for other in [
+            "https://localhost/",
+            "https://example.com/",
+            "http://example.com/",
+            "http://127.0.0.2:80/",
+            "http://localhost.example.com/",
+            "http://user:pw@127.0.0.1:7348/",
+            "http://[::1]:7348/",
+            "file:///etc/passwd",
+            "data:text/html,<b>x</b>",
+            "javascript:alert(1)",
+            "tauri://evil/",
+        ] {
+            assert!(!may(other), "{other}");
+        }
     }
 
     /// A shell around a real engine in a temporary folder.
