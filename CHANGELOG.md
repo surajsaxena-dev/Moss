@@ -2,7 +2,8 @@
 
 ## 1.1.0
 
-Moss 1.1 updates itself, takes assistants of your own, and sends files of your Mac from Pulse.
+Moss 1.1 opens Gusto to a launch path, updates itself, takes assistants of your own, and sends files
+of your Mac from Pulse.
 
 - **Updates.** Moss › Check for Updates…, and a look once a day that Moss › Check for Updates
   Automatically turns off. An update installs only when you click Install and Restart, and only
@@ -15,6 +16,22 @@ Moss 1.1 updates itself, takes assistants of your own, and sends files of your M
   consent, and what it asks of Moss goes through the same checks. A program runs as you.
 - **Sign in first.** An assistant that is not signed in asks you to sign in first, in the panel and
   in Pulse, then goes on with your question by itself.
+- **Gusto's launch path.** Gusto opens to six steps from a fresh clone to a running app: Read,
+  Prepare, Build, Test, Run locally and Ship. Each step has a ring for its state, a run or stop
+  button, the next thing to do and Ask. A console under them has Plan, Output, Logs, Docker and
+  Preview, and a status bar shows the last run, the failures, the app that is up, the local cloud
+  and what the assistant spent.
+- **Preview.** Run locally shows the running app in a sandboxed frame that opens only `localhost`
+  and `127.0.0.1`; Moss never shows itself in it. In Moss.app, the pages of extensions, the preview
+  and code-server load in their frames.
+- **The assistant beside the work.** Explain, Fix and Ask on a step or on the local cloud open the
+  assistant with the step as context, which you can take away. "What was sent" shows the whole
+  question. The panel has Stop, sessions that are kept and grouped, Markdown answers and MCP
+  servers, and each question costs fewer tokens: the turn shows the old cost struck through and
+  what you saved.
+- **Local cloud.** One click deploys it, and the local services have plain names.
+- **Extensions.** One that keeps your sign-in (Claude Code, only its signed build from Open VSX)
+  runs in a room of its own, whose fence opens that sign-in and nothing else.
 - **Pulse.** Requests send files of your Mac: a body file, the files of a form, and the files of a
   cURL (`@file`, `-F name=@file`, `-T`); a file outside the project asks first. Untracked requests
   to try have their own place in the rail. A request, a set and Pulse itself can be deleted or
