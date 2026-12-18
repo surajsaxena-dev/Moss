@@ -1,4 +1,5 @@
-//! The local cloud: the Floci emulators that run on this Mac in Docker, one for each cloud.
+//! The local cloud: the emulators that run on this Mac in Docker, one for each cloud. People see
+//! them by their cloud ("Local AWS"); only the image names keep the name of their maker.
 //!
 //! The images have a fixed version, never "latest". The versions below are the newest stable
 //! tags that exist on Docker Hub, checked on 2026-12-16 (each tag answers on
@@ -11,7 +12,7 @@ pub struct Emulator {
     pub provider: &'static str,
     /// The cloud, for people: "AWS", "Google Cloud".
     pub label: &'static str,
-    /// The emulator, for people: "Floci", "Floci AZ".
+    /// The emulator, for people: "Local AWS", "Local Azure".
     pub name: &'static str,
     /// The service name in compose.local.yml.
     pub service: &'static str,
@@ -30,7 +31,7 @@ pub const EMULATORS: [Emulator; 4] = [
     Emulator {
         provider: "aws",
         label: "AWS",
-        name: "Floci",
+        name: "Local AWS",
         service: "aws",
         image: "floci/floci",
         tag: "2.7.0",
@@ -42,7 +43,7 @@ pub const EMULATORS: [Emulator; 4] = [
     Emulator {
         provider: "azure",
         label: "Azure",
-        name: "Floci AZ",
+        name: "Local Azure",
         service: "azure",
         image: "floci/floci-az",
         tag: "0.20.0",
@@ -54,7 +55,7 @@ pub const EMULATORS: [Emulator; 4] = [
     Emulator {
         provider: "gcp",
         label: "Google Cloud",
-        name: "Floci GCP",
+        name: "Local Google Cloud",
         service: "gcp",
         image: "floci/floci-gcp",
         tag: "0.16.0",
@@ -66,7 +67,7 @@ pub const EMULATORS: [Emulator; 4] = [
     Emulator {
         provider: "oci",
         label: "Oracle Cloud",
-        name: "Floci OCI",
+        name: "Local Oracle Cloud",
         service: "oci",
         image: "floci/floci-oci",
         tag: "0.9.0",

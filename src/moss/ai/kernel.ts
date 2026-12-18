@@ -220,7 +220,8 @@ export const approve = (
   answers?: Record<string, string>,
 ) => call('assist.approve', { sessionId, requestId, decision, ...(answers ? { answers } : {}) });
 
-export const cancel = (sessionId: string) => call('assist.cancel', { sessionId });
+export const cancel = (sessionId: string) =>
+  call<{ cancelled?: boolean }>('assist.cancel', { sessionId });
 
 export const markChange = (sessionId: string, changeId: string, state: 'kept' | 'skipped') =>
   call('assist.change.mark', { sessionId, changeId, state });
@@ -381,13 +382,21 @@ export async function readText(
   }
 }
 
-/** Write a file against the sha that it had ("create" for a new file). Needs the write consent. */
-export const writeText = (repoId: string, path: string, content: string, base: string | 'create') =>
+/**
+ * Write a file against the sha that it had ("create" for a new file, null for a file whose sha is
+ * not known). Needs the write consent.
+ */
+export const writeText = (
+  repoId: string,
+  path: string,
+  content: string,
+  base: string | 'create' | null,
+) =>
   call<{ sha: string }>('fs.write', {
     repoId,
     path,
     content,
-    ...(base === 'create' ? { create: true } : { baseSha: base }),
+    ...(base === 'create' ? { create: true } : base ? { baseSha: base } : {}),
   });
 
 // ---- events ---------------------------------------------------------------------------------------

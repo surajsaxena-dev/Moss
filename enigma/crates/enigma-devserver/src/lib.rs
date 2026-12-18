@@ -542,10 +542,11 @@ mod tests {
         assert!(csp.contains("connect-src 'self' ws://127.0.0.1:4321;"));
         assert!(!csp.contains("ipc:"));
         assert!(csp.contains("default-src 'none'"));
-        // Your VS Code shows in a frame, on 127.0.0.1, ports 7340 to 7349, and nothing else does.
-        assert!(csp.contains("frame-src http://127.0.0.1:7340 "));
-        assert!(csp.contains("http://127.0.0.1:7349;"));
+        // Frames show pages of this Mac only: your VS Code (127.0.0.1, ports 7340 to 7349) and the
+        // app that Run locally starts (its localhost port). Nothing from elsewhere.
+        assert!(csp.contains("frame-src http://127.0.0.1:* http://localhost:*;"));
         assert!(!csp.contains("frame-src 'none'") && !csp.contains("frame-src *"));
+        assert!(!csp.contains("frame-src https:") && !csp.contains("frame-src http:;"));
         assert!(csp.contains("script-src 'self'; style-src 'self'"));
         assert!(csp.ends_with("trusted-types app dompurify"));
         // One directive of the app changes, and the dev server follows.

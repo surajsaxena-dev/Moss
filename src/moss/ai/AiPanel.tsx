@@ -34,6 +34,7 @@ import {
   openSession,
   resume,
   sessionKey,
+  setFocus,
   setView,
   useAi,
   useThread,
@@ -114,7 +115,11 @@ function SessionsView({ repoId }: { repoId: string }) {
   const sessions = all.filter((x) => x.repoId === repoId);
   const current = useAi((s) => s.current);
   const providers = useAi((s) => s.providers);
+  const side = useAi((s) => s.side);
+  const threads = useAi((s) => s.threads);
   const [q, setQ] = useState('');
+  /** The session that waits for "Delete" to be pressed a second time. */
+  const [confirm, setConfirm] = useState<string | null>(null);
   useEffect(() => {
     void loadSessions(repoId);
   }, [repoId]);
@@ -122,9 +127,16 @@ function SessionsView({ repoId }: { repoId: string }) {
   const shown = sessions
     .filter((x) => !q || x.title.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  // A session that a part of Moss keeps for itself (the launch path of Gusto) has a group of its own.
+  const labels = [...new Set(shown.map((x) => side[x.id]).filter((l): l is string => !!l))];
+  const mine = shown.filter((x) => !side[x.id]);
   const groups: Array<[string, SessionInfo[]]> = [
-    ['TODAY', shown.filter((x) => new Date(x.updatedAt).toDateString() === today)],
-    ['EARLIER', shown.filter((x) => new Date(x.updatedAt).toDateString() !== today)],
+    ...labels.map((l): [string, SessionInfo[]] => [
+      l.toUpperCase(),
+      shown.filter((x) => side[x.id] === l),
+    ]),
+    ['TODAY', mine.filter((x) => new Date(x.updatedAt).toDateString() === today)],
+    ['EARLIER', mine.filter((x) => new Date(x.updatedAt).toDateString() !== today)],
   ];
   const isOn = (x: SessionInfo) => current[sessionKey(x)] === x.id;
   // A branch comes right under its parent.
@@ -175,15 +187,54 @@ function SessionsView({ repoId }: { repoId: string }) {
                         : ''}
                     </small>
                   </button>
-                  <button
-                    type="button"
-                    className="ai-sx"
-                    aria-label={`Close ${x.title || 'the session'}`}
-                    title="Close: removes its turns"
-                    onClick={() => void closeSession(x.id)}
-                  >
-                    <Icon name="close" size={13} />
-                  </button>
+                  {confirm === x.id ? null : (
+                    <button
+                      type="button"
+                      className="ai-sx"
+                      aria-label={`Delete ${x.title || 'the session'}…`}
+                      title="Delete this session…"
+                      onClick={() => setConfirm(x.id)}
+                    >
+                      <Icon name="close" size={13} />
+                    </button>
+                  )}
+                  {confirm === x.id ? (
+                    // biome-ignore lint/a11y/useSemanticElements: a question and its two buttons, not a form (Escape cancels)
+                    <div
+                      className="ai-sdel"
+                      role="group"
+                      aria-label={`Delete ${x.title || 'the session'}`}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          setConfirm(null);
+                        }
+                      }}
+                    >
+                      <span>
+                        Delete this session? Its {x.usage.turns}{' '}
+                        {x.usage.turns === 1 ? 'turn is' : 'turns are'} removed from this Mac.
+                        {runningTurn(threads[x.id] ?? null) || x.state === 'running'
+                          ? ' It is answering now: it stops first.'
+                          : ''}{' '}
+                        This cannot be undone.
+                      </span>
+                      <Glint size="sm" data-first onClick={() => setConfirm(null)}>
+                        Cancel
+                      </Glint>
+                      <Glint
+                        tone="p"
+                        size="sm"
+                        data-testid="ai-session-delete"
+                        onClick={() => {
+                          setConfirm(null);
+                          void closeSession(x.id);
+                        }}
+                      >
+                        Delete
+                      </Glint>
+                    </div>
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -191,7 +242,9 @@ function SessionsView({ repoId }: { repoId: string }) {
         ) : null,
       )}
       {shown.length === 0 ? <p className="ai-note">No session yet.</p> : null}
-      <p className="ai-note">Sessions stay sealed on this Mac. Closing one removes its turns.</p>
+      <p className="ai-note">
+        Sessions stay sealed on this Mac. Deleting one removes its turns, after you confirm.
+      </p>
     </div>
   );
 }
@@ -289,6 +342,34 @@ function ViewMenu({ onClose }: { onClose(): void }) {
   );
 }
 
+/**
+ * The session in front belongs to a part of Moss ("Gusto · Launch"): its group, and the place it is
+ * about now ("Step 4 · Test"). Your words go with the context of that place; × takes the place away.
+ */
+function SideStrip({ sessionId }: { sessionId: string }) {
+  const group = useAi((s) => s.side[sessionId]);
+  const focus = useAi((s) => s.focus[sessionId]);
+  if (!group && !focus) return null;
+  return (
+    <div className="ai-side" data-testid="ai-side">
+      {group ? <span className="ai-side-g">{group}</span> : null}
+      {focus ? (
+        <span className="ai-side-f" data-testid="ai-side-focus">
+          <span>{focus.label}</span>
+          <button
+            type="button"
+            aria-label={`Ask without ${focus.label}`}
+            title="Ask without the context of this place"
+            onClick={() => setFocus(sessionId, null)}
+          >
+            <Icon name="close" size={11} />
+          </button>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 export function AiPanel({ repoId }: { repoId: string }) {
   const provider = useAi((s) => s.provider);
   const view = useAi((s) => s.view);
@@ -370,6 +451,7 @@ export function AiPanel({ repoId }: { repoId: string }) {
         ) : null}
       </header>
       {menu ? <ViewMenu onClose={() => setMenu(false)} /> : null}
+      {view === 'chat' && thread ? <SideStrip sessionId={thread.session.id} /> : null}
       <div ref={body} className="ai-body">
         {problem ? (
           <div className="ai-notice" role="alert">

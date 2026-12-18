@@ -61,7 +61,7 @@ AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=http;AccountName=devsto
 STORAGE_EMULATOR_HOST=http://localhost:4588
 PUBSUB_EMULATOR_HOST=localhost:4588
 FIRESTORE_EMULATOR_HOST=localhost:4588
-GOOGLE_CLOUD_PROJECT=floci-local
+GOOGLE_CLOUD_PROJECT=moss-local
 
 # Oracle Cloud
 # The OCI SDK has no variable for this.

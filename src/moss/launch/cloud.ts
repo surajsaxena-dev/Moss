@@ -1,6 +1,6 @@
 /**
  * The local cloud of step 5: copies of the cloud services that the code
- * calls, running on this Mac in Docker (the emulators of Floci).
+ * calls, running on this Mac in Docker.
  *
  * - AWS on port 4566, Azure on 4577, Google Cloud on 4588 and Oracle Cloud on 4599.
  * - What the code calls comes from `cloud.detect`; the files that Moss would
@@ -34,6 +34,7 @@ import {
   type Sdk,
 } from './contract.ts';
 import { clean, tailOf } from './phases.ts';
+import { openPreview } from './preview.ts';
 import { watchTerms } from './term.ts';
 
 /**
@@ -70,7 +71,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
   {
     id: 'aws',
     name: 'AWS',
-    emulator: 'Floci',
+    emulator: 'Local AWS',
     port: 4566,
     service: 'aws',
     offers: 'S3, SQS, SNS, DynamoDB, Lambda, Secrets Manager and more',
@@ -91,7 +92,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
   {
     id: 'azure',
     name: 'Azure',
-    emulator: 'Floci AZ',
+    emulator: 'Local Azure',
     port: 4577,
     service: 'azure',
     offers: 'Blob, Queue, Table, Service Bus, Cosmos DB, Key Vault and more',
@@ -112,7 +113,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
   {
     id: 'gcp',
     name: 'Google Cloud',
-    emulator: 'Floci GCP',
+    emulator: 'Local Google Cloud',
     port: 4588,
     service: 'gcp',
     offers: 'Cloud Storage, Pub/Sub, Firestore, Secret Manager and more',
@@ -133,7 +134,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
   {
     id: 'oci',
     name: 'Oracle Cloud',
-    emulator: 'Floci OCI',
+    emulator: 'Local Oracle Cloud',
     port: 4599,
     service: 'oci',
     offers: 'Object Storage, IAM, Kubernetes (OKE) and more',
@@ -252,7 +253,9 @@ export const useCloud = create<{
   heavy: Record<string, boolean>;
   /** The start that waits for the second question about Docker. */
   asking: Record<string, CloudId | null>;
-}>(() => ({ byRepo: {}, front: {}, heavy: {}, asking: {} }));
+  /** The deploy of each repo, while it runs or after it stopped at a step. */
+  deploy: Record<string, DeployRun | null>;
+}>(() => ({ byRepo: {}, front: {}, heavy: {}, asking: {}, deploy: {} }));
 
 function entry(repoId: string): CloudEntry {
   return useCloud.getState().byRepo[repoId] ?? EMPTY;
@@ -432,13 +435,18 @@ export function stopCloud(repoId: string, id: CloudId): Promise<boolean> {
 
 export function dropAsking(repoId: string): void {
   useCloud.setState((s) => ({ asking: { ...s.asking, [repoId]: null } }));
+  const run = useCloud.getState().deploy[repoId];
+  if (run?.marks.start === 'wait')
+    putRun(repoId, { ...run, busy: false, note: 'Docker control was not given. Nothing started.' });
 }
 
-/** The answer of the second question: start with control of Docker. */
+/** The answer of the second question: start with control of Docker (and go on with the deploy that asked). */
 export async function confirmDocker(repoId: string): Promise<boolean> {
   const id = useCloud.getState().asking[repoId];
+  const deploying = useCloud.getState().deploy[repoId]?.marks.start === 'wait';
   dropAsking(repoId);
-  return id ? startCloud(repoId, id, true) : false;
+  if (!id) return false;
+  return deploying ? deployLocal(repoId, id, true) : startCloud(repoId, id, true);
 }
 
 async function composeAction(repoId: string, id: CloudId, action: 'up' | 'down'): Promise<boolean> {
@@ -484,4 +492,175 @@ export function openConsole(repoId: string, id: CloudId): boolean {
   if (!url) return false;
   openUrl(url);
   return true;
+}
+
+// ---- deploy: one press from the code to a running local cloud ------------------------------------
+
+export type DeployStep = 'read' | 'files' | 'docker' | 'start' | 'ready';
+export type StepMark = 'todo' | 'doing' | 'done' | 'wait' | 'fail';
+
+export const DEPLOY_STEPS: ReadonlyArray<{ id: DeployStep; name: string; does: string }> = [
+  { id: 'read', name: 'Read the code', does: 'The cloud services that your code calls' },
+  {
+    id: 'files',
+    name: 'Write the files',
+    does: 'compose.local.yml and .env.local, after you review them',
+  },
+  { id: 'docker', name: 'Check Docker', does: 'Docker runs on this Mac' },
+  { id: 'start', name: 'Start', does: 'The local copy starts in Docker' },
+  { id: 'ready', name: 'Ready', does: 'It answers on its port' },
+];
+
+export interface DeployRun {
+  marks: Record<DeployStep, StepMark>;
+  /** What the step that stopped says: what to do next. */
+  note: string | null;
+  busy: boolean;
+}
+
+function putRun(repoId: string, run: DeployRun | null): void {
+  useCloud.setState((s) => ({ deploy: { ...s.deploy, [repoId]: run } }));
+}
+
+/** True when Docker is missing or does not run, from what the engine said. */
+function dockerDown(e: CloudEntry | undefined): boolean {
+  return (
+    (e?.compose !== null && e?.compose !== undefined && e.compose.engine === null) ||
+    (e?.engine != null && e.engine.kind !== null && e.engine.version === null)
+  );
+}
+
+/** The marks of the steps from what Moss knows now (with no deploy, or after one). Pure. */
+export function marksOf(e: CloudEntry | undefined, id: CloudId): Record<DeployStep, StepMark> {
+  const running = cardState(statusOf(e, id), e?.busy[id]) === 'Running';
+  const compose = e?.compose?.files.some((f) => f.path === COMPOSE_PATH) === true;
+  const docker = dockerDown(e)
+    ? 'fail'
+    : e?.engine?.version || e?.compose?.engine
+      ? 'done'
+      : 'todo';
+  return {
+    read: e?.detect ? 'done' : 'todo',
+    files: compose ? 'done' : 'todo',
+    docker,
+    start: running ? 'done' : 'todo',
+    ready: running ? 'done' : 'todo',
+  };
+}
+
+/** The marks to show: those of the deploy that runs, else the ones of now. */
+export function shownMarks(repoId: string, id: CloudId): Record<DeployStep, StepMark> {
+  const run = useCloud.getState().deploy[repoId];
+  return run ? run.marks : marksOf(entry(repoId), id);
+}
+
+/** Show the files in the preview and wait: true after Save, false after Cancel. */
+function reviewAndWait(repoId: string, files: readonly ProposedFile[]): Promise<boolean> {
+  return new Promise((resolve) => {
+    void openPreview({
+      repoId,
+      who: 'cloud',
+      files,
+      onSaved: () => resolve(true),
+      onCancel: () => resolve(false),
+    }).then((shown) => {
+      // Every file is there as it is: nothing to review.
+      if (!shown) resolve(true);
+    });
+  });
+}
+
+const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+
+/**
+ * Deploy the local cloud of a repo in one press: read the code, write the files (you review and
+ * save them: nothing is written before Save), check Docker, start the local copy, and wait until
+ * it answers. A step that cannot go on stops the deploy with a note that says what to do; press
+ * Deploy again and it goes on from there.
+ */
+export async function deployLocal(
+  repoId: string,
+  id: CloudId,
+  confirmed = false,
+): Promise<boolean> {
+  const before = useCloud.getState().deploy[repoId];
+  if (before?.busy && !confirmed) return false;
+  const marks: Record<DeployStep, StepMark> = {
+    ...marksOf(entry(repoId), id),
+    start: 'todo',
+    ready: 'todo',
+  };
+  const mark = (step: DeployStep, m: StepMark, note: string | null = null, busy = true) => {
+    marks[step] = m;
+    putRun(repoId, { marks: { ...marks }, note, busy });
+  };
+  const stopAt = (step: DeployStep, m: 'fail' | 'wait', note: string) => {
+    mark(step, m, note, false);
+    return false;
+  };
+
+  mark('read', 'doing');
+  if (entry(repoId).detect === null) await loadCloud(repoId);
+  mark('read', 'done');
+
+  mark('files', 'doing');
+  if (!hasComposeFile(repoId)) {
+    await loadFiles(repoId);
+    const files = entry(repoId).files;
+    if (!files || files.length === 0)
+      return stopAt('files', 'fail', entry(repoId).problem ?? 'Moss could not make the files.');
+    mark('files', 'wait', 'Review the files, then press Save. The deploy goes on after the save.');
+    if (!(await reviewAndWait(repoId, files)))
+      return stopAt(
+        'files',
+        'wait',
+        'The files are not written yet. Press Deploy to review them again.',
+      );
+    await loadCloud(repoId);
+    if (!hasComposeFile(repoId))
+      return stopAt('files', 'fail', `${COMPOSE_PATH} is not in the repo after the save.`);
+  }
+  mark('files', 'done');
+
+  mark('docker', 'doing');
+  await refreshStatus(repoId, true);
+  const why = cannotStart(repoId);
+  if (why) return stopAt('docker', 'fail', why);
+  mark('docker', 'done');
+
+  if (statusOf(entry(repoId), id)?.state !== 'running') {
+    if (useCloud.getState().heavy[repoId] === true && !confirmed) {
+      mark('start', 'wait', 'Answer the question about Docker to go on.', true);
+      useCloud.setState((s) => ({ asking: { ...s.asking, [repoId]: id } }));
+      return false;
+    }
+    mark('start', 'doing');
+    if (!(await composeAction(repoId, id, 'up')))
+      return stopAt(
+        'start',
+        'fail',
+        entry(repoId).problem ?? `Docker did not start ${providerDef(id).name}.`,
+      );
+  }
+  mark('start', 'done');
+
+  mark('ready', 'doing');
+  for (let i = 0; i < 30; i++) {
+    await refreshStatus(repoId);
+    if (statusOf(entry(repoId), id)?.state === 'running') {
+      mark('ready', 'done', null, false);
+      return true;
+    }
+    await sleep(1000);
+  }
+  return stopAt(
+    'ready',
+    'fail',
+    'It started, but it does not answer on its port yet. Look at the log of Docker.',
+  );
+}
+
+/** Forget the marks of the last deploy (they show what Moss knows now again). */
+export function clearDeploy(repoId: string): void {
+  putRun(repoId, null);
 }

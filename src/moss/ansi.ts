@@ -64,3 +64,28 @@ export function plain(input: string): string {
     .map((s) => s.text)
     .join('');
 }
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the escape character starts each code
+const OSC = /\u001b\][\s\S]*?(?:\u0007|\u001b\\)/g;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the escape character starts each code
+const CHARSET = /\u001b[()][0-9A-Za-z]|\u001b[=>78]/g;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters of a terminal
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001a\u001c-\u001f\u007f]/g;
+
+/**
+ * Clean text: no colors, no marks of the shell (OSC 133 and the like), and a carriage return keeps the
+ * last write of its line.
+ */
+export function clean(raw: string): string {
+  return plain(raw.replace(OSC, '').replace(CHARSET, ''))
+    .replace(CONTROL, '')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((raw) => {
+      // A line break written as CR LF leaves a CR at the end: it does not wipe the line.
+      const line = raw.replace(/\r+$/, '');
+      const at = line.lastIndexOf('\r');
+      return at >= 0 ? line.slice(at + 1) : line;
+    })
+    .join('\n');
+}

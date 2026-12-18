@@ -24,7 +24,7 @@ why: Points your code at the local cloud with dummy keys, so it never needs a re
 STORAGE_EMULATOR_HOST=http://localhost:4588
 PUBSUB_EMULATOR_HOST=localhost:4588
 FIRESTORE_EMULATOR_HOST=localhost:4588
-GOOGLE_CLOUD_PROJECT=floci-local
+GOOGLE_CLOUD_PROJECT=moss-local
 ----- explain -----
 - Each Google client library reads its own …_EMULATOR_HOST and then talks to this Mac.
 - GOOGLE_CLOUD_PROJECT names a project that exists only here. No key is checked, and your Google account is never used.

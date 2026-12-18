@@ -36,8 +36,11 @@ interface RunsStore {
 
 export const useRuns = create<RunsStore>(() => ({ runs: {}, counter: {}, loaded: {}, seq: {} }));
 
-/** What the screen shows in front: the step and its tab, for each repo. */
-export type StepTab = 'plan' | 'run' | 'logs';
+/**
+ * What the screen shows in front: the step and the tab of the console, for each repo. Plan,
+ * Output ("run") and Logs are the tabs of the step; Docker and Preview belong to the whole path.
+ */
+export type StepTab = 'plan' | 'run' | 'logs' | 'docker' | 'preview';
 
 export const useLaunchUi = create<{
   sel: Record<string, number>;

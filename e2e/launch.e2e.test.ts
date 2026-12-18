@@ -332,9 +332,7 @@ describe('Gusto: the launch path', () => {
     await hasText(status(moss, 4), /fail/i);
     await moss.getByTestId('launch-tab-run').click();
     await hasText(moss.getByTestId('launch-output'), /not ok|fail|expected/i);
-    // The assistant card says plainly that it is not there; the step still runs.
-    const helper = moss.getByTestId('launch-helper');
-    await helper.waitFor();
+    // The status bar says plainly that the assistant is not there; the step still runs.
     await hasText(moss.getByTestId('launch-helper-off'), 'The assistant is not available.');
     await hasText(moss.getByTestId('launch-helper-off'), 'The steps work without it.');
     await shot(page, 'launch-path-failed');
@@ -376,9 +374,13 @@ describe('Gusto: the local cloud and Ship', () => {
     await open(moss, 5, 'plan');
     await moss.getByTestId('launch-open-cloud').click();
     await moss.getByTestId('cloud-room').waitFor();
-    // Start is a metal button: it shows even before the light of WebGL has drawn (or never does).
+    // Deploy is a metal button: it shows even before the light of WebGL has drawn (or never does).
     await moss.getByTestId('metal').locator('.metal-fx-root').waitFor({ state: 'attached' });
     expect(await moss.getByTestId('cloud-toggle').isVisible()).toBe(true);
+    await textIs(moss.getByTestId('cloud-toggle'), 'Deploy locally');
+    // The five steps of a deploy, each with its state in a word.
+    await hasText(moss.getByTestId('cloud-steps'), 'Write the files');
+    await hasText(moss.getByTestId('cloud-steps'), 'Ready');
     for (const [id, port] of [
       ['aws', '4566'],
       ['azure', '4577'],
@@ -393,10 +395,11 @@ describe('Gusto: the local cloud and Ship', () => {
     await moss.getByTestId('cloud-card-gcp').click();
     await hasText(moss.getByTestId('cloud-path'), 'localhost:4588');
     await hasText(moss.getByTestId('cloud-compose'), '127.0.0.1:4588:4588');
-    // Google Cloud has no console page, and nothing runs: the buttons say so.
+    // Google Cloud has no console page, and nothing runs: the console button says so. Deploy
+    // still works: it shows the files first.
     await enabled(moss.getByTestId('cloud-console'), false);
     await hasText(moss.getByTestId('cloud-no-console'), 'Google Cloud has no web console yet.');
-    await enabled(moss.getByTestId('cloud-toggle'), false);
+    await enabled(moss.getByTestId('cloud-toggle'), true);
     await moss.getByTestId('cloud-card-aws').click();
     await shot(page, 'launch-local-cloud');
     await noProblems(page, problems);
@@ -445,6 +448,8 @@ describe('Gusto: the local cloud and Ship', () => {
   it('keeps the toggle for services that run their own containers off, and asks again', async () => {
     const { moss, problems, page, close } = await newPage();
     await moss.getByTestId('launch-local-cloud').click();
+    // The choice is folded under Advanced.
+    await moss.getByTestId('cloud-more-advanced').click();
     const box = moss.getByTestId('cloud-heavy');
     await box.waitFor();
     await checked(box, false);
@@ -513,8 +518,17 @@ describe('Gusto: the local cloud and Ship', () => {
       const { page, moss, problems, close } = await newPage();
       await moss.getByTestId('launch-local-cloud').click();
       await moss.getByTestId('cloud-room').waitFor();
-      await textIs(moss.getByTestId('cloud-toggle'), 'Start', 30_000);
+      await textIs(moss.getByTestId('cloud-toggle'), 'Deploy locally', 30_000);
       await moss.getByTestId('cloud-toggle').click();
+      // With no files yet, the deploy shows them first; after Save it goes on by itself.
+      const sheet = moss.getByTestId('preview-sheet');
+      if (
+        await sheet.waitFor({ timeout: 5_000 }).then(
+          () => true,
+          () => false,
+        )
+      )
+        await sheet.getByTestId('preview-save').click();
       await attrIs(moss.getByTestId('cloud-card-aws'), 'data-state', 'Running', 240_000);
       await textIs(moss.getByTestId('cloud-toggle'), 'Stop');
       await enabled(moss.getByTestId('cloud-console'), true);

@@ -100,7 +100,7 @@ fn env_block(e: &Emulator) -> (Vec<String>, Vec<String>) {
                 format!("STORAGE_EMULATOR_HOST={}", e.url()),
                 format!("PUBSUB_EMULATOR_HOST=localhost:{}", e.port),
                 format!("FIRESTORE_EMULATOR_HOST=localhost:{}", e.port),
-                "GOOGLE_CLOUD_PROJECT=floci-local".to_owned(),
+                "GOOGLE_CLOUD_PROJECT=moss-local".to_owned(),
             ],
             vec![
                 "Each Google client library reads its own …_EMULATOR_HOST and then talks to this Mac.".to_owned(),

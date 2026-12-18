@@ -24,7 +24,16 @@ import {
 import { MODE_INFO } from './modes.ts';
 import { Icon } from './parts.tsx';
 import { useSeconds } from './Stream.tsx';
-import { ask, attachFile, dropAttachment, dropQueued, setSelection, stop, useAi } from './store.ts';
+import {
+  ask,
+  attachFile,
+  dropAttachment,
+  dropQueued,
+  sendQueued,
+  setSelection,
+  stop,
+  useAi,
+} from './store.ts';
 import { toolsOn } from './Tools.tsx';
 
 export { extraNote, toolsOn } from './Tools.tsx';
@@ -129,8 +138,18 @@ export function Composer({ repoId, thread }: { repoId: string; thread: Thread | 
         {queue.map((q, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the queue keeps its order.
           <div className="ai-queued" key={i}>
-            <b>Queued</b>
-            <span>{q}</span>
+            <b>{live ? 'Queued' : 'Waits'}</b>
+            <span>{q.shown ?? q.text}</span>
+            {live ? null : (
+              <button
+                type="button"
+                aria-label="Send now"
+                title="Send now"
+                onClick={() => void sendQueued(sid, i)}
+              >
+                <Icon name="send" size={14} />
+              </button>
+            )}
             <button
               type="button"
               aria-label="Remove from the queue"

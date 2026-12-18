@@ -2,10 +2,14 @@
  * What Gusto says to the assistant, and how it reads the answer. Pure.
  *
  * The assistant reads one step: its command, the tail of its output, and the
- * files that its facts name. It answers in plain words. A file that it wants
- * to write comes as "File: path" and a fenced block with the whole text; the
- * page shows these in the preview first. Text from the assistant is data: the
- * views show it as text and never as HTML.
+ * files that its facts name. It answers in Markdown, in plain words.
+ *
+ * A question that writes (a fix, the launch files, a setup) lets the assistant
+ * work as in the panel: it writes each file with its own tools, and each change
+ * waits in the card for Keep or Skip; a command that must run asks first. An
+ * assistant with no tool for files gives "File: path" and a fenced block with
+ * the whole text instead: the page shows those in the preview. Text from the
+ * assistant is data: the views render it as Markdown elements, never as HTML.
  */
 import type { ProposedFile, Sdk } from './contract.ts';
 import { safePath } from './diff.ts';
@@ -43,11 +47,22 @@ export function contextOf(
   };
 }
 
+/** How an answer looks: the card renders Markdown. */
+const FORMAT =
+  'Format the answer in Markdown: short paragraphs, a numbered list for steps, `code` for names and fenced blocks with their language for code.';
+
+/** A question that writes: the assistant makes the changes with its tools, and each one waits for review. */
 const FILE_RULES = [
-  'Do not change any file yourself and do not run anything.',
-  'For each file that must be written or changed, give a line "File: <path from the repo root>" and then a fenced block with the complete text of the file.',
-  'Write a script as a bash file and call it with "bash <path>". Write no secrets: use safe values for this computer.',
-  'After the files, say in two or three plain sentences what each file does.',
+  'Make the changes with your own tools: write each file in full where it belongs. Each change waits for my review (keep or skip), so write them directly; nothing is saved before I accept it.',
+  'If you have no tool for files, give a line "File: <path from the repo root>" and then a fenced block with the complete text of each file instead.',
+  'Write a script as a bash file and call it with "bash <path>". Write no secrets: use safe values for this computer. Never touch a real cloud account.',
+  'Then say in two or three plain sentences what each file does.',
+].join(' ');
+
+/** A question that may run commands: each one asks first. */
+const RUN_RULES = [
+  'When a command must run, run it with your shell tool: I approve each one before it runs.',
+  'Check first (for example `docker info`), stop at the first failure and say in plain words why it failed and what to do.',
 ].join(' ');
 
 function describe(c: StepContext): string {
@@ -74,16 +89,25 @@ export function explainPrompt(c: StepContext): string {
     'Explain this step of the launch path of my repo to a person who is new to its tools.',
     'Use short plain English, at most 120 words. Say what the command does, and what the output means when there is one.',
     'Do not change any file and do not run anything.',
+    FORMAT,
     '',
     describe(c),
   ].join('\n');
 }
 
-/** A question of your own about a step. */
-export function askPrompt(c: StepContext, question: string): string {
+/**
+ * A question of your own about a step (or about the local cloud), asked in the pane. A follow-up
+ * may ask for a change: it goes through the tools and waits for review, as in the panel.
+ */
+export function askPrompt(
+  c: StepContext,
+  question: string,
+  about = 'this step of the launch path',
+): string {
   return [
-    `A question about this step of the launch path: ${question.trim().slice(0, 1000)}`,
-    'Answer in short plain English. Do not change any file and do not run anything.',
+    `A question about ${about}: ${question.trim().slice(0, 4000)}`,
+    'Answer in short plain English. Change a file or run a command only when I ask for it, with your tools: each change waits for my review and each command asks first.',
+    FORMAT,
     '',
     describe(c),
   ].join('\n');
@@ -92,8 +116,9 @@ export function askPrompt(c: StepContext, question: string): string {
 export function fixPrompt(c: StepContext): string {
   return [
     'This step of the launch path failed or needs a fix. Find the cause from the command, the output and the files that I attached.',
-    'Say the cause in two or three plain sentences. If a change to a file fixes it, give the change.',
+    'Say the cause in two or three plain sentences. If a change to a file fixes it, make the change.',
     FILE_RULES,
+    FORMAT,
     '',
     describe(c),
   ].join('\n');
@@ -160,8 +185,10 @@ export function setupScriptPrompt(
 ): string {
   return [
     `The code of this repo calls ${providerName} services. Find the names of the resources that it expects (buckets, queues, tables) in its code.`,
-    `Write a short script scripts/local-cloud-init.sh that makes these resources on the local ${providerName} each time it starts. Use the endpoint of the local cloud.`,
+    `Write a short script scripts/local-cloud-init.sh that makes these resources on the local ${providerName} each time it starts, and does nothing for a resource that exists. Use the endpoint of the local cloud.`,
+    'When the local cloud runs, run the script once with your shell tool to make the resources (I approve the command); else say how to run it.',
     FILE_RULES,
+    FORMAT,
     '',
     sdks.map((s) => `- ${s.provider}: ${s.services.join(', ')} (${s.file})`).join('\n'),
     '',
@@ -174,14 +201,57 @@ export function teachPrompt(providerName: string, repo: string): string {
     `Teach me ${providerName} with the local copy that runs on this Mac for the repo ${repo}.`,
     'Use short plain English, at most 150 words: what the main services are for, and how the code talks to the local copy.',
     'Do not change any file and do not run anything.',
+    FORMAT,
   ].join('\n');
 }
 
 export function examplePrompt(providerName: string, repo: string): string {
   return [
     `Show a short example (about ten lines) in the language of the repo ${repo} that uses ${providerName} through its local copy on this Mac.`,
-    'Say in one sentence what it does. Do not change any file and do not run anything.',
+    'First say in one sentence what it does, then give the code in one fenced block with its language.',
+    'Do not change any file and do not run anything.',
+    FORMAT,
   ].join('\n');
+}
+
+/**
+ * Set up the whole local cloud for the repo and start it: the files, the resources that the code
+ * expects, the start and a check. Each change waits for review and each command asks first.
+ */
+export function autoSetupPrompt(
+  c: StepContext,
+  sdks: readonly Sdk[],
+  providerName: string,
+  port: number,
+  proposal: readonly ProposedFile[],
+  canRun: boolean,
+): string {
+  return [
+    `Set up the local ${providerName} for this repo on this Mac and start it, so the app runs against it. Work in this order:`,
+    `1. Make sure compose.local.yml has the local ${providerName} at a fixed image version (never "latest") with its port bound to 127.0.0.1:${port}, and .env.local has the addresses that the code reads.`,
+    '2. Find the resources that the code expects (buckets, queues, tables, topics) and write scripts/local-cloud-init.sh, which makes them against the local endpoint each time it runs and does nothing for a resource that exists.',
+    canRun
+      ? `3. Start it with \`docker compose -f compose.local.yml up -d\`, wait until it answers on port ${port}, then run \`bash scripts/local-cloud-init.sh\`.`
+      : '3. Do not run any command: say the two commands that start it and make the resources.',
+    '4. End with a short list of what is ready: the address, each resource, and how the app reads them.',
+    FILE_RULES,
+    canRun ? RUN_RULES : 'Do not run any command.',
+    FORMAT,
+    '',
+    'The cloud services that the code calls:',
+    sdks.length
+      ? sdks
+          .map((s) => `- ${s.provider}: ${s.services.join(', ') || 'a service'} (${s.file})`)
+          .join('\n')
+      : '- none found: set up a small example resource to learn with',
+    proposal.length
+      ? `The files that Moss proposes, to keep or tailor:\n${proposal.map((f) => `File: ${f.path}\n\`\`\`\n${f.text}\n\`\`\``).join('\n')}`
+      : '',
+    '',
+    describe(c),
+  ]
+    .filter((l) => l !== '')
+    .join('\n');
 }
 
 // ---- the answer -----------------------------------------------------------------------------------
@@ -251,35 +321,4 @@ export function proseOfReply(reply: string): string {
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-}
-
-/** The paragraphs of a text, with a fenced block as its own part (shown as code). */
-export type Block = { kind: 'p'; text: string } | { kind: 'code'; text: string };
-
-export function blocksOf(text: string): Block[] {
-  const out: Block[] = [];
-  const lines = text.split('\n');
-  let para: string[] = [];
-  const flush = () => {
-    const t = para.join(' ').trim();
-    if (t) out.push({ kind: 'p', text: t });
-    para = [];
-  };
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? '';
-    const open = /^\s*(`{3,}|~{3,})/.exec(line);
-    if (open) {
-      flush();
-      const fence = open[1] ?? '```';
-      const body: string[] = [];
-      let j = i + 1;
-      while (j < lines.length && !(lines[j] ?? '').trim().startsWith(fence))
-        body.push(lines[j++] ?? '');
-      i = j;
-      out.push({ kind: 'code', text: body.join('\n') });
-    } else if (line.trim() === '') flush();
-    else para.push(line.trim());
-  }
-  flush();
-  return out;
 }

@@ -25,6 +25,7 @@ Object.defineProperty(globalThis, 'localStorage', { value: memoryStorage(), conf
 
 const { useAccess } = await import('../src/kernel/access.ts');
 const cloud = await import('../src/moss/launch/cloud.ts');
+const preview = await import('../src/moss/launch/preview.ts');
 const contract = await import('../src/moss/launch/contract.ts');
 
 const REPO = 'r_abcdefgh';
@@ -91,7 +92,7 @@ function compose(exit: number, out = 'Container aws-1  Started\r\n') {
 
 function setup(files = [{ path: 'compose.local.yml', services: ['aws'] }]) {
   resetKit();
-  cloud.useCloud.setState({ byRepo: {}, front: {}, heavy: {}, asking: {} });
+  cloud.useCloud.setState({ byRepo: {}, front: {}, heavy: {}, asking: {}, deploy: {} });
   useAccess.setState({
     repos: { [REPO]: { repoId: REPO, agent: false, write: true, shell: true } },
     asking: {},
@@ -131,10 +132,10 @@ const entry = () => cloud.useCloud.getState().byRepo[REPO];
 describe('the four clouds', () => {
   it('have the ports, the services and the images of the board', () => {
     expect(cloud.PROVIDERS.map((p) => [p.id, p.name, p.emulator, p.port])).toEqual([
-      ['aws', 'AWS', 'Floci', 4566],
-      ['azure', 'Azure', 'Floci AZ', 4577],
-      ['gcp', 'Google Cloud', 'Floci GCP', 4588],
-      ['oci', 'Oracle Cloud', 'Floci OCI', 4599],
+      ['aws', 'AWS', 'Local AWS', 4566],
+      ['azure', 'Azure', 'Local Azure', 4577],
+      ['gcp', 'Google Cloud', 'Local Google Cloud', 4588],
+      ['oci', 'Oracle Cloud', 'Local Oracle Cloud', 4599],
     ]);
     for (const p of cloud.PROVIDERS) {
       // The versions come from the engine: nothing in the table pins an image.
@@ -435,5 +436,132 @@ describe('the console', () => {
         { provider: 'Oracle Cloud', state: 'Up', consoleUrl: 'https://localhost:4599' },
       ]).oci,
     ).toMatchObject({ state: 'running', console: 'https://localhost:4599' });
+  });
+});
+
+describe('one press: Deploy locally', () => {
+  let written = false;
+  let started = false;
+  const run = () => cloud.useCloud.getState().deploy[REPO];
+
+  beforeEach(async () => {
+    written = false;
+    started = false;
+    setup([]);
+    preview.cancelPreview();
+    answers.set('containers.compose', () => ({
+      files: written ? [{ path: 'compose.local.yml', services: ['aws'] }] : [],
+      engine: 'docker',
+    }));
+    answers.set('cloud.status', () => ({
+      engine: STATUS.engine,
+      providers: [
+        {
+          provider: 'aws',
+          port: 4566,
+          console: 'http://localhost:4566/_floci/ui',
+          hasConsole: true,
+          running: started,
+          state: started ? 'running' : null,
+        },
+      ],
+    }));
+    answers.set('fs.read', () => {
+      throw new KernelCallError('E_NOT_FOUND', 'No such file.');
+    });
+    answers.set('fs.write', () => {
+      written = true;
+      return { sha: 'abc' };
+    });
+    answers.set('containers.compose.run', (a) => {
+      const id = `t_${(++term).toString().padStart(8, '0')}`;
+      setTimeout(() => {
+        started = a.action === 'up';
+        emit('term.exit', { id, repoId: REPO, exitCode: 0, kind: 'task' });
+      }, 5);
+      return { terminal: { id }, scrollback: '', seq: 0 };
+    });
+    await cloud.loadCloud(REPO);
+  });
+
+  it('marks what Moss knows before a deploy', () => {
+    expect(cloud.marksOf(entry(), 'aws')).toEqual({
+      read: 'done',
+      files: 'todo',
+      docker: 'done',
+      start: 'todo',
+      ready: 'todo',
+    });
+  });
+
+  it('reads the code, waits for the review of the files, then starts and waits until it answers', async () => {
+    const p = cloud.deployLocal(REPO, 'aws');
+    await vi.waitFor(() => expect(preview.usePreview.getState().request?.who).toBe('cloud'));
+    expect(run()).toMatchObject({ marks: { read: 'done', files: 'wait' }, busy: true });
+    // Nothing is written and nothing starts before Save.
+    expect(names()).not.toContain('fs.write');
+    expect(names()).not.toContain('containers.compose.run');
+    expect(await cloud.deployLocal(REPO, 'aws')).toBe(false);
+    expect(await preview.savePreview()).toBe(true);
+    expect(await p).toBe(true);
+    expect(argsOf('containers.compose.run')).toHaveLength(1);
+    expect(argsOf('containers.compose.run')[0]).toMatchObject({ action: 'up', service: 'aws' });
+    expect(run()).toEqual({
+      marks: { read: 'done', files: 'done', docker: 'done', start: 'done', ready: 'done' },
+      note: null,
+      busy: false,
+    });
+  });
+
+  it('stops at the files when you cancel the review, and writes nothing', async () => {
+    const p = cloud.deployLocal(REPO, 'aws');
+    await vi.waitFor(() => expect(preview.usePreview.getState().request?.who).toBe('cloud'));
+    preview.cancelPreview();
+    expect(await p).toBe(false);
+    expect(run()).toMatchObject({ marks: { files: 'wait', start: 'todo' }, busy: false });
+    expect(run()?.note).toContain('not written yet');
+    expect(names()).not.toContain('fs.write');
+    expect(names()).not.toContain('containers.compose.run');
+  });
+
+  it('stops at Docker with what to do when Docker is not there', async () => {
+    answers.set('containers.compose', () => ({
+      files: [{ path: 'compose.local.yml', services: ['aws'] }],
+      engine: null,
+    }));
+    await cloud.loadCloud(REPO);
+    expect(await cloud.deployLocal(REPO, 'aws')).toBe(false);
+    expect(run()).toMatchObject({
+      marks: { files: 'done', docker: 'fail', start: 'todo' },
+      note: 'Docker is not installed on this Mac.',
+      busy: false,
+    });
+    expect(names()).not.toContain('containers.compose.run');
+  });
+
+  it('asks the question about Docker first when it is on, and goes on after the yes', async () => {
+    written = true;
+    await cloud.loadCloud(REPO);
+    cloud.setHeavy(REPO, true);
+    expect(await cloud.deployLocal(REPO, 'aws')).toBe(false);
+    expect(cloud.useCloud.getState().asking[REPO]).toBe('aws');
+    expect(run()?.marks.start).toBe('wait');
+    expect(names()).not.toContain('containers.compose.run');
+    expect(await cloud.confirmDocker(REPO)).toBe(true);
+    expect(run()?.marks.ready).toBe('done');
+  });
+
+  it('"Not now" ends the deploy, and the next press asks again', async () => {
+    written = true;
+    await cloud.loadCloud(REPO);
+    cloud.setHeavy(REPO, true);
+    await cloud.deployLocal(REPO, 'aws');
+    cloud.dropAsking(REPO);
+    expect(run()).toMatchObject({
+      busy: false,
+      note: 'Docker control was not given. Nothing started.',
+    });
+    expect(await cloud.deployLocal(REPO, 'aws')).toBe(false);
+    expect(cloud.useCloud.getState().asking[REPO]).toBe('aws');
   });
 });
