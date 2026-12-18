@@ -18,7 +18,7 @@
  * - No CSP violation and no console error.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Locator, Page } from 'playwright-core';
@@ -378,9 +378,10 @@ describe('Gusto: the local cloud and Ship', () => {
     await moss.getByTestId('metal').locator('.metal-fx-root').waitFor({ state: 'attached' });
     expect(await moss.getByTestId('cloud-toggle').isVisible()).toBe(true);
     await textIs(moss.getByTestId('cloud-toggle'), 'Deploy locally');
-    // The five steps of a deploy, each with its state in a word.
+    // The six steps of a deploy, each with its state in a word.
     await hasText(moss.getByTestId('cloud-steps'), 'Write the files');
     await hasText(moss.getByTestId('cloud-steps'), 'Ready');
+    await hasText(moss.getByTestId('cloud-steps'), 'Make the resources');
     for (const [id, port] of [
       ['aws', '4566'],
       ['azure', '4577'],
@@ -390,8 +391,9 @@ describe('Gusto: the local cloud and Ship', () => {
       await hasText(moss.getByTestId(`cloud-card-${id}`), port);
     await hasText(moss.getByTestId('cloud-path'), 'localhost:4566');
     await hasText(moss.getByTestId('cloud-compose'), '127.0.0.1:4566:4566');
-    // The code of this repo calls no cloud.
+    // The code of this repo calls no cloud, so it needs no resource: the list is left out.
     await hasText(moss.getByTestId('cloud-calls'), 'no cloud service');
+    expect(await moss.getByTestId('cloud-needs').count()).toBe(0);
     await moss.getByTestId('cloud-card-gcp').click();
     await hasText(moss.getByTestId('cloud-path'), 'localhost:4588');
     await hasText(moss.getByTestId('cloud-compose'), '127.0.0.1:4588:4588');
@@ -497,6 +499,49 @@ describe('Gusto: the local cloud and Ship', () => {
     await waitState(moss, 3, 'wait');
     await noProblems(page, problems);
     await close();
+  });
+
+  it('lists what the code needs, how sure Moss is and where, and opens that line', async () => {
+    const infra = join(root, 'infra');
+    mkdirSync(infra, { recursive: true });
+    writeFileSync(
+      join(infra, 'main.tf'),
+      [
+        'resource "aws_s3_bucket" "receipts" {',
+        '  bucket = "orders-receipts"',
+        '}',
+        '',
+        'resource "aws_sqs_queue" "refunds" {',
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: a Terraform interpolation
+        '  name = "refunds-${var.stage}"',
+        '}',
+        '',
+      ].join('\n'),
+    );
+    try {
+      const { page, moss, problems, close } = await newPage();
+      await moss.getByTestId('launch-local-cloud').click();
+      await moss.getByTestId('cloud-room').waitFor();
+      const needs = moss.getByTestId('cloud-needs');
+      await hasText(needs, 'What your code needs');
+      const rows = needs.getByTestId('cloud-need');
+      await hasText(rows.nth(0), 'orders-receipts');
+      await attrIs(rows.nth(0), 'data-sure', 'sure');
+      await hasText(rows.nth(0), 'Terraform · main.tf:1');
+      // A name with a variable that has no value: Moss is less sure of it.
+      await hasText(rows.nth(1), 'refunds-local');
+      await attrIs(rows.nth(1), 'data-sure', 'likely');
+      // Nothing runs yet: Moss makes them in the running local cloud.
+      await enabled(needs.getByTestId('cloud-make'), false);
+      await enabled(needs.getByTestId('cloud-act-resources'), true);
+      await shot(page, 'launch-local-cloud-needs');
+      await rows.nth(0).getByRole('button').click();
+      await moss.getByTestId('code-editor').first().waitFor({ timeout: 30_000 });
+      await noProblems(page, problems);
+      await close();
+    } finally {
+      rmSync(infra, { recursive: true, force: true });
+    }
   });
 
   it('looks right in Pastel', async () => {

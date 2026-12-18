@@ -491,6 +491,7 @@ describe('one press: Deploy locally', () => {
       docker: 'done',
       start: 'todo',
       ready: 'todo',
+      make: 'todo',
     });
   });
 
@@ -507,10 +508,19 @@ describe('one press: Deploy locally', () => {
     expect(argsOf('containers.compose.run')).toHaveLength(1);
     expect(argsOf('containers.compose.run')[0]).toMatchObject({ action: 'up', service: 'aws' });
     expect(run()).toEqual({
-      marks: { read: 'done', files: 'done', docker: 'done', start: 'done', ready: 'done' },
+      marks: {
+        read: 'done',
+        files: 'done',
+        docker: 'done',
+        start: 'done',
+        ready: 'done',
+        make: 'done',
+      },
       note: null,
       busy: false,
     });
+    // The code names no resource: there is nothing to make.
+    expect(names()).not.toContain('cloud.make');
   });
 
   it('stops at the files when you cancel the review, and writes nothing', async () => {
@@ -563,5 +573,201 @@ describe('one press: Deploy locally', () => {
     });
     expect(await cloud.deployLocal(REPO, 'aws')).toBe(false);
     expect(cloud.useCloud.getState().asking[REPO]).toBe('aws');
+  });
+});
+
+describe('the resources that the code needs', () => {
+  /** What `cloud.detect` adds: the resources, from the files that name them. */
+  const RESOURCES = [
+    {
+      provider: 'aws',
+      service: 'S3',
+      kind: 'bucket',
+      name: 'receipts',
+      from: 'terraform',
+      file: 'infra/main.tf',
+      line: 3,
+      sure: 'sure',
+      places: 2,
+      env: null,
+      make: true,
+    },
+    {
+      provider: 'aws',
+      service: 'SQS',
+      kind: 'queue',
+      name: 'refunds',
+      from: 'env',
+      file: 'src/main/resources/application.yml',
+      line: 7,
+      sure: 'guess',
+      places: 1,
+      env: 'REFUNDS_QUEUE_URL',
+      make: true,
+    },
+    {
+      provider: 'aws',
+      service: 'Lambda',
+      kind: 'function',
+      name: 'billing-prod-pay',
+      from: 'serverless',
+      file: 'serverless.yml',
+      line: 12,
+      sure: 'likely',
+      places: 1,
+      env: null,
+      make: false,
+    },
+    {
+      provider: 'gcp',
+      service: 'Cloud Storage',
+      kind: 'bucket',
+      name: 'media-files',
+      from: 'terraform',
+      file: 'infra/main.tf',
+      line: 9,
+      sure: 'sure',
+      places: 1,
+      env: null,
+      make: true,
+    },
+  ];
+  const run = () => cloud.useCloud.getState().deploy[REPO];
+
+  beforeEach(async () => {
+    setup();
+    answers.set('cloud.detect', () => ({ ...DETECT, resources: RESOURCES }));
+    await cloud.loadCloud(REPO);
+  });
+
+  it('reads them, with how sure Moss is and where it found each one', () => {
+    expect(contract.readResources({ resources: RESOURCES })[1]).toEqual({
+      provider: 'aws',
+      service: 'SQS',
+      kind: 'queue',
+      name: 'refunds',
+      from: 'env',
+      file: 'src/main/resources/application.yml',
+      line: 7,
+      sure: 'guess',
+      places: 1,
+      env: 'REFUNDS_QUEUE_URL',
+      make: true,
+    });
+    // An answer that is not a resource is left out; a strange certainty is a guess.
+    expect(
+      contract.readResources({
+        resources: [
+          { provider: 'ibm', service: 'S3', kind: 'bucket' },
+          { provider: 'aws', service: 'S3', kind: 'bucket', name: '', sure: 'certain', line: -1 },
+          'bucket',
+        ],
+      }),
+    ).toEqual([
+      {
+        provider: 'aws',
+        service: 'S3',
+        kind: 'bucket',
+        name: null,
+        from: '',
+        file: '',
+        line: null,
+        sure: 'guess',
+        places: 1,
+        env: null,
+        make: false,
+      },
+    ]);
+    expect(cloud.resourcesOf(entry(), 'aws').map((r) => r.name)).toEqual([
+      'receipts',
+      'refunds',
+      'billing-prod-pay',
+    ]);
+    expect(cloud.toMake(entry(), 'aws').map((r) => r.name)).toEqual(['receipts', 'refunds']);
+    expect(cloud.resourcesOf(entry(), 'gcp').map((r) => r.name)).toEqual(['media-files']);
+  });
+
+  it('makes them in the running emulator and keeps what each one became', async () => {
+    answers.set('cloud.make', () => ({
+      provider: 'aws',
+      project: 'moss-local',
+      results: [
+        { service: 'S3', kind: 'bucket', name: 'receipts', state: 'made', message: '' },
+        {
+          service: 'SQS',
+          kind: 'queue',
+          name: 'refunds',
+          state: 'failed',
+          message: 'HTTP 400: bad name',
+        },
+      ],
+      made: 1,
+      there: 0,
+      failed: 1,
+    }));
+    const report = await cloud.makeResources(REPO, 'aws');
+    expect(argsOf('cloud.make')).toEqual([{ repoId: REPO, provider: 'aws' }]);
+    expect(report).toMatchObject({ made: 1, there: 0, failed: 1 });
+    expect(entry()?.made.aws?.results[1]).toEqual({
+      service: 'SQS',
+      kind: 'queue',
+      name: 'refunds',
+      state: 'failed',
+      message: 'HTTP 400: bad name',
+    });
+    expect(entry()?.making).toBeNull();
+    // One not made: the step is not done.
+    expect(cloud.marksOf(entry(), 'aws').make).toBe('todo');
+    // A copy that stops loses what it held: what the make did is forgotten.
+    compose(0);
+    expect(await cloud.stopCloud(REPO, 'aws')).toBe(true);
+    expect(entry()?.made.aws).toBeUndefined();
+  });
+
+  it('says why when the emulator does not answer', async () => {
+    answers.set('cloud.make', () => {
+      throw new KernelCallError(
+        'E_UNAVAILABLE',
+        'AWS does not answer on port 4566. Start it first.',
+      );
+    });
+    expect(await cloud.makeResources(REPO, 'aws')).toBeNull();
+    expect(argsOf('cloud.make')).toHaveLength(1);
+    expect(entry()?.problem).toBe('AWS does not answer on port 4566. Start it first.');
+    expect(entry()?.making).toBeNull();
+  });
+
+  it('makes them as the last step of a deploy, after the emulator answers', async () => {
+    let calls = 0;
+    answers.set('cloud.make', () => {
+      // A copy that has just started does not answer at once.
+      if (++calls === 1) throw new KernelCallError('E_UNAVAILABLE', 'It does not answer yet.');
+      return {
+        results: [
+          { service: 'S3', kind: 'bucket', name: 'receipts', state: 'made', message: '' },
+          { service: 'SQS', kind: 'queue', name: 'refunds', state: 'there', message: '' },
+        ],
+      };
+    });
+    expect(await cloud.deployLocal(REPO, 'aws')).toBe(true);
+    expect(argsOf('cloud.make')).toHaveLength(2);
+    expect(run()).toMatchObject({ marks: { ready: 'done', make: 'done' }, busy: false });
+    expect(entry()?.made.aws).toMatchObject({ made: 1, there: 1, failed: 0 });
+    expect(entry()?.problem).toBeNull();
+  });
+
+  it('stops at the step when some were not made, and says so', async () => {
+    answers.set('cloud.make', () => ({
+      results: [
+        { service: 'S3', kind: 'bucket', name: 'receipts', state: 'made', message: '' },
+        { service: 'SQS', kind: 'queue', name: 'refunds', state: 'failed', message: 'HTTP 500' },
+      ],
+    }));
+    expect(await cloud.deployLocal(REPO, 'aws')).toBe(false);
+    expect(run()).toMatchObject({
+      marks: { ready: 'done', make: 'fail' },
+      note: '1 of 2 resources were not made. The list says why.',
+      busy: false,
+    });
   });
 });

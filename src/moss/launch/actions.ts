@@ -17,12 +17,14 @@
 import { kernel } from '@engine';
 import { toast } from '../../ui/toast.ts';
 import { type ActId, namedFiles } from './acts.ts';
-import { calledClouds, loadCloud, providerDef } from './cloud.ts';
+import { calledClouds, INIT_PATH, loadCloud, providerDef } from './cloud.ts';
 import {
   type CloudId,
+  type CloudResource,
   type ProposedFile,
   readFiles,
   readGitignore,
+  readResources,
   readSdks,
   type Sdk,
 } from './contract.ts';
@@ -40,7 +42,7 @@ import {
   explainPrompt,
   fixPrompt,
   launchFilesPrompt,
-  setupScriptPrompt,
+  resourcesPrompt,
   teachPrompt,
 } from './prompts.ts';
 import { useGustoView } from './view.ts';
@@ -49,11 +51,13 @@ import { useGustoView } from './view.ts';
 export const whereOfStep = (v: StepView) => `step-${v.step.id}`;
 
 /** What the code calls, or nothing when Enigma cannot say. */
-async function detectSdks(repoId: string): Promise<Sdk[]> {
+/** What the code calls and the resources that it needs (`cloud.detect`); empty when it fails. */
+async function detectCloud(repoId: string): Promise<{ sdks: Sdk[]; resources: CloudResource[] }> {
   try {
-    return readSdks(await kernel.call('cloud.detect', { repoId }, 60_000));
+    const raw = await kernel.call('cloud.detect', { repoId }, 60_000);
+    return { sdks: readSdks(raw), resources: readResources(raw) };
   } catch {
-    return [];
+    return { sdks: [], resources: [] };
   }
 }
 
@@ -146,7 +150,7 @@ export async function actOnStep(
       useGustoView.getState().openCloud();
       return;
     case 'launch': {
-      const sdks = await detectSdks(a.repoId);
+      const { sdks } = await detectCloud(a.repoId);
       const files = await proposal(a.repoId, 'cloud.files', sdks);
       if (files === null) return;
       if (!a.ready) {
@@ -238,7 +242,10 @@ export async function actOnCloud(
   const def = providerDef(cloud);
   const key = askedKey(a.repoId, CLOUD_WHERE);
   if (id === 'auto') {
-    const [sdks, files] = await Promise.all([detectSdks(a.repoId), cloudProposal(a.repoId, cloud)]);
+    const [found, files] = await Promise.all([
+      detectCloud(a.repoId),
+      cloudProposal(a.repoId, cloud),
+    ]);
     return askHelper(
       a.repoId,
       key,
@@ -246,24 +253,35 @@ export async function actOnCloud(
       'Set it up for me',
       autoSetupPrompt(
         ctx,
-        sdks.filter((s) => s.provider === cloud),
+        found.sdks.filter((s) => s.provider === cloud),
         def.name,
         def.port,
         files,
         true,
+        found.resources.filter((r) => r.provider === cloud),
       ),
       ctx.files,
       { commands: true, place, from },
     );
   }
-  if (id === 'setup') {
-    const sdks = (await detectSdks(a.repoId)).filter((s) => s.provider === cloud);
+  if (id === 'resources') {
+    const [found, files] = await Promise.all([
+      detectCloud(a.repoId),
+      cloudProposal(a.repoId, cloud),
+    ]);
+    const script = files.find((f) => f.path === INIT_PATH) ?? null;
     return askHelper(
       a.repoId,
       key,
       'write',
-      'Create the resources',
-      setupScriptPrompt(ctx, sdks, def.name),
+      'Check the resources',
+      resourcesPrompt(
+        ctx,
+        found.resources.filter((r) => r.provider === cloud),
+        def.name,
+        def.port,
+        script,
+      ),
       ctx.files,
       { commands: true, place, from },
     );

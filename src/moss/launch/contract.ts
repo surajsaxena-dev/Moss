@@ -5,6 +5,7 @@
  * - `run.start { repoId, taskId, cols, rows }` runs a task in a task terminal. Its exit code comes as
  *   the event "term.exit". `run.ports { repoId }` lists the ports that the terminals listen on.
  * - `cloud.detect`, `cloud.files`, `cloud.status` and `ship.files` serve the local cloud and Ship.
+ *   `cloud.detect` also gives the resources that the code needs; `cloud.make` makes them.
  * - `containers.compose`, `containers.compose.run` and `containers.compose.ps` start and stop the
  *   local cloud (the shapes are those of the containers calls of Rumi).
  *
@@ -153,6 +154,97 @@ export function readSdks(raw: unknown): Sdk[] {
       out.push({ provider, services: [], file: rowFile, line: rowLine });
   }
   return out.slice(0, 60);
+}
+
+/**
+ * How sure Moss is of a resource: a literal name in infrastructure code or in a call of an SDK
+ * ('sure'), a value of a setting or a default in the code ('likely'), or a name made from a sign
+ * ('guess').
+ */
+export type Certainty = 'sure' | 'likely' | 'guess';
+
+/** A resource that the code needs in its cloud (`cloud.detect`): a bucket, a queue, a table… */
+export interface CloudResource {
+  provider: CloudId;
+  /** "S3", "Pub/Sub": as the services of `cloud.detect`. */
+  service: string;
+  /** "bucket", "queue", "topic", "table", "secret"… */
+  kind: string;
+  /** null when no file names it. */
+  name: string | null;
+  /** Where Moss found it: "terraform", "cloudformation", "serverless", "cdk", "call", "settings", "env" or "sdk". */
+  from: string;
+  file: string;
+  line: number | null;
+  sure: Certainty;
+  /** How many places name it. */
+  places: number;
+  /** The setting that holds it ("ORDERS_QUEUE_URL"). */
+  env: string | null;
+  /** Moss can make it in the local cloud. */
+  make: boolean;
+}
+
+export function readResources(raw: unknown): CloudResource[] {
+  const out: CloudResource[] = [];
+  for (const r of list(obj(raw).resources).slice(0, 200)) {
+    const o = obj(r);
+    const provider = cloudIdOf(o.provider);
+    const service = str(o.service, 40).trim();
+    const kind = str(o.kind, 24).trim();
+    if (!provider || !service || !kind) continue;
+    const line = typeof o.line === 'number' && o.line > 0 ? Math.floor(o.line) : null;
+    out.push({
+      provider,
+      service,
+      kind,
+      name: str(o.name, 256).trim() || null,
+      from: str(o.from, 24).trim(),
+      file: str(o.file, 300).trim(),
+      line,
+      sure: o.sure === 'sure' || o.sure === 'likely' ? o.sure : 'guess',
+      places: typeof o.places === 'number' && o.places > 0 ? Math.floor(o.places) : 1,
+      env: str(o.env, 128).trim() || null,
+      make: o.make === true,
+    });
+  }
+  return out;
+}
+
+/** What `cloud.make` did to one resource. */
+export interface MadeResource {
+  service: string;
+  kind: string;
+  name: string;
+  /** 'made', 'there' (an earlier run made it) or 'failed'. */
+  state: 'made' | 'there' | 'failed';
+  /** What the local cloud answered, when it failed. */
+  message: string;
+}
+
+export interface MadeReport {
+  results: MadeResource[];
+  made: number;
+  there: number;
+  failed: number;
+}
+
+export function readMade(raw: unknown): MadeReport {
+  const o = obj(raw);
+  const results: MadeResource[] = [];
+  for (const r of list(o.results).slice(0, 200)) {
+    const m = obj(r);
+    const state = m.state === 'made' || m.state === 'there' ? m.state : 'failed';
+    results.push({
+      service: str(m.service, 40).trim(),
+      kind: str(m.kind, 24).trim(),
+      name: str(m.name, 256).trim(),
+      state,
+      message: str(m.message, 400).trim(),
+    });
+  }
+  const count = (s: MadeResource['state']) => results.filter((r) => r.state === s).length;
+  return { results, made: count('made'), there: count('there'), failed: count('failed') };
 }
 
 /** A file that Moss proposes to write: its path, its text and why. */

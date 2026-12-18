@@ -82,8 +82,11 @@ const fn svc(provider: &'static str, service: &'static str, patterns: &'static [
 
 const SERVICES: &[ServiceSign] = &[
     // AWS packages that do not follow the pattern "<prefix><service>".
-    svc("aws", "S3", &["@aws-sdk/lib-storage", "@aws-sdk/s3-request-presigner", "software.amazon.awssdk.transfer.s3", "software.amazon.awssdk.s3"]),
-    svc("aws", "DynamoDB", &["@aws-sdk/lib-dynamodb", "software.amazon.awssdk.enhanced.dynamodb", "com.amazonaws.services.dynamodbv2"]),
+    svc("aws", "S3", &["@aws-sdk/lib-storage", "@aws-sdk/s3-request-presigner", "software.amazon.awssdk.transfer.s3", "software.amazon.awssdk.s3", "io.awspring.cloud.s3"]),
+    svc("aws", "DynamoDB", &["@aws-sdk/lib-dynamodb", "software.amazon.awssdk.enhanced.dynamodb", "com.amazonaws.services.dynamodbv2", "io.awspring.cloud.dynamodb"]),
+    // Spring Cloud AWS, by the packages that its code imports.
+    svc("aws", "SQS", &["io.awspring.cloud.sqs"]),
+    svc("aws", "SNS", &["io.awspring.cloud.sns"]),
     // Azure
     svc("azure", "Blob Storage", &["@azure/storage-blob", "com.azure.storage.blob", "azure-storage-blob", "azure.storage.blob", "azure-sdk-for-go/sdk/storage/azblob"]),
     svc("azure", "Queue Storage", &["@azure/storage-queue", "com.azure.storage.queue", "azure-storage-queue", "azure.storage.queue", "azure-sdk-for-go/sdk/storage/azqueue"]),
@@ -502,6 +505,11 @@ fn is_manifest(file: &str) -> bool {
 
 /// The source files of a project, sorted: the walk follows .gitignore and skips the folders of tools.
 pub fn source_files(tree: &Tree, max: usize, deadline: Instant) -> Vec<String> {
+    walk_files(tree, max, deadline, |name| eco_of_file(name).is_some())
+}
+
+/// The files of a project whose name `keep` takes, sorted, by the same walk as `source_files`.
+pub fn walk_files(tree: &Tree, max: usize, deadline: Instant, keep: impl Fn(&str) -> bool) -> Vec<String> {
     let root = tree.root().to_path_buf();
     let walk = ignore::WalkBuilder::new(&root)
         .hidden(false)
@@ -534,7 +542,7 @@ pub fn source_files(tree: &Tree, max: usize, deadline: Instant) -> Vec<String> {
             continue;
         }
         let Some(name) = entry.file_name().to_str() else { continue };
-        if eco_of_file(name).is_none() {
+        if !keep(name) {
             continue;
         }
         if let Some(rel) = enigma_core::paths::rel_of(&root, entry.path()) {

@@ -372,7 +372,7 @@ async fn cloud_detect_shows_the_file_of_each_service_and_skips_tool_folders() {
     assert_eq!(names, ["aws", "gcp"]);
     // No cloud.
     let rig = Rig::with_files(&[("README.md", "boto3 and aws are words here")]);
-    assert_eq!(rig.ok("cloud.detect", json!({ "repoId": rig.id() })).await, json!({ "providers": [] }));
+    assert_eq!(rig.ok("cloud.detect", json!({ "repoId": rig.id() })).await, json!({ "providers": [], "resources": [] }));
     assert_eq!(rig.err("cloud.detect", json!({ "repoId": "bad" })).await.code, "E_INVALID");
     assert_eq!(rig.err("cloud.detect", json!({ "repoId": "r_zzzzzzzzzz" })).await.code, "E_NOT_FOUND");
 }
@@ -420,6 +420,52 @@ async fn cloud_files_golden() {
     let rig = Rig::new(Opts { files: &[("README.md", "")], docker: false, ..Default::default() });
     let v = rig.ok("cloud.files", json!({ "repoId": rig.id(), "providers": ["gcp"] })).await;
     golden("cloud-gcp-no-run", &render(&v));
+}
+
+#[tokio::test]
+async fn the_resources_from_detect_to_files_to_make() {
+    let rig = Rig::with_files(&[
+        ("pom.xml", SPRING_POM),
+        ("src/main/java/com/shop/Store.java", "import software.amazon.awssdk.services.s3.S3Client;\nclass Store {\n  void put() { PutObjectRequest.builder().bucket(\"receipts\").key(\"k\"); }\n}\n"),
+        ("src/main/java/com/shop/Events.java", "import software.amazon.awssdk.services.sqs.SqsClient;\nclass Events {\n  String url = System.getenv(\"REFUNDS_QUEUE_URL\");\n}\n"),
+        ("infra/main.tf", "resource \"aws_dynamodb_table\" \"orders\" {\n  name     = \"orders\"\n  hash_key = \"orderId\"\n  attribute {\n    name = \"orderId\"\n    type = \"S\"\n  }\n}\nresource \"google_storage_bucket\" \"media\" {\n  name = \"media-files\"\n}\n"),
+    ]);
+    let v = rig.ok("cloud.detect", json!({ "repoId": rig.id() })).await;
+    let rows: Vec<(String, String, String, String)> = v["resources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (r["provider"].as_str().unwrap().to_owned(), r["service"].as_str().unwrap().to_owned(), r["name"].as_str().unwrap_or("-").to_owned(), r["sure"].as_str().unwrap().to_owned()))
+        .collect();
+    let row = |p: &str, s: &str, n: &str, c: &str| (p.to_owned(), s.to_owned(), n.to_owned(), c.to_owned());
+    assert_eq!(
+        rows,
+        [row("aws", "S3", "receipts", "sure"), row("aws", "SQS", "refunds", "guess"), row("aws", "DynamoDB", "orders", "sure"), row("gcp", "Cloud Storage", "media-files", "sure")],
+        "{v}"
+    );
+    let table = &v["resources"][2];
+    assert_eq!((table["file"].as_str(), table["line"].as_u64(), table["hash"]["name"].as_str(), table["make"].as_bool()), (Some("infra/main.tf"), Some(1), Some("orderId"), Some(true)));
+    // Google Cloud shows in Terraform only: it is a cloud of the project too.
+    let providers: Vec<&str> = v["providers"].as_array().unwrap().iter().map(|p| p["provider"].as_str().unwrap()).collect();
+    assert_eq!(providers, ["aws", "gcp"]);
+
+    let files = rig.ok("cloud.files", json!({ "repoId": rig.id(), "providers": ["aws"] })).await;
+    let text = |path: &str| files["files"].as_array().unwrap().iter().find(|f| f["path"] == path).map(|f| f["text"].as_str().unwrap().to_owned());
+    let init = text("scripts/local-cloud-init.sh").unwrap();
+    assert!(init.contains("create 'S3 bucket receipts' PUT \"$aws/receipts\""), "{init}");
+    assert!(init.contains("create 'DynamoDB table orders' POST") && init.contains("\"AttributeName\":\"orderId\""));
+    assert!(!init.contains("media-files"), "only the clouds asked for");
+    assert!(text(".env.local").unwrap().ends_with("REFUNDS_QUEUE_URL=http://localhost:4566/000000000000/refunds\n"));
+
+    assert_eq!(rig.err("cloud.make", json!({ "repoId": rig.id(), "provider": "nope" })).await.code, "E_INVALID");
+    assert_eq!(rig.err("cloud.make", json!({ "repoId": rig.id(), "provider": "aws", "names": ["x"] })).await.code, "E_INVALID");
+    // A cloud with nothing to make answers at once, with no request.
+    let none = rig.ok("cloud.make", json!({ "repoId": rig.id(), "provider": "oci" })).await;
+    assert_eq!((none["made"].as_u64(), none["results"].as_array().map(Vec::len)), (Some(0), Some(0)));
+    // A local cloud that does not run: Moss says so.
+    if std::net::TcpStream::connect("127.0.0.1:4566").is_err() {
+        assert_eq!(rig.err("cloud.make", json!({ "repoId": rig.id(), "provider": "aws" })).await.code, "E_UNAVAILABLE");
+    }
 }
 
 #[tokio::test]
@@ -541,8 +587,14 @@ async fn ship_files_know_what_is_there() {
 /// the lines of a real cloud and runs none of them.
 #[tokio::test]
 async fn the_proposed_scripts_are_valid_shell() {
-    let rig = Rig::with_files(&[("go.mod", "module x\ngo 1.22\n"), ("main.go", "package main\n"), ("compose.local.yml", "services: {}\n")]);
+    let rig = Rig::with_files(&[
+        ("go.mod", "module x\ngo 1.22\n"),
+        ("main.go", "package main\n"),
+        ("compose.local.yml", "services: {}\n"),
+        ("infra/main.tf", "resource \"aws_s3_bucket\" \"a\" {\n  bucket = \"files\"\n}\nresource \"azurerm_storage_queue\" \"q\" {\n  name = \"jobs\"\n}\nresource \"google_pubsub_topic\" \"t\" {\n  name = \"events\"\n}\n"),
+    ]);
     let cloud = rig.ok("cloud.files", json!({ "repoId": rig.id(), "providers": ["aws", "azure", "gcp", "oci"], "heavy": true })).await;
+    assert!(cloud["files"].as_array().unwrap().iter().any(|f| f["path"] == "scripts/local-cloud-init.sh"));
     let ship = rig.ok("ship.files", json!({ "repoId": rig.id() })).await;
     let scripts = rig.dir.path().join("scripts");
     std::fs::create_dir_all(&scripts).unwrap();

@@ -11,7 +11,7 @@
  * the whole text instead: the page shows those in the preview. Text from the
  * assistant is data: the views render it as Markdown elements, never as HTML.
  */
-import type { ProposedFile, Sdk } from './contract.ts';
+import type { Certainty, CloudResource, ProposedFile, Sdk } from './contract.ts';
 import { safePath } from './diff.ts';
 import type { StepView } from './model.ts';
 import { whereOf } from './model.ts';
@@ -178,22 +178,51 @@ export function deployPrompt(c: StepContext, proposal: readonly ProposedFile[]):
     .join('\n');
 }
 
-export function setupScriptPrompt(
+const SURE_WORDS: Record<Certainty, string> = { sure: 'sure', likely: 'likely', guess: 'a guess' };
+
+/** The resources that Moss read in the code, one line each: kind, name, how sure, where. */
+function resourceLines(resources: readonly CloudResource[]): string {
+  return resources
+    .slice(0, 80)
+    .map((r) => {
+      const where = r.file ? ` at ${r.file}${r.line ? `:${r.line}` : ''}` : '';
+      const setting = r.env ? `, setting ${r.env}` : '';
+      return `- ${r.service} ${r.kind} ${r.name ?? '(no name found)'}: ${SURE_WORDS[r.sure]}, from ${r.from}${where}${setting}`;
+    })
+    .join('\n');
+}
+
+/**
+ * Check the resources that Moss predicted for one cloud: confirm, correct or drop each one, add
+ * the missing ones, keep scripts/local-cloud-init.sh and .env.local in step, and make them.
+ */
+export function resourcesPrompt(
   c: StepContext,
-  sdks: readonly Sdk[],
+  resources: readonly CloudResource[],
   providerName: string,
+  port: number,
+  script: ProposedFile | null,
 ): string {
   return [
-    `The code of this repo calls ${providerName} services. Find the names of the resources that it expects (buckets, queues, tables) in its code.`,
-    `Write a short script scripts/local-cloud-init.sh that makes these resources on the local ${providerName} each time it starts, and does nothing for a resource that exists. Use the endpoint of the local cloud.`,
-    'When the local cloud runs, run the script once with your shell tool to make the resources (I approve the command); else say how to run it.',
+    `Check the resources that the code of this repo needs in the local ${providerName} on port ${port}: buckets, queues, topics, tables, secrets.`,
+    'Moss read the list below from the infrastructure code, the SDK calls and the settings. For each one, confirm it, correct its name or drop it, and say why in a few words with the file and line. Add each resource that the code needs and the list misses, with its file and line. "(no name found)" is a service in use: find the name in the code or the settings.',
+    'Then write scripts/local-cloud-init.sh so that it makes exactly the checked resources against the local endpoint each time it runs, does nothing for a resource that exists, and stays plain POSIX sh, in the style of the script below. Keep .env.local in step: one setting for each resource that the code reads from its settings, with its local name or address.',
+    `When the local ${providerName} runs, run \`bash scripts/local-cloud-init.sh\` and say what it made; else say how to run it.`,
     FILE_RULES,
+    RUN_RULES,
     FORMAT,
     '',
-    sdks.map((s) => `- ${s.provider}: ${s.services.join(', ')} (${s.file})`).join('\n'),
+    resources.length
+      ? `The resources that Moss found:\n${resourceLines(resources)}`
+      : `Moss found no resource for ${providerName}: look in the code for the ones that it needs.`,
+    script
+      ? `The script that Moss proposes, to keep or tailor:\nFile: ${script.path}\n\`\`\`sh\n${script.text}\n\`\`\``
+      : '',
     '',
     describe(c),
-  ].join('\n');
+  ]
+    .filter((l) => l !== '')
+    .join('\n');
 }
 
 export function teachPrompt(providerName: string, repo: string): string {
@@ -225,11 +254,14 @@ export function autoSetupPrompt(
   port: number,
   proposal: readonly ProposedFile[],
   canRun: boolean,
+  resources: readonly CloudResource[] = [],
 ): string {
   return [
     `Set up the local ${providerName} for this repo on this Mac and start it, so the app runs against it. Work in this order:`,
     `1. Make sure compose.local.yml has the local ${providerName} at a fixed image version (never "latest") with its port bound to 127.0.0.1:${port}, and .env.local has the addresses that the code reads.`,
-    '2. Find the resources that the code expects (buckets, queues, tables, topics) and write scripts/local-cloud-init.sh, which makes them against the local endpoint each time it runs and does nothing for a resource that exists.',
+    resources.length
+      ? '2. Check the resources that Moss found (the list below): confirm, correct or drop each one, add the ones that it misses, and write scripts/local-cloud-init.sh, which makes them against the local endpoint each time it runs and does nothing for a resource that exists.'
+      : '2. Find the resources that the code expects (buckets, queues, tables, topics) and write scripts/local-cloud-init.sh, which makes them against the local endpoint each time it runs and does nothing for a resource that exists.',
     canRun
       ? `3. Start it with \`docker compose -f compose.local.yml up -d\`, wait until it answers on port ${port}, then run \`bash scripts/local-cloud-init.sh\`.`
       : '3. Do not run any command: say the two commands that start it and make the resources.',
@@ -244,6 +276,7 @@ export function autoSetupPrompt(
           .map((s) => `- ${s.provider}: ${s.services.join(', ') || 'a service'} (${s.file})`)
           .join('\n')
       : '- none found: set up a small example resource to learn with',
+    resources.length ? `The resources that Moss found:\n${resourceLines(resources)}` : '',
     proposal.length
       ? `The files that Moss proposes, to keep or tailor:\n${proposal.map((f) => `File: ${f.path}\n\`\`\`\n${f.text}\n\`\`\``).join('\n')}`
       : '',

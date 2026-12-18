@@ -14,7 +14,6 @@ import { useAccess } from '../../kernel/access.ts';
 import { Metal, Orb } from '../../ui/fx/index.ts';
 import { Glyph } from '../../ui/icons.tsx';
 import { type LayoutProps, SideView, useSidePane } from '../chrome.tsx';
-import { openFile } from '../docs.ts';
 import { useDialogFocus } from '../focus.ts';
 import { useSheetKeys } from '../Guard.tsx';
 import { Docking } from '../layout/index.ts';
@@ -46,7 +45,7 @@ import { LaunchStatus } from './Status.tsx';
 import { StepConsole, useNow } from './StepPanel.tsx';
 import { LaunchSteps } from './Steps.tsx';
 import { ViewSwitch } from './Switch.tsx';
-import { useGustoView } from './view.ts';
+import { openInCode, useGustoView } from './view.ts';
 
 const NONE: never[] = [];
 
@@ -64,12 +63,6 @@ function useRepoFiles(repoId: string): string[] {
     };
   }, [repoId]);
   return files;
-}
-
-/** Open a file of the repo in the code view, at its line. */
-function openInCode(repoId: string, path: string, line: number | null): void {
-  useGustoView.getState().setView('code');
-  void openFile(repoId, path, line ?? undefined);
 }
 
 function StartOverSheet({ onNo, onYes }: { onNo: () => void; onYes: () => void }) {

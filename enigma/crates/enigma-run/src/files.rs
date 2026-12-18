@@ -1,5 +1,6 @@
-//! The files that Moss proposes for the local cloud: `compose.local.yml`, `.env.local` and
-//! `scripts/run-local.sh`. These functions only make text. The screens show a preview, and save
+//! The files that Moss proposes for the local cloud: `compose.local.yml`, `.env.local`,
+//! `scripts/run-local.sh` and `scripts/local-cloud-init.sh` (the resources that the code needs).
+//! These functions only make text. The screens show a preview, and save
 //! the files with `fs.write` under the consent "write".
 //!
 //! Safe by default: the images have a fixed version, the ports open on 127.0.0.1 only, the values
@@ -7,6 +8,7 @@
 //! you turn on "services that run their own containers".
 
 use crate::emulators::Emulator;
+use crate::resources::{self, Resource};
 use serde::Serialize;
 
 /// A file that Moss proposes. Nothing is written by the call that makes it.
@@ -122,7 +124,9 @@ fn env_block(e: &Emulator) -> (Vec<String>, Vec<String>) {
     }
 }
 
-pub fn env_local(providers: &[&Emulator]) -> Proposed {
+/// `.env.local`. `names` are the settings that name the resources of the local cloud
+/// (`ORDERS_QUEUE_URL=http://localhost:4566/000000000000/orders`).
+pub fn env_local(providers: &[&Emulator], names: &[(String, String)]) -> Proposed {
     let mut lines = vec![
         "# Moss: settings for the local cloud on this Mac. They open nothing real.".to_owned(),
         "# Keep real keys out of this file, and keep this file out of git: add \".env.local\" to .gitignore.".to_owned(),
@@ -133,6 +137,12 @@ pub fn env_local(providers: &[&Emulator]) -> Proposed {
         lines.push(String::new());
         lines.extend(block);
         explain.extend(words);
+    }
+    if !names.is_empty() {
+        lines.push(String::new());
+        lines.push("# The resources that your code reads from its settings, in the local cloud".to_owned());
+        lines.extend(names.iter().map(|(k, v)| format!("{k}={v}")));
+        explain.push("The last block gives each setting that names a bucket, a queue or a table the one of the local cloud, so your code finds it there.".to_owned());
     }
     explain.push("127.0.0.1 in the compose file keeps the local cloud closed to other computers on your network.".to_owned());
     let mut text = lines.join("\n");
@@ -173,6 +183,9 @@ pub fn run_local(providers: &[&Emulator], engine: &str, run: Option<&RunLine>) -
     text.push_str("    esac\n");
     text.push_str("  done < .env.local\n");
     text.push_str("fi\n\n");
+    text.push_str("if [ -f scripts/local-cloud-init.sh ]; then\n");
+    text.push_str("  sh scripts/local-cloud-init.sh || echo \"Some resources were not made: see above.\" >&2\n");
+    text.push_str("fi\n\n");
     let start = match run {
         Some(r) if r.folder.is_empty() => format!("exec {}\n", r.command),
         Some(r) => format!("cd {} && exec {}\n", crate::util::shell_word(&r.folder), r.command),
@@ -184,6 +197,7 @@ pub fn run_local(providers: &[&Emulator], engine: &str, run: Option<&RunLine>) -
         format!("{engine} compose -f compose.local.yml up -d starts the local cloud in the background."),
         "The loop waits, for at most a minute, until each local cloud answers on its port.".to_owned(),
         "The next block reads each setting of .env.local, so the app that starts next sees them.".to_owned(),
+        "Then scripts/local-cloud-init.sh, when it is there, makes the buckets, queues and tables that your code needs.".to_owned(),
     ];
     explain.push(match run {
         Some(r) => format!("The last line starts the app with {}.", r.command),
@@ -197,9 +211,16 @@ pub fn run_local(providers: &[&Emulator], engine: &str, run: Option<&RunLine>) -
     }
 }
 
-/// The files for the local cloud of these providers, in the order that they are shown.
-pub fn cloud_files(providers: &[&Emulator], heavy: bool, engine: &str, run: Option<&RunLine>) -> Vec<Proposed> {
-    vec![compose_local(providers, heavy, engine), env_local(providers), run_local(providers, engine, run)]
+/// The files for the local cloud of these providers, in the order that they are shown. The script
+/// that makes the resources comes last, when Moss can make any.
+pub fn cloud_files(providers: &[&Emulator], heavy: bool, engine: &str, run: Option<&RunLine>, found: &[Resource]) -> Vec<Proposed> {
+    let mut out = vec![
+        compose_local(providers, heavy, engine),
+        env_local(providers, &resources::env_lines(found, providers)),
+        run_local(providers, engine, run),
+    ];
+    out.extend(resources::init_script(found, providers));
+    out
 }
 
 #[cfg(test)]
@@ -227,13 +248,14 @@ mod tests {
     #[test]
     fn the_env_file_has_dummy_values_only() {
         let all: Vec<&Emulator> = EMULATORS.iter().collect();
-        let p = env_local(&all);
+        let p = env_local(&all, &[("ORDERS_QUEUE_URL".to_owned(), "http://localhost:4566/000000000000/orders".to_owned())]);
         assert!(p.text.contains("AWS_ENDPOINT_URL=http://localhost:4566"));
         assert!(p.text.contains("AWS_ACCESS_KEY_ID=local"));
         assert!(p.text.contains("STORAGE_EMULATOR_HOST=http://localhost:4588"));
         assert!(p.text.contains("# client.setEndpoint(\"http://localhost:4599\")"));
         assert!(p.text.contains("BlobEndpoint=http://localhost:4577/devstoreaccount1;"));
         assert!(p.text.contains(".gitignore"));
+        assert!(p.text.ends_with("ORDERS_QUEUE_URL=http://localhost:4566/000000000000/orders\n"));
         // Each setting line is NAME=value with no quotes, so the env files of Docker read it as it is.
         for line in p.text.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
             assert!(line.contains('=') && !line.contains('"') && !line.contains('\''), "{line}");
@@ -247,6 +269,7 @@ mod tests {
         let p = run_local(&[aws], "docker", Some(&RunLine { folder: "backend".into(), command: "./mvnw spring-boot:run".into() }));
         assert!(p.text.starts_with("#!/bin/sh\n") && p.text.contains("for port in 4566; do"));
         assert!(p.text.ends_with("cd backend && exec ./mvnw spring-boot:run\n"));
+        assert!(p.text.contains("if [ -f scripts/local-cloud-init.sh ]; then\n  sh scripts/local-cloud-init.sh"));
         let p = run_local(&[aws], "podman", None);
         assert!(p.text.contains("podman compose -f compose.local.yml up -d") && p.text.contains("Start your app now"));
     }

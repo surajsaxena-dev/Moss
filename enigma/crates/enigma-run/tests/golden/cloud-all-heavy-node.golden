@@ -111,11 +111,16 @@ if [ -f .env.local ]; then
   done < .env.local
 fi
 
+if [ -f scripts/local-cloud-init.sh ]; then
+  sh scripts/local-cloud-init.sh || echo "Some resources were not made: see above." >&2
+fi
+
 exec npm run dev
 ----- explain -----
 - cd "$(dirname "$0")/.." goes to the folder of the project, wherever you start the script from.
 - docker compose -f compose.local.yml up -d starts the local cloud in the background.
 - The loop waits, for at most a minute, until each local cloud answers on its port.
 - The next block reads each setting of .env.local, so the app that starts next sees them.
+- Then scripts/local-cloud-init.sh, when it is there, makes the buckets, queues and tables that your code needs.
 - The last line starts the app with npm run dev.
 

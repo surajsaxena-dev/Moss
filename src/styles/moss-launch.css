@@ -2067,10 +2067,10 @@
   line-height: 18px;
 }
 
-/* The five steps of a deploy, each with a mark and its state in a word. */
+/* The six steps of a deploy, each with a mark and its state in a word. */
 .lp-pipe {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0;
   margin: 0;
   padding: 0;
@@ -2193,6 +2193,205 @@
 
 .lp-pipe li.is-fail .lp-pipe-text em {
   color: var(--tw-bad);
+}
+
+/* What the code needs: each resource with how sure Moss is, where it was found and its state. */
+.lp-needs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--tw-line);
+}
+
+.lp-needs-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lp-needs-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.lp-needs-sub {
+  margin: 0;
+  color: var(--tw-ink-2);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.lp-needs-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0;
+  color: var(--tw-ink-3);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.lp-needs-key .lp-need-sure:not(:first-child) {
+  margin-left: 8px;
+}
+
+.lp-needs-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lp-needs-svc {
+  margin: 0 0 2px;
+  color: var(--tw-ink-3);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.lp-needs-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-need {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto minmax(0, auto) auto;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 32px;
+  padding: 4px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--tw-line) 60%, transparent);
+  font-size: 12px;
+}
+
+.lp-need:last-child {
+  border-bottom: 0;
+}
+
+.lp-need-kind {
+  color: var(--tw-ink-2);
+}
+
+.lp-need-name {
+  overflow: hidden;
+  font: 12px / 18px var(--tw-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lp-need-name.is-none {
+  color: var(--tw-ink-3);
+  font-family: inherit;
+  font-style: italic;
+}
+
+/* How sure Moss is: a guess has a dashed edge, as a line drawn in pencil. */
+.lp-need-sure {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.lp-need-sure.is-sure {
+  background: color-mix(in srgb, var(--tw-ok) 14%, transparent);
+  color: var(--tw-ok);
+}
+
+.lp-need-sure.is-likely {
+  background: var(--hue-soft);
+  color: var(--tw-hue-text);
+}
+
+.lp-need-sure.is-guess {
+  border-color: var(--tw-ink-3);
+  border-style: dashed;
+  color: var(--tw-ink-2);
+}
+
+.lp-need-from {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tw-ink-2);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.lp-need-from {
+  cursor: pointer;
+  transition: color 160ms var(--tw-curve);
+}
+
+button.lp-need-from:hover {
+  color: var(--tw-hue-text);
+  text-decoration: underline;
+}
+
+button.lp-need-from:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--hue);
+  outline-offset: 2px;
+}
+
+.lp-need-state {
+  font-size: 11px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.lp-need-state.is-ok {
+  color: var(--tw-ok);
+}
+
+.lp-need-state.is-bad {
+  color: var(--tw-bad);
+}
+
+.lp-need-state.is-dim {
+  color: var(--tw-ink-3);
+}
+
+.lp-need-state.is-todo {
+  color: var(--tw-hue-text);
+}
+
+.lp-need-why {
+  grid-column: 1 / -1;
+  color: var(--tw-bad);
+  font-size: 11px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.lp-needs-other {
+  margin: 0;
+}
+
+.lp-needs-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lp-needs-done {
+  color: var(--tw-ink-2);
+  font-size: 12px;
 }
 
 .lp-deploy-acts {
@@ -2616,6 +2815,7 @@
   .lp-pick-btn,
   .lp-pipe-dot,
   .lp-pipe li::after,
+  button.lp-need-from,
   .lp-topo-node,
   .lp-more > summary::before {
     transition-duration: 1ms;
@@ -2650,7 +2850,31 @@
   }
 }
 
+@media (max-width: 1100px) {
+  .lp-pipe {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+
+  .lp-pipe li:nth-child(3n)::after {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
+  .lp-need {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .lp-need-name {
+    flex: 1 1 140px;
+  }
+
+  .lp-need-why {
+    flex-basis: 100%;
+  }
+
   .lp-scroll {
     padding: 18px 16px 16px;
   }
