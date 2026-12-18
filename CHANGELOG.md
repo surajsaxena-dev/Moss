@@ -29,7 +29,14 @@ of your Mac from Pulse.
   question. The panel has Stop, sessions that are kept and grouped, Markdown answers and MCP
   servers, and each question costs fewer tokens: the turn shows the old cost struck through and
   what you saved.
-- **Local cloud.** One click deploys it, and the local services have plain names.
+- **Local cloud.** One click deploys it, and the local services have plain names. Moss reads the
+  buckets, queues, topics, tables and secrets that your code needs from Terraform, CloudFormation,
+  serverless.yml, the AWS CDK, the calls of the SDKs and the settings, says how sure it is of each
+  one and where it found it, and makes them in the local cloud as the last step of a deploy. The
+  assistant can check the list and keep `scripts/local-cloud-init.sh` in step.
+- **Find Anything.** ⌘T finds a class, a function or a method in the whole project, and ⇧⌘O or
+  ⌘F12 in the file in front, from one index that Enigma keeps up to date. A result opens at its
+  line.
 - **Extensions.** One that keeps your sign-in (Claude Code, only its signed build from Open VSX)
   runs in a room of its own, whose fence opens that sign-in and nothing else.
 - **Pulse.** Requests send files of your Mac: a body file, the files of a form, and the files of a
