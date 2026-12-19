@@ -69,5 +69,8 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: Help › Show the Logs in Finder. Paste only the lines around the problem.
+      description: >-
+        Help › Show the Logs in Finder, then open moss.log. Paste only the lines around the problem.
+        The log holds no links, tokens or file contents, but an error line can name a file of your
+        project: take out what is private.
       render: text

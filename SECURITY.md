@@ -2,7 +2,7 @@
 
 Moss reads your code, runs it, and works with AI assistants on your Mac. This file says what Moss protects, how it protects it, and what no app can protect.
 
-Moss 1.0 is one Mac app:
+Moss is one Mac app:
 - **The engine** is Enigma, written in Rust, inside Moss.app.
 - **The screens** are TypeScript and React, shown by the Mac's own WebKit.
 
@@ -27,7 +27,9 @@ There is no other server, no Node.js runtime and no browser engine of its own.
 
 - **Encrypted drafts and private data.** Your unsaved drafts and Moss's private data are encrypted with AES-256-GCM. The 256-bit key lives in your login Keychain (`dev.moss.enigma`), readable only by Moss. Each record is bound to its place, so a record cannot be moved to another one.
 - **The vault.** The secrets that you give Moss (API keys, tokens of web requests) live in your Keychain (`dev.moss.enigma.vault`). Saving one needs a dialog. No call of the screens ever gets a value back.
-- **Masked output.** The values of your secrets are masked in the output of debug runs, test runs, notebooks and container logs, and in web answers. Terminal output is not masked yet.
+- **Masked output.** The values of your vault are masked in the output of debug runs, test runs, proof runs, notebooks and container logs, in web answers, and in what you send to an assistant: your words, the lines that you select and the text files that you drop.
+  - Masking covers only the values in Moss's vault, each of at least 6 characters, and only where they show as they are. A secret that is not in the vault, or a value that is cut, encoded or split, is not found.
+  - Not masked: terminals, the editor, the files that an assistant reads and the output of its commands, a dropped image or other binary file, and the audit log of the Auto mode.
 
 ## The network
 
@@ -40,7 +42,7 @@ Enigma talks to the network only for these, each with its own rules:
 | The security check of a project | Only after you allow it. It sends package names, ecosystems and versions to OSV.dev, nothing else. |
 | Web requests of Pulse | Only to hosts that you allowed for that project. No redirects followed, no cookies kept, no proxy. A secret goes only to a host that you allowed it for. |
 | Git fetch, pull, push and clone | Through your own git and its sign-in. |
-| Assistants | Through their own programs (Claude Code, Codex, the Antigravity CLI), with their own sign-in. |
+| Assistants | Through their own programs (Claude Code, Codex, the Antigravity CLI), with their own sign-in, not through Enigma. What goes to the provider: your words, the lines and files that you give it, the files that it reads, the output of its commands, and the name and path of the repo. Moss keeps a sealed record for each day of what went where: the provider, the model, the tokens and the paths of the files that went through Moss, but no text. |
 
 **Quantum-safe key exchange.**
 - All of Enigma's own connections use rustls with TLS 1.3. They offer the hybrid post-quantum key exchange X25519MLKEM768 first.
@@ -50,13 +52,18 @@ Enigma talks to the network only for these, each with its own rules:
 ## Programs that Moss runs
 
 - **No shell for Moss's own commands.** Commands that Moss builds itself start with argument lists. Terminals run your login shell, and tasks of your project run there, with a clean environment.
-- **Assistants never decide.** Every tool call of an assistant comes to Enigma.
+- **Moss decides what an assistant asks of it.** A change and a command of an assistant come to Enigma, and the mode of the session decides. An assistant never writes a file itself.
   - Plan writes nothing and runs nothing.
-  - Ask shows each change and asks for each command.
-  - Keep writes changes as they come, undoably.
-  - Auto also runs a fixed list of read-only commands (`git status`, `git diff`, `ls`, `grep`) with checked arguments, and logs each step.
-  
-  The assistants' own auto and "skip permissions" modes are never turned on. Assistants never read secret files such as `.env`, because what they read goes to their provider. Ultracode stays off until its sub-agents can be shown to pass the same checks.
+  - Ask shows each change as a card and asks for each command.
+  - Keep writes changes as they come, undoably. Commands still ask. It needs "Allow changes".
+  - Auto also runs a fixed list of read-only commands (`git status`, `git diff`, `ls`, `grep`) with checked arguments, inside the project, and logs each step to `~/Library/Application Support/dev.moss.ide/enigma/assist/auto.log` (readable only by you, not masked). It needs "Allow changes" and "Allow terminals".
+  - In any mode but Plan, "Allow this command for this chat" lets that exact command run again in the session without asking. Every command needs "Allow terminals", and it runs as you, with no sandbox.
+
+  The assistants' own auto and "skip permissions" modes are never turned on. Ultracode stays off until its sub-agents can be shown to pass the same checks.
+- **Reads, by assistant.** What an assistant reads goes to its provider.
+  - Claude Code and Antigravity read through Enigma's checks: only the project, and never a secret file such as `.env`.
+  - Codex reads with its own commands, in its own read-only sandbox with no network. Moss does not check these reads: Codex can read other files of your user, secret files too. Only a command that leaves its sandbox comes to Moss. The consent dialog of Codex says so.
+- **What Moss does not check.** Each assistant program runs as you, with a clean environment but without the macOS sandbox of the extensions. Its own connection to its provider, its own sign-in and files of credentials, the MCP servers that you turn on (a server with a program runs it with your rights, and needs "Allow terminals"), and what a program of your own does by itself are outside Moss's checks.
 - **The code of an extension runs apart, behind a fence.** Color themes, file icons and snippets are only data. Code runs in a Node.js process of its own for each project, never in the screens and never in Enigma.
   - It needs three things from you: the dialog of its install, and the consents of the project for changes and for terminals. Take one back, and its process ends.
   - The fence is the sandbox of macOS. The process can't read your SSH, GPG, cloud, Docker, Kubernetes and GitHub keys, your keychains, your browsers, your mail, your messages, or the data of Moss. It can't write your shell start files, your Git settings, your launch agents or your apps.
@@ -82,7 +89,8 @@ Enigma talks to the network only for these, each with its own rules:
 
 ## The app itself
 
-- **Signed, with the hardened runtime.** Moss.app is signed ad hoc with the hardened runtime. The engine is compiled native code, stripped of symbols. The screens are built into the app.
+- **Signed, with the hardened runtime.** Moss.app is signed ad hoc with the hardened runtime. The engine is compiled native code, stripped of symbols. The screens are built into the app. An ad-hoc signature has no Developer ID: it shows that the app has not changed since it was signed, not who signed it.
+- **Not notarized.** Apple has not notarized Moss.app and no notarization ticket is stapled to it, so Gatekeeper refuses its first start until you open it by hand once (Install in the README). The tamper lock below is Moss's own check of its files with its own publisher keys. It is not Apple's notarization and does not replace it.
 - **The tamper lock.** At each start, before the engine or a window, Moss.app checks every file and link of itself against a list signed with two keys: Ed25519, and ML-DSA-65 (FIPS 204, quantum-safe).
   - The list covers 114 files (64 MB), including the bundled TypeScript server that Moss runs.
   - A missing, added or changed file, or a list signed by another key, stops the app with "Moss is damaged", with no override. A forger must break both signatures.
@@ -105,3 +113,5 @@ Enigma talks to the network only for these, each with its own rules:
 ## Report a problem
 
 Do not open a public issue for a security problem. Report it privately: in the Security tab of this repository, choose [Report a vulnerability](../../security/advisories/new). Give the steps that show the problem, the version of Moss and your macOS version. Only the maintainer sees the report, and you will get an answer within 7 days.
+
+If the Security tab shows no Report a vulnerability button, open an issue that asks for a private way to report, and say nothing about the problem itself in it.
