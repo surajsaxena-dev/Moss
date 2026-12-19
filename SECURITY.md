@@ -97,7 +97,7 @@ Enigma talks to the network only for these, each with its own rules:
   - The check takes about 25 ms.
   - It leaves out only the code signature of the app and the signature part of the main program (codesign covers them), and Finder's `.DS_Store` files.
   - A release build that has lost its list refuses to start too.
-- **Updates.** A new version installs only when two checks pass. The update file has to carry both signatures from the keys inside the installed app. The new app then has to pass the tamper lock with those same keys. If either check fails, the app you have stays as it is. Moss asks before it installs and restarts. You can turn off the daily check in the Moss menu. Moss 1.1 is built with no update address, so it checks nothing yet.
+- **Updates.** A new version installs only when two checks pass. The update file has to carry both signatures from the keys inside the installed app. The new app then has to pass the tamper lock with those same keys. If either check fails, the app you have stays as it is. Moss asks before it installs and restarts. You can turn off the daily check in the Moss menu. Moss 1.1.0 is built with no update address, so it checks nothing.
 - **No developer tools** in a release build, and no web inspector.
 
 ## What no app can protect

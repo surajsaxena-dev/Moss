@@ -13,7 +13,7 @@ notebooks in **Zeal**, and a fresh clone to a running app in **Gusto**. Its engi
 written in Rust and runs inside the app. No server and no Electron: projects open read-only, and
 assistants, hosts and extensions each ask before they get anything.
 
-[![Version 1.1.0](https://img.shields.io/badge/version-1.1.0-34c27a?style=flat-square)](CHANGELOG.md)
+[![Version 1.1.1](https://img.shields.io/badge/version-1.1.1-34c27a?style=flat-square)](CHANGELOG.md)
 [![Download: GitHub Releases](https://img.shields.io/badge/download-GitHub%20Releases-7c5cff?style=flat-square)](../../releases/latest)
 [![macOS 13+](https://img.shields.io/badge/macOS-13%2B-1f2328?style=flat-square&logo=apple&logoColor=white)](#install)
 [![Apple silicon](https://img.shields.io/badge/Apple%20silicon-arm64-1f2328?style=flat-square)](#install)
@@ -157,7 +157,7 @@ an icon.
 
 **You need** a Mac with Apple silicon and macOS 13 Ventura or later. The disk image is about 27 MB.
 
-1. Download `Moss_1.1.0_aarch64.dmg` from [Releases](../../releases/latest).
+1. Download the newest `Moss_<version>_aarch64.dmg` from [Releases](../../releases/latest).
 2. Open it and drag Moss to Applications.
 3. The first time, Control-click Moss in Applications, choose Open, then click Open. On macOS 15 and
    later the dialog can have no Open button: open System Settings › Privacy & Security and click
@@ -277,11 +277,12 @@ address.
 <details>
 <summary><b>What should I know before I install?</b></summary>
 
-The current release is Moss 1.1.0, from [GitHub Releases](../../releases/latest): one disk image,
-`Moss_1.1.0_aarch64.dmg`, for Macs with Apple silicon and macOS 13 or later. Know its limits:
+Moss comes from [GitHub Releases](../../releases/latest) as one disk image,
+`Moss_<version>_aarch64.dmg`, for Macs with Apple silicon and macOS 13 or later. Know its limits:
 
 - Apple has not notarized it, so macOS asks you to confirm the first start ([Install](#install)).
-- It does not update itself: 1.1.0 was built with no update address. Install a new version by hand.
+- A build with no update address, as 1.1.0 is, does not update itself: install a new version by
+  hand ([Install](#install)).
 - Masking covers only the secrets in Moss's vault. Terminal output is not masked yet, and neither
   are the files that an assistant reads: they go to its provider as they are.
 

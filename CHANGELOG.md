@@ -1,6 +1,6 @@
 # Changes
 
-## 1.1.1 (not released yet)
+## 1.1.1
 
 - **Proof runs tell the truth.** A stopped run, a command that failed and a browser check that did
   not end well never show as passed, whatever their test counts say: the counts are a detail. A
