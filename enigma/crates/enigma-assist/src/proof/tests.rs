@@ -358,6 +358,45 @@ async fn stops_a_long_command_and_its_process_group_and_allows_one_run_for_each_
     assert_eq!(kit.call("proof.cancel", json!({ "proofId": id })).await.unwrap(), json!({ "cancelled": false }));
     let got = kit.call("proof.get", json!({ "proofId": id })).await.unwrap();
     assert_eq!(got["proof"]["state"], "cancelled");
+    // A stop before the first result: no counts at all.
+    assert!(got["proof"]["summary"].is_null(), "{got}");
+}
+
+/// The states that the page must read before the counts: the counts of a run that did not end
+/// well are only a part of the story. (The page maps these in `proofVerdict`.)
+#[tokio::test]
+async fn the_state_of_a_run_comes_first_and_its_counts_are_a_detail() {
+    let kit = Kit::new().await;
+    // A stop after three passing tests: the counts say 3 passed and 0 failed, the state says stopped.
+    let pass = "'--- PASS: TestOne (0.00s)' '--- PASS: TestTwo (0.00s)' '--- PASS: TestThree (0.00s)'";
+    let id = kit.run(json!([]), &format!("printf '%s\\n' {pass}; sleep 300")).await.unwrap();
+    kit.until("three passes", || (kit.output(&id).matches("--- PASS").count() == 3).then_some(())).await;
+    assert_eq!(kit.call("proof.cancel", json!({ "proofId": id })).await.unwrap(), json!({ "cancelled": true }));
+    let done = kit.result(&id).await;
+    assert_eq!(done["state"], "cancelled");
+    assert_eq!(done["summary"], json!({ "passed": 3, "failed": 0, "skipped": 0 }));
+    kit.cleaned(&id).await;
+    let got = kit.call("proof.get", json!({ "proofId": id })).await.unwrap();
+    let run = got["proof"]["steps"].as_array().unwrap().iter().find(|s| s["step"] == "run").cloned().unwrap();
+    assert_eq!(run["state"], "failed");
+    assert_eq!(run["message"], "You stopped the proof run.");
+
+    // A process that fails with no failed test: the summary says 5 passed and 0 failed.
+    let id = kit.run(json!([]), "echo '      Tests  5 passed (5)'; echo 'Error: an unhandled rejection'; exit 1").await.unwrap();
+    let done = kit.result(&id).await;
+    assert_eq!(done["state"], "failed");
+    assert_eq!(done["exitCode"], 1);
+    assert_eq!(done["summary"], json!({ "passed": 5, "failed": 0, "skipped": 0 }));
+    assert_eq!(done["message"], "The command ended with code 1.");
+    kit.cleaned(&id).await;
+
+    // A command that ends well and says nothing about tests: done, with no counts.
+    let id = kit.run(json!([]), "echo built").await.unwrap();
+    let done = kit.result(&id).await;
+    assert_eq!(done["state"], "done");
+    assert_eq!(done["exitCode"], 0);
+    assert!(done["summary"].is_null(), "{done}");
+    kit.cleaned(&id).await;
 }
 
 #[tokio::test]
@@ -726,7 +765,10 @@ async fn stopping_a_browser_run_stops_chrome_and_the_dev_server() {
     let kit = browser_kit(Arc::new(browser::find_chrome)).await;
     let port = free_port();
     let serve = format!("perl site/server.pl {port} {}", free_port());
-    let id = kit.call("proof.run", browser_args(&kit, serve, port, 20_000)).await.unwrap()["proofId"].as_str().unwrap().to_owned();
+    let mut args = browser_args(&kit, serve, port, 20_000);
+    // The tests passed before the browser check: the stop still decides the state.
+    args["command"] = json!("echo '      Tests  4 passed (4)'");
+    let id = kit.call("proof.run", args).await.unwrap()["proofId"].as_str().unwrap().to_owned();
     kit.until("the page", || kit.proof_events(&id).into_iter().find(|d| d["step"] == "browse" && d["state"] == "running")).await;
     // Chrome is up: its profile is in the folder of the run.
     let profile = kit.proof_dir(&id).join("chrome");
@@ -735,6 +777,8 @@ async fn stopping_a_browser_run_stops_chrome_and_the_dev_server() {
     assert_eq!(kit.call("proof.cancel", json!({ "proofId": id })).await.unwrap(), json!({ "cancelled": true }));
     let done = kit.result(&id).await;
     assert_eq!(done["state"], "cancelled");
+    assert_eq!(done["exitCode"], 0);
+    assert_eq!(done["summary"], json!({ "passed": 4, "failed": 0, "skipped": 0 }));
     kit.cleaned(&id).await;
     let pid: i32 = regex::Regex::new(r"serving pid:(\d+)").unwrap().captures(&kit.output(&id)).expect("the server said its pid")[1].parse().unwrap();
     kit.until("the dev server to stop", || (!alive(pid)).then_some(())).await;

@@ -44,6 +44,7 @@ import {
   relayPrompt,
   runningTurn,
   type SessionInfo,
+  settleProof,
   type Thread,
   turnOfRecord,
 } from './model.ts';
@@ -1288,7 +1289,7 @@ export async function proveChanges(
 async function refreshProof(proofId: string): Promise<void> {
   try {
     const { proof } = await k.getProof(proofId);
-    set((s) => ({ proofs: { ...s.proofs, [proofId]: proof } }));
+    set((s) => ({ proofs: { ...s.proofs, [proofId]: settleProof(s.proofs[proofId], proof) } }));
   } catch (error) {
     fail(error);
   }

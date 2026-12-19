@@ -19,13 +19,15 @@ import {
   fmtUsd,
   PROVIDER_NAME,
   PROVIDERS,
+  type ProofVerdict,
   type ProviderId,
+  proofVerdict,
   ROLE_NOTE,
   ROLES,
   type Role,
   reviewOf,
 } from './model.ts';
-import { Glint, Icon, ModelText } from './parts.tsx';
+import { Glint, Icon, type IconName, ModelText } from './parts.tsx';
 import {
   ask,
   assistantName,
@@ -450,6 +452,19 @@ const STEP_WORDS: Record<string, string> = {
   clean: 'Scratch copy deleted',
 };
 
+/** The look of each verdict: only a pass has the check. */
+const VERDICT_LOOK: Record<ProofVerdict['kind'], ['ai-pass' | 'ai-fail' | 'ai-held', IconName]> = {
+  running: ['ai-held', 'prompt'],
+  passed: ['ai-pass', 'check'],
+  'no-tests': ['ai-held', 'prompt'],
+  failed: ['ai-fail', 'stop'],
+  stopped: ['ai-held', 'warn'],
+  unknown: ['ai-held', 'warn'],
+};
+
+/** The end of the output of a run, for a result that the counts do not explain. */
+const outputTail = (output: string) => output.slice(-3000).split('\n').slice(-30).join('\n').trim();
+
 function Shot({ proofId, name, label }: { proofId: string; name: string; label: string }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
@@ -510,8 +525,11 @@ export function ProofView({ repoId }: { repoId: string }) {
         </Glint>
       </div>
     );
-  const failed = proof.summary ? proof.summary.failed > 0 : proof.state === 'failed';
+  const verdict = proofVerdict(proof);
+  const failed = verdict.kind === 'failed';
   const fails = failed ? failuresOf(proof.output) : [];
+  const [tone, icon] = VERDICT_LOOK[verdict.kind];
+  const tail = verdict.kind !== 'passed' && fails.length === 0 ? outputTail(proof.output) : '';
   const pages = proof.browser?.pages ?? [];
   const one = page !== null ? pages[page] : undefined;
   if (one)
@@ -565,26 +583,20 @@ export function ProofView({ repoId }: { repoId: string }) {
           </div>
         ))}
       </div>
-      {proof.state === 'running' ? (
+      {verdict.kind === 'running' ? (
         <Glint onClick={() => void cancelProof(proof.id)}>Stop the run</Glint>
       ) : (
         <>
-          <div className={failed ? 'ai-fail' : 'ai-pass'} role="status">
-            <Icon name={failed ? 'stop' : 'check'} />
-            <strong>
-              {proof.summary
-                ? failed
-                  ? `${proof.summary.failed} test${proof.summary.failed === 1 ? '' : 's'} failed`
-                  : `${proof.summary.passed} passed`
-                : failed
-                  ? 'The run failed'
-                  : 'The run passed'}
-            </strong>
+          <div className={tone} role="status" data-verdict={verdict.kind}>
+            <Icon name={icon} />
+            <strong>{verdict.title}</strong>
             <small>
               {proof.durationMs !== null ? `${(proof.durationMs / 1000).toFixed(1)} s` : ''}
             </small>
           </div>
-          {proof.summary ? (
+          {verdict.detail ? <p className="ai-note">{verdict.detail}</p> : null}
+          {/* The counts of a stopped run or of a run with no verdict are only a part: the detail says them. */}
+          {proof.summary && verdict.kind !== 'stopped' && verdict.kind !== 'unknown' ? (
             <div className="ai-sum">
               <div className="is-ok">
                 <strong>{proof.summary.passed}</strong>
@@ -607,6 +619,12 @@ export function ProofView({ repoId }: { repoId: string }) {
               {f.detail ? <pre>{f.detail}</pre> : null}
             </div>
           ))}
+          {tail ? (
+            <>
+              <h3 className="ai-sect">END OF THE OUTPUT</h3>
+              <pre className="ai-logl">{tail}</pre>
+            </>
+          ) : null}
           {pages.length ? (
             <div className="ai-shots">
               {pages.map((p, i) => (
@@ -665,7 +683,11 @@ export function ProofView({ repoId }: { repoId: string }) {
           ) : (
             <div className="ai-row2">
               <Glint onClick={() => useAi.setState({ proof: null })}>Discard</Glint>
-              <Glint tone="p" onClick={() => useAi.setState({ view: 'changes' })}>
+              {/* Only a pass leads to the write; the write keeps its own consent either way. */}
+              <Glint
+                tone={verdict.kind === 'passed' ? 'p' : 'q'}
+                onClick={() => useAi.setState({ view: 'changes' })}
+              >
                 Write to the repo
               </Glint>
             </div>

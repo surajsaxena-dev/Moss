@@ -14,6 +14,7 @@
  * Text from a model is data: the views render it as text, never as HTML.
  */
 
+import type { ProofInfo } from './kernel.ts';
 import type { ModelInfo } from './levels.ts';
 import { isMode, type Mode, START_MODE } from './modes.ts';
 
@@ -822,6 +823,86 @@ export function usageView(
 export const todayKey = (now = new Date()) => dayKey(now);
 
 // ---- proof runs -----------------------------------------------------------------------------------
+
+/**
+ * The verdict of a proof run, the one reading for every view of it. Only "passed" is a positive
+ * result: "no-tests" ran a command that ended well with no test results, "stopped" and
+ * "unknown" are no result at all.
+ */
+export interface ProofVerdict {
+  kind: 'running' | 'passed' | 'no-tests' | 'failed' | 'stopped' | 'unknown';
+  title: string;
+  detail: string | null;
+}
+
+const failedTests = (n: number) => `${n} test${n === 1 ? '' : 's'} failed`;
+
+/**
+ * Read a proof run. The state of the native runner comes first: a stopped or failed run never
+ * passes, whatever its counts say (they are a detail, often of a part of the run). A run that the
+ * runner calls done passes only when the command ended with code 0, every check of the run ended
+ * well and the output has passing tests and no failed one. Anything else gives no verdict.
+ */
+export function proofVerdict(proof: ProofInfo): ProofVerdict {
+  const s = proof.summary;
+  switch (proof.state) {
+    case 'running':
+      return { kind: 'running', title: 'Running', detail: null };
+    case 'cancelled': {
+      const counts = s ? `${s.passed} passed and ${s.failed} failed before the stop.` : null;
+      const detail = [proof.message, counts].filter(Boolean).join(' ');
+      return { kind: 'stopped', title: 'The run stopped', detail: detail || null };
+    }
+    case 'failed':
+      return s && s.failed > 0
+        ? { kind: 'failed', title: failedTests(s.failed), detail: proof.message }
+        : { kind: 'failed', title: 'The run failed', detail: proof.message };
+    case 'done': {
+      const checks = proof.browser
+        ? ['copy', 'apply', 'run', 'serve', 'browse']
+        : ['copy', 'apply', 'run'];
+      const complete = checks.every((c) =>
+        proof.steps.some((x) => x.step === c && x.state === 'done'),
+      );
+      if (proof.exitCode !== 0 || !complete)
+        return {
+          kind: 'unknown',
+          title: 'No verdict',
+          detail: 'The run ended, but not every check of it ended well. Read the output.',
+        };
+      if (s && s.failed > 0)
+        return {
+          kind: 'failed',
+          title: failedTests(s.failed),
+          detail: 'The command ended with code 0.',
+        };
+      if (!s || s.passed === 0)
+        return {
+          kind: 'no-tests',
+          title: 'The command succeeded',
+          detail: s?.skipped
+            ? `${s.skipped} skipped and none passed.`
+            : 'Moss found no test results in its output.',
+        };
+      return { kind: 'passed', title: `${s.passed} passed`, detail: null };
+    }
+    default:
+      return {
+        kind: 'unknown',
+        title: 'No verdict',
+        detail: `The run ended in a state that Moss does not know ("${String(proof.state)}"). Read the output.`,
+      };
+  }
+}
+
+/**
+ * The record of a run after a new answer of the kernel. A run ends once: an answer that says
+ * something else after the end (a slow answer from before it, a late event) changes nothing.
+ * The same end with more detail (the clean step) is taken.
+ */
+export function settleProof(before: ProofInfo | undefined, next: ProofInfo): ProofInfo {
+  return before && before.state !== 'running' && next.state !== before.state ? before : next;
+}
 
 export interface Failure {
   name: string;

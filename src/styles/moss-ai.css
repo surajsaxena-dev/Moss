@@ -2144,7 +2144,8 @@ button.ai-src {
 
 /* ---- proof runs ---- */
 .ai-pass,
-.ai-fail {
+.ai-fail,
+.ai-held {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2160,8 +2161,14 @@ button.ai-src {
   background: var(--delb);
   color: var(--deli);
 }
+/* No positive result: a stop, a command with no tests, a run with no verdict. */
+.ai-held {
+  background: var(--sunk);
+  color: var(--ink2);
+}
 .ai-pass strong,
-.ai-fail strong {
+.ai-fail strong,
+.ai-held strong {
   font:
     700 15px -apple-system,
     "SF Pro Display",
@@ -2169,7 +2176,8 @@ button.ai-src {
     sans-serif;
 }
 .ai-pass small,
-.ai-fail small {
+.ai-fail small,
+.ai-held small {
   margin-left: auto;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
