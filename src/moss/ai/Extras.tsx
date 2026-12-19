@@ -3,15 +3,18 @@
  * question, two assistants), what leaves your Mac, the result of a proof
  * run, and one brief for every program.
  */
+import { kernel } from '@engine';
 import { useEffect, useState } from 'react';
 import { Orb, Wait } from '../../ui/fx/index.ts';
 import { ensureWrite } from '../files/actions.ts';
+import { useCode } from '../store.ts';
 import { ChangeCard } from './ChangeCard.tsx';
 import * as k from './kernel.ts';
 import {
   BRIEF_FILES,
   BUILT_IN,
   type BuiltIn,
+  boundVerdict,
   briefStart,
   compareChanges,
   failuresOf,
@@ -19,6 +22,7 @@ import {
   fmtUsd,
   PROVIDER_NAME,
   PROVIDERS,
+  type ProofBinding,
   type ProofVerdict,
   type ProviderId,
   proofVerdict,
@@ -34,6 +38,7 @@ import {
   cancelProof,
   duetTurn,
   nextLeg,
+  proofBinding,
   proveChanges,
   settleDuet,
   startDuet,
@@ -460,7 +465,53 @@ const VERDICT_LOOK: Record<ProofVerdict['kind'], ['ai-pass' | 'ai-fail' | 'ai-he
   failed: ['ai-fail', 'stop'],
   stopped: ['ai-held', 'warn'],
   unknown: ['ai-held', 'warn'],
+  checking: ['ai-held', 'prompt'],
+  stale: ['ai-held', 'warn'],
 };
+
+/**
+ * Whether a result still matches the change of now. It is checked again when the kept hunks or
+ * an unsaved edit change (no result until the answer), and quietly when a file of the repo
+ * changes on disk.
+ */
+function useBinding(repoId: string, proof: k.ProofInfo, needed: boolean): ProofBinding {
+  const waiting = useWaiting(repoId);
+  const skipped = useAi((s) => s.skipped);
+  const dirty = useCode((s) => s.tabs.some((t) => t.repoId === repoId && t.dirty));
+  const inputs = `${waiting.map((w) => `${w.change.id}:${skipped[w.change.id] ?? ''}`).join('|')}/${dirty}`;
+  const receipt = proof.receipt?.base ?? null;
+  const [disk, setDisk] = useState(0);
+  const [binding, setBinding] = useState<ProofBinding>({ state: 'checking' });
+  useEffect(() => {
+    let timer = 0;
+    const off = kernel.onEvent((e) => {
+      if (e.event !== 'fs.changed' || (e.data as { repoId?: string }).repoId !== repoId) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setDisk((n) => n + 1), 400);
+    });
+    return () => {
+      off();
+      window.clearTimeout(timer);
+    };
+  }, [repoId]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new run or new inputs: no result until the check answers
+  useEffect(() => setBinding({ state: 'checking' }), [proof.id, inputs, needed]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the inputs, the files on disk and the receipt are what the check reads
+  useEffect(() => {
+    if (!needed) return;
+    let live = true;
+    void proofBinding(repoId, proof).then((b) => {
+      if (live) setBinding(b);
+    });
+    return () => {
+      live = false;
+    };
+  }, [repoId, proof.id, receipt, needed, inputs, disk]);
+  return binding;
+}
+
+/** A stand-in before a run, so the hooks of the view run in the same order. */
+const NO_PROOF = { id: '', receipt: null } as unknown as k.ProofInfo;
 
 /** The end of the output of a run, for a result that the counts do not explain. */
 const outputTail = (output: string) => output.slice(-3000).split('\n').slice(-30).join('\n').trim();
@@ -488,6 +539,8 @@ export function ProofView({ repoId }: { repoId: string }) {
   const [serve, setServe] = useState('');
   const [page, setPage] = useState<number | null>(null);
   const writer = waiting.find((w) => w.provider)?.provider ?? 'claude';
+  const ended = proof ? proofVerdict(proof).kind : null;
+  const binding = useBinding(repoId, proof ?? NO_PROOF, ended === 'passed' || ended === 'no-tests');
   if (!id || !proof)
     return (
       <div className="ai-body-in">
@@ -528,8 +581,10 @@ export function ProofView({ repoId }: { repoId: string }) {
   const verdict = proofVerdict(proof);
   const failed = verdict.kind === 'failed';
   const fails = failed ? failuresOf(proof.output) : [];
-  const [tone, icon] = VERDICT_LOOK[verdict.kind];
-  const tail = verdict.kind !== 'passed' && fails.length === 0 ? outputTail(proof.output) : '';
+  // A pass shows only while the run matches the change of now.
+  const shown = boundVerdict(verdict, binding);
+  const [tone, icon] = VERDICT_LOOK[shown.kind];
+  const tail = shown.kind !== 'passed' && fails.length === 0 ? outputTail(proof.output) : '';
   const pages = proof.browser?.pages ?? [];
   const one = page !== null ? pages[page] : undefined;
   if (one)
@@ -587,16 +642,17 @@ export function ProofView({ repoId }: { repoId: string }) {
         <Glint onClick={() => void cancelProof(proof.id)}>Stop the run</Glint>
       ) : (
         <>
-          <div className={tone} role="status" data-verdict={verdict.kind}>
+          <div className={tone} role="status" data-verdict={shown.kind}>
             <Icon name={icon} />
-            <strong>{verdict.title}</strong>
+            <strong>{shown.title}</strong>
             <small>
               {proof.durationMs !== null ? `${(proof.durationMs / 1000).toFixed(1)} s` : ''}
             </small>
           </div>
-          {verdict.detail ? <p className="ai-note">{verdict.detail}</p> : null}
-          {/* The counts of a stopped run or of a run with no verdict are only a part: the detail says them. */}
-          {proof.summary && verdict.kind !== 'stopped' && verdict.kind !== 'unknown' ? (
+          {shown.detail ? <p className="ai-note">{shown.detail}</p> : null}
+          {/* The counts of a stop, of a run with no verdict and of an unconfirmed result are only a part: the detail says them. */}
+          {proof.summary &&
+          (shown.kind === 'passed' || shown.kind === 'failed' || shown.kind === 'no-tests') ? (
             <div className="ai-sum">
               <div className="is-ok">
                 <strong>{proof.summary.passed}</strong>
@@ -685,7 +741,7 @@ export function ProofView({ repoId }: { repoId: string }) {
               <Glint onClick={() => useAi.setState({ proof: null })}>Discard</Glint>
               {/* Only a pass leads to the write; the write keeps its own consent either way. */}
               <Glint
-                tone={verdict.kind === 'passed' ? 'p' : 'q'}
+                tone={shown.kind === 'passed' ? 'p' : 'q'}
                 onClick={() => useAi.setState({ view: 'changes' })}
               >
                 Write to the repo

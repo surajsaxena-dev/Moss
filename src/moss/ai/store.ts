@@ -24,7 +24,7 @@ import { allowAccess, loadAccess, useAccess } from '../../kernel/access.ts';
 import { toast } from '../../ui/toast.ts';
 import { applySuggestion, save } from '../docs.ts';
 import { ensureWrite } from '../files/actions.ts';
-import { tabId } from '../store.ts';
+import { tabId, useCode } from '../store.ts';
 import { type AccountState, stateOfAccount } from './account.ts';
 import * as k from './kernel.ts';
 import {
@@ -38,12 +38,14 @@ import {
   mergeHunks,
   modeOfSession,
   nameOf,
+  type ProofBinding,
   type ProviderId,
   type Role,
   reduceEvent,
   relayPrompt,
   runningTurn,
   type SessionInfo,
+  type StaleReason,
   settleProof,
   type Thread,
   turnOfRecord,
@@ -1297,6 +1299,26 @@ async function refreshProof(proofId: string): Promise<void> {
 
 export async function cancelProof(proofId: string): Promise<void> {
   await k.cancelProof(proofId).catch(fail);
+}
+
+/**
+ * Whether a run still describes the change of now: the kernel compares its receipt with the
+ * changes that would be written (the same input as the run), the project and the toolchain, and
+ * an unsaved edit in the editor means the files on disk are not what you see. A run that the
+ * kernel cannot match (no receipt, forgotten, a project that is closed) is history.
+ */
+export async function proofBinding(repoId: string, proof: k.ProofInfo): Promise<ProofBinding> {
+  if (!proof.receipt) return { state: 'unbound' };
+  try {
+    const changes = await keptFiles(repoId, waitingChanges(get(), repoId));
+    const r = await k.checkProof(proof.id, changes);
+    if (!r.bound) return { state: 'unbound' };
+    const stale: StaleReason[] = [...r.stale];
+    if (useCode.getState().tabs.some((t) => t.repoId === repoId && t.dirty)) stale.push('unsaved');
+    return stale.length ? { state: 'stale', stale } : { state: 'fresh' };
+  } catch {
+    return { state: 'unbound' };
+  }
 }
 
 // ---- the security check ---------------------------------------------------------------------------

@@ -15,6 +15,9 @@
 //!   gets the masks of the vault.
 //! - After the result, the copy goes away. The screenshots stay 24 hours.
 //! - The events of a run are `proof.event`: steps, output, shots and the result.
+//! - A run keeps a receipt of what it tested: prints of the changes, the checks, the project as
+//!   it was copied, and the programs and environment of the run. `proof.check` compares the
+//!   receipt with the change of now. A result never allows a write: the write keeps its consent.
 //!
 //! A screen connection that ends stops its runs: a run of project code needs a screen that
 //! watches it. Any connection may read and stop a run by its id (there is one user).
@@ -71,13 +74,28 @@ pub(crate) struct Options {
     pub max_entries: usize,
     /// The most text in one output event.
     pub max_batch: usize,
+    /// The programs whose files are part of the receipt of a run.
+    pub tools: &'static [&'static str],
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { chrome: Arc::new(browser::find_chrome), keep_ended: KEEP_ENDED, max_entries: MAX_ENTRIES, max_batch: MAX_BATCH }
+        Self {
+            chrome: Arc::new(browser::find_chrome),
+            keep_ended: KEEP_ENDED,
+            max_entries: MAX_ENTRIES,
+            max_batch: MAX_BATCH,
+            tools: TOOLS,
+        }
     }
 }
+
+/// The programs that the tests of a project most often run through: the runtimes and the
+/// package managers. A new version of one makes the result of a run out of date.
+const TOOLS: &[&str] = &[
+    "node", "npm", "npx", "pnpm", "yarn", "bun", "deno", "python3", "python", "pytest", "uv", "cargo", "rustc", "go",
+    "java", "ruby", "bundle", "swift", "make",
+];
 
 // ---------------------------------------------------------------------------
 // The arguments
@@ -127,6 +145,14 @@ struct IdArgs {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CheckArgs {
+    proof_id: String,
+    /// The changes that would be written now, in the form of `proof.run`.
+    changes: Vec<ChangeArg>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ShotArgs {
     proof_id: String,
     name: String,
@@ -154,11 +180,11 @@ fn check_command(text: &str, what: &str) -> Result<String> {
     Ok(text.to_owned())
 }
 
-fn check(a: &RunArgs) -> Result<Plan> {
-    if a.changes.len() > files::MAX_FILES {
+fn check_change_args(changes: &[ChangeArg]) -> Result<Vec<Change>> {
+    if changes.len() > files::MAX_FILES {
         return Err(EngineError::invalid(format!("A proof run changes at most {} files.", files::MAX_FILES)));
     }
-    for c in &a.changes {
+    for c in changes {
         if c.path.is_empty() || c.path.chars().count() > 500 {
             return Err(EngineError::invalid("A path has 1 to 500 characters."));
         }
@@ -168,13 +194,16 @@ fn check(a: &RunArgs) -> Result<Plan> {
             return Err(EngineError::invalid(format!("The new text of \"{}\" is larger than 1 MB.", c.path)));
         }
     }
-    let command = check_command(&a.command, "a command")?;
-    let raw: Vec<(String, Option<String>)> = a
-        .changes
+    let raw: Vec<(String, Option<String>)> = changes
         .iter()
         .map(|c| (c.path.clone(), if let Content::Text(t) = &c.content { Some(t.clone()) } else { None }))
         .collect();
-    let changes = files::check_changes(&raw)?;
+    files::check_changes(&raw)
+}
+
+fn check(a: &RunArgs) -> Result<Plan> {
+    let changes = check_change_args(&a.changes)?;
+    let command = check_command(&a.command, "a command")?;
     let ms = a.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS);
     if !(MIN_TIMEOUT_MS..=MAX_TIMEOUT_MS).contains(&ms) {
         return Err(EngineError::invalid("timeoutMs is from 1000 to 1800000."));
@@ -237,6 +266,99 @@ struct RequestInfo {
     reason: String,
 }
 
+/// What a run tested, as prints: the changed files (the kept hunks on their base), the checks
+/// (the command, the dev server and the pages), the project that the copy took, and the
+/// programs and environment of the run. A run gets it with its copy; a run with none is history.
+#[derive(Clone, Serialize)]
+struct Receipt {
+    patch: String,
+    checks: String,
+    base: String,
+    toolchain: String,
+}
+
+/// A SHA-256 of parts in hex, each part with its length first: no two lists give one print.
+pub(crate) struct Print(ring::digest::Context);
+
+impl Print {
+    pub(crate) fn new() -> Self {
+        Self(ring::digest::Context::new(&ring::digest::SHA256))
+    }
+
+    pub(crate) fn part(&mut self, bytes: &[u8]) {
+        self.0.update(&(bytes.len() as u64).to_be_bytes());
+        self.0.update(bytes);
+    }
+
+    pub(crate) fn finish(self) -> String {
+        self.0.finish().as_ref().iter().map(|b| format!("{b:02x}")).collect()
+    }
+}
+
+/// The print of the changes: each path and its new text (or its removal), in the order of paths.
+fn patch_print(changes: &[Change]) -> String {
+    let mut sorted: Vec<&Change> = changes.iter().collect();
+    sorted.sort_by(|a, b| a.rel.cmp(&b.rel));
+    let mut print = Print::new();
+    for c in sorted {
+        print.part(c.rel.as_bytes());
+        match &c.content {
+            Some(text) => {
+                print.part(b"+");
+                print.part(text.as_bytes());
+            }
+            None => print.part(b"-"),
+        }
+    }
+    print.finish()
+}
+
+/// The print of the checks of a run: its command, and the dev server and pages of a browser run.
+fn checks_print(plan: &Plan) -> String {
+    let mut print = Print::new();
+    print.part(plan.command.as_bytes());
+    if let Some(b) = &plan.browser {
+        print.part(b.serve.as_bytes());
+        print.part(b.url.href().as_bytes());
+        for path in &b.paths {
+            print.part(path.as_bytes());
+        }
+    }
+    print.finish()
+}
+
+/// The print of the programs and the environment of a run: each variable but the id of the run,
+/// and for each tool the real file that the search path of the run finds, with its size and time
+/// (an upgrade changes them). No program runs.
+fn toolchain_print(env: &[(String, String)], tools: &[&str]) -> String {
+    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let mut vars: Vec<&(String, String)> = env.iter().filter(|(k, _)| k != "MOSS_PROOF").collect();
+    vars.sort();
+    let mut print = Print::new();
+    for (k, v) in vars {
+        print.part(k.as_bytes());
+        print.part(v.as_bytes());
+    }
+    let path = env.iter().find(|(k, _)| k == "PATH").map_or("", |(_, v)| v.as_str());
+    for tool in tools {
+        print.part(tool.as_bytes());
+        let found = std::env::split_paths(path)
+            .map(|dir| dir.join(tool))
+            .find(|f| std::fs::metadata(f).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0))
+            .and_then(|f| f.canonicalize().ok())
+            .and_then(|real| std::fs::metadata(&real).ok().map(|m| (real, m)));
+        match found {
+            Some((real, m)) => {
+                print.part(real.as_os_str().as_bytes());
+                print.part(format!("{}\0{}.{}", m.len(), m.mtime(), m.mtime_nsec()).as_bytes());
+            }
+            None => print.part(b"-"),
+        }
+    }
+    print.finish()
+}
+
 struct RunState {
     changes: Vec<Change>,
     scratch_real: PathBuf,
@@ -265,6 +387,7 @@ struct RunState {
     finished: bool,
     chrome: Option<Arc<cdp::Cdp>>,
     pages: Vec<PageInfo>,
+    receipt: Option<Receipt>,
 }
 
 struct Run {
@@ -279,6 +402,9 @@ struct Run {
     command: String,
     /// The command with the masks, for `proof.get`.
     shown: String,
+    /// The prints of the changes and of the checks, for the receipt.
+    patch: String,
+    checks: String,
     files: usize,
     timeout: Duration,
     browser: Option<BrowserPlan>,
@@ -403,7 +529,7 @@ pub(crate) struct Proofs {
     runs: Mutex<HashMap<String, Arc<Run>>>,
 }
 
-/// Register `proof.run`, `proof.get`, `proof.cancel` and `proof.shot`.
+/// Register `proof.run`, `proof.get`, `proof.cancel`, `proof.check` and `proof.shot`.
 pub(crate) fn register(r: &mut Registry, core: &Arc<Core>, vault: Arc<dyn Vault>) {
     register_with(r, core, vault, Options::default());
 }
@@ -464,6 +590,11 @@ pub(crate) fn register_with(r: &mut Registry, core: &Arc<Core>, vault: Arc<dyn V
     r.add("proof.cancel", move |_ctx: Ctx, a: IdArgs| {
         let p = p.clone();
         async move { p.cancel(a) }
+    });
+    let p = proofs.clone();
+    r.add("proof.check", move |ctx: Ctx, a: CheckArgs| {
+        let p = p.clone();
+        async move { p.check_receipt(ctx, a).await }
     });
     let p = proofs.clone();
     r.add("proof.shot", move |_ctx: Ctx, a: ShotArgs| {
@@ -540,6 +671,8 @@ impl Proofs {
             dir: self.root.join(&id),
             scratch: self.root.join(&id).join("repo"),
             shown: masker.mask(&plan.command),
+            patch: patch_print(&plan.changes),
+            checks: checks_print(&plan),
             command: plan.command,
             files: plan.changes.len(),
             timeout: plan.timeout,
@@ -573,6 +706,7 @@ impl Proofs {
                 finished: false,
                 chrome: None,
                 pages: Vec::new(),
+                receipt: None,
             }),
             id: id.clone(),
         });
@@ -607,6 +741,35 @@ impl Proofs {
             self.stop(&run, STOPPED);
         }
         Ok(json!({ "cancelled": cancelled }))
+    }
+
+    /// Compare the receipt of a run with the change of now: the changes that would be written
+    /// (in the form of `proof.run`), the project and the toolchain. "stale" names what changed;
+    /// a run with no receipt is not bound to any change.
+    async fn check_receipt(&self, ctx: Ctx, a: CheckArgs) -> Result<Value> {
+        let run = self.find(proof_id(&a.proof_id)?)?;
+        let changes = check_change_args(&a.changes)?;
+        let Some(receipt) = run.st().receipt.clone() else {
+            return Ok(json!({ "bound": false, "stale": [] }));
+        };
+        // Moss reads only the projects that are open.
+        ctx.core.repos.get(&run.repo_id)?;
+        let (root, max, tools) = (run.root.clone(), self.options.max_entries, self.options.tools);
+        let env = proof_env(&run.id, &ctx.core.home);
+        let (base, toolchain) =
+            blocking(move || Ok((files::tree_print(&root, max, &Cancel::new(), STOPPED).ok(), toolchain_print(&env, tools))))
+                .await?;
+        let mut stale = Vec::new();
+        if patch_print(&changes) != receipt.patch {
+            stale.push("patch");
+        }
+        if base.as_deref() != Some(receipt.base.as_str()) {
+            stale.push("base");
+        }
+        if toolchain != receipt.toolchain {
+            stale.push("toolchain");
+        }
+        Ok(json!({ "bound": true, "stale": stale }))
     }
 
     /// The PNG of a screenshot, in base64.
@@ -848,8 +1011,19 @@ impl Proofs {
 
     async fn copy_repo(self: Arc<Self>, run: Arc<Run>) -> std::result::Result<(), String> {
         let (src, dir, scratch, cancel) = (run.root.clone(), run.dir.clone(), run.scratch.clone(), run.cancel.clone());
-        let real = blocking(move || files::copy_repo(&src, &dir, &scratch, &cancel, STOPPED)).await.map_err(|e| e.message)?;
-        run.st().scratch_real = real;
+        let (max, tools, env) = (self.options.max_entries, self.options.tools, run.env.clone());
+        // The prints come before the copy: a file that changes in between makes the result out of
+        // date, and never the other way round.
+        let (real, base, toolchain) = blocking(move || {
+            let base = files::tree_print(&src, max, &cancel, STOPPED)?;
+            let toolchain = toolchain_print(&env, tools);
+            Ok((files::copy_repo(&src, &dir, &scratch, &cancel, STOPPED)?, base, toolchain))
+        })
+        .await
+        .map_err(|e| e.message)?;
+        let mut st = run.st();
+        st.scratch_real = real;
+        st.receipt = Some(Receipt { patch: run.patch.clone(), checks: run.checks.clone(), base, toolchain });
         Ok(())
     }
 
@@ -1009,6 +1183,7 @@ impl Proofs {
             "message": st.message,
             "output": st.out,
             "browser": run.browser.as_ref().map(|b| json!({ "url": b.url.href(), "pages": st.pages })),
+            "receipt": st.receipt,
         })
     }
 

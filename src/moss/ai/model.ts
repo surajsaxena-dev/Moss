@@ -14,7 +14,7 @@
  * Text from a model is data: the views render it as text, never as HTML.
  */
 
-import type { ProofInfo } from './kernel.ts';
+import type { ProofInfo, ProofStale } from './kernel.ts';
 import type { ModelInfo } from './levels.ts';
 import { isMode, type Mode, START_MODE } from './modes.ts';
 
@@ -827,10 +827,11 @@ export const todayKey = (now = new Date()) => dayKey(now);
 /**
  * The verdict of a proof run, the one reading for every view of it. Only "passed" is a positive
  * result: "no-tests" ran a command that ended well with no test results, "stopped" and
- * "unknown" are no result at all.
+ * "unknown" are no result at all. "checking" and "stale" come from `boundVerdict`: a result
+ * that is not confirmed for the change of now.
  */
 export interface ProofVerdict {
-  kind: 'running' | 'passed' | 'no-tests' | 'failed' | 'stopped' | 'unknown';
+  kind: 'running' | 'passed' | 'no-tests' | 'failed' | 'stopped' | 'unknown' | 'checking' | 'stale';
   title: string;
   detail: string | null;
 }
@@ -891,6 +892,59 @@ export function proofVerdict(proof: ProofInfo): ProofVerdict {
         kind: 'unknown',
         title: 'No verdict',
         detail: `The run ended in a state that Moss does not know ("${String(proof.state)}"). Read the output.`,
+      };
+  }
+}
+
+/** What changed since a run (from `proof.check`), and unsaved edits of the editor. */
+export type StaleReason = ProofStale | 'unsaved';
+
+/** Whether a run still describes the change of now. */
+export type ProofBinding =
+  | { state: 'checking' }
+  | { state: 'fresh' }
+  | { state: 'stale'; stale: StaleReason[] }
+  | { state: 'unbound' };
+
+const STALE_WORDS: Record<StaleReason, string> = {
+  patch: 'the kept hunks changed',
+  base: 'the project changed',
+  toolchain: 'a program of the toolchain changed',
+  unsaved: 'a file has unsaved edits',
+};
+
+/**
+ * A result counts only for the change that the run tested. A pass, or a command that succeeded,
+ * shows as such only while the receipt of the run matches the change of now; until the check
+ * answers, after a change, or for a run with no receipt (history), it is no result. A failure
+ * or a stop makes no claim to withdraw.
+ */
+export function boundVerdict(verdict: ProofVerdict, binding: ProofBinding): ProofVerdict {
+  if (verdict.kind !== 'passed' && verdict.kind !== 'no-tests') return verdict;
+  switch (binding.state) {
+    case 'fresh':
+      return verdict;
+    case 'checking':
+      return {
+        kind: 'checking',
+        title: 'Checking the result',
+        detail: `${verdict.title}. Moss checks that the run matches the change of now.`,
+      };
+    case 'stale': {
+      const words = binding.stale.map((r) => STALE_WORDS[r]);
+      const why =
+        words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0];
+      return {
+        kind: 'stale',
+        title: 'Out of date',
+        detail: `${verdict.title} for an earlier version: ${why}. Run the proof again.`,
+      };
+    }
+    case 'unbound':
+      return {
+        kind: 'stale',
+        title: 'Historical result',
+        detail: `${verdict.title}, but Moss cannot match this run with the change of now. Run the proof again.`,
       };
   }
 }

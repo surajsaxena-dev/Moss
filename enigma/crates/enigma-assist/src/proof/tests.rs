@@ -399,6 +399,54 @@ async fn the_state_of_a_run_comes_first_and_its_counts_are_a_detail() {
     kit.cleaned(&id).await;
 }
 
+/// The receipt binds a result to what the run tested: the kept hunks on their base, the project
+/// and the toolchain. A change of any of them makes the result out of date.
+#[tokio::test]
+async fn a_receipt_binds_the_result_to_the_change_the_project_and_the_toolchain() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(project.path().join("src")).unwrap();
+    std::fs::write(project.path().join("src/a.ts"), "old\n").unwrap();
+    // A program of the toolchain, on the search path of the runs.
+    let bin = data.path().join("home/.local/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let tool = bin.join("moss-proof-tool");
+    std::fs::write(&tool, "#!/bin/sh\necho tool 1\n").unwrap();
+    std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let options = Options { chrome: Arc::new(|| None), tools: &["moss-proof-tool"], ..Options::default() };
+    let kit = Kit::build(project, data, true, None, options).await;
+    let changes = json!([{ "path": "src/a.ts", "content": "new\n" }]);
+    let id = kit.run(changes.clone(), "moss-proof-tool").await.unwrap();
+    assert_eq!(kit.result(&id).await["state"], "done", "{}", kit.output(&id));
+    assert!(kit.output(&id).contains("tool 1"));
+    kit.cleaned(&id).await;
+    let receipt = kit.call("proof.get", json!({ "proofId": id })).await.unwrap()["proof"]["receipt"].clone();
+    for part in ["patch", "checks", "base", "toolchain"] {
+        assert_eq!(receipt[part].as_str().map(str::len), Some(64), "{receipt}");
+    }
+
+    let check = |changes: Value| kit.call("proof.check", json!({ "proofId": id, "changes": changes }));
+    let fresh = json!({ "bound": true, "stale": [] });
+    assert_eq!(check(changes.clone()).await.unwrap(), fresh);
+    // Another hunk, a file more or a file less: the patch changed.
+    assert_eq!(check(json!([{ "path": "src/a.ts", "content": "newer\n" }])).await.unwrap()["stale"], json!(["patch"]));
+    assert_eq!(check(json!([])).await.unwrap()["stale"], json!(["patch"]));
+    // The base: a file of the project comes. The same project again matches again.
+    std::fs::write(kit.project.path().join("src/b.ts"), "b\n").unwrap();
+    assert_eq!(check(changes.clone()).await.unwrap()["stale"], json!(["base"]));
+    std::fs::remove_file(kit.project.path().join("src/b.ts")).unwrap();
+    assert_eq!(check(changes.clone()).await.unwrap(), fresh);
+    // The toolchain: a new version of a program.
+    std::fs::write(&tool, "#!/bin/sh\necho tool 2, a new version\n").unwrap();
+    assert_eq!(check(changes.clone()).await.unwrap()["stale"], json!(["toolchain"]));
+    // The checks of the changes hold, and an unknown run is not found.
+    assert_eq!(code(check(json!([{ "path": "../escape.ts", "content": "x" }])).await), "E_PATH");
+    assert_eq!(code(kit.call("proof.check", json!({ "proofId": "pf_000000000000", "changes": [] })).await), "E_NOT_FOUND");
+    // The check reads, and never writes: the project has only its own files.
+    assert_eq!(kit.snapshot().keys().collect::<Vec<_>>(), ["src/a.ts"]);
+}
+
 #[tokio::test]
 async fn runs_two_projects_at_once_and_no_more() {
     let kit = Kit::new().await;
@@ -796,7 +844,7 @@ async fn keeps_the_last_ended_runs_only_and_refuses_a_project_that_is_too_large(
     for i in 0..6 {
         std::fs::write(project.path().join(format!("f{i}.txt")), "x").unwrap();
     }
-    let options = Options { chrome: Arc::new(|| None), keep_ended: 1, max_entries: 5, max_batch: MAX_BATCH };
+    let options = Options { chrome: Arc::new(|| None), keep_ended: 1, max_entries: 5, ..Options::default() };
     let kit = Kit::build(project, data, true, None, options).await;
     // Six files are more than the limit of five: no dialog, no copy.
     assert_eq!(code(kit.run(json!([]), "true").await), "E_LIMIT");
