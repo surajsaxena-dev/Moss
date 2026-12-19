@@ -263,7 +263,15 @@ export interface ProofInfo {
   message: string | null;
   output: string;
   browser: { url: string; pages: ProofPage[] } | null;
+  /**
+   * What the run tested, as prints of the changes, the checks, the project and the toolchain.
+   * Null when the run ended before its copy, missing from an older engine: history only.
+   */
+  receipt?: { patch: string; checks: string; base: string; toolchain: string } | null;
 }
+
+/** What changed since a run: its kept hunks on their base, the project, the toolchain. */
+export type ProofStale = 'patch' | 'base' | 'toolchain';
 
 export const runProof = (args: {
   repoId: string;
@@ -275,6 +283,12 @@ export const runProof = (args: {
 export const getProof = (proofId: string) => call<{ proof: ProofInfo }>('proof.get', { proofId });
 
 export const cancelProof = (proofId: string) => call('proof.cancel', { proofId });
+
+/** Compare a run with the changes that would be written now (the input of `runProof`). */
+export const checkProof = (
+  proofId: string,
+  changes: Array<{ path: string; content: string | null }>,
+) => call<{ bound: boolean; stale: ProofStale[] }>('proof.check', { proofId, changes }, 60_000);
 
 export const proofShot = (proofId: string, name: string) =>
   call<{ name: string; width: number; height: number; data: string }>('proof.shot', {

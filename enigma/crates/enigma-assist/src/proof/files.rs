@@ -221,6 +221,54 @@ pub fn count_entries(root: &Path, max: usize) -> usize {
     count
 }
 
+/// The print of a project as the scratch copy takes it, for the receipt of a run: the path, size,
+/// time and run bit of each file, the target of each link and the path of each folder, with no
+/// git folder (no content is read). A file that changes, comes or goes changes the print. Fails
+/// above `max` entries and after a stop.
+pub fn tree_print(root: &Path, max: usize, cancel: &Cancel, stopped: &str) -> Result<String> {
+    use std::os::unix::fs::MetadataExt;
+    // The same words as the copy for a folder that Moss cannot read.
+    let fail = |e: std::io::Error, at: &Path| EngineError::internal(io_message(&e, at, root));
+    let mut lines: Vec<String> = Vec::new();
+    let mut dirs = vec![root.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in fs::read_dir(&dir).map_err(|e| fail(e, &dir))? {
+            if cancel.is_cancelled() {
+                return Err(EngineError::internal(stopped));
+            }
+            let entry = entry.map_err(|e| fail(e, &dir))?;
+            if is_git_folder(&entry.file_name().to_string_lossy()) {
+                continue;
+            }
+            let path = entry.path();
+            let rel = posix(path.strip_prefix(root).unwrap_or(&path));
+            let meta = fs::symlink_metadata(&path).map_err(|e| fail(e, &path))?;
+            let kind = meta.file_type();
+            lines.push(if kind.is_symlink() {
+                let to = fs::read_link(&path).map(|t| t.to_string_lossy().into_owned()).unwrap_or_default();
+                format!("l\0{rel}\0{to}")
+            } else if kind.is_dir() {
+                dirs.push(path);
+                format!("d\0{rel}")
+            } else if kind.is_file() {
+                format!("f\0{rel}\0{}\0{}.{}\0{}", meta.len(), meta.mtime(), meta.mtime_nsec(), meta.mode() & 0o111)
+            } else {
+                // A socket, a pipe or a device: the copy leaves it out too.
+                continue;
+            });
+            if lines.len() > max {
+                return Err(EngineError::limit(format!("The project has more than {max} files and folders.")));
+            }
+        }
+    }
+    lines.sort_unstable();
+    let mut print = super::Print::new();
+    for line in &lines {
+        print.part(line.as_bytes());
+    }
+    Ok(print.finish())
+}
+
 /// The path of `to` from the folder `from`, with "..": "../src/a.ts".
 fn relative_path(from: &Path, to: &Path) -> String {
     let a: Vec<_> = from.components().collect();
@@ -410,6 +458,40 @@ mod tests {
         let dir = d.path().join("run");
         let err = copy_repo(d.path(), &dir, &dir.join("repo"), &cancel, "You stopped it.").unwrap_err();
         assert_eq!(err.message, "You stopped it.");
+    }
+
+    #[test]
+    fn the_print_of_a_tree_changes_with_its_files_only() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::create_dir_all(root.join(".git")).unwrap();
+        fs::write(root.join("src/a.ts"), "a").unwrap();
+        std::os::unix::fs::symlink("src/a.ts", root.join("link")).unwrap();
+        let print = |max| tree_print(root, max, &Cancel::new(), "stop");
+        let first = print(100).unwrap();
+        assert_eq!(first.len(), 64);
+        assert_eq!(print(100).unwrap(), first, "the same tree gives the same print");
+        // The git folder is not part of the copy.
+        fs::write(root.join(".git/HEAD"), "ref").unwrap();
+        assert_eq!(print(100).unwrap(), first);
+        // A new file, then the same tree again.
+        fs::write(root.join("src/b.ts"), "b").unwrap();
+        assert_ne!(print(100).unwrap(), first);
+        fs::remove_file(root.join("src/b.ts")).unwrap();
+        assert_eq!(print(100).unwrap(), first);
+        // A change of a file, and of the target of a link.
+        fs::write(root.join("src/a.ts"), "a2").unwrap();
+        let second = print(100).unwrap();
+        assert_ne!(second, first);
+        fs::remove_file(root.join("link")).unwrap();
+        std::os::unix::fs::symlink("src", root.join("link")).unwrap();
+        assert_ne!(print(100).unwrap(), second);
+        // Too large, or stopped.
+        assert_eq!(print(2).unwrap_err().code, "E_LIMIT");
+        let cancel = Cancel::new();
+        cancel.cancel();
+        assert_eq!(tree_print(root, 100, &cancel, "stop").unwrap_err().message, "stop");
     }
 
     #[test]

@@ -358,6 +358,93 @@ async fn stops_a_long_command_and_its_process_group_and_allows_one_run_for_each_
     assert_eq!(kit.call("proof.cancel", json!({ "proofId": id })).await.unwrap(), json!({ "cancelled": false }));
     let got = kit.call("proof.get", json!({ "proofId": id })).await.unwrap();
     assert_eq!(got["proof"]["state"], "cancelled");
+    // A stop before the first result: no counts at all.
+    assert!(got["proof"]["summary"].is_null(), "{got}");
+}
+
+/// The states that the page must read before the counts: the counts of a run that did not end
+/// well are only a part of the story. (The page maps these in `proofVerdict`.)
+#[tokio::test]
+async fn the_state_of_a_run_comes_first_and_its_counts_are_a_detail() {
+    let kit = Kit::new().await;
+    // A stop after three passing tests: the counts say 3 passed and 0 failed, the state says stopped.
+    let pass = "'--- PASS: TestOne (0.00s)' '--- PASS: TestTwo (0.00s)' '--- PASS: TestThree (0.00s)'";
+    let id = kit.run(json!([]), &format!("printf '%s\\n' {pass}; sleep 300")).await.unwrap();
+    kit.until("three passes", || (kit.output(&id).matches("--- PASS").count() == 3).then_some(())).await;
+    assert_eq!(kit.call("proof.cancel", json!({ "proofId": id })).await.unwrap(), json!({ "cancelled": true }));
+    let done = kit.result(&id).await;
+    assert_eq!(done["state"], "cancelled");
+    assert_eq!(done["summary"], json!({ "passed": 3, "failed": 0, "skipped": 0 }));
+    kit.cleaned(&id).await;
+    let got = kit.call("proof.get", json!({ "proofId": id })).await.unwrap();
+    let run = got["proof"]["steps"].as_array().unwrap().iter().find(|s| s["step"] == "run").cloned().unwrap();
+    assert_eq!(run["state"], "failed");
+    assert_eq!(run["message"], "You stopped the proof run.");
+
+    // A process that fails with no failed test: the summary says 5 passed and 0 failed.
+    let id = kit.run(json!([]), "echo '      Tests  5 passed (5)'; echo 'Error: an unhandled rejection'; exit 1").await.unwrap();
+    let done = kit.result(&id).await;
+    assert_eq!(done["state"], "failed");
+    assert_eq!(done["exitCode"], 1);
+    assert_eq!(done["summary"], json!({ "passed": 5, "failed": 0, "skipped": 0 }));
+    assert_eq!(done["message"], "The command ended with code 1.");
+    kit.cleaned(&id).await;
+
+    // A command that ends well and says nothing about tests: done, with no counts.
+    let id = kit.run(json!([]), "echo built").await.unwrap();
+    let done = kit.result(&id).await;
+    assert_eq!(done["state"], "done");
+    assert_eq!(done["exitCode"], 0);
+    assert!(done["summary"].is_null(), "{done}");
+    kit.cleaned(&id).await;
+}
+
+/// The receipt binds a result to what the run tested: the kept hunks on their base, the project
+/// and the toolchain. A change of any of them makes the result out of date.
+#[tokio::test]
+async fn a_receipt_binds_the_result_to_the_change_the_project_and_the_toolchain() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(project.path().join("src")).unwrap();
+    std::fs::write(project.path().join("src/a.ts"), "old\n").unwrap();
+    // A program of the toolchain, on the search path of the runs.
+    let bin = data.path().join("home/.local/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let tool = bin.join("moss-proof-tool");
+    std::fs::write(&tool, "#!/bin/sh\necho tool 1\n").unwrap();
+    std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let options = Options { chrome: Arc::new(|| None), tools: &["moss-proof-tool"], ..Options::default() };
+    let kit = Kit::build(project, data, true, None, options).await;
+    let changes = json!([{ "path": "src/a.ts", "content": "new\n" }]);
+    let id = kit.run(changes.clone(), "moss-proof-tool").await.unwrap();
+    assert_eq!(kit.result(&id).await["state"], "done", "{}", kit.output(&id));
+    assert!(kit.output(&id).contains("tool 1"));
+    kit.cleaned(&id).await;
+    let receipt = kit.call("proof.get", json!({ "proofId": id })).await.unwrap()["proof"]["receipt"].clone();
+    for part in ["patch", "checks", "base", "toolchain"] {
+        assert_eq!(receipt[part].as_str().map(str::len), Some(64), "{receipt}");
+    }
+
+    let check = |changes: Value| kit.call("proof.check", json!({ "proofId": id, "changes": changes }));
+    let fresh = json!({ "bound": true, "stale": [] });
+    assert_eq!(check(changes.clone()).await.unwrap(), fresh);
+    // Another hunk, a file more or a file less: the patch changed.
+    assert_eq!(check(json!([{ "path": "src/a.ts", "content": "newer\n" }])).await.unwrap()["stale"], json!(["patch"]));
+    assert_eq!(check(json!([])).await.unwrap()["stale"], json!(["patch"]));
+    // The base: a file of the project comes. The same project again matches again.
+    std::fs::write(kit.project.path().join("src/b.ts"), "b\n").unwrap();
+    assert_eq!(check(changes.clone()).await.unwrap()["stale"], json!(["base"]));
+    std::fs::remove_file(kit.project.path().join("src/b.ts")).unwrap();
+    assert_eq!(check(changes.clone()).await.unwrap(), fresh);
+    // The toolchain: a new version of a program.
+    std::fs::write(&tool, "#!/bin/sh\necho tool 2, a new version\n").unwrap();
+    assert_eq!(check(changes.clone()).await.unwrap()["stale"], json!(["toolchain"]));
+    // The checks of the changes hold, and an unknown run is not found.
+    assert_eq!(code(check(json!([{ "path": "../escape.ts", "content": "x" }])).await), "E_PATH");
+    assert_eq!(code(kit.call("proof.check", json!({ "proofId": "pf_000000000000", "changes": [] })).await), "E_NOT_FOUND");
+    // The check reads, and never writes: the project has only its own files.
+    assert_eq!(kit.snapshot().keys().collect::<Vec<_>>(), ["src/a.ts"]);
 }
 
 #[tokio::test]
@@ -726,7 +813,10 @@ async fn stopping_a_browser_run_stops_chrome_and_the_dev_server() {
     let kit = browser_kit(Arc::new(browser::find_chrome)).await;
     let port = free_port();
     let serve = format!("perl site/server.pl {port} {}", free_port());
-    let id = kit.call("proof.run", browser_args(&kit, serve, port, 20_000)).await.unwrap()["proofId"].as_str().unwrap().to_owned();
+    let mut args = browser_args(&kit, serve, port, 20_000);
+    // The tests passed before the browser check: the stop still decides the state.
+    args["command"] = json!("echo '      Tests  4 passed (4)'");
+    let id = kit.call("proof.run", args).await.unwrap()["proofId"].as_str().unwrap().to_owned();
     kit.until("the page", || kit.proof_events(&id).into_iter().find(|d| d["step"] == "browse" && d["state"] == "running")).await;
     // Chrome is up: its profile is in the folder of the run.
     let profile = kit.proof_dir(&id).join("chrome");
@@ -735,6 +825,8 @@ async fn stopping_a_browser_run_stops_chrome_and_the_dev_server() {
     assert_eq!(kit.call("proof.cancel", json!({ "proofId": id })).await.unwrap(), json!({ "cancelled": true }));
     let done = kit.result(&id).await;
     assert_eq!(done["state"], "cancelled");
+    assert_eq!(done["exitCode"], 0);
+    assert_eq!(done["summary"], json!({ "passed": 4, "failed": 0, "skipped": 0 }));
     kit.cleaned(&id).await;
     let pid: i32 = regex::Regex::new(r"serving pid:(\d+)").unwrap().captures(&kit.output(&id)).expect("the server said its pid")[1].parse().unwrap();
     kit.until("the dev server to stop", || (!alive(pid)).then_some(())).await;
@@ -752,7 +844,7 @@ async fn keeps_the_last_ended_runs_only_and_refuses_a_project_that_is_too_large(
     for i in 0..6 {
         std::fs::write(project.path().join(format!("f{i}.txt")), "x").unwrap();
     }
-    let options = Options { chrome: Arc::new(|| None), keep_ended: 1, max_entries: 5, max_batch: MAX_BATCH };
+    let options = Options { chrome: Arc::new(|| None), keep_ended: 1, max_entries: 5, ..Options::default() };
     let kit = Kit::build(project, data, true, None, options).await;
     // Six files are more than the limit of five: no dialog, no copy.
     assert_eq!(code(kit.run(json!([]), "true").await), "E_LIMIT");
