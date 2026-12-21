@@ -10,6 +10,14 @@
   their base, the checks, the project and the toolchain. A pass shows only while the receipt still
   matches; after a change of a hunk, the project or the toolchain, or with an unsaved edit, it shows
   Out of date. A result never allows a write: the write keeps its own consent.
+- **An approval ends with its consent.** A command that you allowed "for this chat" asks again
+  after "Allow terminals" ends and comes back. Before, it ran again without asking.
+- **Checks in one command.** `node scripts/check.mjs` runs the type check, the lint, the unit tests,
+  the Rust tests, clippy and the browser tests, and reports each as passed, failed or skipped, with
+  the tests that it skipped: a skip is never a pass. A GitHub workflow that runs it is proposed
+  behind a manual gate. [The permission matrix](docs/permission-matrix.md) and
+  [the checks](docs/checks.md) list what each test protects, the recovery fixtures and the live
+  canaries that are not run.
 - **The public docs match the release.** The README, the guide and SECURITY.md describe the four
   modes of the assistants (Keep and Auto write changes), what an assistant program can do outside
   the checks of Moss, how to update 1.1.0 by hand, and how the tamper lock differs from Apple's

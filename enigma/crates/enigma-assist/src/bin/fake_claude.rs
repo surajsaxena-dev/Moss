@@ -265,6 +265,9 @@ impl Fake {
             } else if let Some(m) = step["fail"].as_str() {
                 self.finish("error_during_execution", Some(m));
                 return;
+            } else if let Some(code) = step["exit"].as_i64() {
+                // The program dies in the middle of the turn, with no result.
+                std::process::exit(i32::try_from(code).unwrap_or(1));
             }
         }
         if self.interrupted {

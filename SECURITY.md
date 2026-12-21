@@ -57,7 +57,7 @@ Enigma talks to the network only for these, each with its own rules:
   - Ask shows each change as a card and asks for each command.
   - Keep writes changes as they come, undoably. Commands still ask. It needs "Allow changes".
   - Auto also runs a fixed list of read-only commands (`git status`, `git diff`, `ls`, `grep`) with checked arguments, inside the project, and logs each step to `~/Library/Application Support/dev.moss.ide/enigma/assist/auto.log` (readable only by you, not masked). It needs "Allow changes" and "Allow terminals".
-  - In any mode but Plan, "Allow this command for this chat" lets that exact command run again in the session without asking. Every command needs "Allow terminals", and it runs as you, with no sandbox.
+  - In any mode but Plan, "Allow this command for this chat" lets that exact command run again in the session without asking, until "Allow terminals" ends: then the commands that wait get "no", and each allowed command asks again. Every command needs "Allow terminals", and it runs as you, with no sandbox.
 
   The assistants' own auto and "skip permissions" modes are never turned on. Ultracode stays off until its sub-agents can be shown to pass the same checks.
 - **Reads, by assistant.** What an assistant reads goes to its provider.

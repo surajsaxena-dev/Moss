@@ -644,7 +644,8 @@ panel; a question that you asked meanwhile waits and goes when you are signed in
     changes" and "Allow terminals". Each step goes to an audit log on your Mac,
     `~/Library/Application Support/dev.moss.ide/enigma/assist/auto.log`, which is not masked.
 - Only a repo with the consent "shell" can have a command. "Allow this command for this chat" lets
-  that exact command run again in the session without asking. A command runs in your shell, as you.
+  that exact command run again in the session without asking, until the consent "shell" ends: then
+  it asks again. A command runs in your shell, as you.
 - Antigravity reads only the repo and never a secret file: Enigma checks each of its tool calls. It
   does not start in a repo that has its own settings for the CLI (`.agents` and the like).
 - **Sessions** keep each conversation. **Relay** plans, writes and reviews with up to three assistants;

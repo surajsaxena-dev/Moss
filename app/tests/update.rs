@@ -14,19 +14,28 @@ use std::process::Command;
 use tempfile::TempDir;
 
 fn plist(version: &str) -> String {
+    plist_of("dev.moss.ide", version)
+}
+
+fn plist_of(identifier: &str, version: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.moss.ide</string><key>CFBundleShortVersionString</key><string>{version}</string></dict></plist>
+<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>{identifier}</string><key>CFBundleShortVersionString</key><string>{version}</string></dict></plist>
 "#
     )
 }
 
 /// A fake Moss.app of a version in `<dir>/<place>/Moss.app`, sealed with a key file.
 fn fake_app(dir: &Path, place: &str, version: &str, keys: &Keys) -> PathBuf {
+    fake_app_with(dir, place, &plist(version), version, keys)
+}
+
+/// A fake app with the Info.plist that a test gives, sealed with a key file.
+fn fake_app_with(dir: &Path, place: &str, info: &str, version: &str, keys: &Keys) -> PathBuf {
     let app = dir.join(place).join("Moss.app");
     let c = app.join("Contents");
-    write(&c.join("Info.plist"), plist(version).as_bytes());
+    write(&c.join("Info.plist"), info.as_bytes());
     write(&c.join("MacOS/Moss"), &program(&noise(7, 4096), &noise(8, 600)));
     write(&c.join("Resources/tsc/tsc"), &noise(9, 200_000));
     write(&c.join("Resources/notes.txt"), format!("Moss {version}\n").as_bytes());
@@ -198,4 +207,34 @@ fn a_folder_that_moss_cannot_write_says_so() {
     let err = make_stage(&app).unwrap_err();
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
     assert!(err.starts_with("Moss cannot write in"), "{err}");
+}
+
+#[test]
+fn a_feed_with_one_wrong_signature_does_not_read() {
+    let w = World::new();
+    let text = fs::read_to_string(&w.feed).unwrap();
+    let mut feed: serde_json::Value = serde_json::from_str(&text).unwrap();
+    // The Ed25519 signature holds; only the ML-DSA-65 one is changed. Both must hold.
+    let sig = feed["mldsa65"].as_str().unwrap().to_owned();
+    let first = if sig.starts_with('0') { '1' } else { '0' };
+    let flipped = format!("{first}{}", &sig[1..]);
+    feed["mldsa65"] = serde_json::Value::String(flipped);
+    let err = read_feed(feed.to_string().as_bytes(), &w.keys.public()).unwrap_err();
+    assert_eq!(err, "The update is not signed by the publisher of Moss: the ML-DSA-65 signature of the update is wrong.");
+    // And with no ML-DSA-65 signature at all.
+    feed.as_object_mut().unwrap().remove("mldsa65");
+    assert!(read_feed(feed.to_string().as_bytes(), &w.keys.public()).is_err());
+}
+
+#[test]
+fn another_app_with_a_good_seal_does_not_install() {
+    let w = World::new();
+    // Sealed and signed with the publisher keys, of the named version, but another app.
+    let other = fake_app_with(w.dir.path(), "other", &plist_of("dev.example.other", "9.9.9"), "9.9.9", &w.keys);
+    let feed = pack(&other, &w.dir.path().join("other-release"), &w.keys);
+    let u = read_feed(&fs::read(&feed).unwrap(), &w.keys.public()).unwrap();
+    let stage = make_stage(&w.installed).unwrap();
+    let err = put_in_place(&feed.parent().unwrap().join(&u.file), &u, &w.installed, &stage, &w.keys.public()).unwrap_err();
+    assert_eq!(err, "The download is another app. Nothing changed.");
+    assert_eq!(version_of(&w.installed), "1.0.0");
 }

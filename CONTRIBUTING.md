@@ -64,6 +64,7 @@ Then run `pnpm dev` for the screens and `pnpm app:dev` for Moss.app.
 | `pnpm e2e` | Runs the browser tests: the screens in Chrome, on the dev server of Enigma. |
 | `cargo test --workspace` | Runs the tests of Enigma and of Moss.app. |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Checks the Rust code. |
+| `node scripts/check.mjs` | Runs all of the checks above and reports each as passed, failed or skipped ([docs/checks.md](docs/checks.md)). |
 
 ### Browser tests
 
