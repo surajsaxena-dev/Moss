@@ -118,3 +118,33 @@ against. Until then its state is **unknown**.
 | Notebooks with Python, the local cloud with Docker | `pnpm e2e` on a Mac with Python, and `MOSS_E2E_DOCKER=1` | Integration | Unknown where skipped: the report counts the skipped tests |
 | An update from a real feed | A build with `MOSS_UPDATE_FEED`, a signed feed on a test address | Release owner | Unknown: no feed exists yet (1.1.0 has none) |
 | A clean install, an upgrade and a broken update of the released DMG | A Mac or a VM with no Moss | Release owner | Unknown: not run |
+
+## Results
+
+Runs of `node scripts/check.mjs --report <file>` on a Mac with Apple silicon, macOS 27.2.1: Node
+26.12.1, TypeScript 7.0.2, Biome 2.5.15, Vitest 5.0.3, cargo and clippy 1.100.1, Google Chrome
+159.0.8154.108. The counts are tests: passed / failed / skipped.
+
+| Run | Source | Unit | Rust | E2E | Result |
+| --- | --- | --- | --- | --- | --- |
+| Baseline, 20 Dec 2026 | `66fd290`, before the Rust changes of this order | 1468 / 0 / 0 | 1275 / 0 / 2 | 197 / 0 / 47 | pass |
+| Before the commit, 21 Dec 2026 | `66fd290` and the changes of `24b851c`, not committed yet | 1482 / 0 / 0 | 1284 / 0 / 2 | 195 / **2** / 47 | **fail** |
+| The two failed tests again, twice | the same build, `e2e/store.e2e.test.ts` only | | | 12 / 0 / 0 each time | pass |
+| The commit, 21 Dec 2026 | `24b851c`, no uncommitted change | 1482 / 0 / 0 | 1284 / 0 / 2 | 197 / 0 / 47 | pass |
+
+Type check, lint and clippy passed in every run.
+
+- **A flaky test.** The run before the commit failed on two tests of `e2e/store.e2e.test.ts`: a theme
+  color that did not come in time after the switch, then the snippets of an extension. The file
+  passed alone twice, and the whole run passed on the commit. Nothing in this order touches the
+  store. The failure stays in this table: the test is flaky, and it is not fixed yet.
+- **What the skipped tests are.** The 2 Rust tests are marked `#[ignore]`: one reads this computer
+  and prints, one needs a sealed app (`MOSS_APP`). The 47 browser tests are the real-extension file
+  (`e2e/real.e2e.test.ts`, no files given) and the cases that need Docker (`MOSS_E2E_DOCKER=1`) or
+  Python when it is not there. They are [live canaries](#live-canaries): they neither passed nor
+  failed.
+- **Not run:** `cargo fmt --check` (rustfmt is not installed for this toolchain), and the workflow on
+  GitHub (it has never run).
+- **A failing test first.** `a_command_allowed_for_the_chat_asks_again_after_the_shell_consent_ends`
+  failed before the fix in `enigma-assist/src/service.rs` (with a new consent, the command ran with
+  no question, so the question never came in 30 seconds) and passes after it.
