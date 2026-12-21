@@ -480,7 +480,7 @@ impl Assist {
     }
 
     /// A consent of the project ended, or the project left the list.
-    pub fn repo_closed(&self, repo_id: &str, scope: Option<Scope>) {
+    pub fn repo_closed(self: &Arc<Self>, repo_id: &str, scope: Option<Scope>) {
         match scope {
             None => {
                 self.stop_turns(|r| r.repo_id == repo_id, "The project is not in Moss any more.");
@@ -498,6 +498,21 @@ impl Assist {
                 // The commands that wait for you get "no"; the turn goes on without commands.
                 for id in ids {
                     self.settle_commands(&id, "The consent \"shell\" of the project ended.");
+                }
+                // A command allowed "for this chat" was allowed under the consent that ended: with
+                // a new consent, it asks again.
+                let cleared = {
+                    let mut inner = self.inner();
+                    let mut any = false;
+                    for r in inner.sessions.iter_mut().filter(|r| r.repo_id == repo_id && !r.allowed.is_empty()) {
+                        r.allowed.clear();
+                        any = true;
+                    }
+                    any
+                };
+                if cleared && let Ok(rt) = tokio::runtime::Handle::try_current() {
+                    let me = self.clone();
+                    rt.spawn(async move { me.persist().await });
                 }
                 self.stop_turns(|r| r.repo_id == repo_id && r.mode == Mode::Auto, "The consent \"shell\" of the project ended.");
             }

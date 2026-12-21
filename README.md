@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="docs/media/moss-1.1-tour.mp4">
-  <img src="docs/media/moss-cover.png" alt="Moss: private alpha for macOS" width="420">
+  <img src="app/icons/128x128@2x.png" alt="The Moss mark: a block of glass that holds two leaves" width="128">
 </a>
 
 # Moss
@@ -13,8 +13,8 @@ notebooks in **Zeal**, and a fresh clone to a running app in **Gusto**. Its engi
 written in Rust and runs inside the app. No server and no Electron: projects open read-only, and
 assistants, hosts and extensions each ask before they get anything.
 
-[![Version 1.1.0](https://img.shields.io/badge/version-1.1.0-34c27a?style=flat-square)](CHANGELOG.md)
-[![Private alpha](https://img.shields.io/badge/status-private%20alpha-7c5cff?style=flat-square)](#faq)
+[![Version 1.1.1](https://img.shields.io/badge/version-1.1.1-34c27a?style=flat-square)](CHANGELOG.md)
+[![Download: GitHub Releases](https://img.shields.io/badge/download-GitHub%20Releases-7c5cff?style=flat-square)](../../releases/latest)
 [![macOS 13+](https://img.shields.io/badge/macOS-13%2B-1f2328?style=flat-square&logo=apple&logoColor=white)](#install)
 [![Apple silicon](https://img.shields.io/badge/Apple%20silicon-arm64-1f2328?style=flat-square)](#install)
 [![Engine: Rust](https://img.shields.io/badge/engine-Rust-b7410e?style=flat-square&logo=rust&logoColor=white)](#architecture)
@@ -56,6 +56,7 @@ assistants, hosts and extensions each ask before they get anything.
   behind an OpenAI-compatible address, Ollama and LM Studio included. They go through the same checks.
 - **Updates that check twice.** Moss › Check for Updates… installs only when both signatures
   (Ed25519 and ML-DSA-65) and the seal of the new app hold. Any failure leaves Moss as it was.
+  The 1.1.0 build has no update address, so it looks for none: [update it by hand](#install).
 - **Sign in first.** An assistant that is not signed in asks you to sign in, then goes on with your
   question by itself.
 - **Pulse sends files.** Body files, form files and the files of a pasted cURL. A file outside the
@@ -140,10 +141,11 @@ an icon.
 - 45 popular extensions are marked **Works in Moss** after a test in a real project.
 - Their code runs in a macOS sandbox, after your yes. Moss checks each file's SHA-256 and signature first.
 
-**[Assistants](docs/guide.md#the-assistant-panels) that ask first**
+**[Assistants](docs/guide.md#the-assistant-panels) in the mode that you pick**
 - Claude Code, Codex and the Antigravity CLI, which you install yourself, and your own ACP programs or models.
 - Relay (plan, write, review), Duet (two at once), proof runs, budgets and usage by model.
-- An assistant never writes a file: each change is a card. Each command waits for you. "What leaves your Mac" lists what each one sent.
+- **Plan** writes and runs nothing. **Ask** shows each change as a card, and each command asks you. **Keep** writes each change as it comes, and you can undo it. **Auto** writes too, and runs `git status`, `git diff`, `ls` and `grep` without asking.
+- Each assistant program runs as you. Moss checks what it asks of Moss, not what it does by itself: [what Moss does not check](docs/guide.md#what-moss-does-not-check).
 
 **Private by design** ([SECURITY.md](SECURITY.md))
 - Each project opens read-only. "Allow changes" and "Allow terminals" each ask in a dialog of your Mac.
@@ -155,7 +157,7 @@ an icon.
 
 **You need** a Mac with Apple silicon and macOS 13 Ventura or later. The disk image is about 27 MB.
 
-1. Download `Moss_1.1.0_aarch64.dmg` from [Releases](../../releases/latest).
+1. Download the newest `Moss_<version>_aarch64.dmg` from [Releases](../../releases/latest).
 2. Open it and drag Moss to Applications.
 3. The first time, Control-click Moss in Applications, choose Open, then click Open. On macOS 15 and
    later the dialog can have no Open button: open System Settings › Privacy & Security and click
@@ -168,10 +170,23 @@ once to let Moss read its key in your login Keychain: click Always Allow.
 Dock. The project opens read-only until you allow changes. The [guide](docs/guide.md#use-the-app)
 has the rest.
 
-**Updates.** Moss › Check for Updates… looks for a new version, and Moss › Check for Updates
-Automatically looks once a day. An update installs only when you click Install and Restart, and only
-after both signatures, its SHA-256 and the seal of the new app hold. Your projects, settings and
-drafts stay. This 1.1.0 build has no update address yet, so it doesn't look for updates.
+**Update by hand.** The 1.1.0 build has no update address, so it doesn't look for updates. For a
+new version:
+
+1. Quit Moss (⌘Q).
+2. Download the new disk image from [Releases](../../releases/latest), open it and drag Moss to
+   Applications. Choose Replace.
+3. Open Moss. macOS asks for the first start again (step 3 above), and once to let Moss read its key
+   in your login Keychain: click Always Allow.
+
+Your projects, settings and drafts stay: they live in `~/Library/Application Support/dev.moss.ide`,
+not in the app. To check a download, compare `shasum -a 256` of the file with the SHA-256 that
+GitHub lists for it on the release page.
+
+**Updates in the app.** A build that has an update address finds new versions itself: Moss › Check
+for Updates…, and once a day unless you turn off Moss › Check for Updates Automatically. It installs
+only when you click Install and Restart, and only after both signatures, the SHA-256 and the seal of
+the new app hold.
 
 ## Build from source
 
@@ -245,8 +260,9 @@ as your own. [License](#license) has the short version, and [LICENSE](LICENSE) t
 
 Only through something that you allowed. Enigma goes out for language servers, the extension store, the security check,
 Pulse requests to hosts that you allowed, git, and the assistants that you turn on for a repo. Each
-assistant asks for its own consent for each repo, and "What leaves your Mac" lists what it sent. The
-full list is in [SECURITY.md](SECURITY.md#the-network).
+assistant asks for its own consent for each repo, and "What leaves your Mac" lists the files that
+it read through Moss. Codex reads files with its own commands, and those reads are not on that list.
+The full list is in [SECURITY.md](SECURITY.md#the-network).
 </details>
 
 <details>
@@ -259,9 +275,25 @@ address.
 </details>
 
 <details>
+<summary><b>What should I know before I install?</b></summary>
+
+Moss comes from [GitHub Releases](../../releases/latest) as one disk image,
+`Moss_<version>_aarch64.dmg`, for Macs with Apple silicon and macOS 13 or later. Know its limits:
+
+- Apple has not notarized it, so macOS asks you to confirm the first start ([Install](#install)).
+- A build with no update address, as 1.1.0 is, does not update itself: install a new version by
+  hand ([Install](#install)).
+- Masking covers only the secrets in Moss's vault. Terminal output is not masked yet, and neither
+  are the files that an assistant reads: they go to its provider as they are.
+
+[SECURITY.md](SECURITY.md#what-no-app-can-protect) and the [Moss 1.0 notes](docs/moss-1.0-notes.md)
+list the rest.
+</details>
+
+<details>
 <summary><b>Does Moss run on Intel Macs?</b></summary>
 
-Not yet. Moss 1.1 is built for Apple silicon only.
+No. Moss 1.1 is built for Apple silicon (arm64) only.
 </details>
 
 <details>

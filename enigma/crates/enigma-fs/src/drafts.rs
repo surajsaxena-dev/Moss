@@ -412,6 +412,47 @@ mod tests {
         assert_eq!(kit.call("drafts.drop", json!({ "repoId": id, "path": "a.txt" })).await.unwrap()["dropped"], false);
     }
 
+    /// The record files of the drafts in the sealed store.
+    fn draft_files(kit: &Kit) -> std::collections::BTreeSet<std::path::PathBuf> {
+        walk_all(&kit.core.data_dir).into_iter().filter(|p| p.to_string_lossy().contains("drafts")).collect()
+    }
+
+    #[tokio::test]
+    async fn a_damaged_draft_is_left_out_and_the_others_come_back() {
+        let kit = Kit::writable().await;
+        let id = kit.id().to_owned();
+        let put = |path: &str, text: &str| json!({ "repoId": id, "path": path, "baseSha": sha('d'), "text": text });
+        kit.call("drafts.put", put("flipped.txt", "one")).await.unwrap();
+        let flipped: Vec<_> = draft_files(&kit).into_iter().collect();
+        kit.call("drafts.put", put("cut.txt", "two")).await.unwrap();
+        let cut: Vec<_> = draft_files(&kit).difference(&flipped.iter().cloned().collect()).cloned().collect();
+        kit.call("drafts.put", put("kept.txt", "three")).await.unwrap();
+        assert_eq!((flipped.len(), cut.len()), (1, 1));
+        // One record has a changed byte, another is cut short: neither opens with the key.
+        let mut bytes = std::fs::read(&flipped[0]).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 0x01;
+        std::fs::write(&flipped[0], bytes).unwrap();
+        std::fs::write(&cut[0], b"abc").unwrap();
+        // A new start of Moss reads the store again: the good draft comes back, and only it.
+        let mut r = enigma_core::Registry::new();
+        crate::register(&mut r, &kit.core);
+        let engine = enigma_core::Engine::new(kit.core.clone(), r);
+        let list = engine.call(&kit.conn, "drafts.list", json!({})).await.unwrap();
+        let paths: Vec<&str> = list["drafts"].as_array().unwrap().iter().map(|d| d["path"].as_str().unwrap()).collect();
+        assert_eq!(paths, ["kept.txt"]);
+        let got = engine.call(&kit.conn, "drafts.get", json!({ "repoId": id, "path": "kept.txt" })).await.unwrap();
+        assert_eq!(got["text"], "three");
+        for gone in ["flipped.txt", "cut.txt"] {
+            let r = engine.call(&kit.conn, "drafts.get", json!({ "repoId": id, "path": gone })).await;
+            assert_eq!(code(r), "E_NOT_FOUND", "{gone}");
+        }
+        // A new draft of the same file is put as usual.
+        engine.call(&kit.conn, "drafts.put", json!({ "repoId": id, "path": "flipped.txt", "baseSha": sha('e'), "text": "again" })).await.unwrap();
+        let got = engine.call(&kit.conn, "drafts.get", json!({ "repoId": id, "path": "flipped.txt" })).await.unwrap();
+        assert_eq!(got["text"], "again");
+    }
+
     #[tokio::test]
     async fn an_old_start_of_moss_finds_its_drafts_again() {
         let kit = Kit::writable().await;

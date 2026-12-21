@@ -73,8 +73,18 @@ Moss needs to be able to write in the folder that holds it (Applications, for an
 Otherwise it says so, and you install the new version by hand.
 
 The address of the updates is set when a release is built (`MOSS_UPDATE_FEED`, an https address
-of `moss-update.json`). A build without it looks for nothing, and says so. Moss 1.1 is built
-without it.
+of `moss-update.json`). A build without it looks for nothing, and says so. Moss 1.1.0 is built
+without it, so you install each new version by hand:
+
+1. Quit Moss (⌘Q).
+2. Download the new disk image from the Releases page of Moss on GitHub, open it and drag Moss to
+   Applications. Choose Replace.
+3. Open Moss. macOS asks for the first start again, as for the first install, and once to let Moss
+   read its key in your login Keychain: click Always Allow.
+
+Your projects, settings and drafts stay, because they live in the data folder, not in the app. To
+check a download, compare `shasum -a 256` of the file with the SHA-256 that GitHub lists for it on
+the release page.
 
 ## The window
 
@@ -623,8 +633,19 @@ panel; a question that you asked meanwhile waits and goes when you are signed in
 ⌃⌘A opens or closes the panel; it is a pane, so it docks like the others.
 
 - Each assistant needs its own consent for each repo. The dialog says where the code goes.
-- An assistant never writes a file. Each change comes as a card; you keep it or skip it.
-- A command waits for your answer, and only a repo with the consent "shell" can have one.
+- A session works in one of four modes, and each new session starts in Ask. The assistant never
+  writes a file itself: Moss writes a change, or keeps it waiting, by the mode.
+  - **Plan** reads the code and writes a plan. It changes nothing and runs nothing.
+  - **Ask** shows each change as a card that you keep or skip. Each command asks you first.
+  - **Keep** writes each change as it comes, and you undo any of them in Changes. Commands still
+    ask. It needs "Allow changes" for the repo.
+  - **Auto** writes changes too, and runs `git status`, `git diff`, `ls` and `grep` without asking,
+    with checked arguments and only inside the repo. Each other command asks. It needs "Allow
+    changes" and "Allow terminals". Each step goes to an audit log on your Mac,
+    `~/Library/Application Support/dev.moss.ide/enigma/assist/auto.log`, which is not masked.
+- Only a repo with the consent "shell" can have a command. "Allow this command for this chat" lets
+  that exact command run again in the session without asking, until the consent "shell" ends: then
+  it asks again. A command runs in your shell, as you.
 - Antigravity reads only the repo and never a secret file: Enigma checks each of its tool calls. It
   does not start in a repo that has its own settings for the CLI (`.agents` and the like).
 - **Sessions** keep each conversation. **Relay** plans, writes and reviews with up to three assistants;
@@ -642,6 +663,24 @@ panel; a question that you asked meanwhile waits and goes when you are signed in
   the amount that you saved.
 - "What was sent" under a turn shows the whole question. "What leaves your Mac" lists what each
   assistant sent.
+
+### What Moss does not check
+
+Moss starts each assistant program as you, with a clean environment and without the macOS sandbox
+that extensions get. Moss checks what the program asks of it: a read, a change, a command. What the
+program does by itself is outside those checks.
+
+- **Its provider.** The program talks to Anthropic, OpenAI or Google over its own connection, with
+  its own sign-in and its own files of credentials.
+- **Codex reads with its own commands.** It works in its own read-only sandbox with no network, and
+  it can read other files of your user, secret files such as `.env` too. Only a command that leaves
+  its sandbox asks Moss. Its reads show as steps of the turn, not in "What leaves your Mac".
+- **Not all of a question is masked.** Moss masks the values of your vault in your words, in the
+  lines that you select and in the text files that you drop. The files that an assistant reads and
+  the output of its commands go to the provider as they are, and so does a dropped image or other
+  binary file. The name of the repo and its path on your Mac are in the instructions of each turn.
+- **MCP servers that you turn on.** A server with a program runs it on your Mac, with your rights,
+  so it needs the consent "shell". A server with an address sends its requests there.
 
 ### Your own assistants
 
